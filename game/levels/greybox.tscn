@@ -1,0 +1,77 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/levels/greybox.gd" id="1"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.03, 0.05, 0.12, 1)
+sky_horizon_color = Color(0.2, 0.28, 0.42, 1)
+ground_bottom_color = Color(0.02, 0.03, 0.05, 1)
+ground_horizon_color = Color(0.2, 0.28, 0.42, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 3.0
+tonemap_mode = 3
+glow_enabled = true
+glow_intensity = 0.5
+
+[node name="Greybox" type="Node3D"]
+
+[node name="Geometry" type="NavigationRegion3D" parent="."]
+script = ExtResource("1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-50, 35, 0)
+light_color = Color(0.8, 0.88, 1, 1)
+light_energy = 1.1
+shadow_enabled = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Spawns" type="Node3D" parent="."]
+
+[node name="spawn_t0_01" type="Marker3D" parent="Spawns" groups=["spawn_team0"]]
+position = Vector3(-10, 0, 17)
+rotation_degrees = Vector3(0, 0, 0)
+
+[node name="spawn_t0_02" type="Marker3D" parent="Spawns" groups=["spawn_team0"]]
+position = Vector3(-5, 0, 17)
+rotation_degrees = Vector3(0, 0, 0)
+
+[node name="spawn_t0_03" type="Marker3D" parent="Spawns" groups=["spawn_team0"]]
+position = Vector3(0, 0, 17)
+rotation_degrees = Vector3(0, 0, 0)
+
+[node name="spawn_t0_04" type="Marker3D" parent="Spawns" groups=["spawn_team0"]]
+position = Vector3(5, 0, 17)
+rotation_degrees = Vector3(0, 0, 0)
+
+[node name="spawn_t0_05" type="Marker3D" parent="Spawns" groups=["spawn_team0"]]
+position = Vector3(10, 0, 17)
+rotation_degrees = Vector3(0, 0, 0)
+
+[node name="spawn_t1_01" type="Marker3D" parent="Spawns" groups=["spawn_team1"]]
+position = Vector3(-3, 0, -17.5)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="spawn_t1_02" type="Marker3D" parent="Spawns" groups=["spawn_team1"]]
+position = Vector3(1, 0, -17.5)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="spawn_t1_03" type="Marker3D" parent="Spawns" groups=["spawn_team1"]]
+position = Vector3(5, 0, -17.5)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="spawn_t1_04" type="Marker3D" parent="Spawns" groups=["spawn_team1"]]
+position = Vector3(9, 0, -17.5)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="spawn_t1_05" type="Marker3D" parent="Spawns" groups=["spawn_team1"]]
+position = Vector3(13, 0, -17.5)
+rotation_degrees = Vector3(0, 180, 0)

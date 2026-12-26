@@ -1,0 +1,279 @@
+class_name Character
+extends CharacterBody3D
+## A combatant, human or bot. It never reads input itself: a controller writes `intent` each
+## physics tick (from a node with process_physics_priority < 0) and the Character executes it.
+## The origin is at the feet; the body turns with yaw, so -global_basis.z is the facing direction.
+
+signal damaged(amount: float, attacker: Character, from_position: Vector3, headshot: bool)
+signal died(killer: Character, weapon_id: StringName, headshot: bool)
+signal respawned()
+signal health_changed(health: float)
+## Team, avatar or display name changed.
+signal identity_changed()
+## This character hurt someone (hit markers).
+signal hit_landed(victim: Character, amount: float, headshot: bool, killed: bool)
+signal weapon_changed(weapon: WeaponInstance, previous: WeaponInstance)
+signal fired(weapon: WeaponInstance, shot: ShotResult)
+signal dry_fired(weapon: WeaponInstance)
+signal melee_swung(weapon: WeaponInstance)
+## Once per victim, or once for a wall.
+signal melee_landed(weapon: WeaponInstance, shot: ShotResult)
+signal reload_started(weapon: WeaponInstance)
+signal reload_finished(weapon: WeaponInstance)
+signal crouch_changed(crouching: bool)
+signal jumped()
+signal landed(fall_speed: float)
+signal footstep()
+
+const MAX_HEALTH: float = 100.0
+
+@export var tuning: MovementTuning = preload("res://game/tuning/movement.tres")
+@export var visual_scene: PackedScene
+@export var team: int = 0: set = set_team
+@export var avatar_id: StringName = &"male": set = set_avatar_id
+@export var display_name: String = "Player"
+
+var intent: CharacterIntent = CharacterIntent.new()
+var health: float = MAX_HEALTH
+var alive: bool = true
+var kills: int = 0
+var deaths: int = 0
+var yaw: float = 0.0
+var pitch: float = 0.0
+var crouching: bool = false
+## Eye above the feet, metres. Moves smoothly between stances.
+var eye_height: float = 1.62
+## Decaying camera offset that hides instant step-ups.
+var view_step_offset: float = 0.0
+var visual: CharacterVisual
+
+var _motor: CharacterMotor
+var _hull: CylinderShape3D = CylinderShape3D.new()
+var _protection_left: float = 0.0
+var _previous_view_height: float = 1.62
+var _previous_recoil: Vector2 = Vector2.ZERO
+
+@onready var weapons: WeaponHandler = $WeaponHandler
+@onready var head_hitbox: Hitbox = $HeadHitbox
+@onready var body_hitbox: Hitbox = $BodyHitbox
+@onready var _collision: CollisionShape3D = $Hull
+@onready var _body_hitbox_shape: CylinderShape3D = $BodyHitbox/Shape.shape
+
+
+func _ready() -> void:
+	_motor = CharacterMotor.new(self)
+	_hull.radius = tuning.hull_radius
+	# Jolt rounds hull edges by the margin; a sharp rim is needed for clean step-ups and snapping.
+	_hull.margin = 0.0
+	_collision.shape = _hull
+	weapons.character = self
+	head_hitbox.character = self
+	body_hitbox.character = self
+	yaw = rotation.y
+	intent.yaw = yaw
+	Game.register_character(self)
+	if visual_scene != null:
+		visual = visual_scene.instantiate() as CharacterVisual
+		add_child(visual)
+		visual.bind(self)
+	_reset_state()
+
+
+func _exit_tree() -> void:
+	Game.unregister_character(self)
+
+
+func _physics_process(delta: float) -> void:
+	_previous_view_height = get_view_height()
+	_previous_recoil = weapons.recoil
+	_protection_left = maxf(0.0, _protection_left - delta)
+	if alive:
+		yaw = wrapf(intent.yaw, -PI, PI)
+		pitch = clampf(intent.pitch, -PI * 0.494, PI * 0.494)
+		rotation.y = yaw
+		_motor.tick(intent, delta)
+		weapons.tick(intent, delta)
+	else:
+		_motor.tick_dead(delta)
+	_update_eye(delta)
+	intent.clear_one_shots()
+
+
+# --- Life cycle ---------------------------------------------------------------------------------
+
+## Applies damage and returns the amount dealt (0 for teammates, the dead and the spawn-protected).
+func take_damage(amount: float, attacker: Character, weapon_id: StringName, headshot: bool = false) -> float:
+	if not alive or amount <= 0.0 or is_spawn_protected():
+		return 0.0
+	if attacker != null and attacker != self and attacker.team == team:
+		return 0.0
+	health = maxf(0.0, health - amount)
+	var from_position: Vector3 = attacker.get_eye_position() if attacker != null else global_position
+	health_changed.emit(health)
+	damaged.emit(amount, attacker, from_position, headshot)
+	if attacker != null and attacker != self:
+		attacker.hit_landed.emit(self, amount, headshot, health <= 0.0)
+	if health <= 0.0:
+		_die(attacker, weapon_id, headshot)
+	return amount
+
+
+## Unconditional death (kill zones, team switches). `killer` may be null.
+func kill(killer: Character = null, weapon_id: StringName = &"world") -> void:
+	if alive:
+		health = 0.0
+		health_changed.emit(health)
+		_die(killer, weapon_id, false)
+
+
+## Brings the character back (or teleports it, if alive) with full health and a fresh loadout.
+func respawn(at: Transform3D, protection_sec: float = 0.0) -> void:
+	global_position = at.origin
+	yaw = at.basis.get_euler().y
+	pitch = 0.0
+	rotation.y = yaw
+	intent.clear()
+	intent.yaw = yaw
+	intent.pitch = 0.0
+	_reset_state()
+	_protection_left = protection_sec
+	reset_physics_interpolation()
+	respawned.emit()
+
+
+func is_spawn_protected() -> bool:
+	return _protection_left > 0.0
+
+
+func end_spawn_protection() -> void:
+	_protection_left = 0.0
+
+
+# --- Aim and queries ----------------------------------------------------------------------------
+
+## Where shots start; equals the camera position on physics ticks.
+func get_eye_position() -> Vector3:
+	return global_position + Vector3.UP * get_view_height()
+
+
+func get_view_height() -> float:
+	return eye_height + view_step_offset
+
+
+## Orientation of the real aim: look angles plus recoil. -Z is the shot direction before spread.
+func get_aim_basis() -> Basis:
+	return Basis.from_euler(Vector3(pitch + weapons.recoil.y, yaw + weapons.recoil.x, 0.0))
+
+
+func get_aim_direction() -> Vector3:
+	return -get_aim_basis().z
+
+
+## Centre of the chest: the default thing for others to aim at.
+func get_aim_point() -> Vector3:
+	return global_position + Vector3.UP * get_hull_height() * 0.65
+
+
+func get_head_position() -> Vector3:
+	return head_hitbox.global_position
+
+
+func get_hull_height() -> float:
+	return tuning.crouch_height if crouching else tuning.stand_height
+
+
+func get_horizontal_speed() -> float:
+	return Vector2(velocity.x, velocity.z).length()
+
+
+## True when no level geometry blocks the line from this character's eye to `point`.
+func has_line_of_sight(point: Vector3) -> bool:
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			get_eye_position(), point, Layers.WORLD)
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+func get_hitbox_rids() -> Array[RID]:
+	return [head_hitbox.get_rid(), body_hitbox.get_rid()]
+
+
+## Pushes hitbox transforms to the physics server now; Godot otherwise defers them to the next tick.
+func sync_hitboxes() -> void:
+	head_hitbox.force_update_transform()
+	body_hitbox.force_update_transform()
+
+
+## Render-frame view height / recoil, interpolated between physics ticks for the camera.
+func get_interpolated_view_height() -> float:
+	return lerpf(_previous_view_height, get_view_height(), Engine.get_physics_interpolation_fraction())
+
+
+func get_interpolated_recoil() -> Vector2:
+	return _previous_recoil.lerp(weapons.recoil, Engine.get_physics_interpolation_fraction())
+
+
+# --- Identity and stance ------------------------------------------------------------------------
+
+func set_team(value: int) -> void:
+	team = value
+	_update_collision_layers()
+	identity_changed.emit()
+
+
+func set_avatar_id(value: StringName) -> void:
+	avatar_id = value
+	identity_changed.emit()
+
+
+## Resizes the hull and hitboxes. Call through the motor; it checks for headroom.
+func set_crouching(value: bool) -> void:
+	var changed: bool = crouching != value
+	crouching = value
+	var height: float = get_hull_height()
+	_hull.height = height
+	_collision.position.y = height * 0.5
+	head_hitbox.position.y = height - 0.16
+	_body_hitbox_shape.height = height - 0.3
+	body_hitbox.position.y = (height - 0.3) * 0.5
+	if changed:
+		crouch_changed.emit(crouching)
+
+
+func _reset_state() -> void:
+	alive = true
+	health = MAX_HEALTH
+	velocity = Vector3.ZERO
+	eye_height = tuning.stand_eye_height
+	view_step_offset = 0.0
+	_previous_view_height = eye_height
+	set_crouching(false)
+	_motor.reset()
+	_update_collision_layers()
+	weapons.reset_loadout()
+	_previous_recoil = Vector2.ZERO
+	health_changed.emit(health)
+
+
+func _die(killer: Character, weapon_id: StringName, headshot: bool) -> void:
+	alive = false
+	intent.clear()
+	_update_collision_layers()
+	died.emit(killer, weapon_id, headshot)
+	Game.report_kill(killer, self, weapon_id, headshot)
+
+
+func _update_collision_layers() -> void:
+	collision_layer = Layers.body_layer(team) if alive else 0
+	collision_mask = Layers.body_mask(team) if alive else Layers.WORLD
+	if is_node_ready():
+		head_hitbox.collision_layer = Layers.HITBOXES if alive else 0
+		body_hitbox.collision_layer = Layers.HITBOXES if alive else 0
+
+
+func _update_eye(delta: float) -> void:
+	var target: float = tuning.dead_eye_height
+	if alive:
+		target = tuning.crouch_eye_height if crouching else tuning.stand_eye_height
+	var rate: float = (tuning.stand_eye_height - tuning.crouch_eye_height) / tuning.crouch_time
+	eye_height = move_toward(eye_height, target, rate * delta)
+	view_step_offset = clampf(view_step_offset, -0.7, 0.7) * exp(-tuning.step_smooth_rate * delta)

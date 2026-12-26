@@ -1,0 +1,218 @@
+class_name CharacterMotor
+extends RefCounted
+## Source-style movement for a Character: friction with stop speed, wish-speed acceleration,
+## capped air acceleration (air-strafing), buffered jump, crouch hull, step up/down.
+
+const WALKABLE_SNAP_MARGIN: float = 0.05
+## A step-up moves at least this far forward. The hull's bottom rim is slightly rounded, so a
+## shallower overlap would rest on the rim and look like a steep slope.
+const MIN_STEP_ADVANCE: float = 0.06
+const STEP_DOWN_NUDGE: float = 0.02
+
+var _body: Character
+var _tuning: MovementTuning
+var _jump_was_held: bool = false
+var _jump_buffer: float = 0.0
+var _step_distance: float = 0.0
+
+
+func _init(body: Character) -> void:
+	_body = body
+	_tuning = body.tuning
+	body.floor_max_angle = deg_to_rad(_tuning.max_slope_deg)
+	body.floor_snap_length = _tuning.step_height
+
+
+func reset() -> void:
+	_jump_buffer = 0.0
+	_jump_was_held = false
+	_step_distance = 0.0
+
+
+func tick(intent: CharacterIntent, delta: float) -> void:
+	_update_crouch(intent.crouch)
+	var grounded: bool = _body.is_on_floor()
+	_jump_buffer = maxf(0.0, _jump_buffer - delta)
+	if intent.jump and not _jump_was_held:
+		_jump_buffer = _tuning.jump_buffer_sec + delta
+	_jump_was_held = intent.jump
+	# Jumping skips this tick's friction, so a well-timed landing keeps its speed.
+	if grounded and _jump_buffer > 0.0:
+		_jump_buffer = 0.0
+		grounded = false
+		_body.velocity.y = _tuning.get_jump_velocity()
+		_body.jumped.emit()
+
+	var input: Vector2 = intent.move.limit_length(1.0)
+	var wish: Vector3 = Basis(Vector3.UP, intent.yaw) * Vector3(input.x, 0.0, -input.y)
+	var wish_speed: float = wish.length() * _get_max_speed(intent)
+	var wish_dir: Vector3 = wish.normalized()
+	if grounded:
+		_body.velocity.y = 0.0
+		_apply_friction(delta)
+		_accelerate(wish_dir, wish_speed, wish_speed, _tuning.ground_accelerate, delta)
+	else:
+		_body.velocity.y -= _tuning.gravity * delta * 0.5
+		_accelerate(wish_dir, minf(wish_speed, _tuning.air_wish_speed_cap), wish_speed,
+				_tuning.air_accelerate, delta)
+	_clamp_velocity()
+	_move(grounded, delta)
+
+
+## Gravity and friction only, for corpses.
+func tick_dead(delta: float) -> void:
+	if _body.is_on_floor():
+		_body.velocity.y = 0.0
+		_apply_friction(delta)
+	else:
+		_body.velocity.y -= _tuning.gravity * delta
+	_clamp_velocity()
+	_body.move_and_slide()
+
+
+func _get_max_speed(intent: CharacterIntent) -> float:
+	if _body.crouching:
+		return _tuning.crouch_speed
+	# Sprint only while moving mostly forward.
+	if intent.sprint and intent.move.y > 0.1:
+		return _tuning.sprint_speed
+	return _tuning.run_speed
+
+
+func _apply_friction(delta: float) -> void:
+	var speed: float = _body.get_horizontal_speed()
+	if speed < 0.01:
+		_body.velocity.x = 0.0
+		_body.velocity.z = 0.0
+		return
+	var drop: float = maxf(speed, _tuning.stop_speed) * _tuning.friction * delta
+	var scale: float = maxf(0.0, speed - drop) / speed
+	_body.velocity.x *= scale
+	_body.velocity.z *= scale
+
+
+## Adds speed along `dir` until the velocity's projection on it reaches `target_speed`.
+func _accelerate(dir: Vector3, target_speed: float, wish_speed: float, accel: float, delta: float) -> void:
+	var missing: float = target_speed - _body.velocity.dot(dir)
+	if missing > 0.0:
+		_body.velocity += dir * minf(missing, accel * wish_speed * delta)
+
+
+func _clamp_velocity() -> void:
+	var flat: Vector2 = Vector2(_body.velocity.x, _body.velocity.z).limit_length(_tuning.max_horizontal_speed)
+	_body.velocity = Vector3(flat.x, maxf(_body.velocity.y, -_tuning.max_fall_speed), flat.y)
+
+
+func _move(grounded: bool, delta: float) -> void:
+	var start: Vector3 = _body.global_position
+	var velocity_before: Vector3 = _body.velocity
+	_body.move_and_slide()
+	if grounded:
+		if _body.is_on_wall():
+			_try_step_up(start, velocity_before, delta)
+		if not _body.is_on_floor():
+			_try_step_down()
+		if _body.is_on_floor():
+			_smooth_step(start, delta)
+			_track_footsteps(start)
+		return
+	if _body.is_on_floor():
+		_body.landed.emit(-velocity_before.y)
+	else:
+		_body.velocity.y -= _tuning.gravity * delta * 0.5
+
+
+## Repeats a blocked ground move raised by the step height; keeps it only if it gets farther and
+## ends on walkable ground.
+func _try_step_up(start: Vector3, velocity_before: Vector3, delta: float) -> void:
+	var motion: Vector3 = Vector3(velocity_before.x, 0.0, velocity_before.z) * delta
+	if motion.length() < 0.0005:
+		return
+	motion = motion.normalized() * maxf(motion.length(), MIN_STEP_ADVANCE)
+	var hit: KinematicCollision3D = KinematicCollision3D.new()
+	var xf: Transform3D = Transform3D(_body.global_basis, start)
+	var up: Vector3 = Vector3.UP * _tuning.step_height
+	if _body.test_move(xf, up, hit):
+		up = hit.get_travel()
+	xf.origin += up
+	var velocity: Vector3 = Vector3(velocity_before.x, 0.0, velocity_before.z)
+	if _body.test_move(xf, motion, hit):
+		var wall: Vector3 = Vector3(hit.get_normal().x, 0.0, hit.get_normal().z).normalized()
+		velocity = velocity.slide(wall)
+		var rest: Vector3 = hit.get_remainder().slide(wall)
+		xf.origin += hit.get_travel()
+		motion = hit.get_travel() + (hit.get_travel() if _body.test_move(xf, rest, hit) else rest)
+		xf.origin = start + up + motion
+	else:
+		xf.origin += motion
+	if not _body.test_move(xf, Vector3.DOWN * (up.y + WALKABLE_SNAP_MARGIN), hit):
+		return
+	if hit.get_normal().angle_to(Vector3.UP) > _body.floor_max_angle:
+		return
+	xf.origin += hit.get_travel()
+	var gained: float = _flat_distance(start, xf.origin) - _flat_distance(start, _body.global_position)
+	if gained < 0.0001 or xf.origin.y - start.y < 0.01:
+		return
+	_body.global_position = xf.origin
+	_body.velocity = velocity
+
+
+## Backup for Godot's floor snap, which fails on the tick the hull grazes the face of the step it
+## just left. Probes from slightly farther along instead.
+func _try_step_down() -> void:
+	var ahead: Vector3 = Vector3(_body.velocity.x, 0.0, _body.velocity.z).normalized() * STEP_DOWN_NUDGE
+	var xf: Transform3D = _body.global_transform.translated(ahead)
+	var hit: KinematicCollision3D = KinematicCollision3D.new()
+	if not _body.test_move(xf, Vector3.DOWN * _tuning.step_height, hit):
+		return
+	if hit.get_normal().angle_to(Vector3.UP) > _body.floor_max_angle:
+		return
+	_body.global_position = xf.origin + hit.get_travel()
+	_body.velocity.y = 0.0
+	_body.apply_floor_snap()
+
+
+## Hides instant height changes (steps, not slopes) from the camera.
+func _smooth_step(start: Vector3, _delta: float) -> void:
+	var moved: Vector3 = _body.global_position - start
+	var slope: float = tan(_body.get_floor_angle())
+	var expected: float = Vector2(moved.x, moved.z).length() * slope + 0.04
+	if absf(moved.y) > expected:
+		_body.view_step_offset -= moved.y
+
+
+func _track_footsteps(start: Vector3) -> void:
+	if _body.crouching:
+		return
+	_step_distance += _flat_distance(start, _body.global_position)
+	if _step_distance >= _tuning.footstep_distance:
+		_step_distance = 0.0
+		_body.footstep.emit()
+
+
+func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(b.x - a.x, b.z - a.z).length()
+
+
+## Crouching in the air pulls the feet up (so crouch-jumps clear higher ledges) and keeps the
+## head still; on the ground the head comes down.
+func _update_crouch(wanted: bool) -> void:
+	if wanted == _body.crouching:
+		return
+	var shift: float = _tuning.stand_height - _tuning.crouch_height
+	var airborne: bool = not _body.is_on_floor()
+	if wanted:
+		_body.set_crouching(true)
+		if airborne:
+			_shift_feet(shift)
+		return
+	if airborne and not _body.test_move(_body.global_transform, Vector3.DOWN * shift):
+		_shift_feet(-shift)
+		_body.set_crouching(false)
+	elif not _body.test_move(_body.global_transform, Vector3.UP * shift):
+		_body.set_crouching(false)
+
+
+func _shift_feet(amount: float) -> void:
+	_body.global_position.y += amount
+	_body.eye_height -= amount

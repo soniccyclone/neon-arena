@@ -1,0 +1,205 @@
+class_name WeaponHandler
+extends Node
+## Runtime for the weapons a Character carries: switching, firing, reloading, spread and recoil.
+## Driven by Character.tick order with a CharacterIntent, so player and bots behave identically.
+## Timing uses its own accumulated clock, so results only depend on tick deltas.
+
+## A semi-auto click this long before the weapon is ready still fires.
+const PRESS_BUFFER_SEC: float = 0.12
+
+@export var loadout: LoadoutDef = preload("res://game/weapons/default_loadout.tres")
+
+var character: Character
+## Sorted by slot, then slot_order.
+var weapons: Array[WeaponInstance] = []
+var current: WeaponInstance = null
+var last: WeaponInstance = null
+## View punch in radians: x = yaw, y = pitch (up positive). Offsets the real aim, then recovers.
+var recoil: Vector2 = Vector2.ZERO
+
+var _time: float = 0.0
+var _next_fire: float = 0.0
+var _ready_at: float = 0.0
+var _reload_done: float = -1.0
+var _melee_hit_at: float = -1.0
+var _press_until: float = -1.0
+var _was_firing: bool = false
+var _shot_spread: float = 0.0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+## Fresh, fully loaded weapons and the starting weapon in hand. Called on spawn.
+func reset_loadout() -> void:
+	weapons.clear()
+	for def: WeaponDef in loadout.weapons:
+		weapons.append(WeaponInstance.new(def))
+	weapons.sort_custom(func(a: WeaponInstance, b: WeaponInstance) -> bool:
+		return a.def.slot * 100 + a.def.slot_order < b.def.slot * 100 + b.def.slot_order)
+	current = null
+	last = null
+	recoil = Vector2.ZERO
+	equip(loadout.starting_weapon if get_weapon(loadout.starting_weapon) != null else weapons[0].def.id)
+
+
+func get_weapon(id: StringName) -> WeaponInstance:
+	for w: WeaponInstance in weapons:
+		if w.def.id == id:
+			return w
+	return null
+
+
+func get_slot(slot: int) -> Array[WeaponInstance]:
+	return weapons.filter(func(w: WeaponInstance) -> bool: return w.def.slot == slot)
+
+
+## Switches immediately (the draw time still applies). Returns false if not carried or already held.
+func equip(id: StringName) -> bool:
+	var next: WeaponInstance = get_weapon(id)
+	if next == null or next == current:
+		return false
+	var previous: WeaponInstance = current
+	if current != null:
+		last = current
+	current = next
+	_reload_done = -1.0
+	_melee_hit_at = -1.0
+	_press_until = -1.0
+	_shot_spread = 0.0
+	_ready_at = _time + current.def.draw_time
+	_next_fire = _ready_at
+	character.weapon_changed.emit(current, previous)
+	return true
+
+
+func equip_last() -> bool:
+	return last != null and equip(last.def.id)
+
+
+func is_reloading() -> bool:
+	return _reload_done >= 0.0
+
+
+func is_ready_to_fire() -> bool:
+	return current != null and not is_reloading() and _time >= _next_fire and not current.is_empty()
+
+
+## 0..1 while reloading, else 0.
+func get_reload_progress() -> float:
+	if not is_reloading():
+		return 0.0
+	return clampf(1.0 - (_reload_done - _time) / current.def.reload_time, 0.0, 1.0)
+
+
+func start_reload() -> bool:
+	if is_reloading() or current == null or not current.can_reload() or _time < _ready_at:
+		return false
+	_reload_done = _time + current.def.reload_time
+	character.reload_started.emit(current)
+	return true
+
+
+## Current cone half-angle in degrees, including movement and sustained fire. Drives the crosshair.
+func get_spread_deg() -> float:
+	if current == null or current.def.kind == WeaponDef.Kind.MELEE:
+		return 0.0
+	var def: WeaponDef = current.def
+	var speed: float = character.get_horizontal_speed()
+	var spread: float = def.spread_base + _shot_spread
+	spread += def.spread_moving * clampf(speed / character.tuning.run_speed, 0.0, 1.5)
+	if not character.is_on_floor():
+		spread += def.spread_airborne
+	elif character.crouching:
+		spread *= def.spread_crouch_scale
+	return spread
+
+
+func tick(intent: CharacterIntent, delta: float) -> void:
+	_time += delta
+	if current == null:
+		return
+	recoil *= exp(-current.def.recoil_recovery * delta)
+	_shot_spread = maxf(0.0, _shot_spread - current.def.spread_recovery * delta)
+	if intent.select_last:
+		equip_last()
+	elif not intent.select_weapon.is_empty():
+		equip(intent.select_weapon)
+	if is_reloading() and _time >= _reload_done:
+		_reload_done = -1.0
+		current.reload()
+		character.reload_finished.emit(current)
+	if _melee_hit_at >= 0.0 and _time >= _melee_hit_at:
+		_melee_hit_at = -1.0
+		_land_swing()
+	if intent.reload:
+		start_reload()
+	_tick_trigger(intent, delta)
+
+
+func _tick_trigger(intent: CharacterIntent, delta: float) -> void:
+	var pressed: bool = intent.fire_pressed or (intent.fire and not _was_firing)
+	_was_firing = intent.fire
+	if pressed:
+		_press_until = _time + PRESS_BUFFER_SEC
+	var buffered: bool = _time <= _press_until
+	var wants_fire: bool = buffered or (intent.fire and current.def.automatic)
+	if is_reloading() or _time < _next_fire:
+		return
+	if current.is_empty():
+		if pressed and not current.can_reload():
+			character.dry_fired.emit(current)
+		start_reload()
+		return
+	if not wants_fire:
+		return
+	_press_until = -1.0
+	# While firing continuously, schedule from the ideal time so the average rate is exact.
+	var continuous: bool = _next_fire > _time - delta
+	_next_fire = (_next_fire if continuous else _time) + current.def.fire_interval
+	character.end_spawn_protection()
+	if current.def.kind == WeaponDef.Kind.MELEE:
+		_melee_hit_at = _time + current.def.melee_hit_delay
+		character.melee_swung.emit(current)
+	else:
+		_shoot()
+
+
+func _shoot() -> void:
+	var def: WeaponDef = current.def
+	if def.uses_ammo():
+		current.magazine -= 1
+	var direction: Vector3 = _apply_spread(character.get_aim_basis(), get_spread_deg())
+	var shot: ShotResult = Hitscan.shoot(character, character.get_eye_position(), direction, def.max_range)
+	_shot_spread = minf(def.spread_max, _shot_spread + def.spread_per_shot)
+	recoil.y = minf(deg_to_rad(def.recoil_max), recoil.y + deg_to_rad(def.recoil_pitch))
+	recoil.x += deg_to_rad(_rng.randf_range(-def.recoil_yaw, def.recoil_yaw))
+	character.fired.emit(current, shot)
+	if shot.victim != null:
+		var amount: float = def.get_damage_at(shot.from.distance_to(shot.end))
+		if shot.headshot:
+			amount *= def.headshot_multiplier
+		shot.victim.take_damage(amount, character, def.id, shot.headshot)
+
+
+func _land_swing() -> void:
+	var def: WeaponDef = current.def
+	var victims: Array[Character] = Hitscan.swing(character, def.melee_range, def.melee_arc_deg)
+	for victim: Character in victims:
+		var shot: ShotResult = ShotResult.new()
+		shot.from = character.get_eye_position()
+		shot.end = victim.get_aim_point()
+		shot.normal = (shot.from - shot.end).normalized()
+		shot.victim = victim
+		character.melee_landed.emit(current, shot)
+		victim.take_damage(def.damage, character, def.id, false)
+	if victims.is_empty():
+		var aim: Vector3 = character.get_aim_direction()
+		var wall: ShotResult = Hitscan.shoot(character, character.get_eye_position(), aim, def.melee_range)
+		if wall.hit_world:
+			character.melee_landed.emit(current, wall)
+
+
+func _apply_spread(aim: Basis, half_angle_deg: float) -> Vector3:
+	# Uniform radius (not area) keeps shots biased towards the crosshair.
+	var radius: float = tan(deg_to_rad(half_angle_deg)) * _rng.randf()
+	var angle: float = _rng.randf() * TAU
+	return (aim * Vector3(cos(angle) * radius, sin(angle) * radius, -1.0)).normalized()

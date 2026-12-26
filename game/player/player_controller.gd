@@ -1,0 +1,197 @@
+class_name PlayerController
+extends Node
+## Keyboard/mouse brain, first-person camera, viewmodel and HUD for one Character.
+## Instance `player_rig.tscn` and add it as a child of a Character that is already in the tree.
+##
+## Mouse look is raw: it is applied to the camera the moment the event arrives, with no smoothing.
+## Only the camera's position and recoil are interpolated between physics ticks.
+
+const SELECTOR_MOVE_SOUND: AudioStream = preload("res://assets/audio/selector_move.wav")
+const SELECTOR_CONFIRM_SOUND: AudioStream = preload("res://assets/audio/selector_confirm.wav")
+const SLOT_ACTIONS: Array[StringName] = [&"slot_1", &"slot_2", &"slot_3"]
+
+@export var tuning: ViewTuning = preload("res://game/tuning/view.tres")
+## false: the player's keys and mouse do nothing (menus, match over).
+@export var input_enabled: bool = true: set = set_input_enabled
+## true: something else writes the character's intent (a bot, a test) and the camera just follows.
+@export var spectate: bool = false
+
+var character: Character
+var selector: WeaponSelector
+
+var _yaw: float = 0.0
+var _pitch: float = 0.0
+var _jump_latch: bool = false
+var _fire_latch: bool = false
+var _reload_latch: bool = false
+var _select_id: StringName = &""
+var _select_last: bool = false
+## Set when a click confirmed the selector: that click must not also shoot.
+var _swallow_fire: bool = false
+var _roll: float = 0.0
+var _death_roll: float = 0.0
+
+@onready var camera: Camera3D = $Camera
+@onready var viewmodel: Viewmodel = $Camera/Viewmodel
+@onready var hud: Hud = $Hud
+var _fx: CharacterFx
+
+
+func _ready() -> void:
+	process_physics_priority = -10
+	character = get_parent() as Character
+	assert(character != null and character.is_node_ready(), "Add PlayerController to a ready Character")
+	selector = WeaponSelector.new(character.weapons)
+	_yaw = character.yaw
+	Game.local_player = character
+	_fx = character.get_node("CharacterFx") as CharacterFx
+	_fx.is_local = true
+	_fx.muzzle_provider = viewmodel.get_muzzle_position
+	if character.visual != null:
+		character.visual.set_first_person(true)
+	character.respawned.connect(_on_respawned)
+	character.damaged.connect(_on_damaged)
+	character.died.connect(_on_died)
+	viewmodel.bind(self)
+	hud.bind(self)
+	camera.make_current()
+	_update_camera(0.0)
+
+
+## Locks the pointer for play or frees it for menus. Never captures during automated runs.
+func set_mouse_captured(captured: bool) -> void:
+	if CmdArgs.autotest:
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
+
+
+func set_input_enabled(enabled: bool) -> void:
+	input_enabled = enabled
+	if not enabled:
+		_clear_latches()
+		if selector != null:
+			selector.close()
+		if character != null and not spectate:
+			character.intent.clear()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not input_enabled or spectate or CmdArgs.autotest:
+		return
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			look(motion.screen_relative)
+		return
+	if event.is_echo() or not character.alive:
+		return
+	if event.is_action_pressed(&"fire"):
+		if selector.is_open:
+			_select_id = selector.confirm()
+			_swallow_fire = true
+			Fx.play_flat(SELECTOR_CONFIRM_SOUND, -6.0, &"UI")
+		else:
+			_swallow_fire = false
+			_fire_latch = true
+	elif event.is_action_pressed(&"jump"):
+		_jump_latch = true
+	elif event.is_action_pressed(&"reload"):
+		_reload_latch = true
+	elif event.is_action_pressed(&"last_weapon"):
+		selector.close()
+		_select_last = true
+	elif event.is_action_pressed(&"weapon_next"):
+		_move_selector(1)
+	elif event.is_action_pressed(&"weapon_prev"):
+		_move_selector(-1)
+	else:
+		for i: int in SLOT_ACTIONS.size():
+			if event.is_action_pressed(SLOT_ACTIONS[i]):
+				selector.press_slot(i + 1)
+				Fx.play_flat(SELECTOR_MOVE_SOUND, -8.0, &"UI")
+
+
+## Applies raw mouse counts to the view.
+func look(counts: Vector2) -> void:
+	if not character.alive:
+		return
+	var scale: float = deg_to_rad(tuning.mouse_sensitivity * tuning.degrees_per_count)
+	_yaw = wrapf(_yaw - counts.x * scale, -PI, PI)
+	var vertical: float = -counts.y if not tuning.invert_y else counts.y
+	_pitch = clampf(_pitch + vertical * scale, -PI * 0.494, PI * 0.494)
+	viewmodel.add_look_delta(Vector2(-counts.x, vertical) * scale)
+
+
+func _physics_process(delta: float) -> void:
+	selector.tick(delta)
+	if spectate:
+		return
+	var intent: CharacterIntent = character.intent
+	intent.yaw = _yaw
+	intent.pitch = _pitch
+	if not input_enabled or CmdArgs.autotest or not character.alive:
+		return
+	intent.move = Input.get_vector(&"move_left", &"move_right", &"move_back", &"move_forward")
+	intent.jump = Input.is_action_pressed(&"jump") or _jump_latch
+	intent.crouch = Input.is_action_pressed(&"crouch")
+	intent.sprint = Input.is_action_pressed(&"sprint")
+	var fire_held: bool = Input.is_action_pressed(&"fire")
+	if not fire_held:
+		_swallow_fire = false
+	intent.fire = fire_held and not _swallow_fire
+	intent.fire_pressed = _fire_latch
+	intent.reload = _reload_latch
+	intent.select_weapon = _select_id
+	intent.select_last = _select_last
+	_clear_latches()
+
+
+func _process(delta: float) -> void:
+	_update_camera(delta)
+
+
+func _update_camera(delta: float) -> void:
+	if spectate:
+		_yaw = lerp_angle(_yaw, character.yaw, 1.0 - exp(-30.0 * delta))
+		_pitch = lerp_angle(_pitch, character.pitch, 1.0 - exp(-30.0 * delta))
+	_roll *= exp(-9.0 * delta)
+	var wanted_roll: float = 0.0 if character.alive else deg_to_rad(tuning.death_roll_deg)
+	_death_roll = lerpf(_death_roll, wanted_roll, 1.0 - exp(-7.0 * delta))
+	var recoil: Vector2 = character.get_interpolated_recoil()
+	var feet: Vector3 = character.get_global_transform_interpolated().origin
+	camera.fov = tuning.camera_fov
+	camera.global_transform = Transform3D(
+			Basis.from_euler(Vector3(_pitch + recoil.y, _yaw + recoil.x, _roll + _death_roll)),
+			feet + Vector3.UP * character.get_interpolated_view_height())
+
+
+func _move_selector(direction: int) -> void:
+	selector.cycle(direction)
+	Fx.play_flat(SELECTOR_MOVE_SOUND, -8.0, &"UI")
+
+
+func _clear_latches() -> void:
+	_jump_latch = false
+	_fire_latch = false
+	_reload_latch = false
+	_select_id = &""
+	_select_last = false
+
+
+func _on_respawned() -> void:
+	_yaw = character.yaw
+	_pitch = 0.0
+	_death_roll = 0.0
+	_roll = 0.0
+	_clear_latches()
+	# A trigger held through the respawn must be released first.
+	_swallow_fire = true
+
+
+func _on_damaged(amount: float, _attacker: Character, _from: Vector3, _headshot: bool) -> void:
+	_roll += deg_to_rad(tuning.hurt_roll_deg) * clampf(amount / 20.0, 0.5, 2.0) * (1.0 if randf() > 0.5 else -1.0)
+
+
+func _on_died(_killer: Character, _weapon_id: StringName, _headshot: bool) -> void:
+	selector.close()
+	_clear_latches()

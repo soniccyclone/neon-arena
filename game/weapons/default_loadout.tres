@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LoadoutDef" format=3]
+
+[ext_resource type="Script" path="res://game/weapons/loadout_def.gd" id="1"]
+[ext_resource type="Script" path="res://game/weapons/weapon_def.gd" id="2"]
+[ext_resource type="Resource" path="res://game/weapons/defs/katana.tres" id="3"]
+[ext_resource type="Resource" path="res://game/weapons/defs/pistol.tres" id="4"]
+[ext_resource type="Resource" path="res://game/weapons/defs/smg.tres" id="5"]
+
+[resource]
+script = ExtResource("1")
+weapons = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5")])
+starting_weapon = &"smg"

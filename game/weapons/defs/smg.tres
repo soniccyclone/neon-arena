@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_def.gd" id="1"]
+[ext_resource type="AudioStream" path="res://assets/audio/smg_fire.wav" id="2"]
+[ext_resource type="AudioStream" path="res://assets/audio/dry_fire.wav" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/reload_out.wav" id="4"]
+[ext_resource type="AudioStream" path="res://assets/audio/reload_in.wav" id="5"]
+
+[resource]
+script = ExtResource("1")
+id = &"smg"
+display_name = "MACHINE GUN"
+slot = 3
+kind = 0
+damage = 12.0
+headshot_multiplier = 2.0
+max_range = 150.0
+falloff_start = 22.0
+falloff_end = 60.0
+falloff_min = 0.6
+fire_interval = 0.08
+automatic = true
+draw_time = 0.4
+magazine_size = 40
+reserve_ammo = 200
+reload_time = 1.7
+spread_base = 0.55
+spread_per_shot = 0.28
+spread_max = 3.2
+spread_recovery = 2.6
+spread_moving = 0.5
+spread_airborne = 2.0
+spread_crouch_scale = 0.65
+recoil_pitch = 0.55
+recoil_yaw = 0.28
+recoil_max = 4.0
+recoil_recovery = 8.0
+fire_volume_db = -3.0
+viewmodel_offset = Vector3(0.19, -0.2, -0.56)
+muzzle_offset = Vector3(0, 0.03, -0.34)
+viewmodel_kick = 0.03
+viewmodel_kick_deg = 1.2
+icon_polygon = PackedVector2Array(4, 12, 18, 12, 20, 8, 68, 8, 68, 12, 95, 12, 95, 16, 68, 17, 66, 20, 58, 20, 60, 36, 51, 36, 48, 21, 40, 21, 36, 31, 28, 31, 31, 20, 19, 19, 6, 26)
+fire_sound = ExtResource("2")
+dry_sound = ExtResource("3")
+reload_start_sound = ExtResource("4")
+reload_end_sound = ExtResource("5")

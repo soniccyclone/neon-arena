@@ -1,0 +1,102 @@
+# Neon Arena — shared brief (read this first)
+
+A single-player arena FPS against bots, built in Godot 4.7.1 (GDScript, Forward+), in
+`/home/nathan/code-stuff/godot/neon-arena`. Several agents work on it in stages; this file is the
+shared contract. `docs/ARCHITECTURE.md` (written by the core-gameplay agent) documents the real
+code APIs once they exist — read it too if it is there.
+
+## What the player must be able to do
+
+Launch the game → main menu → match setup (kill limit, time limit, bot difficulty) → pick a
+character (male or female avatar) → play 16-player team deathmatch (8 v 8, the player plus 15
+bots) on the lighthouse arena → match ends at the kill limit or the time limit → results screen →
+back to menu or rematch. Pause menu with resume / quit to menu. Everything navigable by mouse.
+
+## Feel
+
+It should feel like a Source-engine shooter (think Half-Life 2 deathmatch / Left 4 Dead 2), by
+mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork from those games.
+
+- Source-style movement: ground acceleration + friction with stop-speed, air acceleration with a
+  small wish-speed cap so air-strafing works, instant-feel jump, crouch, sprint on Shift, step-up
+  on small ledges, no head-bob sickness, no input smoothing, raw mouse look.
+- Crisp hitscan guns with tracers, impact puffs, punchy recoil that recovers, hit markers, damage
+  direction indicator, headshot multiplier, kill feed, low time-to-kill but not instant.
+- Weapon slots, exactly three for now, one weapon each (more will be added later, so keep the
+  slot/weapon data model open-ended — several weapons per slot must be possible):
+  - slot 1: katana (melee, fast swing, high damage, short range)
+  - slot 2: pistol (semi-auto, accurate)
+  - slot 3: machine gun (full-auto SMG/rifle, spread grows while firing)
+- Weapon selection works like HL2 deathmatch: a selector row at the top of the screen showing the
+  slots; mouse wheel or number keys move the highlight and open the selector, primary fire
+  confirms, it auto-closes after a short timeout. Q swaps to the last weapon.
+- No grenades.
+
+Controls: WASD move, mouse look, Space jump, Ctrl crouch, Shift sprint, LMB fire, R reload,
+1/2/3 + wheel selector, Q last weapon, Tab scoreboard (hold), Esc pause.
+
+## Teams and characters
+
+Two teams: team 0 = CYAN, team 1 = AMBER. The two avatar models (male, female) are the selectable
+characters; bots get a random model. The avatar's glow material is recoloured at runtime to the
+team colour, so team is readable at a glance regardless of model. No friendly fire.
+
+## Assets (made in Blender, source in `/home/nathan/code-stuff/blender-mcp`)
+
+- `assets/avatars/avatar_male.glb`, `assets/avatars/avatar_female.glb` — skinned, 63-bone skeleton
+  (pelvis, spine_01..03, neck_01, head, clavicle/upperarm/lowerarm/hand _l/_r, fingers,
+  thigh/calf/foot/ball _l/_r, sockets `camera_socket`, `weapon_r`, `weapon_l`). Three meshes each:
+  `SM_<Name>_Body`, `SM_<Name>_Arms`, `SM_<Name>_Head`. Materials `M_Suit`, `M_Armor`, `M_Visor`,
+  `M_Glow_*`. Rest pose is a T-pose, character faces -Y in Blender (so -Z... check on import).
+  Animations are baked into the GLB by the animation agent; see `assets/avatars/README.md`.
+- `assets/weapons/*.glb` — katana, pistol, smg; see `assets/weapons/README.md`.
+- `assets/maps/arena.glb` — the lighthouse arena; see `assets/maps/README.md`.
+
+## Map conventions (Blender → Godot)
+
+Objects in `arena.glb` follow Godot's import suffixes: visual meshes that should also be solid end
+in `-col` (trimesh static collider generated on import) or have separate simple `-colonly` boxes.
+Empties mark gameplay points, named:
+
+- `spawn_t0_01` … (at least 10 per team), `spawn_t1_01` … — on the ground, +Y up, facing into the map
+- `cover_01` … — good cover positions for bots (40+)
+- `lighthouse_top`, `map_center` — reference points
+
+In Godot the map scene exposes them as Marker3D nodes in groups `spawn_team0`, `spawn_team1`,
+`cover_point`, and contains one baked `NavigationRegion3D`. 1 Blender unit = 1 m. Player is about
+1.8 m tall, 0.4 m radius; doorways ≥ 1.4 m wide, ≥ 2.4 m tall; steps ≤ 0.3 m or ramps ≤ 35°.
+
+## Engineering rules
+
+- Godot 4.7.1 at `/usr/bin/godot`. No addons, no GDExtensions, no C#.
+- The demo this project started from lives in `demo/` (CC-BY assets, MIT code — keep
+  `demo/LICENSE.md`). Reuse its menu styling, audio and effects where useful; move what you use
+  into `game/` or `assets/` and delete what ends up unused only if you own that area.
+- Typed GDScript, scripts under ~350 lines, scenes written as text where practical.
+- All tunable numbers (speeds, damage, fire rates, bot skill) in one place per area, as exported
+  resources or a tuning script — the owner will tweak them.
+- Only edit files in the area your task brief assigns to you. If you need a change in someone
+  else's file, make the smallest possible edit and list it in your final report.
+- Do not run git commands that change history or the index (no commit, add, checkout, stash,
+  reset). The lead commits between stages.
+
+## Running and testing
+
+```
+godot --headless --path . --import                         # after adding/changing assets
+godot --headless --path . --check-only -s path/to/file.gd  # lint a script
+godot --headless --path . -s tests/run_tests.gd            # headless tests, exit code 0 = pass
+```
+
+Filter shutdown noise: `2>&1 | grep -vE 'leaked|Leaked|PagedAllocator|RID alloc|still in use|^\s+at: '`
+
+There is no virtual display on this machine: a non-headless run opens a real window on the
+owner's desktop. Keep such runs rare, short (auto-quit within ~15 s via a `--frames=N` user arg),
+windowed at 1280x720, and never capture the mouse in them. The game must support
+`godot --path . --resolution 1280x720 -- --autotest --screenshot=docs/shots/NAME.png --frames=N`
+style user args (after `--`) for scripted, self-quitting runs; `--autotest` means "skip menus,
+start a match with the human replaced by a bot (or idle), never capture the mouse".
+
+Blender work must be headless (`blender -b ... --python script.py`). Never connect to the live
+Blender session or TCP port 9876, and never overwrite `scenes/avatars.blend`, `scenes/avatars.py`,
+`scenes/lighthouse.blend` or `scenes/lighthouse.py` in the blender-mcp repo — add new files.

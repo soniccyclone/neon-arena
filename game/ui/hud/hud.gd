@@ -1,0 +1,28 @@
+class_name Hud
+extends CanvasLayer
+## In-game HUD for one PlayerController. Children draw themselves and read `controller`.
+
+var controller: PlayerController
+var character: Character
+
+@onready var crosshair: Crosshair = $Crosshair
+@onready var damage_indicator: DamageIndicator = $DamageIndicator
+@onready var vitals: Vitals = $Vitals
+@onready var kill_feed: KillFeed = $KillFeed
+@onready var selector_view: SelectorView = $SelectorView
+@onready var death_notice: DeathNotice = $DeathNotice
+
+
+func bind(player_controller: PlayerController) -> void:
+	controller = player_controller
+	character = controller.character
+	crosshair.bind(self)
+	damage_indicator.bind(self)
+	vitals.bind(self)
+	kill_feed.bind(self)
+	selector_view.bind(self)
+	death_notice.bind(self)
+
+
+func get_accent() -> Color:
+	return Game.team_color(character.team)

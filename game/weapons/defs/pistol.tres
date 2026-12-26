@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_def.gd" id="1"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol_fire.wav" id="2"]
+[ext_resource type="AudioStream" path="res://assets/audio/dry_fire.wav" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/reload_out.wav" id="4"]
+[ext_resource type="AudioStream" path="res://assets/audio/reload_in.wav" id="5"]
+
+[resource]
+script = ExtResource("1")
+id = &"pistol"
+display_name = "PISTOL"
+slot = 2
+kind = 0
+damage = 24.0
+headshot_multiplier = 2.5
+max_range = 150.0
+falloff_start = 25.0
+falloff_end = 60.0
+falloff_min = 0.7
+fire_interval = 0.15
+automatic = false
+draw_time = 0.25
+magazine_size = 15
+reserve_ammo = 0
+infinite_reserve = true
+reload_time = 1.25
+spread_base = 0.25
+spread_per_shot = 0.55
+spread_max = 2.5
+spread_recovery = 6.0
+spread_moving = 0.35
+spread_airborne = 1.5
+spread_crouch_scale = 0.6
+recoil_pitch = 1.3
+recoil_yaw = 0.35
+recoil_max = 5.0
+recoil_recovery = 11.0
+viewmodel_offset = Vector3(0.18, -0.17, -0.58)
+muzzle_offset = Vector3(0, 0.03, -0.14)
+viewmodel_kick = 0.045
+viewmodel_kick_deg = 6.0
+icon_polygon = PackedVector2Array(26, 8, 74, 8, 74, 17, 52, 18, 49, 24, 41, 24, 37, 37, 24, 37, 29, 18, 26, 16)
+fire_sound = ExtResource("2")
+dry_sound = ExtResource("3")
+reload_start_sound = ExtResource("4")
+reload_end_sound = ExtResource("5")

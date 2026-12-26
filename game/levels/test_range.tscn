@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/levels/test_range.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/levels/greybox.tscn" id="2"]
+
+[node name="TestRange" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Greybox" parent="." instance=ExtResource("2")]

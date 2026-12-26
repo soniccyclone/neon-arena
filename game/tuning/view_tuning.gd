@@ -1,0 +1,28 @@
+class_name ViewTuning
+extends Resource
+## First-person camera and viewmodel numbers. A settings menu may change `mouse_sensitivity`,
+## `invert_y` and `camera_fov` on the shared resource at runtime; they are read every frame.
+
+@export_group("Look")
+@export var mouse_sensitivity: float = 2.5
+## Degrees per mouse count at sensitivity 1.
+@export var degrees_per_count: float = 0.022
+@export var invert_y: bool = false
+
+@export_group("Camera")
+## Vertical field of view, degrees (74 vertical ~ 106 horizontal at 16:9).
+@export var camera_fov: float = 74.0
+@export var hurt_roll_deg: float = 1.6
+@export var death_roll_deg: float = 32.0
+
+@export_group("Viewmodel")
+@export var viewmodel_fov: float = 54.0
+## Depth compression that stops the weapon clipping into walls (1 = off).
+@export var viewmodel_depth_scale: float = 0.1
+@export var sway_per_radian: float = 0.09
+@export var sway_max: float = 0.035
+@export var sway_return: float = 11.0
+@export var bob_amount: float = 0.007
+@export var bob_frequency: float = 1.45
+@export var draw_dip: float = 0.32
+@export var kick_return: float = 16.0

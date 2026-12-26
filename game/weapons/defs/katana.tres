@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_def.gd" id="1"]
+[ext_resource type="AudioStream" path="res://assets/audio/katana_swing.wav" id="2"]
+[ext_resource type="AudioStream" path="res://assets/audio/katana_hit.wav" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/katana_wall.wav" id="4"]
+
+[resource]
+script = ExtResource("1")
+muzzle_node = "tip"
+id = &"katana"
+display_name = "KATANA"
+slot = 1
+kind = 1
+damage = 65.0
+headshot_multiplier = 1.0
+fire_interval = 0.45
+automatic = true
+draw_time = 0.3
+magazine_size = 0
+reserve_ammo = 0
+melee_range = 1.9
+melee_arc_deg = 95.0
+melee_hit_delay = 0.09
+recoil_recovery = 8.0
+viewmodel_offset = Vector3(0.24, -0.26, -0.58)
+viewmodel_rotation_deg = Vector3(52, 14, 18)
+muzzle_offset = Vector3(0, 0, -0.8)
+icon_polygon = PackedVector2Array(4, 31, 24, 25, 23, 21, 27, 20, 28, 24, 60, 15, 96, 4, 64, 19, 29, 28, 30, 32, 26, 33, 25, 29, 5, 35)
+fire_sound = ExtResource("2")
+hit_sound = ExtResource("3")
+wall_sound = ExtResource("4")

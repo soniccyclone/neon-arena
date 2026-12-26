@@ -1,0 +1,72 @@
+# Avatars
+
+`avatar_male.glb`, `avatar_female.glb`: 63-bone skeleton, meshes `SM_<Name>_Body/_Arms/_Head`, 17
+animations with the same names, lengths and tracked bones on both. About 11.5k triangles each.
+Source: `blender-mcp/scenes/avatar_anims.py` (run `blender -b --python scenes/avatar_anims.py`; it
+rewrites both GLBs and `scenes/avatars_animated.blend`).
+
+## Skeleton facts
+
+- **Faces +Z after import** (Godot forward is -Z): put the model under a node rotated 180° about Y.
+- Origin on the floor between the feet, 1 unit = 1 m. Male eye height 1.70, female 1.58.
+- Rest pose is a T-pose. There is no rest/T-pose animation. `root` never moves; nothing has root motion.
+- Node path `SK_Male/Skeleton3D` (or `SK_Female/Skeleton3D`), `AnimationPlayer` beside `SK_*`.
+- `camera_socket` (child of `head`) is the eye point. `weapon_r` / `weapon_l` are in the palms; see
+  `../weapons/README.md` for the attach transform.
+- `ik_*` bones are not animated and stay at their rest position. Do not read hand positions from them.
+- Glow material: `M_Glow_Cyan` (male), `M_Glow_Amber` (female). Match on the prefix `M_Glow`.
+
+## Animations (30 fps)
+
+| name | length s | loop | bones | use |
+|---|---|---|---|---|
+| `idle` | 2.000 | yes | full | standing, rifle hold |
+| `run` | 0.667 | yes | full | forward; feet match the ground at 2.9 m/s |
+| `run_back` | 0.667 | yes | full | backpedal; 2.0 m/s |
+| `strafe_left` / `strafe_right` | 0.600 | yes | full | the character's own left / right; 1.8 m/s |
+| `crouch_idle` | 2.000 | yes | full | right knee low, helmet top about 1.41 m (male) |
+| `crouch_walk` | 0.933 | yes | full | forward; 0.95 m/s |
+| `jump` | 0.667 | yes | full | airborne hold, feet tucked (no take-off or landing) |
+| `hold_rifle` | 2.000 | yes | upper | smg |
+| `hold_pistol` | 2.000 | yes | upper | pistol, two hands |
+| `hold_melee` | 2.000 | yes | upper | katana guard, two hands |
+| `fire_rifle` | 0.133 | no | upper | starts and ends on `hold_rifle` frame 0 |
+| `fire_pistol` | 0.200 | no | upper | starts and ends on `hold_pistol` frame 0 |
+| `melee_swing` | 0.467 | no | upper | starts and ends on `hold_melee`; blade crosses the front at 0.20-0.27 s |
+| `reload` | 1.500 | no | upper | authored on the smg; left hand on the magazine at 0.33 s and 1.13 s |
+| `death_back` | 1.000 | no | full | falls away from its facing direction, ends face up |
+| `death_forward` | 1.000 | no | full | drops to the knees, ends face down |
+
+Ground speeds are for the male; multiply by 0.93 for the female. For faster movement raise the
+playback speed (`speed_scale = velocity / ground speed`); above about 1.7x some foot sliding looks
+better than faster legs.
+
+## Two things to do after import
+
+1. **Loop flags**: glTF cannot store them, so every animation imports with looping off.
+2. **Leg tracks**: the upper-body animations have no pelvis or leg channels in the GLB, but Godot's
+   importer adds one-key rest-pose tracks for them. Played over a locomotion clip they would freeze
+   the legs. Either use a bone filter on the `AnimationNodeBlend2` / `OneShot`, or strip them:
+
+```gdscript
+const LOOPS: Array[String] = ["idle", "run", "run_back", "strafe_left", "strafe_right", "crouch_idle",
+	"crouch_walk", "jump", "hold_rifle", "hold_pistol", "hold_melee"]
+const UPPER: Array[String] = ["hold_rifle", "hold_pistol", "hold_melee", "fire_rifle", "fire_pistol",
+	"melee_swing", "reload"]
+const LEGS: Array[String] = ["pelvis", "thigh", "calf", "foot", "ball"]
+
+static func prepare(ap: AnimationPlayer) -> void:
+	for n: String in LOOPS:
+		ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	for n: String in UPPER:
+		var a: Animation = ap.get_animation(n)
+		for i: int in range(a.get_track_count() - 1, -1, -1):
+			var bone: String = a.track_get_path(i).get_concatenated_subnames()
+			if LEGS.any(func(p: String) -> bool: return bone.begins_with(p)):
+				a.remove_track(i)
+```
+
+The upper-body set is `spine_01..03`, `neck_01`, `head`, and clavicle / arm / hand / finger bones of
+both sides. Aim pitch: rotate `spine_01..03` after the animation is applied. The holds twist the
+spine (28° for the rifle), so rotate about the character's sideways axis in skeleton space, not the
+bone's local X. Holds aim level; under `run` the pelvis moves the barrel by a few degrees.

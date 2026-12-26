@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="MovementTuning" format=3]
+
+[ext_resource type="Script" path="res://game/tuning/movement_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+run_speed = 5.6
+sprint_speed = 8.1
+crouch_speed = 2.4
+ground_accelerate = 10.0
+friction = 4.5
+stop_speed = 2.54
+air_accelerate = 10.0
+air_wish_speed_cap = 0.76
+gravity = 20.3
+jump_height = 1.15
