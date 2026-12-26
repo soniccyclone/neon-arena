@@ -4,7 +4,7 @@ extends MenuScreen
 ## a row here, and use it in `App._apply_config`.
 
 const ROWS: Array[Dictionary] = [
-	{"key": &"kill_limit", "title": "KILL LIMIT", "labels": ["25", "50", "75", "100"]},
+	{"key": &"kill_limit", "title": "KILL LIMIT", "labels": ["25", "50", "75", "100", "150"]},
 	{"key": &"time_limit_min", "title": "TIME LIMIT", "labels": ["5 MIN", "10 MIN", "15 MIN", "20 MIN"]},
 	{"key": &"difficulty", "title": "BOT SKILL", "labels": ["EASY", "NORMAL", "HARD"]},
 	{"key": &"team", "title": "TEAM", "labels": ["CYAN", "AMBER", "AUTO"]},

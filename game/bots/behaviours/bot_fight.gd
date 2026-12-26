@@ -35,7 +35,9 @@ func think() -> void:
 	var wanted: float = brain.tuning.preferred_range * brain.personality.range_scale
 	wanted *= 1.35 - 0.7 * brain.personality.aggression
 	if brain.gun.has_blade_out() or distance > wanted * 1.35:
-		_advance = 1.0
+		var closes_in: bool = distance < brain.tuning.advance_range or brain.gun.has_blade_out() \
+				or brain.personality.aggression > 0.75
+		_advance = 1.0 if closes_in else 0.0
 	else:
 		_advance = -1.0 if distance < minf(wanted * 0.5, 4.0) else 0.0
 	if _advance > 0.0:

@@ -11,5 +11,5 @@ enum Difficulty { EASY, NORMAL, HARD }
 @export var difficulty: Difficulty = Difficulty.NORMAL
 @export var player_team: int = 0
 @export var player_avatar: StringName = &"male"
-@export var respawn_delay_sec: float = 3.0
+@export var respawn_delay_sec: float = 5.0
 @export var spawn_protection_sec: float = 1.0

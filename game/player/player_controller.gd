@@ -58,11 +58,9 @@ func _ready() -> void:
 	_update_camera(0.0)
 
 
-## Locks the pointer for play or frees it for menus. Never captures during automated runs.
+## Locks the pointer for play or frees it for menus.
 func set_mouse_captured(captured: bool) -> void:
-	if CmdArgs.autotest:
-		return
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
+	MouseCapture.set_captured(captured and not CmdArgs.autotest)
 
 
 func set_input_enabled(enabled: bool) -> void:
@@ -80,8 +78,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
 	if motion != null:
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if MouseCapture.is_captured():
 			look(motion.screen_relative)
+		return
+	if event is InputEventMouseButton and event.is_pressed() and not MouseCapture.is_captured():
+		# The desktop took the pointer back during play: this click only returns it.
+		set_mouse_captured(true)
+		_swallow_fire = true
 		return
 	if event.is_echo() or not character.alive:
 		return

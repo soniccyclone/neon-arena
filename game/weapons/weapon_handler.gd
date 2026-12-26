@@ -28,6 +28,11 @@ var _shot_spread: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
+## Makes spread and recoil repeatable (tests, simulations).
+func seed_spread(value: int) -> void:
+	_rng.seed = value
+
+
 ## Fresh, fully loaded weapons and the starting weapon in hand. Called on spawn.
 func reset_loadout() -> void:
 	weapons.clear()

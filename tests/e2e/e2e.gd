@@ -1,0 +1,406 @@
+extends InputDriver
+## A whole first session through the real UI, driven by synthesized mouse and keyboard events.
+##   godot --headless --path . --fixed-fps 64 res://tests/e2e/e2e.tscn -- --scripted
+##   godot --path . --resolution 1280x720 res://tests/e2e/e2e.tscn -- --scripted --shots
+## Exit code 0 = every check passed and nothing was logged as an error.
+
+const REMATCHES: int = 3
+## An open stretch of the village street, looking along +X.
+const OPEN: Transform3D = Transform3D(Vector3(0, 0, 1), Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(-13, 1.1, 9.5))
+
+
+class ErrorLog extends Logger:
+	var errors: PackedStringArray = []
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, _type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		errors.append("%s:%d %s %s" % [file, line, code, rationale])
+
+
+var app: App
+var _log: ErrorLog = ErrorLog.new()
+var _checks: int = 0
+var _failures: PackedStringArray = []
+var _stings: Array[StringName] = []
+
+
+func _ready() -> void:
+	assert(CmdArgs.scripted, "run with -- --scripted")
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	OS.add_logger(_log)
+	Audio.requested.connect(func(kind: StringName, sound: StringName) -> void:
+		if kind == &"stinger":
+			_stings.append(sound))
+	app = (load("res://game/match/app.tscn") as PackedScene).instantiate() as App
+	add_child(app)
+	await seconds(0.5)
+	await _menus()
+	await _warm_up()
+	await _movement()
+	await _weapons()
+	await _scoreboard_and_pause()
+	await _death_and_respawn()
+	await _win_by_kills()
+	await _rematches()
+	await _back_to_menu()
+	for error: String in _log.errors:
+		check(false, "logged: " + error)
+	print("\nE2E: %d checks, %d failed" % [_checks, _failures.size()])
+	OS.remove_logger(_log)
+	get_tree().quit(0 if _failures.is_empty() else 1)
+
+
+func check(condition: bool, what: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures.append(what)
+		print("FAIL  " + what)
+
+
+func shot(shot_name: String) -> void:
+	if CmdArgs.extra.has("shots"):
+		await get_tree().process_frame
+		CmdArgs.save_screenshot("docs/shots/final_%s.png" % shot_name)
+
+
+## Clicks a visible button by its text, with the pointer.
+func press(text: String) -> void:
+	for node: Node in app.find_children("*", "Button", true, false):
+		var target: Button = node as Button
+		if target.text == text and target.is_visible_in_tree():
+			check(not target.disabled, "button %s is enabled" % text)
+			await click_at(target.get_global_rect().get_center())
+			return
+	check(false, "button %s exists on screen %s" % [text, app.screen])
+
+
+func me() -> Character:
+	return app.session.player
+
+
+func on_screen(wanted: StringName) -> void:
+	check(app.screen == wanted, "on screen %s, got %s" % [wanted, app.screen])
+	check(MouseCapture.is_captured() == (wanted == &"match"), "mouse %s on %s" % [
+			"captured" if wanted == &"match" else "free", wanted])
+
+
+func ambience_count() -> int:
+	return get_tree().root.find_children("ArenaAmbience", "", true, false).size()
+
+
+# --- Steps --------------------------------------------------------------------------------------
+
+func _menus() -> void:
+	print("menus")
+	on_screen(&"main")
+	check(Audio.current_music == &"menu", "menu music")
+	await shot("menu_main")
+	await press("SETTINGS")
+	on_screen(&"settings")
+	await tap(KEY_ESCAPE)
+	on_screen(&"main")
+	await press("PLAY")
+	on_screen(&"setup")
+	check(app.options[&"kill_limit"] == 50 and app.options[&"time_limit_min"] == 10, "default limits")
+	await press("25")
+	check(app.options[&"kill_limit"] == 25, "kill limit chosen")
+	await press("EASY")
+	await press("CYAN")
+	await shot("menu_setup")
+	await press("CHOOSE CHARACTER")
+	on_screen(&"character")
+	await click_at((app._menu as CharacterSelect).cards[&"female"].get_global_rect().get_center())
+	check(app.options[&"avatar"] == &"female", "female avatar chosen")
+	await seconds(0.3)
+	await shot("menu_character")
+	await press("BACK")
+	on_screen(&"setup")
+	await press("CHOOSE CHARACTER")
+	check(app.options[&"avatar"] == &"female", "choice remembered")
+	await press("DEPLOY")
+	await frames(6)
+
+
+func _warm_up() -> void:
+	print("warm-up")
+	on_screen(&"match")
+	check(me().avatar_id == &"female" and me().team == 0 and Game.config.kill_limit == 25, "setup applied")
+	check(Game.characters.size() == 16, "16 combatants")
+	check(Game.state == Game.MatchState.IDLE and app.session.warmup_left > 0.0, "warm-up running")
+	var from: Vector3 = me().global_position
+	key(KEY_W, true)
+	button(MOUSE_BUTTON_LEFT, true)
+	await seconds(0.4)
+	await shot("warmup")
+	check(me().global_position.distance_to(from) < 0.05, "no walking in the warm-up")
+	check(me().weapons.current.magazine == me().weapons.current.def.magazine_size, "no shooting in the warm-up")
+	key(KEY_W, false)
+	for i: int in 600:
+		if Game.state == Game.MatchState.PLAYING:
+			break
+		await get_tree().physics_frame
+	check(Game.state == Game.MatchState.PLAYING, "match started")
+	await frames(10)
+	check(me().weapons.current.magazine == me().weapons.current.def.magazine_size,
+			"a trigger held through the warm-up does not fire")
+	button(MOUSE_BUTTON_LEFT, false)
+	await frames()
+	check(_stings.count(&"countdown_tick") == 3 and _stings.count(&"countdown_go") == 1, "3, 2, 1, go: %s" % [_stings])
+	check(Audio.current_music == &"match" and ambience_count() == 1, "match music, one ambience")
+	check(Game.characters.all(func(c: Character) -> bool: return c.deaths == 0), "nobody died at the start")
+	# The next steps are about the controls, so the bots stand still.
+	app.session._set_brains_enabled(false)
+
+
+func _movement() -> void:
+	print("movement")
+	var c: Character = me()
+	await frames(4)
+	var yaw: float = c.yaw
+	await look(Vector2(200, 0))
+	check(absf(wrapf(yaw - c.yaw, -PI, PI) - deg_to_rad(200 * UserSettings.mouse_sensitivity * 0.022)) < 0.001, "mouse right turns right")
+	await look(Vector2(-200, 0))
+	await look(Vector2(0, -90000))
+	check(c.pitch > deg_to_rad(88.0) and c.pitch < deg_to_rad(90.0), "look up stops short of vertical")
+	await look(Vector2(0, 90000))
+	check(c.pitch < deg_to_rad(-88.0) and c.pitch > deg_to_rad(-90.0), "look down stops short of vertical")
+	await look(Vector2(0, -rad_to_deg(-c.pitch) / (UserSettings.mouse_sensitivity * 0.022)))
+	check(absf(c.pitch) < 0.01, "level again")
+	var speeds: Dictionary[String, float] = {}
+	for mode: String in ["run", "sprint", "crouch"]:
+		c.respawn(OPEN)
+		await frames(4)
+		key(KEY_W, true)
+		if mode != "run":
+			key(KEY_SHIFT if mode == "sprint" else KEY_CTRL, true)
+		await seconds(0.6)
+		speeds[mode] = c.get_horizontal_speed()
+		check(c.crouching == (mode == "crouch"), mode + " stance")
+		for code: Key in [KEY_W, KEY_SHIFT, KEY_CTRL]:
+			key(code, false)
+		await seconds(0.4)
+	check(speeds["sprint"] > speeds["run"] * 1.2 and speeds["run"] > speeds["crouch"] * 1.5, "speeds %s" % speeds)
+	check(c.get_horizontal_speed() < 0.05, "stops when released")
+	var ground: float = c.global_position.y
+	key(KEY_SPACE, true)
+	await seconds(0.2)
+	check(c.global_position.y > ground + 0.4 and not c.is_on_floor(), "jumps")
+	key(KEY_SPACE, false)
+	await seconds(0.8)
+	check(c.is_on_floor(), "lands")
+
+
+func _held() -> StringName:
+	return me().weapons.current.def.id
+
+
+func _weapons() -> void:
+	print("weapons")
+	var c: Character = me()
+	var selector: WeaponSelector = app.session.controller.selector
+	check(_held() == &"smg", "starts with the machine gun")
+	button(MOUSE_BUTTON_LEFT, true)
+	await seconds(0.5)
+	button(MOUSE_BUTTON_LEFT, false)
+	await frames()
+	var left: int = c.weapons.current.magazine
+	check(left <= 36, "full auto while held, %d left" % left)
+	await wheel(-1)
+	check(selector.is_open and selector.highlighted.def.id == &"pistol" and _held() == &"smg", "wheel moves the highlight only")
+	await shot("selector")
+	button(MOUSE_BUTTON_LEFT, true)
+	await seconds(0.5)
+	check(_held() == &"pistol" and not selector.is_open, "click confirms")
+	check(c.weapons.get_weapon(&"smg").magazine == left and c.weapons.current.magazine == 15, "and does not shoot")
+	button(MOUSE_BUTTON_LEFT, false)
+	await frames()
+	for i: int in 3:
+		button(MOUSE_BUTTON_LEFT, true)
+		await frames()
+		button(MOUSE_BUTTON_LEFT, false)
+		await seconds(0.25)
+	check(c.weapons.current.magazine == 12, "three clicks, three pistol shots (%d left)" % c.weapons.current.magazine)
+	await tap(KEY_1)
+	check(selector.is_open and selector.highlighted.def.id == &"katana", "1 highlights the katana")
+	await click_at(Vector2(640, 360))
+	await seconds(0.4)
+	check(_held() == &"katana", "katana in hand")
+	var swings: Array[int] = [0]
+	var count: Callable = func(_w: WeaponInstance) -> void: swings[0] += 1
+	c.melee_swung.connect(count)
+	button(MOUSE_BUTTON_LEFT, true)
+	await seconds(0.15)
+	await shot("katana_swing")
+	button(MOUSE_BUTTON_LEFT, false)
+	await seconds(0.4)
+	c.melee_swung.disconnect(count)
+	check(swings[0] == 1, "one swing, got %d" % swings[0])
+	await tap(KEY_Q)
+	check(_held() == &"pistol", "Q goes back to the pistol")
+	await tap(KEY_3)
+	await seconds(selector.timeout_sec + 0.2)
+	check(not selector.is_open and _held() == &"pistol", "the selector times out without switching")
+	await tap(KEY_3)
+	await click_at(Vector2(640, 360))
+	await seconds(0.5)
+	check(_held() == &"smg", "back to the machine gun")
+	await tap(KEY_R)
+	check(c.weapons.is_reloading(), "R reloads")
+	await seconds(c.weapons.current.def.reload_time + 0.2)
+	check(c.weapons.current.magazine == 40, "magazine full")
+
+
+func _scoreboard_and_pause() -> void:
+	print("scoreboard and pause")
+	var board: Scoreboard = app.session.find_children("*", "Scoreboard", true, false)[0] as Scoreboard
+	key(KEY_TAB, true)
+	await frames()
+	check(board.visible and get_viewport().gui_get_focus_owner() == null, "Tab shows the scoreboard and focuses nothing")
+	await shot("scoreboard")
+	key(KEY_TAB, false)
+	await frames()
+	check(not board.visible, "and hides it")
+	var clock: float = Game.time_left
+	await tap(KEY_ESCAPE)
+	on_screen(&"pause")
+	clock = Game.time_left
+	var yaw: float = me().yaw
+	var ammo: int = me().weapons.current.magazine
+	await look(Vector2(300, 0))
+	await click_at(Vector2(40, 40))
+	key(KEY_W, true)
+	await seconds(0.3)
+	key(KEY_W, false)
+	check(me().yaw == yaw and me().weapons.current.magazine == ammo and Game.time_left == clock, "nothing gets through while paused")
+	await shot("pause")
+	await press("SETTINGS")
+	on_screen(&"pause_settings")
+	await tap(KEY_ESCAPE)
+	on_screen(&"pause")
+	await press("RESUME")
+	on_screen(&"match")
+	await seconds(0.2)
+	check(me().weapons.current.magazine == ammo and Game.time_left < clock, "resuming does not shoot")
+	app.on_focus_lost()
+	await frames()
+	on_screen(&"pause")
+	await tap(KEY_ESCAPE)
+	on_screen(&"match")
+	MouseCapture.set_captured(false)
+	button(MOUSE_BUTTON_LEFT, true)
+	await seconds(0.2)
+	check(MouseCapture.is_captured() and me().weapons.current.magazine == ammo, "a click takes the pointer back without shooting")
+	button(MOUSE_BUTTON_LEFT, false)
+	await frames()
+
+
+func _enemy() -> Character:
+	return Game.get_living_enemies(me().team)[0]
+
+
+func _death_and_respawn() -> void:
+	print("death and respawn")
+	var c: Character = me()
+	c.end_spawn_protection()
+	button(MOUSE_BUTTON_LEFT, true)
+	await frames()
+	c.take_damage(500.0, _enemy(), &"smg", true)
+	await frames()
+	check(not c.alive and c.deaths == 1, "dead")
+	await seconds(0.5)
+	await shot("death")
+	var yaw: float = c.yaw
+	await look(Vector2(300, 0))
+	await wheel(1)
+	check(c.yaw == yaw and not app.session.controller.selector.is_open, "input ignored while dead")
+	check(MouseCapture.is_captured(), "mouse stays captured while dead")
+	await seconds(Game.config.respawn_delay_sec)
+	check(c.alive and c.health == 100.0, "respawned")
+	await seconds(0.3)
+	check(c.weapons.current.magazine == 40, "a trigger held through the respawn does not fire")
+	button(MOUSE_BUTTON_LEFT, false)
+	await frames()
+	check(c.global_position.x < -38.0, "in the own yard: %s" % c.global_position)
+
+
+## Kills enemies placed in front of the player, aiming with mouse counts and shooting with the button.
+func _win_by_kills() -> void:
+	print("kill limit")
+	var c: Character = me()
+	c.respawn(OPEN)
+	Game.config.kill_limit = Game.scores[c.team] + 2
+	_stings.clear()
+	for i: int in 2:
+		var victim: Character = _enemy()
+		var ahead: Vector3 = -c.global_basis.z
+		victim.respawn(Transform3D(Basis.IDENTITY, c.global_position + ahead * 5.0))
+		await frames(4)
+		var to: Vector3 = victim.get_aim_point() - c.get_eye_position()
+		var per_count: float = deg_to_rad(UserSettings.mouse_sensitivity * 0.022)
+		await look(Vector2(wrapf(c.yaw - atan2(-to.x, -to.z), -PI, PI),
+				c.pitch - atan2(to.y, Vector2(to.x, to.z).length())) / per_count)
+		var began: float = Game.time_elapsed
+		button(MOUSE_BUTTON_LEFT, true)
+		for j: int in 200:
+			await get_tree().physics_frame
+			if not victim.alive:
+				break
+		check(not victim.alive and victim.deaths > 0, "shot enemy %d" % (i + 1))
+		print("      kill took %.2f s" % (Game.time_elapsed - began))
+		if i == 0:
+			await shot("kill")
+			button(MOUSE_BUTTON_LEFT, false)
+			await seconds(0.5)
+	await frames(3)
+	check(c.kills == 2, "two kills on the board, got %d" % c.kills)
+	on_screen(&"results")
+	check(_stings == [&"victory"], "one result sting: %s" % [_stings])
+	button(MOUSE_BUTTON_LEFT, false)
+	await seconds(1.2)
+	on_screen(&"results")
+	await shot("results")
+
+
+func _count_nodes() -> int:
+	return get_tree().get_node_count()
+
+
+func _rematches() -> void:
+	print("rematches")
+	var nodes: Array[int] = []
+	var objects: Array[int] = []
+	for i: int in REMATCHES:
+		await press("REMATCH")
+		await frames(6)
+		on_screen(&"match")
+		check(Game.scores == [0, 0] and Game.characters.size() == 16 and ambience_count() == 1, "fresh match %d" % i)
+		nodes.append(_count_nodes())
+		objects.append(int(Performance.get_monitor(Performance.OBJECT_COUNT)))
+		app.session.warmup_left = 0.01
+		await seconds(4.0)
+		Game.end_match()
+		await seconds(1.0)
+	print("      nodes %s, objects %s" % [nodes, objects])
+	check(nodes.max() - nodes.min() <= 4, "node count is steady: %s" % [nodes])
+	check(objects[-1] - objects[-2] < 400, "object count is steady: %s" % [objects])
+
+
+func _back_to_menu() -> void:
+	print("quit to menu and start again")
+	await press("MAIN MENU")
+	on_screen(&"main")
+	await seconds(0.3)
+	check(ambience_count() == 0 and Game.characters.is_empty() and Audio.current_music == &"menu", "nothing left of the match")
+	await press("PLAY")
+	await press("CHOOSE CHARACTER")
+	await press("DEPLOY")
+	await frames(6)
+	on_screen(&"match")
+	await tap(KEY_ESCAPE)
+	on_screen(&"pause")
+	await press("QUIT TO MENU")
+	on_screen(&"main")
+	check(not get_tree().paused, "not paused in the menu")
+	await seconds(0.3)
+	var orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	check(orphans == 0, "no orphan nodes, got %d" % orphans)

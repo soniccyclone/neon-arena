@@ -35,6 +35,7 @@ var _noise: Dictionary[int, Ear] = {}
 var _lane_votes: Dictionary[int, Vector2i] = {}
 var _sightings: Array[Array] = [[], []]
 var _across: Vector3 = Vector3.FORWARD
+var _axis: Vector3 = Vector3.RIGHT
 var _across_from: float = 0.0
 var _across_size: float = 1.0
 var _nav_iteration: int = -1
@@ -93,6 +94,11 @@ func noise_of(c: Character) -> Ear:
 
 func get_lane_at(position: Vector3) -> int:
 	return clampi(int((position.dot(_across) - _across_from) / _across_size * LANES), 0, LANES - 1)
+
+
+## Flat direction from `team`'s spawn towards the enemy's.
+func get_front(team: int) -> Vector3:
+	return _axis if team == 0 else -_axis
 
 
 func claim(point: int, bot: int) -> void:
@@ -201,6 +207,7 @@ func _classify(found: PackedVector3Array, home: Array[Vector3]) -> void:
 	axis.y = 0.0
 	var length: float = axis.length()
 	axis = axis / length if length > 1.0 else Vector3.RIGHT
+	_axis = axis
 	_across = Vector3(-axis.z, 0.0, axis.x)
 	var low: float = INF
 	var high: float = -INF

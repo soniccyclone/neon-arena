@@ -6,14 +6,27 @@ extends Node3D
 
 const HOLSTER_SEC: float = 0.07
 const SWING_SEC: float = 0.36
-## Katana swing keys: time 0..1, position offset (m), rotation offset (deg). Mirrored every other swing.
+## Katana swing keys: time 0..1, position offset (m), rotation (deg) about the grip in view space:
+## x tips the blade forward (negative), z sweeps it across the screen (positive = to the left).
+## Two cuts alternate, right to left and back.
 const SWING_KEYS: Array[Array] = [
 	[0.0, Vector3.ZERO, Vector3.ZERO],
-	[0.16, Vector3(0.07, 0.1, 0.05), Vector3(10, -40, -35)],
-	[0.45, Vector3(-0.3, 0.12, -0.18), Vector3(-44, 52, 45)],
-	[0.62, Vector3(-0.44, 0.02, -0.1), Vector3(-54, 78, 55)],
+	[0.14, Vector3(0.05, 0.07, 0.04), Vector3(8, 0, -62)],
+	[0.44, Vector3(-0.26, 0.03, -0.14), Vector3(-34, 0, 48)],
+	[0.62, Vector3(-0.38, -0.08, -0.06), Vector3(-42, 0, 84)],
 	[1.0, Vector3.ZERO, Vector3.ZERO],
 ]
+const SWING_BACK_KEYS: Array[Array] = [
+	[0.0, Vector3.ZERO, Vector3.ZERO],
+	[0.14, Vector3(-0.26, 0.0, 0.02), Vector3(-8, 0, 58)],
+	[0.44, Vector3(-0.02, 0.0, -0.14), Vector3(-38, 0, -46)],
+	[0.62, Vector3(0.1, -0.06, -0.06), Vector3(-44, 0, -80)],
+	[1.0, Vector3.ZERO, Vector3.ZERO],
+]
+
+## Source material -> viewmodel variant. Shared by every rig: per-rig copies would pile up over
+## rematches, and die while the renderer still refers to them.
+static var _variants: Dictionary[BaseMaterial3D, BaseMaterial3D] = {}
 
 var _controller: PlayerController
 var _character: Character
@@ -29,7 +42,7 @@ var _bob_weight: float = 0.0
 var _kick: float = 0.0
 var _land_dip: float = 0.0
 var _swing_time: float = 1.0
-var _swing_mirror: bool = false
+var _swing_mirror: bool = true
 var _flash_time: float = 0.0
 var _flash: MeshInstance3D
 
@@ -40,9 +53,9 @@ func bind(controller: PlayerController) -> void:
 	_tuning = controller.tuning
 	_flash = MeshInstance3D.new()
 	var quad: QuadMesh = QuadMesh.new()
-	quad.size = Vector2(0.26, 0.15)
+	quad.size = Vector2(0.25, 0.16)
 	_flash.mesh = quad
-	_flash.material_override = _apply_view_settings(Fx.make_glow_material(Game.team_color(_character.team)))
+	_flash.material_override = _apply_view_settings(Fx.make_glow_material(Fx.flash_color(Game.team_color(_character.team))))
 	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flash.visible = false
 	add_child(_flash)
@@ -79,7 +92,9 @@ func prepare_model(root: Node) -> void:
 		for i: int in mesh.mesh.get_surface_count():
 			var material: BaseMaterial3D = mesh.get_active_material(i) as BaseMaterial3D
 			if material != null:
-				mesh.set_surface_override_material(i, _apply_view_settings(material.duplicate() as BaseMaterial3D))
+				if not _variants.has(material):
+					_variants[material] = _apply_view_settings(material.duplicate() as BaseMaterial3D)
+				mesh.set_surface_override_material(i, _variants[material])
 
 
 func _process(delta: float) -> void:
@@ -92,8 +107,9 @@ func _process(delta: float) -> void:
 	_kick *= exp(-_tuning.kick_return * delta)
 	_land_dip *= exp(-9.0 * delta)
 	_swing_time = minf(1.0, _swing_time + delta / SWING_SEC)
-	_flash_time -= delta
+	# Checked before counting down, so every shot flashes for at least one frame.
 	_flash.visible = _flash_time > 0.0
+	_flash_time -= delta
 	_apply_pose(delta)
 
 
@@ -113,12 +129,13 @@ func _apply_pose(delta: float) -> void:
 	var reload: float = sin(PI * _character.weapons.get_reload_progress())
 	at += Vector3(-0.03, -0.09, 0.03) * reload
 	turn += Vector3(22.0, 8.0, -28.0) * reload
+	var swing: Basis = Basis.IDENTITY
 	if _swing_time < 1.0:
 		var pose: Array[Vector3] = _sample_swing(_swing_time)
 		at += pose[0]
-		turn += pose[1]
+		swing = Basis.from_euler(pose[1] * (PI / 180.0))
 	var model: Node3D = _models[_shown.id]
-	model.transform = Transform3D(Basis.from_euler(turn * (PI / 180.0)), at)
+	model.transform = Transform3D(swing * Basis.from_euler(turn * (PI / 180.0)), at)
 	_flash.global_position = _muzzles[_shown.id].global_position
 
 
@@ -131,17 +148,14 @@ func _get_switch_dip() -> float:
 
 
 func _sample_swing(t: float) -> Array[Vector3]:
-	for i: int in range(1, SWING_KEYS.size()):
-		if t <= float(SWING_KEYS[i][0]):
-			var a: Array = SWING_KEYS[i - 1]
-			var b: Array = SWING_KEYS[i]
+	var keys: Array[Array] = SWING_BACK_KEYS if _swing_mirror else SWING_KEYS
+	for i: int in range(1, keys.size()):
+		if t <= float(keys[i][0]):
+			var a: Array = keys[i - 1]
+			var b: Array = keys[i]
 			var w: float = smoothstep(0.0, 1.0, inverse_lerp(float(a[0]), float(b[0]), t))
 			var at: Vector3 = (a[1] as Vector3).lerp(b[1] as Vector3, w)
 			var turn: Vector3 = (a[2] as Vector3).lerp(b[2] as Vector3, w)
-			if _swing_mirror:
-				# Second cut comes back lower and flatter so repeated swings read as a combo.
-				at = Vector3(at.x, at.y - 0.06 * sin(PI * t), at.z)
-				turn = Vector3(turn.x * 1.25, turn.y, turn.z * 1.5)
 			return [at, turn]
 	return [Vector3.ZERO, Vector3.ZERO]
 

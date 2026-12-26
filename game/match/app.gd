@@ -4,7 +4,7 @@ extends Node
 ## Owns at most one MatchSession.
 
 const CHOICES: Dictionary[StringName, Array] = {
-	&"kill_limit": [25, 50, 75, 100],
+	&"kill_limit": [25, 50, 75, 100, 150],
 	&"time_limit_min": [5, 10, 15, 20],
 	&"difficulty": [MatchConfig.Difficulty.EASY, MatchConfig.Difficulty.NORMAL, MatchConfig.Difficulty.HARD],
 	&"team": [0, 1, -1],
@@ -50,9 +50,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and screen == &"match" and not CmdArgs.autotest \
-			and DisplayServer.get_name() != "headless":
-		pause()
+	# Both, because not every desktop reports the application-wide one.
+	if (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT) \
+			and not CmdArgs.is_automated() and DisplayServer.get_name() != "headless":
+		on_focus_lost()
 
 
 # --- Actions ------------------------------------------------------------------------------------
@@ -141,6 +142,8 @@ func start_match() -> void:
 	session.add_child(MatchHud.new(session))
 	AudioHook.music(&"match")
 	session.controller.set_mouse_captured(true)
+	if CmdArgs.extra.has("watch") or CmdArgs.extra.has("perf"):
+		session.add_child(MatchWatch.new(session))
 
 
 ## Removes every trace of the current match: characters, HUD, pause state, scores.
@@ -153,6 +156,11 @@ func end_session() -> void:
 	session.queue_free()
 	session = null
 	Game.reset_match()
+
+
+## Another window came to the front: free the mouse and wait for the player.
+func on_focus_lost() -> void:
+	pause()
 
 
 func pause() -> void:
@@ -200,8 +208,6 @@ func _show_results(winning_team: int, of: MatchSession) -> void:
 		return
 	get_tree().paused = false
 	_release_mouse()
-	var cue: StringName = &"victory" if winning_team == session.player.team else &"defeat"
-	AudioHook.stinger(&"draw" if winning_team < 0 else cue)
 	_show(&"results", ResultsScreen.new(session, winning_team))
 
 

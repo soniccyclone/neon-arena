@@ -36,7 +36,8 @@ func _ready() -> void:
 				_base_db[bus] = AudioServer.get_bus_volume_db(index)
 	# Headless runs (tests, imports) must not depend on the player's saved options.
 	if DisplayServer.get_name() != "headless":
-		load_settings()
+		if not CmdArgs.scripted:
+			load_settings()
 		apply()
 
 
@@ -69,6 +70,8 @@ func apply() -> void:
 
 
 func save_settings() -> void:
+	if CmdArgs.scripted:
+		return
 	var file: ConfigFile = ConfigFile.new()
 	for key: StringName in KEYS:
 		file.set_value(SECTION, key, get(key))
@@ -89,7 +92,7 @@ func load_settings() -> void:
 
 
 func _apply_window() -> void:
-	if DisplayServer.get_name() == "headless" or CmdArgs.autotest or not CmdArgs.extra.get("menu-shot", "").is_empty():
+	if DisplayServer.get_name() == "headless" or CmdArgs.is_automated():
 		return
 	var is_full: bool = DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
 	if is_full != fullscreen:

@@ -1,17 +1,25 @@
 extends Node
 ## Autoload `CmdArgs`: parses the args after `--` and runs scripted, self-quitting runs.
-##   --autotest            skip menus, no human input, never capture the mouse
+##   --autotest            skip menus, a bot plays for the human, never capture the mouse
+##   --scripted            a test drives the real UI with synthesized input: never capture the mouse,
+##                         ignore the saved settings and window focus
 ##   --frames=N            quit after N rendered frames
 ##   --screenshot=PATH     save the viewport as PNG just before quitting (needs --frames)
+##   --max-seconds=N       hard limit for any of the above (default 90); the process is killed after it
 ## Unknown `--key=value` / `--key` args are available through `extra`.
 
+const DEFAULT_MAX_SECONDS: float = 90.0
+
 var autotest: bool = false
+var scripted: bool = false
 var frames: int = 0
 var screenshot_path: String = ""
 var extra: Dictionary[String, String] = {}
 
 var _frame: int = 0
 var _finishing: bool = false
+var _watchdog: Thread
+var _quitting: bool = false
 
 
 func _init() -> void:
@@ -20,6 +28,7 @@ func _init() -> void:
 		var value: String = arg.substr(arg.find("=") + 1) if arg.contains("=") else ""
 		match key:
 			"autotest": autotest = true
+			"scripted": scripted = true
 			"frames": frames = value.to_int()
 			"screenshot": screenshot_path = value
 			_: extra[key] = value
@@ -30,25 +39,54 @@ func _init() -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(frames > 0)
+	if is_automated() and DisplayServer.get_name() != "headless":
+		# A hidden window must never block the run.
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		if not extra.has("perf"):
+			Engine.max_fps = 60
+		_watchdog = Thread.new()
+		_watchdog.start(_watch.bind(extra.get("max-seconds", str(DEFAULT_MAX_SECONDS)).to_float()))
+
+
+func _exit_tree() -> void:
+	_quitting = true
+	if _watchdog != null:
+		_watchdog.wait_to_finish()
 
 
 func _process(_delta: float) -> void:
 	_frame += 1
 	if _frame >= frames and not _finishing:
 		_finishing = true
-		_finish()
+		if not screenshot_path.is_empty():
+			save_screenshot(screenshot_path)
+		get_tree().quit()
 
 
-func _finish() -> void:
-	if not screenshot_path.is_empty():
-		if DisplayServer.get_name() == "headless":
-			push_warning("CmdArgs: no screenshot in headless mode")
-		else:
-			await RenderingServer.frame_post_draw
-			var path: String = screenshot_path
-			if path.is_relative_path():
-				path = ProjectSettings.globalize_path("res://").path_join(path)
-			DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-			var err: Error = get_viewport().get_texture().get_image().save_png(path)
-			print("CmdArgs: screenshot %s -> %s" % [path, error_string(err)])
-	get_tree().quit()
+## True in any run without a person at the controls.
+func is_automated() -> bool:
+	return autotest or scripted or frames > 0 or extra.has("menu-shot")
+
+
+## Saves the viewport now. Renders by itself, so it works while the desktop is not presenting the
+## window (hidden, screen locked), when `frame_post_draw` never comes.
+func save_screenshot(path: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		push_warning("CmdArgs: no screenshot in headless mode")
+		return
+	RenderingServer.force_draw()
+	if path.is_relative_path():
+		path = ProjectSettings.globalize_path("res://").path_join(path)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var err: Error = get_viewport().get_texture().get_image().save_png(path)
+	print("CmdArgs: screenshot %s -> %s" % [path, error_string(err)])
+
+
+## Runs on its own thread, so it also ends a run whose main loop is stuck.
+func _watch(limit_sec: float) -> void:
+	var began: int = Time.get_ticks_msec()
+	while not _quitting:
+		OS.delay_msec(100)
+		if Time.get_ticks_msec() - began > limit_sec * 1000.0:
+			printerr("CmdArgs: still running after %.0f s, killing the process" % limit_sec)
+			OS.kill(OS.get_process_id())

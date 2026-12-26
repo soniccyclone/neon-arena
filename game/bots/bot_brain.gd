@@ -15,6 +15,8 @@ static var debug: bool = CmdArgs.extra.has("bot-debug")
 @export var difficulty: MatchConfig.Difficulty = MatchConfig.Difficulty.NORMAL
 ## Seeds personality and behaviour. 0 = personality from the display name, behaviour random.
 @export var seed_value: int = 0
+## Replaces the skill of `difficulty` when set (simulated players).
+var skill_override: BotSkill = null
 
 var tuning: BotTuning = TUNING
 var skill: BotSkill
@@ -162,7 +164,7 @@ func get_state_name() -> String:
 # --- Internals ----------------------------------------------------------------------------------
 
 func _set_up() -> void:
-	skill = tuning.get_skill(difficulty)
+	skill = skill_override if skill_override != null else tuning.get_skill(difficulty)
 	personality = BotPersonality.new(seed_value if seed_value != 0 else hash(character.display_name), skill)
 	if seed_value != 0:
 		rng.seed = seed_value

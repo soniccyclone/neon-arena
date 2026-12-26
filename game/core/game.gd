@@ -15,7 +15,7 @@ signal character_unregistered(character: Character)
 
 const TEAM_COUNT: int = 2
 const TEAM_NAMES: Array[String] = ["CYAN", "AMBER"]
-const TEAM_COLORS: Array[Color] = [Color(0.1, 0.9, 1.0), Color(1.0, 0.58, 0.08)]
+const TEAM_COLORS: Array[Color] = [Color(0.1, 0.9, 1.0), Color(1.0, 0.46, 0.05)]
 
 var config: MatchConfig = MatchConfig.new()
 var state: MatchState = MatchState.IDLE

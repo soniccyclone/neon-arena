@@ -139,3 +139,53 @@ func test_viewmodel_sits_lower_right_in_team_colour() -> void:
 	for mesh: Node in (c.visual as AvatarVisual).model.find_children("*", "MeshInstance3D", true, false):
 		check((mesh as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,
 				"own body is shadow only in first person")
+
+
+## While a foot is on the ground it must travel backwards about as fast as the body moves forwards.
+func test_feet_do_not_slide() -> void:
+	var c: Character = _avatar(&"male", 0, Vector3.ZERO)
+	var v: AvatarVisual = c.visual as AvatarVisual
+	var foot: int = v.skeleton.find_bone("foot_l")
+	var samples: Array[Vector3] = []
+	v._stride.modification_processed.connect(func() -> void:
+		samples.append(v.skeleton.get_bone_global_pose(foot).origin))
+	var tuning: MovementTuning = c.tuning
+	for gait: Array in [["run", Vector3(0, 0, -1), tuning.run_speed], ["sprint", Vector3(0, 0, -1), tuning.sprint_speed],
+			["strafe", Vector3(1, 0, 0), tuning.run_speed], ["back", Vector3(0, 0, 1), tuning.run_speed]]:
+		var travel: Vector3 = gait[1]
+		c.velocity = travel * (gait[2] as float)
+		for i: int in 40:
+			await get_tree().process_frame
+		samples.clear()
+		for i: int in 90:
+			await get_tree().process_frame
+		var dt: float = get_process_delta_time()
+		var lowest: float = INF
+		for p: Vector3 in samples:
+			lowest = minf(lowest, p.y)
+		var speeds: Array[float] = []
+		for i: int in range(1, samples.size()):
+			if samples[i].y < lowest + 0.03 and samples[i - 1].y < lowest + 0.03:
+				# Skeleton space is turned half round from character space.
+				speeds.append((samples[i] - samples[i - 1]).dot(travel) / dt)
+		speeds.sort()
+		var planted: float = speeds[speeds.size() / 2] if not speeds.is_empty() else 0.0
+		print("      %s: body %.1f m/s, planted foot %.1f m/s" % [gait[0], gait[2], planted])
+		check(absf(planted - gait[2]) < 0.2 * gait[2], "%s: planted foot %.2f for body %.2f" % [gait[0], planted, gait[2]])
+
+
+func test_fire_and_reload_show_on_others() -> void:
+	var c: Character = _avatar(&"female", 1, Vector3.ZERO)
+	var v: AvatarVisual = c.visual as AvatarVisual
+	await _frames(3)
+	step([c], seconds(1.0))
+	c.intent.fire = true
+	step([c], 4)
+	await _frames(1)
+	check(v.animation_tree["parameters/fire_rifle/active"], "fire one-shot plays")
+	c.intent.fire = false
+	step([c], 10)
+	c.intent.reload = true
+	step([c], 2)
+	await _frames(2)
+	check(v.animation_tree["parameters/reload/active"], "reload one-shot plays")

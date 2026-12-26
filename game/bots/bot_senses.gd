@@ -101,6 +101,8 @@ func pick_lead() -> BotContact:
 		var distance: float = from.distance_to(contact.position)
 		var hurt_me: bool = _brain.now - contact.last_hurt_me < 3.0
 		var seen_lately: bool = _brain.now - contact.last_seen < _brain.skill.memory_sec
+		if not hurt_me and distance > _brain.tuning.chase_range:
+			continue
 		if not hurt_me and not seen_lately and distance > _brain.tuning.chase_sound_range:
 			continue
 		var score: float = -age * 4.0 - distance + (25.0 if hurt_me else 0.0)

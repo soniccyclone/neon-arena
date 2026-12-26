@@ -166,3 +166,36 @@ func test_live_spawn_survives() -> void:
 	for i: int in 30:
 		await get_tree().physics_frame
 	check(c.alive and c.is_on_floor(), "alive on the floor after real physics frames: %s" % c.global_position)
+
+
+## An inside-out rock can be entered from outside and traps whoever lands in it.
+func test_rocks_are_not_inside_out() -> void:
+	var body: StaticBody3D = arena.get_node("Map/Rocks/StaticBody3D") as StaticBody3D
+	var shape: ConcavePolygonShape3D = (body.get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D
+	var faces: PackedVector3Array = shape.get_faces()
+	var part_of: Dictionary[Vector3, int] = {}
+	var parts: Array[PackedInt32Array] = []
+	for t: int in range(0, faces.size(), 3):
+		var joined: PackedInt32Array = [t]
+		var old: Dictionary[int, bool] = {}
+		for k: int in 3:
+			var key: Vector3 = faces[t + k].snappedf(0.001)
+			if part_of.has(key):
+				old[part_of[key]] = true
+		for part: int in old:
+			joined.append_array(parts[part])
+			parts[part] = []
+		parts.append(joined)
+		for u: int in joined:
+			for k: int in 3:
+				part_of[faces[u + k].snappedf(0.001)] = parts.size() - 1
+	var rocks: int = 0
+	for part: PackedInt32Array in parts:
+		if part.is_empty():
+			continue
+		rocks += 1
+		var volume: float = 0.0
+		for t: int in part: # Godot winds front faces clockwise.
+			volume -= faces[t].dot(faces[t + 1].cross(faces[t + 2])) / 6.0
+		check(volume > 0.0, "rock at %s faces outwards" % faces[part[0]].snappedf(0.1))
+	check(rocks > 10, "%d rocks checked" % rocks)

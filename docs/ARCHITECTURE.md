@@ -1,13 +1,13 @@
-# Architecture (stage 1: core gameplay)
+# Architecture
 
-Read `BRIEF.md` first. This describes the code as it is.
+This describes the code as it is. `BRIEF.md` is the original brief.
 
 ## Layout
 
 ```
 project.godot             input map, layers, autoloads, Jolt, 64 ticks/s, physics interpolation on
 game/core/                cmd_args.gd (autoload CmdArgs), game.gd (autoload Game), match_config.gd,
-                          layers.gd, spawn_points.gd, kill_zone.gd
+                          layers.gd, spawn_points.gd, kill_zone.gd, mouse_capture.gd (the only code that captures the mouse)
 game/tuning/              movement.tres, view.tres and their scripts (all documented numbers)
 game/character/           character.tscn/.gd, character_motor.gd (movement), character_intent.gd,
                           hitbox.gd, character_visual.gd (base class), placeholder_visual.*
@@ -17,12 +17,13 @@ game/player/              player_rig.tscn = player_controller.gd + camera + view
                           weapon_selector.gd (state machine), placeholder_weapons.gd
 game/ui/hud/              hud.tscn and one script per widget, hud_style.gd (colours, panel, text)
 game/fx/                  fx.gd (autoload Fx: pooled tracers, sparks, flashes, sounds), character_fx.gd
-game/levels/              greybox.* (code-built test level), test_range.* (current main scene), dummy_brain.gd
-assets/audio, assets/fonts   sounds (tools/gen_audio.py + three demo sounds), PT Sans (OFL)
-tests/                    run_tests.gd, test_base.gd (helpers), test_*.gd
+game/levels/              greybox.* (code-built test level), test_range.* (weapon range, open by path), dummy_brain.gd
+game/bots, match, maps, visuals, ui, audio, debug    see the sections below
+assets/audio, assets/fonts   sounds (tools/gen_audio.py), music, , PT Sans (OFL)
+tests/                    run_tests.gd, test_base.gd (helpers), test_*.gd, e2e/ (scripted playthrough)
 ```
 
-Autoload order: `CmdArgs`, `Game`, `Fx`.
+Autoloads: `CmdArgs`, `Game`, `Fx`, `Audio`, `UserSettings`.
 
 ## Physics layers (`Layers` constants)
 
@@ -107,7 +108,8 @@ Reaching the kill limit or the time limit ends the match. Kills after that do no
 
 Add `player_rig.tscn` as a child of a Character **that is already in the tree**; it creates camera, viewmodel and HUD.
 `input_enabled = false` freezes the player; `spectate = true` leaves `intent` to someone else while the camera follows;
-`set_mouse_captured(bool)` is the only place that should capture the mouse (it refuses during `--autotest`).
+`set_mouse_captured(bool)` goes through `MouseCapture`, which only pretends in automated and headless runs. A click while
+the mouse is free during play recaptures it and does not fire.
 
 HUD widgets are full-screen Controls bound by `Hud.bind(controller)`. They read the Character, `controller.selector`
 and `Game.kill_reported`. Hide everything with `controller.hud.visible = false`. New widgets: use `HudStyle`.
@@ -125,7 +127,7 @@ A `.tres` lists only some values; the rest come from the defaults in its script.
 ## Run and test
 
 ```
-godot --path .                                                 # test range: Esc frees the mouse, click recaptures
+godot --path .                                                 # the game
 godot --headless --path . --import
 godot --headless --path . -s tests/run_tests.gd                # add  -- --only=selector  to filter
 godot --path . --resolution 1280x720 -- --autotest --screenshot=docs/shots/x.png --frames=140
@@ -135,47 +137,6 @@ Test-range extras after `--`: `--weapon=katana|pistol|smg`, `--selector`. Unknow
 Tests: extend `TestBase`, name methods `test_*`. `step([chars], ticks)` runs characters by hand without real time.
 `--check-only` cannot resolve the autoloads; `test_all_scripts_compile` checks all of `game/` instead.
 
-## For the bot AI agent
-
-Owns `game/bots/**`.
-- Write a brain node like `game/levels/dummy_brain.gd`: child of a Character, priority -10, writes `intent` only.
-- Sense with `Game.get_living_enemies(team)`, `has_line_of_sight(enemy.get_aim_point())`, `damaged`, `fired`.
-- Difficulty: `Game.config.difficulty`. Aim errors belong in your yaw/pitch; spread and recoil already apply.
-- Weapons: `intent.select_weapon = &"katana"`, `intent.reload`, `weapons.current.is_depleted()`. Pulse `fire` for the pistol.
-- Navigation: `Greybox/Geometry` bakes a navmesh on load, so you can work without the arena. A NavigationAgent3D under the Character works.
-- Reset your state on `respawned`. Do not respawn characters yourself.
-- Teammates do not collide, so spread them out in your steering or they will overlap.
-
-## For the match-flow/menu agent
-
-Owns `game/match/**`, `game/ui/menus/**`, and `run/main_scene` in `project.godot`.
-- `game/levels/test_range.gd` shows the whole minimum: spawn characters, attach the rig, `Game.start_match()`, respawn after `died`.
-- Fill `Game.config`, listen to `match_ended`, then set `controller.input_enabled = false` and `set_mouse_captured(false)`.
-- Respawning is yours: wait `respawn_delay_sec`, then `character.respawn(SpawnPoints.pick(...), spawn_protection_sec)`.
-  The HUD's countdown assumes that delay.
-- Pause with `get_tree().paused`; the game, HUD and match clock stop with it. Your menus need `PROCESS_MODE_ALWAYS`.
-- Actions `pause`, `scoreboard` and `toggle_fullscreen` (F11) are bound but only the test range uses `pause`. Score and clock HUD are yours.
-- Settings: change `mouse_sensitivity`, `invert_y`, `camera_fov` on `load("res://game/tuning/view.tres")`; they apply at once. Saving them is yours.
-- `demo/menu` expects an autoload called `Settings`, which is not registered. Audio buses: `SFX`, `UI`, `Music`.
-- `CmdArgs.autotest`: skip menus, start a match, give the player's Character a bot and set `spectate = true` on the rig.
-
-## For the visual-integration agent
-
-Owns `game/visuals/**`, `game/maps/**`.
-- Avatars: extend `CharacterVisual`, override `_on_bound`, `get_muzzle_position` and, if needed, `set_first_person`; assign the scene
-  to `visual_scene` in `character.tscn`. Pick the model from `character.avatar_id`, recolour on `identity_changed`,
-  animate from the signals and `velocity` / `pitch` / `crouching`. The node already faces -Z with the character.
-- Weapons: set `model` in each `defs/*.tres`. `model_rotation_deg` (default 180 about Y) and `muzzle_node` already
-  match the GLBs in `assets/weapons`; the same `instantiate_model()` serves first and third person. Then tune `viewmodel_offset`.
-- First-person arms: add under `Viewmodel` and call `prepare_model(node)`, which sets the viewmodel fov and depth scale.
-  It only handles `BaseMaterial3D`, not custom shaders.
-- Swing keys are in `Viewmodel.SWING_KEYS`; the hit lands `melee_hit_delay` (0.09 s) after the swing starts.
-- Hitboxes are fixed shapes: head centre 0.16 m below the hull top (1.8 standing, 1.4 crouched). Keep poses close to
-  that, or move `head_hitbox`, which is overwritten when the stance changes.
-- Crouching in mid-air moves the origin up 0.4 m within one tick; ease the model if that looks abrupt.
-- Maps: a scene with solid geometry on layer 1, Marker3Ds in `spawn_team0`, `spawn_team1`, `cover_point` (-Z = facing), a baked
-  NavigationRegion3D and `KillZone`s where falling out is possible.
-
 ## Visuals and maps
 
 **Avatars** (`game/visuals/`). `AvatarVisual` (the `visual_scene` of `character.tscn`) picks the GLB from `avatar_id`.
@@ -184,7 +145,9 @@ Owns `game/visuals/**`, `game/maps/**`.
 idle <-> 4-way directional blend (time-scaled to ground speed) -> crouch idle/walk -> jump = body;
 hold_rifle / hold_pistol / hold_melee (by weapon) -> fire / swing / reload one-shots = upper body, bone-filtered over the body;
 a final alive / death_back / death_forward switch (chosen from where the last hit came from).
-`AimPitchModifier` then bends `spine_02/03` by the look pitch. The weapon hangs on `weapon_r`; in first person the body is
+`AimPitchModifier` then bends `spine_02/03` by the look pitch, and `StrideModifier` lengthens steps so that feet keep up with
+the body (the clips are a jog at 2.9 m/s, the game runs at 5.6 and sprints at 8.1). `TeamRim` is an overlay shader that tints
+the outline, and at 40 m the whole figure, in the team colour. The weapon hangs on `weapon_r`; in first person the body is
 shadow-only. The tree stops once a corpse has settled.
 
 **Add a weapon model**: a GLB with its origin at the grip, barrel +Z and an empty named `muzzle` (or set `muzzle_node`).
@@ -217,7 +180,7 @@ writes `docs/shots/vis_*.png`.
 | `match/spawn_selector.gd` | spawn choice (free, unseen, far from enemies); used instead of `SpawnPoints` |
 | `match/callsigns.gd`, `match/audio_hook.gd` | bot names; safe calls into the optional `Audio` autoload |
 | `ui/menus/*` | `MenuScreen` base, main, setup, character select (`AvatarPreview`), settings, loading, `MenuStyle` |
-| `ui/match/*` | `MatchHud` = `ScoreBar` (score, clock, notices, countdown), `DeathOverlay`, `Scoreboard`; `PauseMenu`, `ResultsScreen` |
+| `ui/match/*` | `MatchHud` = `ScoreBar` (score, clock, notices, countdown), `TeammateMarkers`, `DeathOverlay`, `Scoreboard`; `PauseMenu`, `ResultsScreen` |
 
 **Signals.** `MenuScreen.action(name)` and `option_chosen(key, value)` go to `App`. `MatchSession.finished(winning_team)`
 follows `Game.match_ended`. Rules and scores stay in `Game`.
@@ -239,8 +202,13 @@ or the arena's sea `KillZone` sees them at the origin.
 `Game.report_kill`, which is core.
 
 **Scripted runs** (after `--`): `--autotest`, `--kill-limit=N`, `--time-limit=SEC`, `--warmup=SEC`, `--scoreboard`,
-`--menu-shot=main|setup|settings|character|loading|pause|results`. `--screenshot` can hang if the window is covered
-(it waits for `frame_post_draw`).
+`--menu-shot=main|setup|settings|character|loading|pause|results`. `--max-seconds=N` (default 90)
+kills an automated run that does not end. `--scripted` marks a run as driven by simulated input: no mouse capture, no saved settings.
+`--watch=fp@6,action@12,street@20` saves pictures of a running match and `--perf=12` prints frame times (`game/debug/match_watch.gd`).
+
+**End to end:** `tests/e2e/` plays menus, all weapons, pause, death, respawn, results and rematch through simulated input:
+`godot --headless --path . --fixed-fps 64 res://tests/e2e/e2e.tscn -- --scripted`. In a window, drop `--headless --fixed-fps 64`
+and add `--shots` to refresh `docs/shots/final_*.png`.
 
 The weapon selector row moved down (`SelectorView.TOP` = 62) to clear the score bar.
 
@@ -251,7 +219,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
 
 | behaviour | score | when |
 |---|---|---|
-| `BotRoam` | 1 | default: travels between tactical points in its lane, drawn to teammates' sightings |
+| `BotRoam` | 1 | default: holds its own half of its lane, now and then pushes into contested ground (`push_chance`) |
 | `BotHunt` | 2 | an enemy was seen or heard but is out of view: hold the angle, go there, search |
 | `BotFight` | 3 | a noticed enemy is in view: strafe at the preferred range, or charge with the katana |
 | `BotCover` | 4 | badly hurt or reloading under threat: run to a point that blocks the threat's line of sight |
@@ -266,3 +234,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.
 - Balance: `godot --headless --path . --fixed-fps 64 res://game/bots/debug/bot_sim.tscn -- --minutes=3 [--per-team=8]
   [--difficulty=0|1|2] [--team1=0|1|2] [--map=res://...]` plays a bots-only match and prints kills, brain cost, idle and stuck spots.
+  `--seed=N` makes a run repeatable, `--proxy` lets the first bot play like an average person, and
+  `--set=normal.push_chance:0.09,chase_range:15` tries tuning values without editing files.
+- Pace is set mainly by `push_chance`, `hold_depth_*`, `chase_range` and `advance_range`, and by `respawn_delay_sec` in `MatchConfig`.
+  Targets for normal: 10 to 14 kills a minute in total, so that 50 kills take 7 to 10 minutes.

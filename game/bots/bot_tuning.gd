@@ -22,6 +22,8 @@ extends Resource
 @export var near_range: float = 9.0
 @export var far_range: float = 24.0
 @export var preferred_range: float = 12.0
+## Farther than this only bold bots close in; the others shoot from where they are.
+@export var advance_range: float = 100.0
 ## The katana may come out below this; up to 1.7 x for blade-loving bots behind a distracted enemy.
 @export var katana_range: float = 5.0
 @export var katana_give_up_range: float = 9.0
@@ -31,6 +33,15 @@ extends Resource
 @export_group("Roaming")
 @export var roam_min_distance: float = 10.0
 @export var roam_max_distance: float = 45.0
+## Longest watch kept at a point it has reached, for the most patient bot.
+@export var roam_linger_sec: float = 1.8
+## Where holding bots stand: 0 = own spawn, 0.5 = midfield.
+@export var hold_depth_min: float = 0.14
+@export var hold_depth_max: float = 0.4
+## How strongly teammates' sightings in the same lane attract roaming bots.
+@export var sighting_pull: float = 1.6
+## Lost enemies are followed up to this far. Beyond it bots let them go, unless they were just hit.
+@export var chase_range: float = 60.0
 ## Enemies that were only heard are chased up to this far; beyond it bots keep to their lane.
 @export var chase_sound_range: float = 20.0
 ## How strongly bots stick to their lane when choosing where to go.

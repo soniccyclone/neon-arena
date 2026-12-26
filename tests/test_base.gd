@@ -11,6 +11,7 @@ const DT: float = 1.0 / 64.0
 var failures: PackedStringArray = []
 var checks: int = 0
 var level: Node3D
+var _spawned: int = 0
 
 
 func setup() -> void:
@@ -38,6 +39,8 @@ func spawn(at: Vector3, team: int = 0, yaw_deg: float = 0.0) -> Character:
 	c.team = team
 	c.display_name = "T%d" % team
 	add_child(c)
+	_spawned += 1
+	c.weapons.seed_spread(_spawned)
 	c.set_physics_process(false)
 	c.respawn(Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), at))
 	step([c], 4)

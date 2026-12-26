@@ -35,8 +35,8 @@ func _input(event: InputEvent) -> void:
 	if CmdArgs.autotest:
 		return
 	if event.is_action_pressed(&"pause"):
-		_controller.set_mouse_captured(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED)
-	elif event is InputEventMouseButton and event.is_pressed() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		_controller.set_mouse_captured(not MouseCapture.is_captured())
+	elif event is InputEventMouseButton and event.is_pressed() and not MouseCapture.is_captured():
 		_controller.set_mouse_captured(true)
 		get_viewport().set_input_as_handled()
 

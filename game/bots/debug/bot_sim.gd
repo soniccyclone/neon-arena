@@ -2,7 +2,9 @@ class_name BotSim
 extends Node3D
 ## Bots-only match with statistics, for tests and balancing. As a scene:
 ##   godot --headless --path . --fixed-fps 64 res://game/bots/debug/bot_sim.tscn -- --minutes=3 --per-team=8
-##       [--map=res://...tscn] [--difficulty=0|1|2] [--team1=0|1|2] [--bot-debug]
+##       [--map=res://...tscn] [--difficulty=0|1|2] [--team1=0|1|2] [--bot-debug] [--seed=N]
+##       [--proxy]                          the first bot plays like an average person (HUMAN)
+##       [--set=normal.aim_error_deg:2,roam_linger_sec:4,...]   try BotTuning values without editing files
 ## It drives the brains itself (just before the characters) so their cost can be measured.
 
 const CHARACTER: PackedScene = preload("res://game/character/character.tscn")
@@ -10,6 +12,16 @@ const ARENA: String = "res://game/maps/arena/arena.tscn"
 const GREYBOX: String = "res://game/levels/greybox.tscn"
 const SAMPLE_SEC: float = 0.5
 const STILL_RADIUS: float = 1.0
+## Stand-in for an average player. Calibrated by its hit rate, 18-22 %.
+const HUMAN: Dictionary[StringName, float] = {
+	&"reaction_sec": 0.36, &"fov_deg": 100.0, &"sight_range": 60.0, &"hear_guns_range": 45.0, &"hear_steps_range": 10.0,
+	&"turn_rate_deg": 500.0, &"turn_gain": 10.0, &"aim_error_deg": 1.0, &"first_error_scale": 2.2, &"settle_sec": 0.5,
+	&"error_per_angular_speed": 0.03, &"error_per_metre": 0.005, &"tracking": 0.6, &"recoil_control": 0.5, &"head_aim_chance": 0.1,
+	&"burst_near_sec": 1.5, &"burst_far_sec": 0.45, &"burst_pause_sec": 0.2, &"pistol_interval": 0.25,
+	&"pistol_swap_chance": 0.6, &"aggression": 0.6, &"dodge": 0.75, &"dodge_jumps_per_sec": 0.1, &"retreat_health": 35.0,
+}
+## Score that would end a default match.
+const MATCH_KILLS: int = 50
 
 
 class Track:
@@ -24,6 +36,8 @@ class Track:
 	var travelled: float = 0.0
 	var last: Vector3
 	var stuck_seen: int = 0
+	var shots: int = 0
+	var hits: int = 0
 
 
 var tracks: Array[Track] = []
@@ -42,6 +56,14 @@ var worst_tick_usec: int = 0
 var ticks: int = 0
 var elapsed: float = 0.0
 
+## Kills by the victim's lane.
+var lane_kills: Array[int] = [0, 0, 0]
+var early_world_deaths: int = 0
+var match_minutes: float = 0.0
+var use_proxy: bool = false
+## Not 0: seeds every bot and weapon, so a run can be repeated exactly.
+var base_seed: int = 0
+
 var _next_sample: float = 0.0
 var _limit_sec: float = 0.0
 
@@ -59,26 +81,60 @@ func _ready() -> void:
 	var minutes: float = args.get("minutes", "2").to_float()
 	Game.config.time_limit_sec = 0.0
 	Game.config.kill_limit = 0
-	await get_tree().physics_frame
+	await wait_for_navigation(get_tree())
+	_apply_overrides(args.get("set", ""))
+	use_proxy = args.has("proxy")
+	if args.has("seed"):
+		base_seed = args["seed"].to_int()
 	var level_0: int = args.get("difficulty", "1").to_int()
 	print("map %s, %s min" % [map, minutes])
 	start(args.get("per-team", "8").to_int(), level_0, args.get("team1", str(level_0)).to_int())
 	_limit_sec = minutes * 60.0
 
 
+## The navigation map syncs on worker threads; starting before it is done would make runs differ.
+static func wait_for_navigation(tree: SceneTree) -> void:
+	for i: int in 300:
+		await tree.physics_frame
+		var marker: Node3D = tree.get_first_node_in_group(&"cover_point") as Node3D
+		if marker == null:
+			if i > 10:
+				return
+			continue
+		var map: RID = marker.get_world_3d().navigation_map
+		if NavigationServer3D.map_get_iteration_id(map) > 0 \
+				and NavigationServer3D.map_get_closest_point(map, marker.global_position).distance_to(marker.global_position) < 1.5:
+			await tree.physics_frame
+			return
+
+
 func start(per_team: int, difficulty_0: int = 1, difficulty_1: int = 1) -> void:
+	if base_seed != 0:
+		seed(base_seed)
+		SpawnSelector.rng.seed = base_seed
 	Game.kill_reported.connect(_on_kill)
 	for i: int in per_team * 2:
 		var track: Track = Track.new()
 		var c: Character = CHARACTER.instantiate() as Character
 		c.team = i % 2
 		c.display_name = "Bot%02d" % i
+		var at: Transform3D = SpawnSelector.pick(get_tree(), c.team)
+		c.transform = at
 		add_child(c)
-		c.respawn(SpawnPoints.pick(get_tree(), c.team))
+		c.respawn(at)
+		c.fired.connect(func(_w: WeaponInstance, shot: ShotResult) -> void:
+			track.shots += 1
+			track.hits += int(shot.victim != null))
 		track.character = c
 		track.brain = BotBrain.new()
 		track.brain.difficulty = (difficulty_0 if c.team == 0 else difficulty_1) as MatchConfig.Difficulty
+		if base_seed != 0:
+			track.brain.seed_value = base_seed * 1000 + i + 1
+			c.weapons.seed_spread(base_seed * 1000 + i + 1)
 		c.add_child(track.brain)
+		if use_proxy and i == 0:
+			c.display_name = "HUMAN"
+			track.brain.skill_override = _make_human()
 		track.brain.set_physics_process(false)
 		track.last = c.global_position
 		track.anchor = track.last
@@ -95,7 +151,7 @@ func _physics_process(delta: float) -> void:
 		if not t.character.alive:
 			t.respawn_in -= delta
 			if t.respawn_in <= 0.0:
-				t.character.respawn(SpawnPoints.pick(get_tree(), t.character.team), Game.config.spawn_protection_sec)
+				t.character.respawn(SpawnSelector.pick(get_tree(), t.character.team, t.character), Game.config.spawn_protection_sec)
 				t.last = t.character.global_position
 				t.anchor = t.last
 				t.still_sec = 0.0
@@ -132,6 +188,19 @@ func get_report() -> String:
 	var lines: PackedStringArray = []
 	lines.append("%.0f s, kills %d (cyan %d, amber %d), headshot %d, world deaths %d, weapons %s" % [
 			elapsed, kills, Game.scores[0], Game.scores[1], headshots, world_deaths, kills_by_weapon])
+	var shots: int = 0
+	var hits: int = 0
+	for t: Track in tracks:
+		shots += t.shots
+		hits += t.hits
+	lines.append("RATE %.1f kills/min, first to %d at %.1f min, kills per lane %s, hit rate %.0f %%, world deaths in the first 10 s: %d" % [
+			kills / elapsed * 60.0, MATCH_KILLS, match_minutes if match_minutes > 0.0 else elapsed / 60.0 * MATCH_KILLS / maxf(1.0, Game.scores.max()),
+			lane_kills, 100.0 * hits / maxi(1, shots), early_world_deaths])
+	if use_proxy:
+		var h: Track = tracks[0]
+		lines.append("HUMAN %d kills, %d deaths, hit rate %.0f %%" % [h.character.kills, h.character.deaths, 100.0 * h.hits / maxi(1, h.shots)])
+	var worst: Track = get_worst_still()
+	lines.append("STILL %.1f s, %s at %s (%s)" % [worst.worst_still_sec, worst.character.display_name, worst.worst_at.snappedf(0.1), worst.worst_state])
 	kill_distances.sort()
 	if not kill_distances.is_empty():
 		lines.append("kill distance median %.1f m, max %.1f m" % [kill_distances[kill_distances.size() / 2], kill_distances[-1]])
@@ -155,6 +224,28 @@ func get_report() -> String:
 		for i: int in world.bad_points:
 			lines.append("  unreachable point %s" % world.points[i])
 	return "\n".join(lines)
+
+
+func _make_human() -> BotSkill:
+	var human: BotSkill = BotSkill.new()
+	for key: StringName in HUMAN:
+		human.set(key, HUMAN[key])
+	return human
+
+
+func _apply_overrides(spec: String) -> void:
+	for entry: String in spec.split(",", false):
+		var key: String = entry.get_slice(":", 0)
+		var value: float = entry.get_slice(":", 1).to_float()
+		if key == "respawn":
+			Game.config.respawn_delay_sec = value
+			continue
+		var target: Resource = BotBrain.TUNING
+		if key.contains("."):
+			target = target.get(key.get_slice(".", 0))
+			key = key.get_slice(".", 1)
+		assert(target.get(key) != null, "unknown tuning value " + entry)
+		target.set(key, value)
 
 
 func _sample() -> void:
@@ -194,9 +285,14 @@ func _on_kill(killer: Character, victim: Character, weapon_id: StringName, heads
 			t.respawn_in = Game.config.respawn_delay_sec
 	if killer == null:
 		world_deaths += 1
+		early_world_deaths += int(elapsed < 10.0)
 		print("world death: %s (%s) at %s, velocity %s" % [victim.display_name, weapon_id, victim.global_position, victim.velocity])
 		return
 	kills += 1
+	if match_minutes <= 0.0 and Game.scores.max() >= MATCH_KILLS:
+		match_minutes = elapsed / 60.0
+	if not tracks.is_empty() and tracks[0].brain.world != null:
+		lane_kills[tracks[0].brain.world.get_lane_at(victim.global_position)] += 1
 	headshots += int(headshot)
 	kills_by_weapon[weapon_id] = kills_by_weapon.get(weapon_id, 0) + 1
 	kill_distances.append(killer.global_position.distance_to(victim.global_position))

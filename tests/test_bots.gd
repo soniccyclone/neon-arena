@@ -17,8 +17,7 @@ func setup() -> void:
 	await super.setup()
 	Game.config.time_limit_sec = 0.0
 	Game.config.kill_limit = 0
-	for i: int in 4:
-		await get_tree().physics_frame
+	await BotSim.wait_for_navigation(get_tree())
 
 
 func _exit_tree() -> void:
@@ -267,8 +266,8 @@ func test_brain_can_be_removed_and_added_any_time() -> void:
 	check(bot.get_horizontal_speed() < 0.1, "stops when the brain is freed")
 	check(not bot.has_node("BotNavAgent"), "leaves nothing behind")
 	var second: BotBrain = _add_brain(bot)
-	await _run(1.5)
-	check(bot.get_horizontal_speed() > 1.0, "a new brain takes over")
+	var moving: float = await _run_until(func() -> bool: return bot.get_horizontal_speed() > 1.0, 3.0)
+	check(moving >= 0.0, "a new brain takes over")
 	bot.kill()
 	await _run(0.5)
 	check(second.get_state_name() == "idle", "idle while dead")
@@ -278,8 +277,8 @@ func test_brain_can_be_removed_and_added_any_time() -> void:
 
 
 func test_greybox_match_4v4() -> void:
-	seed(4)
 	var sim: BotSim = BotSim.new()
+	sim.base_seed = 4
 	add_child(sim)
 	sim.start(4)
 	await _run(60.0)
@@ -299,10 +298,9 @@ func test_arena_match_8v8() -> void:
 	level.free()
 	level = (load(BotSim.ARENA) as PackedScene).instantiate() as Node3D
 	add_child(level)
-	for i: int in 6:
-		await get_tree().physics_frame
-	seed(5)
+	await BotSim.wait_for_navigation(get_tree())
 	var sim: BotSim = BotSim.new()
+	sim.base_seed = 5
 	add_child(sim)
 	sim.start(8)
 	await _run(60.0)

@@ -9,6 +9,7 @@ const TRACER_WIDTH: float = 0.018
 const IMPACT_POOL: int = 32
 const FLASH_POOL: int = 12
 const FLASH_SEC: float = 0.045
+const FLASH_BRIGHTNESS: float = 2.4
 
 ## Positional and flat voice pools (game/audio/world_audio.gd).
 var sounds: WorldAudio = WorldAudio.new()
@@ -97,7 +98,7 @@ func muzzle_flash(at: Vector3, color: Color, show_mesh: bool = true) -> void:
 	f.mesh.global_position = at
 	f.mesh.scale = Vector3.ONE * randf_range(0.8, 1.25)
 	f.mesh.visible = show_mesh
-	(f.mesh.material_override as StandardMaterial3D).albedo_color = color.lerp(Color.WHITE, 0.4)
+	(f.mesh.material_override as StandardMaterial3D).albedo_color = flash_color(color)
 	f.light.global_position = at
 	f.light.light_color = color
 	f.light.visible = true
@@ -110,6 +111,13 @@ func play_at(stream: AudioStream, at: Vector3, volume_db: float = 0.0, pitch_jit
 ## Non-positional: the local player's own sounds and interface sounds.
 func play_flat(stream: AudioStream, volume_db: float = 0.0, bus: StringName = &"SFX", pitch_jitter: float = 0.0) -> void:
 	sounds.play_flat(stream, volume_db, bus, pitch_jitter)
+
+
+## Bright enough to bloom, so flashes read against sunlit walls.
+static func flash_color(color: Color) -> Color:
+	var hot: Color = color.lerp(Color.WHITE, 0.3) * FLASH_BRIGHTNESS
+	hot.a = 1.0
+	return hot
 
 
 ## Additive, unshaded, soft round glow. Shared look for every flash.

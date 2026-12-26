@@ -99,8 +99,11 @@ func test_kill_zone() -> void:
 func test_navigation_is_baked() -> void:
 	var region: NavigationRegion3D = level.get_node("Geometry") as NavigationRegion3D
 	check(region.navigation_mesh.get_polygon_count() > 10, "navmesh has polygons")
-	for i: int in 3:
-		await get_tree().physics_frame
 	var map: RID = region.get_navigation_map()
-	var path: PackedVector3Array = NavigationServer3D.map_get_path(map, Vector3(0, 0, 17), Vector3(-14, 1.5, -15), true)
+	var path: PackedVector3Array = []
+	for i: int in 200: # The map syncs on worker threads.
+		await get_tree().physics_frame
+		path = NavigationServer3D.map_get_path(map, Vector3(0, 0, 17), Vector3(-14, 1.5, -15), true)
+		if path.size() > 1:
+			break
 	check(path.size() > 1 and path[-1].distance_to(Vector3(-14, 1.5, -15)) < 1.0, "path climbs to the platform")

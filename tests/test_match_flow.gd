@@ -59,6 +59,28 @@ func test_teams_are_balanced_and_names_unique() -> void:
 	await _finish()
 
 
+## The first seconds of a real match on the arena: everybody lands safely.
+func test_nobody_dies_by_accident_at_the_start() -> void:
+	var accidents: Array[String] = []
+	var note: Callable = func(killer: Character, victim: Character, weapon_id: StringName, _headshot: bool) -> void:
+		if killer == null:
+			accidents.append("%s (%s) at %s" % [victim.display_name, weapon_id, victim.global_position])
+	Game.kill_reported.connect(note)
+	var session: MatchSession = await _start(3.0)
+	check(Game.characters.size() == 16, "full match")
+	var ticks: int = 0
+	while Game.time_elapsed < 10.0 and ticks < 64 * 20:
+		ticks += 1
+		await get_tree().physics_frame
+	Game.kill_reported.disconnect(note)
+	check(Game.time_elapsed >= 10.0, "ten seconds played")
+	check(accidents.is_empty(), "no deaths without a killer: %s" % [accidents])
+	for c: Character in Game.characters:
+		check(c.global_position.y > 0.5, "%s is above the sea" % c.display_name)
+	check(session.player.alive or session.player.deaths > 0, "player accounted for")
+	await _finish()
+
+
 func test_warmup_blocks_input_then_starts() -> void:
 	app.start_match()
 	var session: MatchSession = app.session

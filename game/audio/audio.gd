@@ -43,6 +43,8 @@ var _fade: Tween
 var _warned: Dictionary = {}
 var _last_sting_ms: Dictionary = {}
 var _previous_time_left: float = 0.0
+## Seconds of running time, also while the game is paused.
+var _clock: float = 0.0
 
 
 func _ready() -> void:
@@ -58,7 +60,8 @@ func _ready() -> void:
 	Game.match_ended.connect(_on_match_ended)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_clock += delta
 	var left: float = Game.time_left
 	if Game.state == Game.MatchState.PLAYING and Game.config.time_limit_sec > 60.0 \
 			and _previous_time_left > 60.0 and left <= 60.0:
@@ -82,7 +85,7 @@ func stinger(sound: StringName) -> void:
 	if not STINGERS.has(sound):
 		_warn("stinger", sound)
 		return
-	var now: int = Time.get_ticks_msec()
+	var now: int = int(_clock * 1000.0)
 	var window_ms: int = 500 if sound in [&"countdown_tick", &"countdown_go"] else 2500
 	# Only one result per match, whichever of the three is asked for first.
 	var key: StringName = &"result" if sound in [&"victory", &"defeat", &"draw"] else sound

@@ -96,11 +96,19 @@ func _first_person() -> void:
 		await _save("fp_%s" % weapon)
 		if weapon != &"katana":
 			enemy.health = Character.MAX_HEALTH
+			await _wait(0.2) # Saving a file makes one very long frame, which would skip the flash.
 			player.intent.fire = true
-			await get_tree().physics_frame
-			await get_tree().physics_frame
+			await player.fired
+			await get_tree().process_frame
+			await get_tree().process_frame
 			await _save("fp_%s_fire" % weapon)
 			player.intent.fire = false
+	# Both cuts of the katana, in steps.
+	enemy.kill()
+	player.intent.fire = true
+	for i: int in 8:
+		await _wait(0.07)
+		await _save("swing_%d" % i)
 
 
 func _spawn(id: StringName, team: int, at: Vector3, yaw: float) -> Character:
@@ -122,7 +130,4 @@ func _wait(seconds: float) -> void:
 
 
 func _save(shot: String) -> void:
-	# force_draw renders even when the desktop is not presenting the window (screen locked, hidden).
-	RenderingServer.force_draw()
-	var path: String = ProjectSettings.globalize_path("res://docs/shots/vis_%s.png" % shot)
-	print("shot ", shot, " ", error_string(get_viewport().get_texture().get_image().save_png(path)))
+	CmdArgs.save_screenshot("docs/shots/vis_%s.png" % shot)

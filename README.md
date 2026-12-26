@@ -1,0 +1,97 @@
+# Neon Arena
+
+A single-player first-person arena shooter: 8 v 8 team deathmatch against bots on a lighthouse island,
+with Source-style movement. Built with Godot 4.7.1.
+
+## Run
+
+```
+godot --path .
+```
+
+After a fresh clone, or after deleting `.godot/`, run `godot --headless --path . --import` once first.
+
+Play > choose kill limit, time limit, bot skill and team > pick a character > Deploy.
+Defaults: first to 50 kills or 10 minutes, normal bots.
+
+## Controls
+
+| | |
+|---|---|
+| W A S D, mouse | move, look |
+| Space / Ctrl / Shift | jump / crouch / sprint (forward only) |
+| Left mouse | fire, swing, confirm the highlighted weapon |
+| R | reload |
+| Mouse wheel, 1 2 3 | open the weapon bar at the top and move through it |
+| Q | last weapon |
+| Tab (hold) | scoreboard |
+| Esc | pause: settings, restart, quit to menu |
+| F11 | full screen |
+
+The game also pauses when its window loses focus. Sensitivity, field of view, volumes and more are under Settings.
+
+## What is in it
+
+- Three weapon slots with one weapon each: katana (1), pistol (2), machine gun (3)
+- Male and female avatar, cyan and amber teams, 15 bots at three skill levels
+- One map with three lanes: harbour, street and cliff
+
+## Where to change things
+
+Tuning files are `.tres` resources: open them in the Godot inspector, where each value has a tooltip.
+
+| what | file |
+|---|---|
+| Bots: aim, reaction, aggression, how often they push | `game/bots/bot_tuning.tres` |
+| Weapons: damage, rate, spread, recoil, ammo, position on screen | `game/weapons/defs/*.tres` |
+| Movement: speeds, friction, jump, crouch | `game/tuning/movement.tres` |
+| Default sensitivity, field of view, sway | `game/tuning/view.tres` |
+| Match defaults, respawn delay | `game/core/match_config.gd` |
+| Options offered in the setup menu | `CHOICES` in `game/match/app.gd` |
+
+`docs/ARCHITECTURE.md` explains the code, including how to add maps, modes and bot behaviours.
+
+### Add a weapon to a slot
+
+1. Copy a file in `game/weapons/defs/`. Set a new `id`, the `slot` (1 to 3) and the `slot_order` within it.
+2. Point `model` at a GLB with its grip at the origin, the barrel along +Z and an empty called `muzzle`.
+   Then adjust `viewmodel_offset`.
+3. Add the file to `game/weapons/default_loadout.tres`.
+
+Pressing the slot number again steps through several weapons in one slot.
+
+## Rebuild the art and sound
+
+Models come from Blender scripts in the separate `blender-mcp` project (`/home/nathan/code-stuff/blender-mcp`).
+Run them from there:
+
+```
+blender -b --python scenes/arena.py -- --no-render    # map; writes assets/maps/arena.glb here
+blender -b --python scenes/weapons.py                 # weapon models
+blender -b --python scenes/avatar_anims.py            # avatar animations
+```
+
+Then, in this folder:
+
+```
+godot --headless --path . --import
+godot --headless --path . -s tools/bake_arena_nav.gd  # only after changing the map or the character's size
+python tools/gen_audio.py                             # sound effects (needs numpy)
+```
+
+## Test
+
+```
+godot --headless --path . -s tests/run_tests.gd
+godot --headless --path . --fixed-fps 64 res://tests/e2e/e2e.tscn -- --scripted
+```
+
+The second command plays the whole game through simulated keyboard and mouse input, from the menu to a rematch.
+
+## Credits
+
+- Models, map, animations, sound effects and code were made for this project.
+- Menu and match music: (c) 2018 Christian Fernando Perucchi, CC-BY 3.0, from Godot's third-person shooter demo.
+- `icon.png`: (c) 2018 Juan Linietsky, Fernando Miguel Calabró, CC-BY 3.0, from the same demo.
+  Its licence is in `demo/LICENSE.md`; the rest of the demo has been removed.
+- PT Sans: SIL Open Font License, `assets/fonts/OFL.txt`.

@@ -1,12 +1,13 @@
 class_name MatchHud
 extends CanvasLayer
-## Score and clock, notices, warm-up countdown, death overlay and the hold-Tab scoreboard.
+## Teammate markers, score and clock, notices, warm-up countdown, death overlay and the hold-Tab scoreboard.
 ## A child of the MatchSession, so it pauses and is freed with it.
 
 var session: MatchSession
 var score_bar: ScoreBar
 var scoreboard: Scoreboard
 var death_overlay: DeathOverlay
+var markers: TeammateMarkers
 
 
 func _init(match_session: MatchSession) -> void:
@@ -18,7 +19,8 @@ func _ready() -> void:
 	score_bar = ScoreBar.new(session)
 	death_overlay = DeathOverlay.new(session)
 	scoreboard = Scoreboard.new(session)
-	for node: Control in [death_overlay, score_bar, scoreboard]:
+	markers = TeammateMarkers.new(session)
+	for node: Control in [markers, death_overlay, score_bar, scoreboard]:
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(node)

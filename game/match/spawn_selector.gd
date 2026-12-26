@@ -9,6 +9,9 @@ const SEEN_PENALTY: float = 200.0
 ## The pick is random among this many of the best markers that are about as good as the best one.
 const CHOICES: int = 4
 
+## Its own stream, so that a seeded simulation is not disturbed by sounds and effects.
+static var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
 
 static func pick(tree: SceneTree, team: int, who: Character = null) -> Transform3D:
 	var scored: Array[Dictionary] = []
@@ -24,7 +27,7 @@ static func pick(tree: SceneTree, team: int, who: Character = null) -> Transform
 	var best: float = scored[0].score
 	var usable: Array[Dictionary] = scored.filter(
 			func(s: Dictionary) -> bool: return s.score > best - 30.0)
-	var chosen: Transform3D = usable[randi() % mini(CHOICES, usable.size())].xf
+	var chosen: Transform3D = usable[rng.randi() % mini(CHOICES, usable.size())].xf
 	if best <= -OCCUPIED_PENALTY * 0.5:
 		chosen = _nudge(chosen, who)
 	return chosen

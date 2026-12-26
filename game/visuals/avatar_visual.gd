@@ -19,9 +19,12 @@ const ATTACH_KATANA: Basis = Basis(Vector3(0, 0, -1), Vector3(-0.939693, 0.34202
 @export var female_speed_scale: float = 0.93
 @export_group("Blending")
 @export var max_playback_speed: float = 2.1
+## Above this playback speed steps get longer (up to `max_stride`) before the legs get any faster.
+@export var stride_from_rate: float = 1.5
+@export var max_stride: float = 1.45
 @export var max_crouch_playback_speed: float = 2.6
 @export var blend_rate: float = 12.0
-@export var glow_energy: float = 2.2
+@export var glow_energy: float = 3.2
 ## The death clip is frozen (tree off) after this long.
 @export var death_settle_sec: float = 1.5
 
@@ -35,6 +38,7 @@ var _model_id: StringName
 var _attachment: BoneAttachment3D
 var _muzzle: Node3D
 var _aim: AimPitchModifier
+var _stride: StrideModifier
 var _first_person: bool = false
 var _move: Vector2 = Vector2.ZERO
 var _move_weight: float = 0.0
@@ -77,6 +81,7 @@ func _process(delta: float) -> void:
 	model.position.y = _height_ease
 	if not character.alive:
 		_dead_time += delta
+		_stride.stride = 1.0
 		if _dead_time >= death_settle_sec:
 			animation_tree.active = false
 		return
@@ -97,6 +102,11 @@ func _process(delta: float) -> void:
 	var authored: float = absf(_move.x) * strafe_anim_speed \
 			+ absf(_move.y) * (run_anim_speed if _move.y >= 0.0 else back_anim_speed)
 	var rate: float = speed / maxf(0.5, authored * scale_factor)
+	var stride: float = clampf(rate / stride_from_rate, 1.0, max_stride)
+	rate /= stride
+	_stride.stride = lerpf(1.0, stride, _move_weight * (1.0 - _crouch_weight) * (1.0 - _air_weight))
+	if speed > 0.1:
+		_stride.direction = Vector3(-planar.x, 0.0, planar.y) / speed
 	var crouch_rate: float = minf(speed / (crouch_anim_speed * scale_factor), max_crouch_playback_speed)
 	animation_tree[&"parameters/directions/blend_position"] = _move
 	animation_tree[&"parameters/move_speed/scale"] = clampf(rate, 0.5, max_playback_speed)
@@ -129,10 +139,13 @@ func _build_model() -> void:
 	animation_tree.active = true
 	_aim = AimPitchModifier.new()
 	skeleton.add_child(_aim)
+	_stride = StrideModifier.new()
+	skeleton.add_child(_stride)
 	_attachment = BoneAttachment3D.new()
 	_attachment.bone_name = "weapon_r"
 	skeleton.add_child(_attachment)
 	TeamGlow.apply(model, Game.team_color(character.team), glow_energy)
+	TeamRim.apply(model, Game.team_color(character.team))
 	if character.weapons != null and character.weapons.current != null:
 		_show_weapon(character.weapons.current.def)
 	_apply_shadow_mode()
@@ -199,6 +212,7 @@ func _on_identity_changed() -> void:
 		return
 	var color: Color = Game.team_color(character.team)
 	TeamGlow.apply(model, color, glow_energy)
+	TeamRim.apply(model, color)
 
 
 func _on_died(_killer: Character, _weapon_id: StringName, _headshot: bool) -> void:

@@ -45,6 +45,9 @@ extends Resource
 @export_group("Tactics")
 ## 0 = holds back, 1 = always pushes.
 @export_range(0.0, 1.0) var aggression: float = 0.5
+## Chance that a trip is a push into contested ground; otherwise the bot holds its own half. Bold
+## bots push more, cautious ones less. The main control of how often the teams meet.
+@export_range(0.0, 1.0) var push_chance: float = 0.12
 ## 0 = stands still to shoot, 1 = never stops strafing.
 @export_range(0.0, 1.0) var dodge: float = 0.6
 @export var dodge_jumps_per_sec: float = 0.08

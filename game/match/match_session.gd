@@ -45,6 +45,8 @@ func _ready() -> void:
 	_set_brains_enabled(false)
 	if warmup_left <= 0.0:
 		_begin()
+	else:
+		AudioHook.stinger(&"countdown_tick")
 
 
 func _physics_process(delta: float) -> void:
@@ -62,7 +64,11 @@ func _physics_process(delta: float) -> void:
 		_respawns[c] -= delta
 		if _respawns[c] <= 0.0:
 			_respawns.erase(c)
-			c.respawn(SpawnSelector.pick(get_tree(), c.team, c), Game.config.spawn_protection_sec)
+			c.respawn(_spawn_transform(c), Game.config.spawn_protection_sec)
+
+
+func _spawn_transform(c: Character) -> Transform3D:
+	return SpawnSelector.pick(get_tree(), c.team, c)
 
 
 func is_over() -> bool:
@@ -168,6 +174,7 @@ func _begin() -> void:
 	controller.input_enabled = true
 	for c: Character in Game.characters:
 		c.respawn(c.global_transform, Game.config.spawn_protection_sec)
+	AudioHook.stinger(&"countdown_go")
 	AudioHook.stinger(&"match_start")
 
 

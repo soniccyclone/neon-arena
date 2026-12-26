@@ -6,6 +6,7 @@ const PATHS: Dictionary[StringName, String] = {
 	&"male": "res://assets/avatars/avatar_male.glb",
 	&"female": "res://assets/avatars/avatar_female.glb",
 }
+const WEAPON: WeaponDef = preload("res://game/weapons/defs/smg.tres")
 const TURN_RATE: float = 0.6
 
 var _pivot: Node3D = Node3D.new()
@@ -47,7 +48,8 @@ func _init(avatar: StringName, color: Color, view_size: Vector2i) -> void:
 		return
 	var model: Node3D = scene.instantiate() as Node3D
 	_pivot.add_child(model)
-	_recolor(model, color)
+	_add_weapon(model)
+	TeamGlow.apply(model, color, 1.0)
 	_play_idle(model)
 
 
@@ -63,19 +65,14 @@ func _add_light(parent: Node, degrees: Vector3, color: Color, energy: float) -> 
 	parent.add_child(light)
 
 
-func _recolor(model: Node, color: Color) -> void:
-	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
-		var mesh: MeshInstance3D = node as MeshInstance3D
-		for i: int in mesh.mesh.get_surface_count():
-			var source: BaseMaterial3D = mesh.mesh.surface_get_material(i) as BaseMaterial3D
-			if source == null or not source.resource_name.begins_with("M_Glow"):
-				continue
-			var glow: BaseMaterial3D = source.duplicate() as BaseMaterial3D
-			glow.albedo_color = color
-			glow.emission_enabled = true
-			glow.emission = color
-			glow.emission_energy_multiplier = 1.0
-			mesh.set_surface_override_material(i, glow)
+func _add_weapon(model: Node3D) -> void:
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var hand: BoneAttachment3D = BoneAttachment3D.new()
+	hand.bone_name = "weapon_r"
+	skeleton.add_child(hand)
+	var weapon: Node3D = WEAPON.instantiate_model()
+	weapon.basis = AvatarVisual.ATTACH_GUN * Basis(Vector3.UP, PI)
+	hand.add_child(weapon)
 
 
 func _play_idle(model: Node) -> void:
