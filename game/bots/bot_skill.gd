@@ -1,0 +1,52 @@
+class_name BotSkill
+extends Resource
+## One difficulty level. The three levels live in `bot_tuning.tres`.
+
+@export_group("Awareness")
+## Delay between an enemy coming into view and the bot acting on it.
+@export var reaction_sec: float = 0.45
+## Full view cone.
+@export var fov_deg: float = 130.0
+@export var sight_range: float = 70.0
+@export var hear_guns_range: float = 45.0
+## Running enemies only; crouched ones are silent.
+@export var hear_steps_range: float = 9.0
+## How long a last-known position stays interesting.
+@export var memory_sec: float = 8.0
+
+@export_group("Aim")
+@export var turn_rate_deg: float = 300.0
+## How eagerly the crosshair closes the remaining angle (1/s). Lower = trails moving targets more.
+@export var turn_gain: float = 8.0
+## Wandering aim error (1 sigma, degrees) once settled on a target.
+@export var aim_error_deg: float = 1.7
+## Multiplies the error at the moment a target is acquired; decays over `settle_sec`.
+@export var first_error_scale: float = 2.6
+@export var settle_sec: float = 0.9
+## Extra error in degrees per deg/s the target moves across the view.
+@export var error_per_angular_speed: float = 0.03
+## Fraction of error added per metre.
+@export var error_per_metre: float = 0.012
+## 0..1: how much of the target's angular speed is anticipated.
+@export_range(0.0, 1.0) var tracking: float = 0.6
+@export_range(0.0, 1.0) var recoil_control: float = 0.5
+@export_range(0.0, 1.0) var head_aim_chance: float = 0.1
+
+@export_group("Trigger")
+## Seconds of continuous fire up close.
+@export var burst_near_sec: float = 1.0
+## Seconds of fire per burst at long range.
+@export var burst_far_sec: float = 0.3
+@export var burst_pause_sec: float = 0.4
+@export var pistol_interval: float = 0.32
+## Chance to draw the pistol instead of reloading when the magazine runs dry in a close fight.
+@export_range(0.0, 1.0) var pistol_swap_chance: float = 0.5
+
+@export_group("Tactics")
+## 0 = holds back, 1 = always pushes.
+@export_range(0.0, 1.0) var aggression: float = 0.5
+## 0 = stands still to shoot, 1 = never stops strafing.
+@export_range(0.0, 1.0) var dodge: float = 0.6
+@export var dodge_jumps_per_sec: float = 0.08
+## Looks for cover below this health.
+@export var retreat_health: float = 40.0

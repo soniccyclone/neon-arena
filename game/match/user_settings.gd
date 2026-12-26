@@ -1,0 +1,99 @@
+extends Node
+## Autoload `UserSettings`: player options, saved to user://settings.cfg and applied at startup.
+## Change a value with `set_value`, which applies it at once; call `save_settings` to persist.
+
+signal changed()
+
+const SECTION: String = "settings"
+const KEYS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"fov", &"master_volume",
+		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync"]
+## Buses a volume slider drives.
+const BUSES: Dictionary[StringName, Array] = {
+	&"master_volume": [&"Master"], &"sfx_volume": [&"SFX", &"UI"], &"music_volume": [&"Music"]}
+
+var _view: ViewTuning = preload("res://game/tuning/view.tres")
+var path: String = "user://settings.cfg"
+var mouse_sensitivity: float = _view.mouse_sensitivity
+var invert_y: bool = _view.invert_y
+## Vertical field of view, degrees.
+var fov: float = _view.camera_fov
+## Linear 0..1, relative to the levels in default_bus_layout.tres.
+var master_volume: float = 1.0
+var sfx_volume: float = 1.0
+var music_volume: float = 1.0
+var fullscreen: bool = false
+var vsync: bool = true
+
+var _base_db: Dictionary[StringName, float] = {}
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for buses: Array in BUSES.values():
+		for bus: StringName in buses:
+			var index: int = AudioServer.get_bus_index(bus)
+			if index >= 0:
+				_base_db[bus] = AudioServer.get_bus_volume_db(index)
+	# Headless runs (tests, imports) must not depend on the player's saved options.
+	if DisplayServer.get_name() != "headless":
+		load_settings()
+		apply()
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"toggle_fullscreen") and not event.is_echo():
+		set_value(&"fullscreen", not fullscreen)
+		save_settings()
+		get_viewport().set_input_as_handled()
+
+
+func set_value(key: StringName, value: Variant) -> void:
+	assert(KEYS.has(key))
+	set(key, value)
+	apply()
+	changed.emit()
+
+
+func apply() -> void:
+	_view.mouse_sensitivity = mouse_sensitivity
+	_view.invert_y = invert_y
+	_view.camera_fov = fov
+	for key: StringName in BUSES:
+		for bus: StringName in BUSES[key]:
+			if _base_db.has(bus):
+				var index: int = AudioServer.get_bus_index(bus)
+				var volume: float = get(key)
+				AudioServer.set_bus_volume_db(index, _base_db[bus] + linear_to_db(maxf(volume, 0.0001)))
+				AudioServer.set_bus_mute(index, volume <= 0.001)
+	_apply_window()
+
+
+func save_settings() -> void:
+	var file: ConfigFile = ConfigFile.new()
+	for key: StringName in KEYS:
+		file.set_value(SECTION, key, get(key))
+	var error: Error = file.save(path)
+	if error != OK:
+		push_warning("UserSettings: cannot save %s (%s)" % [path, error_string(error)])
+
+
+## Keeps current values for anything missing or of the wrong type.
+func load_settings() -> void:
+	var file: ConfigFile = ConfigFile.new()
+	if file.load(path) != OK:
+		return
+	for key: StringName in KEYS:
+		var value: Variant = file.get_value(SECTION, key, get(key))
+		if typeof(value) == typeof(get(key)):
+			set(key, value)
+
+
+func _apply_window() -> void:
+	if DisplayServer.get_name() == "headless" or CmdArgs.autotest or not CmdArgs.extra.get("menu-shot", "").is_empty():
+		return
+	var is_full: bool = DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
+	if is_full != fullscreen:
+		DisplayServer.window_set_mode(
+				DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_vsync_mode(
+			DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)

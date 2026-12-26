@@ -1,13 +1,18 @@
 [gd_resource type="Resource" script_class="WeaponDef" format=3]
 
 [ext_resource type="Script" path="res://game/weapons/weapon_def.gd" id="1"]
-[ext_resource type="AudioStream" path="res://assets/audio/smg_fire.wav" id="2"]
-[ext_resource type="AudioStream" path="res://assets/audio/dry_fire.wav" id="3"]
-[ext_resource type="AudioStream" path="res://assets/audio/reload_out.wav" id="4"]
-[ext_resource type="AudioStream" path="res://assets/audio/reload_in.wav" id="5"]
+[ext_resource type="PackedScene" path="res://assets/weapons/smg.glb" id="9"]
+[ext_resource type="AudioStream" path="res://assets/audio/streams/smg_fire.tres" id="snd_fire"]
+[ext_resource type="AudioStream" path="res://assets/audio/dry_fire.wav" id="snd_dry"]
+[ext_resource type="AudioStream" path="res://assets/audio/smg_reload_out.wav" id="snd_reload_start"]
+[ext_resource type="AudioStream" path="res://assets/audio/smg_reload_in.wav" id="snd_reload_mid"]
+[ext_resource type="AudioStream" path="res://assets/audio/smg_reload_finish.wav" id="snd_reload_end"]
+[ext_resource type="AudioStream" path="res://assets/audio/smg_draw.wav" id="snd_draw"]
+[ext_resource type="AudioStream" path="res://assets/audio/gun_holster.wav" id="snd_holster"]
 
 [resource]
 script = ExtResource("1")
+model = ExtResource("9")
 id = &"smg"
 display_name = "MACHINE GUN"
 slot = 3
@@ -35,13 +40,16 @@ recoil_pitch = 0.55
 recoil_yaw = 0.28
 recoil_max = 4.0
 recoil_recovery = 8.0
-fire_volume_db = -3.0
 viewmodel_offset = Vector3(0.19, -0.2, -0.56)
 muzzle_offset = Vector3(0, 0.03, -0.34)
 viewmodel_kick = 0.03
 viewmodel_kick_deg = 1.2
 icon_polygon = PackedVector2Array(4, 12, 18, 12, 20, 8, 68, 8, 68, 12, 95, 12, 95, 16, 68, 17, 66, 20, 58, 20, 60, 36, 51, 36, 48, 21, 40, 21, 36, 31, 28, 31, 31, 20, 19, 19, 6, 26)
-fire_sound = ExtResource("2")
-dry_sound = ExtResource("3")
-reload_start_sound = ExtResource("4")
-reload_end_sound = ExtResource("5")
+fire_sound = ExtResource("snd_fire")
+dry_sound = ExtResource("snd_dry")
+reload_start_sound = ExtResource("snd_reload_start")
+reload_mid_sound = ExtResource("snd_reload_mid")
+reload_end_sound = ExtResource("snd_reload_end")
+draw_sound = ExtResource("snd_draw")
+holster_sound = ExtResource("snd_holster")
+fire_volume_db = -7.0

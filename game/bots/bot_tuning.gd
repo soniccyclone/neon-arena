@@ -1,0 +1,46 @@
+class_name BotTuning
+extends Resource
+## All bot numbers. Edit `bot_tuning.tres`; the per-difficulty values are its three BotSkill parts.
+
+@export var easy: BotSkill
+@export var normal: BotSkill
+@export var hard: BotSkill
+
+@export_group("Timing (seconds)")
+@export var sense_interval: float = 0.11
+@export var think_interval: float = 0.2
+
+@export_group("Movement")
+@export var sprint_min_distance: float = 7.0
+@export var separation_radius: float = 1.6
+## Wants to move but travelled less than `stuck_distance` in this time = stuck.
+@export var stuck_sec: float = 0.6
+@export var stuck_distance: float = 0.45
+@export var look_turn_rate_deg: float = 260.0
+
+@export_group("Fighting")
+@export var near_range: float = 9.0
+@export var far_range: float = 24.0
+@export var preferred_range: float = 12.0
+## The katana may come out below this; up to 1.7 x for blade-loving bots behind a distracted enemy.
+@export var katana_range: float = 5.0
+@export var katana_give_up_range: float = 9.0
+@export var cover_search_radius: float = 20.0
+@export var cover_cooldown_sec: float = 8.0
+
+@export_group("Roaming")
+@export var roam_min_distance: float = 10.0
+@export var roam_max_distance: float = 45.0
+## Enemies that were only heard are chased up to this far; beyond it bots keep to their lane.
+@export var chase_sound_range: float = 20.0
+## How strongly bots stick to their lane when choosing where to go.
+@export var lane_discipline: float = 2.2
+## Seconds a teammate's sighting attracts others.
+@export var sighting_sec: float = 12.0
+
+
+func get_skill(difficulty: MatchConfig.Difficulty) -> BotSkill:
+	match difficulty:
+		MatchConfig.Difficulty.EASY: return easy
+		MatchConfig.Difficulty.HARD: return hard
+	return normal

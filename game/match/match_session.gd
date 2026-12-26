@@ -1,0 +1,191 @@
+class_name MatchSession
+extends Node3D
+## One team deathmatch: level, 16 characters, the player rig, warm-up, respawns and stats.
+## Add it to the tree to start; remove and free it to tear everything down. Reads `Game.config`.
+
+## `Game.end_match()` happened while this session was live.
+signal finished(winning_team: int)
+
+const CHARACTER: PackedScene = preload("res://game/character/character.tscn")
+const PLAYER_RIG: PackedScene = preload("res://game/player/player_rig.tscn")
+const ARENA_PATH: String = "res://game/maps/arena/arena.tscn"
+const FALLBACK_LEVEL_PATH: String = "res://game/levels/greybox.tscn"
+const BOT_PATH: String = "res://game/bots/bot_brain.gd"
+const AVATARS: Array[StringName] = [&"male", &"female"]
+const WARMUP_SEC: float = 3.0
+const AMBIENCE_PATH: String = "res://game/audio/arena_ambience.tscn"
+const PLAYER_NAME: String = "You"
+
+## Set before adding to the tree.
+var warmup_sec: float = WARMUP_SEC
+var warmup_left: float = 0.0
+var player: Character
+var controller: PlayerController
+var level: Node3D
+
+var _brains: Array[Node] = []
+var _bots: Dictionary[Character, bool] = {}
+var _headshots: Dictionary[Character, int] = {}
+## Dead characters and the seconds until they return.
+var _respawns: Dictionary[Character, float] = {}
+var _over: bool = false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	Game.reset_match()
+	level = _load_level()
+	add_child(level)
+	_add_ambience()
+	_spawn_everyone()
+	Game.kill_reported.connect(_on_kill_reported)
+	Game.match_ended.connect(_on_match_ended)
+	warmup_left = warmup_sec
+	controller.input_enabled = false
+	_set_brains_enabled(false)
+	if warmup_left <= 0.0:
+		_begin()
+
+
+func _physics_process(delta: float) -> void:
+	if warmup_left > 0.0:
+		var second: int = ceili(warmup_left)
+		warmup_left -= delta
+		if warmup_left > 0.0 and ceili(warmup_left) != second:
+			AudioHook.stinger(&"countdown_tick")
+		if warmup_left <= 0.0:
+			_begin()
+		return
+	if _over:
+		return
+	for c: Character in _respawns.keys():
+		_respawns[c] -= delta
+		if _respawns[c] <= 0.0:
+			_respawns.erase(c)
+			c.respawn(SpawnSelector.pick(get_tree(), c.team, c), Game.config.spawn_protection_sec)
+
+
+func is_over() -> bool:
+	return _over
+
+
+func get_respawn_left(c: Character) -> float:
+	return maxf(0.0, _respawns.get(c, 0.0))
+
+
+## Scoreboard rows of one team, best first:
+## {character, name, kills, deaths, headshots, bot, you, alive}
+func get_rows(team: int) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for c: Character in Game.get_team(team):
+		rows.append({"character": c, "name": c.display_name, "kills": c.kills, "deaths": c.deaths,
+				"headshots": _headshots.get(c, 0), "bot": _bots.has(c), "you": c == player, "alive": c.alive})
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.kills != b.kills:
+			return a.kills > b.kills
+		if a.deaths != b.deaths:
+			return a.deaths < b.deaths
+		return a.name < b.name)
+	return rows
+
+
+func _load_level() -> Node3D:
+	var path: String = ARENA_PATH if ResourceLoader.exists(ARENA_PATH) else FALLBACK_LEVEL_PATH
+	var scene: PackedScene = load(path) as PackedScene
+	if scene == null or not scene.can_instantiate():
+		push_warning("MatchSession: cannot load %s, using the greybox" % path)
+		scene = load(FALLBACK_LEVEL_PATH) as PackedScene
+	return scene.instantiate() as Node3D
+
+
+## Sea, wind and lamp hum, unless the arena scene already has them.
+func _add_ambience() -> void:
+	if level.scene_file_path == ARENA_PATH and level.find_child("ArenaAmbience", true, false) == null \
+			and ResourceLoader.exists(AMBIENCE_PATH):
+		add_child((load(AMBIENCE_PATH) as PackedScene).instantiate())
+
+
+func _spawn_everyone() -> void:
+	var config: MatchConfig = Game.config
+	var total: int = config.bot_count + 1
+	var names: Array[String] = Callsigns.pick(config.bot_count, PLAYER_NAME)
+	player = _spawn(PLAYER_NAME, config.player_team, config.player_avatar)
+	controller = PLAYER_RIG.instantiate() as PlayerController
+	controller.spectate = CmdArgs.autotest
+	player.add_child(controller)
+	# This overlay names the weapon too; see DeathOverlay.
+	controller.hud.death_notice.visible = false
+	if CmdArgs.autotest:
+		_add_brain(player)
+	@warning_ignore("integer_division")
+	var own_size: int = (total + 1) / 2
+	for i: int in config.bot_count:
+		var team: int = config.player_team if i < own_size - 1 else 1 - config.player_team
+		var bot: Character = _spawn(names[i], team, AVATARS[randi() % AVATARS.size()])
+		_bots[bot] = true
+		_add_brain(bot)
+
+
+func _spawn(character_name: String, team: int, avatar: StringName) -> Character:
+	var c: Character = CHARACTER.instantiate() as Character
+	c.display_name = character_name
+	c.team = team
+	c.avatar_id = avatar
+	# Placed before entering the tree: at the origin the arena's sea KillZone would claim it.
+	var at: Transform3D = SpawnSelector.pick(get_tree(), team)
+	c.transform = at
+	add_child(c)
+	c.respawn(at)
+	c.died.connect(_on_died.bind(c))
+	return c
+
+
+## The real bot AI when it exists and compiles, else a stationary shooter.
+func _add_brain(c: Character) -> void:
+	var brain: Node = null
+	if ResourceLoader.exists(BOT_PATH):
+		var script: GDScript = load(BOT_PATH) as GDScript
+		if script != null and script.can_instantiate():
+			brain = script.new() as Node
+			brain.set(&"difficulty", Game.config.difficulty)
+	if brain == null:
+		var dummy: DummyBrain = DummyBrain.new()
+		dummy.mode = DummyBrain.Mode.SHOOTER
+		brain = dummy
+	c.add_child(brain)
+	_brains.append(brain)
+
+
+func _set_brains_enabled(enabled: bool) -> void:
+	for brain: Node in _brains:
+		brain.process_mode = Node.PROCESS_MODE_INHERIT if enabled else Node.PROCESS_MODE_DISABLED
+
+
+func _begin() -> void:
+	warmup_left = 0.0
+	Game.start_match()
+	_set_brains_enabled(true)
+	controller.input_enabled = true
+	for c: Character in Game.characters:
+		c.respawn(c.global_transform, Game.config.spawn_protection_sec)
+	AudioHook.stinger(&"match_start")
+
+
+func _on_died(_killer: Character, _weapon_id: StringName, _headshot: bool, victim: Character) -> void:
+	_respawns[victim] = Game.config.respawn_delay_sec
+
+
+func _on_kill_reported(killer: Character, victim: Character, _weapon_id: StringName, headshot: bool) -> void:
+	if headshot and killer != null and killer.team != victim.team:
+		_headshots[killer] = _headshots.get(killer, 0) + 1
+
+
+func _on_match_ended(winning_team: int) -> void:
+	_over = true
+	_respawns.clear()
+	_set_brains_enabled(false)
+	for c: Character in Game.characters:
+		c.intent.clear()
+	controller.input_enabled = false
+	controller.hud.visible = false
+	finished.emit(winning_team)

@@ -1,0 +1,273 @@
+class_name BotBrain
+extends Node
+## Bot AI. Usage:
+##     var brain := BotBrain.new()
+##     brain.difficulty = Game.config.difficulty
+##     character.add_child(brain)
+## It only writes `character.intent`. Free it to stop the bot. Idle unless a match is PLAYING.
+
+const TUNING: BotTuning = preload("res://game/bots/bot_tuning.tres")
+const JUMP_HOLD_SEC: float = 0.05
+
+## Set by the user arg `--bot-debug`: state labels over heads, path lines, state changes printed.
+static var debug: bool = CmdArgs.extra.has("bot-debug")
+
+@export var difficulty: MatchConfig.Difficulty = MatchConfig.Difficulty.NORMAL
+## Seeds personality and behaviour. 0 = personality from the display name, behaviour random.
+@export var seed_value: int = 0
+
+var tuning: BotTuning = TUNING
+var skill: BotSkill
+var personality: BotPersonality
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var character: Character
+var world: BotWorld
+var senses: BotSenses
+var aim: BotAim
+var gun: BotGun
+var nav: BotNav
+## This bot's own clock, seconds. Stops while paused.
+var now: float = 0.0
+## Instance id of the Character: the key for claims and lanes.
+var id: int = 0
+## The enemy being fought, or null. Always in view and noticed.
+var target: BotContact = null
+var lane: int = 0
+var behaviour: BotBehaviour
+
+# --- Written by the behaviour each tick ---
+var move: Vector3 = Vector3.ZERO
+var sprint: bool = false
+var crouch: bool = false
+
+var _behaviours: Array[BotBehaviour] = []
+var _cover: BotCover
+var _roam: BotRoam
+var _next_think: float = 0.0
+var _jump_until: float = 0.0
+var _last_hurt: float = -100.0
+var _active: bool = false
+var _label: Label3D
+
+
+func _init() -> void:
+	process_physics_priority = -10
+
+
+func _enter_tree() -> void:
+	character = get_parent() as Character
+	if character == null:
+		push_error("BotBrain must be a child of a Character")
+		set_physics_process(false)
+		return
+	id = character.get_instance_id()
+	character.damaged.connect(_on_damaged)
+	character.respawned.connect(_on_respawned)
+	Game.character_unregistered.connect(_on_character_unregistered)
+	Game.match_state_changed.connect(_on_match_state_changed)
+
+
+func _exit_tree() -> void:
+	if character == null:
+		return
+	character.damaged.disconnect(_on_damaged)
+	character.respawned.disconnect(_on_respawned)
+	Game.character_unregistered.disconnect(_on_character_unregistered)
+	Game.match_state_changed.disconnect(_on_match_state_changed)
+	character.intent.clear()
+	if nav != null:
+		nav.dispose()
+		world.leave(id)
+	if _label != null:
+		_label.queue_free()
+	nav = null
+	target = null
+	behaviour = null
+	_behaviours.clear()
+	_active = false
+
+
+## Switching the brain off through `process_mode` must not leave the trigger held.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DISABLED and _active:
+		_deactivate()
+
+
+func _physics_process(delta: float) -> void:
+	now += delta
+	if Game.state != Game.MatchState.PLAYING or not character.alive:
+		if _active:
+			_deactivate()
+		return
+	if nav == null:
+		_set_up()
+	if not world.prepare(get_tree(), nav.agent.get_navigation_map()):
+		return
+	if not _active:
+		_activate()
+	senses.tick()
+	if target != null and not (target.is_engageable() and senses.contacts.has(target.who.get_instance_id())):
+		target = null
+		_next_think = minf(_next_think, now)
+	if now >= _next_think:
+		_think()
+	move = Vector3.ZERO
+	sprint = false
+	crouch = false
+	character.intent.fire = false
+	behaviour.tick(delta)
+	aim.tick(delta)
+	_write_movement()
+
+
+# --- For behaviours -----------------------------------------------------------------------------
+
+func jump() -> void:
+	if character.is_on_floor() and now > _jump_until + 0.2:
+		_jump_until = now + JUMP_HOLD_SEC
+
+
+func was_hurt_recently(seconds: float) -> bool:
+	return now - _last_hurt < seconds
+
+
+func flat_direction_to(point: Vector3) -> Vector3:
+	var to: Vector3 = point - character.global_position
+	to.y = 0.0
+	return to.normalized()
+
+
+## Sideways relative to `point`; zero if that would leave the navmesh.
+func get_strafe(point: Vector3, side: float) -> Vector3:
+	var ahead: Vector3 = flat_direction_to(point)
+	var direction: Vector3 = Vector3(-ahead.z, 0.0, ahead.x) * side
+	return direction if nav.is_walkable(direction, 0.9) else Vector3.ZERO
+
+
+## Middle of the living teammates (or the bot's own position without any).
+func get_friends_centre() -> Vector3:
+	var sum: Vector3 = Vector3.ZERO
+	var count: int = 0
+	for c: Character in Game.characters:
+		if c != character and c.team == character.team and c.alive:
+			sum += c.global_position
+			count += 1
+	return sum / count if count > 0 else character.global_position
+
+
+func get_state_name() -> String:
+	return behaviour.get_label() if behaviour != null else "idle"
+
+
+# --- Internals ----------------------------------------------------------------------------------
+
+func _set_up() -> void:
+	skill = tuning.get_skill(difficulty)
+	personality = BotPersonality.new(seed_value if seed_value != 0 else hash(character.display_name), skill)
+	if seed_value != 0:
+		rng.seed = seed_value
+	else:
+		rng.randomize()
+	world = BotWorld.acquire()
+	senses = BotSenses.new(self)
+	aim = BotAim.new(self)
+	gun = BotGun.new(self)
+	nav = BotNav.new(self)
+	_roam = BotRoam.new(self)
+	_cover = BotCover.new(self)
+	_behaviours = [_roam, BotHunt.new(self), BotFight.new(self), _cover]
+	if debug:
+		_label = Label3D.new()
+		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_label.no_depth_test = true
+		_label.position.y = 2.2
+		character.add_child(_label)
+
+
+## Start of a life or a match.
+func _activate() -> void:
+	_active = true
+	target = null
+	senses.reset()
+	aim.reset()
+	gun.reset()
+	nav.reset()
+	_cover.reset()
+	lane = world.join_lane(id, character.team, rng)
+	# Random phases keep the expensive work of many bots on different ticks.
+	senses.delay(rng.randf() * tuning.sense_interval)
+	_next_think = now + rng.randf() * tuning.think_interval
+	_switch(_roam)
+
+
+func _deactivate() -> void:
+	_active = false
+	target = null
+	if behaviour != null:
+		behaviour.exit()
+		behaviour = null
+	world.leave(id)
+	character.intent.clear()
+
+
+func _think() -> void:
+	_next_think = now + tuning.think_interval * rng.randf_range(0.9, 1.1)
+	target = senses.pick_target(target)
+	var best: BotBehaviour = _roam
+	var best_score: float = 0.0
+	for b: BotBehaviour in _behaviours:
+		var value: float = b.score()
+		if value > best_score:
+			best_score = value
+			best = b
+	if best != behaviour:
+		_switch(best)
+	behaviour.think()
+
+
+func _switch(next: BotBehaviour) -> void:
+	if behaviour != null:
+		behaviour.exit()
+	nav.stop()
+	behaviour = next
+	behaviour.enter()
+	if debug:
+		_label.text = "%s\n%s" % [character.display_name, get_state_name()]
+		print("[bot] %6.1f %s -> %s" % [now, character.display_name, get_state_name()])
+
+
+func _write_movement() -> void:
+	var intent: CharacterIntent = character.intent
+	var direction: Vector3 = nav.adjust(move)
+	# Small pushes would only fight friction.
+	if direction.length_squared() < 0.09:
+		intent.move = Vector2.ZERO
+	else:
+		intent.move_towards(direction)
+	intent.sprint = sprint
+	intent.crouch = crouch
+	intent.jump = now < _jump_until
+
+
+func _on_damaged(_amount: float, attacker: Character, from: Vector3, _headshot: bool) -> void:
+	_last_hurt = now
+	if _active:
+		senses.on_damaged(attacker, from)
+
+
+func _on_respawned() -> void:
+	if _active:
+		_deactivate()
+
+
+func _on_match_state_changed(state: Game.MatchState) -> void:
+	if _active and state != Game.MatchState.PLAYING:
+		_deactivate()
+
+
+func _on_character_unregistered(c: Character) -> void:
+	if senses == null:
+		return
+	if target != null and target.who == c:
+		target = null
+	senses.forget(c.get_instance_id())

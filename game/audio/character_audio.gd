@@ -1,0 +1,180 @@
+class_name CharacterAudio
+extends Node
+## All of one Character's sounds. Child of its CharacterFx, which knows whether it is the local player.
+
+## Fall speeds (m/s) for a soft and a hard landing.
+const LAND_MIN: float = 3.0
+const LAND_HARD: float = 8.0
+## Fraction of the reload at which the magazine is seated.
+const RELOAD_MID: float = 0.55
+const WHIZ_RADIUS: float = 2.2
+const WHIZ_INTERVAL_MS: int = 130
+const ZAP_INTERVAL_MS: int = 120
+const LOW_HEALTH: float = 25.0
+
+static var _last_whiz_ms: int = -1000
+
+var _character: Character
+var _fx: CharacterFx
+var _mid_played: bool = true
+var _last_zap_ms: int = -1000
+var _heartbeat_left: float = 0.0
+var _crouch_distance: float = 0.0
+var _last_position: Vector3 = Vector3.ZERO
+
+
+func _ready() -> void:
+	_fx = get_parent() as CharacterFx
+	_character = _fx.get_parent() as Character
+	_character.fired.connect(_on_fired)
+	_character.dry_fired.connect(func(w: WeaponInstance) -> void: _play(w.def.dry_sound, -6.0))
+	_character.melee_swung.connect(func(w: WeaponInstance) -> void: _play(w.def.fire_sound, w.def.fire_volume_db))
+	_character.melee_landed.connect(_on_melee_landed)
+	_character.weapon_changed.connect(_on_weapon_changed)
+	_character.reload_started.connect(_on_reload_started)
+	_character.reload_finished.connect(func(w: WeaponInstance) -> void: _play(w.def.reload_end_sound, -6.0))
+	_character.jumped.connect(func() -> void: _play(SoundBank.JUMP, -16.0 if _fx.is_local else -8.0))
+	_character.landed.connect(_on_landed)
+	_character.footstep.connect(_on_footstep)
+	_character.damaged.connect(_on_damaged)
+	_character.died.connect(func(_k: Character, _w: StringName, _h: bool) -> void: _play(SoundBank.DEATH, -5.0))
+	_character.respawned.connect(_on_respawned)
+
+
+func _physics_process(delta: float) -> void:
+	if _character == null or not _character.alive:
+		return
+	_tick_reload()
+	_tick_crouch_steps()
+	_tick_heartbeat(delta)
+
+
+func _on_fired(weapon: WeaponInstance, shot: ShotResult) -> void:
+	_play(weapon.def.fire_sound, weapon.def.fire_volume_db, _fx.get_muzzle_position)
+	if shot.hit_world:
+		Fx.play_at(SoundBank.IMPACT, shot.end, -10.0, 0.1)
+	_maybe_whiz(shot)
+
+
+## A crack past the local player's head when an enemy round misses closely.
+func _maybe_whiz(shot: ShotResult) -> void:
+	var listener: Character = Game.local_player
+	if _fx.is_local or not is_instance_valid(listener) or not listener.alive \
+			or listener.team == _character.team or shot.victim == listener:
+		return
+	var head: Vector3 = listener.get_eye_position()
+	var closest: Vector3 = Geometry3D.get_closest_point_to_segment(head, shot.from, shot.end)
+	# Not a miss if the closest point is the shooter's end or where the bullet stopped.
+	if closest.distance_to(head) > WHIZ_RADIUS or closest.distance_to(shot.from) < 4.0 or closest.distance_to(shot.end) < 0.2:
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _last_whiz_ms >= WHIZ_INTERVAL_MS:
+		_last_whiz_ms = now
+		Fx.play_at(SoundBank.WHIZ, closest, -4.0, 0.08)
+
+
+func _on_melee_landed(weapon: WeaponInstance, shot: ShotResult) -> void:
+	Fx.play_at(weapon.def.hit_sound if shot.victim != null else weapon.def.wall_sound, shot.end,
+			-2.0 if shot.victim != null else -5.0)
+
+
+func _on_weapon_changed(weapon: WeaponInstance, previous: WeaponInstance) -> void:
+	_mid_played = true
+	# No previous weapon means a fresh loadout on spawn, not a draw.
+	if previous == null:
+		return
+	_play(previous.def.holster_sound, -10.0 if _fx.is_local else -14.0)
+	_play(weapon.def.draw_sound, -8.0 if _fx.is_local else -10.0)
+
+
+func _on_reload_started(weapon: WeaponInstance) -> void:
+	_mid_played = false
+	_play(weapon.def.reload_start_sound, -6.0)
+
+
+func _tick_reload() -> void:
+	if _mid_played or not _character.weapons.is_reloading():
+		return
+	if _character.weapons.get_reload_progress() >= RELOAD_MID:
+		_mid_played = true
+		_play(_character.weapons.current.def.reload_mid_sound, -6.0)
+
+
+func _on_footstep() -> void:
+	var pace: float = clampf(_character.get_horizontal_speed() / _character.tuning.run_speed, 0.3, 1.3)
+	_step(lerpf(-8.0, 0.0, (pace - 0.3) / 0.7))
+
+
+## The motor emits no footstep while crouched, so count those strides here, much quieter.
+func _tick_crouch_steps() -> void:
+	var at: Vector3 = _character.global_position
+	var moved: float = Vector2(at.x - _last_position.x, at.z - _last_position.z).length()
+	_last_position = at
+	# A large jump is a teleport.
+	if not _character.crouching or not _character.is_on_floor() or moved > 1.0:
+		return
+	_crouch_distance += moved
+	if _crouch_distance >= _character.tuning.footstep_distance * 0.75:
+		_crouch_distance = 0.0
+		_step(-11.0)
+
+
+func _step(offset_db: float) -> void:
+	_play(SoundBank.STEP_SOFT if _on_soft_ground() else SoundBank.STEP_HARD,
+			(-15.0 if _fx.is_local else -2.0) + offset_db)
+
+
+## The arena's "Ground" mesh is grass and earth; everything else counts as hard.
+func _on_soft_ground() -> bool:
+	var from: Vector3 = _character.global_position + Vector3.UP * 0.3
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 0.8, Layers.WORLD)
+	var hit: Dictionary = _character.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	var body: Node = hit.collider as Node
+	return str(body.name).begins_with("Ground") or str(body.get_parent().name).begins_with("Ground")
+
+
+func _on_landed(fall_speed: float) -> void:
+	if fall_speed <= LAND_MIN:
+		return
+	var hard: bool = fall_speed > LAND_HARD
+	var volume: float = -8.0 if hard else -12.0
+	_play(SoundBank.LAND_HARD if hard else SoundBank.LAND_SOFT, volume if _fx.is_local else volume + 6.0)
+
+
+func _on_damaged(_amount: float, _attacker: Character, _from: Vector3, _headshot: bool) -> void:
+	if _fx.is_local:
+		_play(SoundBank.HURT, -4.0)
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _last_zap_ms >= ZAP_INTERVAL_MS:
+		_last_zap_ms = now
+		_play(SoundBank.SUIT_ZAP, -8.0)
+
+
+func _on_respawned() -> void:
+	_mid_played = true
+	_heartbeat_left = 0.0
+	_last_position = _character.global_position
+	_play(SoundBank.RESPAWN, -10.0)
+
+
+func _tick_heartbeat(delta: float) -> void:
+	if not _fx.is_local or _character.health >= LOW_HEALTH:
+		_heartbeat_left = 0.0
+		return
+	_heartbeat_left -= delta
+	if _heartbeat_left <= 0.0:
+		# Faster the closer to death.
+		_heartbeat_left = lerpf(0.65, 1.05, _character.health / LOW_HEALTH)
+		Fx.play_flat(SoundBank.HEARTBEAT, -9.0)
+
+
+## Own sounds are non-positional; others come from the chest, or from `source` if given.
+func _play(stream: AudioStream, volume_db: float, source: Callable = Callable()) -> void:
+	if _fx.is_local:
+		Fx.play_flat(stream, volume_db, &"SFX", 0.04)
+	else:
+		var at: Vector3 = source.call() if source.is_valid() else _character.global_position + Vector3.UP * 1.3
+		Fx.play_at(stream, at, volume_db, 0.05)

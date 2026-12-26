@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://game/audio/arena_ambience.gd" id="1"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambience_sea_wind.wav" id="2"]
+[ext_resource type="AudioStream" path="res://assets/audio/lamp_hum.wav" id="3"]
+
+[node name="ArenaAmbience" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Bed" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("2")
+volume_db = -17.0
+autoplay = true
+bus = &"SFX"
+
+[node name="LampHum" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 22, 0)
+stream = ExtResource("3")
+volume_db = -6.0
+unit_size = 9.0
+max_distance = 55.0
+autoplay = true
+bus = &"SFX"

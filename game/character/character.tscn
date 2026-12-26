@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://game/character/hitbox.gd" id="2"]
 [ext_resource type="Script" path="res://game/weapons/weapon_handler.gd" id="3"]
 [ext_resource type="Script" path="res://game/fx/character_fx.gd" id="4"]
-[ext_resource type="PackedScene" path="res://game/character/placeholder_visual.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://game/visuals/avatar_visual.tscn" id="5"]
 
 [sub_resource type="CylinderShape3D" id="body"]
 resource_local_to_scene = true

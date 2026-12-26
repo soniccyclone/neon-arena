@@ -65,6 +65,10 @@ enum Kind { HITSCAN, MELEE }
 @export var dry_sound: AudioStream
 @export var reload_start_sound: AudioStream
 @export var reload_end_sound: AudioStream
+## Magazine seated, partway through the reload.
+@export var reload_mid_sound: AudioStream
+@export var draw_sound: AudioStream
+@export var holster_sound: AudioStream
 @export var fire_volume_db: float = 0.0
 
 @export_group("Presentation")

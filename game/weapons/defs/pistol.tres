@@ -1,13 +1,18 @@
 [gd_resource type="Resource" script_class="WeaponDef" format=3]
 
 [ext_resource type="Script" path="res://game/weapons/weapon_def.gd" id="1"]
-[ext_resource type="AudioStream" path="res://assets/audio/pistol_fire.wav" id="2"]
-[ext_resource type="AudioStream" path="res://assets/audio/dry_fire.wav" id="3"]
-[ext_resource type="AudioStream" path="res://assets/audio/reload_out.wav" id="4"]
-[ext_resource type="AudioStream" path="res://assets/audio/reload_in.wav" id="5"]
+[ext_resource type="PackedScene" path="res://assets/weapons/pistol.glb" id="9"]
+[ext_resource type="AudioStream" path="res://assets/audio/streams/pistol_fire.tres" id="snd_fire"]
+[ext_resource type="AudioStream" path="res://assets/audio/dry_fire.wav" id="snd_dry"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol_reload_out.wav" id="snd_reload_start"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol_reload_in.wav" id="snd_reload_mid"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol_reload_finish.wav" id="snd_reload_end"]
+[ext_resource type="AudioStream" path="res://assets/audio/pistol_draw.wav" id="snd_draw"]
+[ext_resource type="AudioStream" path="res://assets/audio/gun_holster.wav" id="snd_holster"]
 
 [resource]
 script = ExtResource("1")
+model = ExtResource("9")
 id = &"pistol"
 display_name = "PISTOL"
 slot = 2
@@ -41,7 +46,11 @@ muzzle_offset = Vector3(0, 0.03, -0.14)
 viewmodel_kick = 0.045
 viewmodel_kick_deg = 6.0
 icon_polygon = PackedVector2Array(26, 8, 74, 8, 74, 17, 52, 18, 49, 24, 41, 24, 37, 37, 24, 37, 29, 18, 26, 16)
-fire_sound = ExtResource("2")
-dry_sound = ExtResource("3")
-reload_start_sound = ExtResource("4")
-reload_end_sound = ExtResource("5")
+fire_sound = ExtResource("snd_fire")
+dry_sound = ExtResource("snd_dry")
+reload_start_sound = ExtResource("snd_reload_start")
+reload_mid_sound = ExtResource("snd_reload_mid")
+reload_end_sound = ExtResource("snd_reload_end")
+draw_sound = ExtResource("snd_draw")
+holster_sound = ExtResource("snd_holster")
+fire_volume_db = -5.0

@@ -1,0 +1,37 @@
+class_name SoundBank
+## Every gameplay stream that is not part of a WeaponDef, and which streams count as gunfire.
+
+const SMG_FIRE: AudioStream = preload("res://assets/audio/streams/smg_fire.tres")
+const PISTOL_FIRE: AudioStream = preload("res://assets/audio/streams/pistol_fire.tres")
+const SMG_FAR: AudioStream = preload("res://assets/audio/streams/smg_far.tres")
+const PISTOL_FAR: AudioStream = preload("res://assets/audio/streams/pistol_far.tres")
+const IMPACT: AudioStream = preload("res://assets/audio/streams/impact.tres")
+const WHIZ: AudioStream = preload("res://assets/audio/streams/whiz.tres")
+const STEP_HARD: AudioStream = preload("res://assets/audio/streams/step_hard.tres")
+const STEP_SOFT: AudioStream = preload("res://assets/audio/streams/step_soft.tres")
+const JUMP: AudioStream = preload("res://assets/audio/jump.wav")
+const LAND_SOFT: AudioStream = preload("res://assets/audio/land_soft.wav")
+const LAND_HARD: AudioStream = preload("res://assets/audio/land_hard.wav")
+const HURT: AudioStream = preload("res://assets/audio/hurt.wav")
+const SUIT_ZAP: AudioStream = preload("res://assets/audio/suit_zap.wav")
+const DEATH: AudioStream = preload("res://assets/audio/death.wav")
+const RESPAWN: AudioStream = preload("res://assets/audio/respawn.wav")
+const HEARTBEAT: AudioStream = preload("res://assets/audio/heartbeat.wav")
+
+
+## Low-passed, echoing replacement used for shots far from the listener, else null.
+static func far_version(stream: AudioStream) -> AudioStream:
+	if stream == SMG_FIRE:
+		return SMG_FAR
+	if stream == PISTOL_FIRE:
+		return PISTOL_FAR
+	return null
+
+
+## Which voice pool a positional sound uses: &"gun", &"step" or &"sfx".
+static func category(stream: AudioStream) -> StringName:
+	if stream == SMG_FIRE or stream == PISTOL_FIRE:
+		return &"gun"
+	if stream == STEP_HARD or stream == STEP_SOFT:
+		return &"step"
+	return &"sfx"

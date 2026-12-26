@@ -1,0 +1,98 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/maps/arena/arena.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/maps/arena.glb" id="2"]
+[ext_resource type="NavigationMesh" path="res://game/maps/arena/arena_navmesh.tres" id="3"]
+[ext_resource type="Script" path="res://game/core/kill_zone.gd" id="4"]
+[ext_resource type="Shader" path="res://game/maps/arena/sea.gdshader" id="5"]
+[ext_resource type="Script" path="res://game/maps/arena/beacon.gd" id="6"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.13, 0.22, 0.45, 1)
+sky_horizon_color = Color(0.9, 0.55, 0.4, 1)
+sky_curve = 0.12
+ground_bottom_color = Color(0.05, 0.08, 0.13, 1)
+ground_horizon_color = Color(0.55, 0.4, 0.38, 1)
+sun_angle_max = 20.0
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.66, 0.64, 0.7, 1)
+ambient_light_sky_contribution = 0.4
+ambient_light_energy = 0.75
+reflected_light_source = 2
+tonemap_mode = 2
+tonemap_exposure = 1.05
+tonemap_white = 4.0
+ssao_enabled = true
+ssao_radius = 0.8
+ssao_intensity = 1.5
+glow_enabled = true
+glow_intensity = 0.55
+glow_bloom = 0.0
+glow_blend_mode = 1
+glow_hdr_threshold = 1.1
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.72, 0.52, 0.48, 1)
+fog_sun_scatter = 0.15
+fog_density = 0.85
+fog_sky_affect = 0.0
+fog_depth_begin = 70.0
+fog_depth_end = 650.0
+
+[sub_resource type="ShaderMaterial" id="sea_mat"]
+shader = ExtResource("5")
+
+[sub_resource type="PlaneMesh" id="sea_mesh"]
+material = SubResource("sea_mat")
+size = Vector2(3000, 3000)
+
+[sub_resource type="BoxShape3D" id="kill_box"]
+size = Vector3(800, 6, 800)
+
+[node name="Arena" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Map" parent="." instance=ExtResource("2")]
+
+[node name="Navigation" type="NavigationRegion3D" parent="."]
+navigation_mesh = ExtResource("3")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+position = Vector3(0, 30, 0)
+rotation = Vector3(-0.6109, -0.5236, 0)
+light_color = Color(1, 0.82, 0.62, 1)
+light_energy = 1.7
+shadow_enabled = true
+shadow_blur = 1.2
+directional_shadow_max_distance = 90.0
+
+[node name="Sea" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("sea_mesh")
+
+[node name="KillZone" type="Area3D" parent="."]
+position = Vector3(0, -4, 0)
+script = ExtResource("4")
+
+[node name="Shape" type="CollisionShape3D" parent="KillZone"]
+shape = SubResource("kill_box")
+
+[node name="LampLight" type="OmniLight3D" parent="."]
+position = Vector3(0, 22.1, -6.6)
+light_color = Color(1, 0.8, 0.45, 1)
+light_energy = 4.0
+omni_range = 24.0
+
+[node name="Beacon" type="Node3D" parent="."]
+position = Vector3(0, 22.1, -6.6)
+script = ExtResource("6")

@@ -7,7 +7,8 @@ const SLOT_COUNT: int = 3
 const SMALL: Vector2 = Vector2(74, 48)
 const LARGE: Vector2 = Vector2(216, 92)
 const GAP: float = 8.0
-const TOP: float = 22.0
+## Below the match score bar.
+const TOP: float = 62.0
 const FADE_RATE: float = 14.0
 
 var _hud: Hud

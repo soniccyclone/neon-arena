@@ -1,0 +1,249 @@
+class_name App
+extends Node
+## Main scene and screen router. Menus emit actions; every button ends up in `do_action`.
+## Owns at most one MatchSession.
+
+const CHOICES: Dictionary[StringName, Array] = {
+	&"kill_limit": [25, 50, 75, 100],
+	&"time_limit_min": [5, 10, 15, 20],
+	&"difficulty": [MatchConfig.Difficulty.EASY, MatchConfig.Difficulty.NORMAL, MatchConfig.Difficulty.HARD],
+	&"team": [0, 1, -1],
+}
+
+## What the menus have chosen. team -1 = auto.
+var options: Dictionary[StringName, Variant] = {
+	&"kill_limit": 50, &"time_limit_min": 10, &"difficulty": MatchConfig.Difficulty.NORMAL,
+	&"team": -1, &"avatar": &"male"}
+## main, setup, settings, character, loading, match, pause, pause_settings, results
+var screen: StringName = &""
+var session: MatchSession
+
+var _ui: CanvasLayer = CanvasLayer.new()
+var _menu: Control
+var _team: int = 0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ui.layer = 10
+	add_child(_ui)
+	_read_args()
+	var shot: String = CmdArgs.extra.get("menu-shot", "")
+	if not shot.is_empty():
+		_show_for_screenshot(StringName(shot))
+	elif CmdArgs.autotest:
+		start_match()
+	else:
+		show_main()
+
+
+func _exit_tree() -> void:
+	end_session()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_echo():
+		return
+	if event.is_action_pressed(&"pause") or event.is_action_pressed(&"ui_cancel"):
+		do_action(&"back")
+		get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and screen == &"match" and not CmdArgs.autotest \
+			and DisplayServer.get_name() != "headless":
+		pause()
+
+
+# --- Actions ------------------------------------------------------------------------------------
+
+## The single handler behind every button (and Esc, which is `back`).
+func do_action(action: StringName) -> void:
+	match action:
+		&"play", &"change_setup": show_setup()
+		&"settings": show_settings(screen == &"pause")
+		&"quit": get_tree().quit()
+		&"to_character": show_character_select()
+		&"deploy": launch_match()
+		&"resume": resume()
+		&"restart", &"rematch": launch_match()
+		&"menu": show_main()
+		&"back": _back()
+		_: push_warning("App: unknown action %s" % action)
+
+
+func set_option(key: StringName, value: Variant) -> void:
+	options[key] = value
+
+
+func _back() -> void:
+	match screen:
+		&"setup": show_main()
+		&"settings":
+			UserSettings.save_settings()
+			show_main()
+		&"character": show_setup()
+		&"match": pause()
+		&"pause": resume()
+		&"pause_settings":
+			UserSettings.save_settings()
+			_show_pause_menu()
+		&"results": show_setup()
+
+
+# --- Screens ------------------------------------------------------------------------------------
+
+func show_main() -> void:
+	end_session()
+	AudioHook.music(&"menu")
+	_show(&"main", MainMenu.new())
+
+
+func show_setup() -> void:
+	end_session()
+	AudioHook.music(&"menu")
+	_show(&"setup", SetupMenu.new(options))
+
+
+func show_character_select() -> void:
+	_team = options[&"team"] if options[&"team"] >= 0 else randi() % 2
+	_show(&"character", CharacterSelect.new(options, _team))
+
+
+func show_settings(from_pause: bool = false) -> void:
+	_show(&"pause_settings" if from_pause else &"settings", SettingsMenu.new(from_pause))
+
+
+## Loading screen, then a fresh match with the current options. Also used for rematch and restart.
+func launch_match() -> void:
+	if screen == &"loading":
+		return
+	end_session()
+	_show(&"loading", LoadingScreen.new())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_inside_tree() and screen == &"loading":
+		start_match()
+
+
+## Builds the session at once, without the loading screen.
+func start_match() -> void:
+	end_session()
+	_apply_config()
+	_show(&"match", null)
+	session = MatchSession.new()
+	if CmdArgs.autotest:
+		session.warmup_sec = 0.25
+	if CmdArgs.extra.has("warmup"):
+		session.warmup_sec = CmdArgs.extra["warmup"].to_float()
+	session.finished.connect(_on_match_finished)
+	add_child(session)
+	session.add_child(MatchHud.new(session))
+	AudioHook.music(&"match")
+	session.controller.set_mouse_captured(true)
+
+
+## Removes every trace of the current match: characters, HUD, pause state, scores.
+func end_session() -> void:
+	if session == null:
+		return
+	get_tree().paused = false
+	_release_mouse()
+	remove_child(session)
+	session.queue_free()
+	session = null
+	Game.reset_match()
+
+
+func pause() -> void:
+	if screen != &"match" or session == null or session.is_over():
+		return
+	get_tree().paused = true
+	_release_mouse()
+	_show_pause_menu()
+
+
+func resume() -> void:
+	if session == null or not (screen == &"pause" or screen == &"pause_settings"):
+		return
+	_show(&"match", null)
+	get_tree().paused = false
+	session.controller.set_mouse_captured(true)
+
+
+func _show_pause_menu() -> void:
+	_show(&"pause", PauseMenu.new())
+
+
+func _show(screen_name: StringName, menu: Control) -> void:
+	if _menu != null:
+		_ui.remove_child(_menu)
+		_menu.queue_free()
+		_menu = null
+	screen = screen_name
+	_menu = menu
+	if menu == null:
+		return
+	if menu is MenuScreen:
+		(menu as MenuScreen).action.connect(do_action)
+		(menu as MenuScreen).option_chosen.connect(set_option)
+	_ui.add_child(menu)
+
+
+func _on_match_finished(winning_team: int) -> void:
+	# Deferred so the kill that ended the match finishes reporting first.
+	_show_results.call_deferred(winning_team, session)
+
+
+func _show_results(winning_team: int, of: MatchSession) -> void:
+	if session == null or session != of:
+		return
+	get_tree().paused = false
+	_release_mouse()
+	var cue: StringName = &"victory" if winning_team == session.player.team else &"defeat"
+	AudioHook.stinger(&"draw" if winning_team < 0 else cue)
+	_show(&"results", ResultsScreen.new(session, winning_team))
+
+
+func _release_mouse() -> void:
+	if session != null and session.controller != null:
+		session.controller.set_mouse_captured(false)
+
+
+# --- Config and scripted runs -------------------------------------------------------------------
+
+func _apply_config() -> void:
+	var config: MatchConfig = MatchConfig.new()
+	config.kill_limit = options[&"kill_limit"]
+	config.time_limit_sec = float(options[&"time_limit_min"]) * 60.0
+	if CmdArgs.extra.has("time-limit"):
+		config.time_limit_sec = CmdArgs.extra["time-limit"].to_float()
+	config.difficulty = options[&"difficulty"]
+	if screen != &"loading" and screen != &"results" and options[&"team"] >= 0:
+		_team = options[&"team"]
+	config.player_team = _team
+	config.player_avatar = options[&"avatar"]
+	Game.config = config
+
+
+func _read_args() -> void:
+	if CmdArgs.extra.has("kill-limit"):
+		options[&"kill_limit"] = CmdArgs.extra["kill-limit"].to_int()
+
+
+## `--menu-shot=main|setup|settings|character|loading|pause|results`
+func _show_for_screenshot(shot: StringName) -> void:
+	match shot:
+		&"setup": show_setup()
+		&"settings": show_settings()
+		&"character": show_character_select()
+		&"loading": _show(&"loading", LoadingScreen.new())
+		&"pause":
+			start_match()
+			await get_tree().create_timer(1.0).timeout
+			pause()
+		&"results":
+			start_match()
+			await get_tree().create_timer(1.5).timeout
+			Game.end_match()
+		_: show_main()

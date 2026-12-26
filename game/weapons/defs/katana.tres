@@ -1,12 +1,16 @@
 [gd_resource type="Resource" script_class="WeaponDef" format=3]
 
 [ext_resource type="Script" path="res://game/weapons/weapon_def.gd" id="1"]
-[ext_resource type="AudioStream" path="res://assets/audio/katana_swing.wav" id="2"]
-[ext_resource type="AudioStream" path="res://assets/audio/katana_hit.wav" id="3"]
-[ext_resource type="AudioStream" path="res://assets/audio/katana_wall.wav" id="4"]
+[ext_resource type="PackedScene" path="res://assets/weapons/katana.glb" id="9"]
+[ext_resource type="AudioStream" path="res://assets/audio/streams/katana_swing.tres" id="snd_fire"]
+[ext_resource type="AudioStream" path="res://assets/audio/streams/katana_hit.tres" id="snd_hit"]
+[ext_resource type="AudioStream" path="res://assets/audio/streams/katana_wall.tres" id="snd_wall"]
+[ext_resource type="AudioStream" path="res://assets/audio/katana_draw.wav" id="snd_draw"]
+[ext_resource type="AudioStream" path="res://assets/audio/katana_holster.wav" id="snd_holster"]
 
 [resource]
 script = ExtResource("1")
+model = ExtResource("9")
 muzzle_node = "tip"
 id = &"katana"
 display_name = "KATANA"
@@ -27,6 +31,9 @@ viewmodel_offset = Vector3(0.24, -0.26, -0.58)
 viewmodel_rotation_deg = Vector3(52, 14, 18)
 muzzle_offset = Vector3(0, 0, -0.8)
 icon_polygon = PackedVector2Array(4, 31, 24, 25, 23, 21, 27, 20, 28, 24, 60, 15, 96, 4, 64, 19, 29, 28, 30, 32, 26, 33, 25, 29, 5, 35)
-fire_sound = ExtResource("2")
-hit_sound = ExtResource("3")
-wall_sound = ExtResource("4")
+fire_sound = ExtResource("snd_fire")
+hit_sound = ExtResource("snd_hit")
+wall_sound = ExtResource("snd_wall")
+draw_sound = ExtResource("snd_draw")
+holster_sound = ExtResource("snd_holster")
+fire_volume_db = -8.0

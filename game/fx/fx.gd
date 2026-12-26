@@ -9,19 +9,16 @@ const TRACER_WIDTH: float = 0.018
 const IMPACT_POOL: int = 32
 const FLASH_POOL: int = 12
 const FLASH_SEC: float = 0.045
-const VOICES_3D: int = 40
-const VOICES_2D: int = 10
+
+## Positional and flat voice pools (game/audio/world_audio.gd).
+var sounds: WorldAudio = WorldAudio.new()
 
 var _tracers: Array[Tracer] = []
 var _flashes: Array[Flash] = []
 var _impacts: Array[GPUParticles3D] = []
-var _voices_3d: Array[AudioStreamPlayer3D] = []
-var _voices_2d: Array[AudioStreamPlayer] = []
 var _next_tracer: int = 0
 var _next_flash: int = 0
 var _next_impact: int = 0
-var _next_3d: int = 0
-var _next_2d: int = 0
 
 
 class Tracer:
@@ -48,17 +45,7 @@ func _ready() -> void:
 		_flashes.append(_make_flash())
 	for i: int in IMPACT_POOL:
 		_impacts.append(_make_impact())
-	for i: int in VOICES_3D:
-		var voice: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
-		voice.bus = &"SFX"
-		voice.unit_size = 9.0
-		voice.max_distance = 90.0
-		add_child(voice)
-		_voices_3d.append(voice)
-	for i: int in VOICES_2D:
-		var voice: AudioStreamPlayer = AudioStreamPlayer.new()
-		add_child(voice)
-		_voices_2d.append(voice)
+	add_child(sounds)
 
 
 func _process(delta: float) -> void:
@@ -117,28 +104,12 @@ func muzzle_flash(at: Vector3, color: Color, show_mesh: bool = true) -> void:
 
 
 func play_at(stream: AudioStream, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.05) -> void:
-	if stream == null:
-		return
-	var voice: AudioStreamPlayer3D = _voices_3d[_next_3d]
-	_next_3d = (_next_3d + 1) % VOICES_3D
-	voice.stream = stream
-	voice.volume_db = volume_db
-	voice.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
-	voice.global_position = at
-	voice.play()
+	sounds.play_at(stream, at, volume_db, pitch_jitter)
 
 
 ## Non-positional: the local player's own sounds and interface sounds.
 func play_flat(stream: AudioStream, volume_db: float = 0.0, bus: StringName = &"SFX", pitch_jitter: float = 0.0) -> void:
-	if stream == null:
-		return
-	var voice: AudioStreamPlayer = _voices_2d[_next_2d]
-	_next_2d = (_next_2d + 1) % VOICES_2D
-	voice.stream = stream
-	voice.bus = bus
-	voice.volume_db = volume_db
-	voice.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
-	voice.play()
+	sounds.play_flat(stream, volume_db, bus, pitch_jitter)
 
 
 ## Additive, unshaded, soft round glow. Shared look for every flash.

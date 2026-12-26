@@ -5,7 +5,7 @@ config_version=5
 
 config/name="Neon Arena"
 config/description="Single-player neon arena shooter against bots"
-run/main_scene="res://game/levels/test_range.tscn"
+run/main_scene="res://game/match/app.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.png"
 
@@ -18,6 +18,8 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 CmdArgs="*res://game/core/cmd_args.gd"
 Game="*res://game/core/game.gd"
 Fx="*res://game/fx/fx.gd"
+Audio="*res://game/audio/audio.gd"
+UserSettings="*res://game/match/user_settings.gd"
 
 [debug]
 

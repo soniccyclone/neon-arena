@@ -160,6 +160,7 @@ func _create_model(def: WeaponDef) -> void:
 	var model: Node3D = def.instantiate_model()
 	add_child(model)
 	prepare_model(model)
+	TeamGlow.apply(model, Game.team_color(_character.team))
 	var muzzle: Node3D = model.find_child(def.muzzle_node, true, false) as Node3D
 	if muzzle == null:
 		muzzle = Node3D.new()

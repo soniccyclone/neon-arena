@@ -1,0 +1,95 @@
+[gd_resource type="Resource" script_class="BotTuning" format=3]
+
+[ext_resource type="Script" path="res://game/bots/bot_tuning.gd" id="1"]
+[ext_resource type="Script" path="res://game/bots/bot_skill.gd" id="2"]
+
+[sub_resource type="Resource" id="easy"]
+script = ExtResource("2")
+reaction_sec = 0.75
+fov_deg = 105.0
+sight_range = 55.0
+hear_guns_range = 32.0
+hear_steps_range = 6.0
+memory_sec = 6.0
+turn_rate_deg = 200.0
+turn_gain = 5.5
+aim_error_deg = 2.7
+first_error_scale = 2.8
+settle_sec = 1.5
+error_per_angular_speed = 0.05
+error_per_metre = 0.018
+tracking = 0.3
+recoil_control = 0.2
+head_aim_chance = 0.0
+burst_near_sec = 0.6
+burst_far_sec = 0.25
+burst_pause_sec = 0.65
+pistol_interval = 0.5
+pistol_swap_chance = 0.2
+aggression = 0.35
+dodge = 0.35
+dodge_jumps_per_sec = 0.02
+retreat_health = 30.0
+
+[sub_resource type="Resource" id="normal"]
+script = ExtResource("2")
+reaction_sec = 0.45
+fov_deg = 130.0
+sight_range = 70.0
+hear_guns_range = 45.0
+hear_steps_range = 9.0
+memory_sec = 8.0
+turn_rate_deg = 300.0
+turn_gain = 8.0
+aim_error_deg = 1.5
+first_error_scale = 2.6
+settle_sec = 1.0
+error_per_angular_speed = 0.03
+error_per_metre = 0.012
+tracking = 0.6
+recoil_control = 0.5
+head_aim_chance = 0.08
+burst_near_sec = 1.0
+burst_far_sec = 0.32
+burst_pause_sec = 0.4
+pistol_interval = 0.32
+pistol_swap_chance = 0.5
+aggression = 0.5
+dodge = 0.6
+dodge_jumps_per_sec = 0.08
+retreat_health = 40.0
+
+[sub_resource type="Resource" id="hard"]
+script = ExtResource("2")
+reaction_sec = 0.26
+fov_deg = 150.0
+sight_range = 90.0
+hear_guns_range = 60.0
+hear_steps_range = 13.0
+memory_sec = 10.0
+turn_rate_deg = 480.0
+turn_gain = 12.0
+aim_error_deg = 1.0
+first_error_scale = 2.2
+settle_sec = 0.6
+error_per_angular_speed = 0.015
+error_per_metre = 0.008
+tracking = 0.85
+recoil_control = 0.85
+head_aim_chance = 0.25
+burst_near_sec = 1.6
+burst_far_sec = 0.4
+burst_pause_sec = 0.25
+pistol_interval = 0.21
+pistol_swap_chance = 0.85
+aggression = 0.65
+dodge = 0.85
+dodge_jumps_per_sec = 0.15
+retreat_health = 45.0
+
+[resource]
+script = ExtResource("1")
+easy = SubResource("easy")
+normal = SubResource("normal")
+hard = SubResource("hard")
+katana_range = 5.0

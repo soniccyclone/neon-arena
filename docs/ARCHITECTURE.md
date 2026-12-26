@@ -175,3 +175,94 @@ Owns `game/visuals/**`, `game/maps/**`.
 - Crouching in mid-air moves the origin up 0.4 m within one tick; ease the model if that looks abrupt.
 - Maps: a scene with solid geometry on layer 1, Marker3Ds in `spawn_team0`, `spawn_team1`, `cover_point` (-Z = facing), a baked
   NavigationRegion3D and `KillZone`s where falling out is possible.
+
+## Visuals and maps
+
+**Avatars** (`game/visuals/`). `AvatarVisual` (the `visual_scene` of `character.tscn`) picks the GLB from `avatar_id`.
+`TeamGlow.apply(node, color, energy)` recolours `M_Glow*` surfaces with cached override materials; the viewmodel uses it too.
+`AvatarAnimTree` sets loop flags, strips leg tracks from the upper-body clips and builds this tree:
+idle <-> 4-way directional blend (time-scaled to ground speed) -> crouch idle/walk -> jump = body;
+hold_rifle / hold_pistol / hold_melee (by weapon) -> fire / swing / reload one-shots = upper body, bone-filtered over the body;
+a final alive / death_back / death_forward switch (chosen from where the last hit came from).
+`AimPitchModifier` then bends `spine_02/03` by the look pitch. The weapon hangs on `weapon_r`; in first person the body is
+shadow-only. The tree stops once a corpse has settled.
+
+**Add a weapon model**: a GLB with its origin at the grip, barrel +Z and an empty named `muzzle` (or set `muzzle_node`).
+Set `model` in the `.tres`, then tune `viewmodel_offset` / `viewmodel_rotation_deg`. Third person picks the grip by `kind`
+(melee vs gun) and the hold pose by kind and slot (slot 2 = pistol). Glow parts need a material named `M_Glow*`.
+
+**Arena** (`game/maps/arena/arena.tscn`). `arena.gd` turns the GLB empties into `Marker3D`s in `spawn_team0/1` and `cover_point`,
+hides the flat sea and sets the navigation map cell size (0.2 / 0.125, restored on exit). The navmesh syncs a few physics
+frames after loading. After changing the GLB or movement hull, run `godot --headless --path . -s tools/bake_arena_nav.gd`.
+
+**Add a map**: collision on layer 1 (`-col` / `-colonly` suffixes), Marker3Ds in the three groups (-Z = facing), a baked
+`NavigationRegion3D`, and `KillZone`s. Keep KillZones below y = -0.5 around the world origin: a new Character sits at the
+origin until `respawn()` moves it.
+
+**Tunables**: exports on `AvatarVisual` (clip ground speeds, playback caps, glow energy), environment / sun / fog in
+`arena.tscn`, `sea.gdshader` uniforms, `beacon.gd` exports, `lamp_energy` in `arena.gd`.
+
+**Screenshots**: `godot --path . res://game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=arena|avatars|fp|all`
+writes `docs/shots/vis_*.png`.
+
+## Match flow and menus
+
+`run/main_scene` is `game/match/app.tscn`. Autoload added: `UserSettings` (`game/match/user_settings.gd`).
+`test_range.tscn` still runs if opened by path.
+
+| file (`game/...`) | role |
+|---|---|
+| `match/app.gd` (`App`) | screen router; every button ends in `do_action(name)`; owns the one `MatchSession` |
+| `match/match_session.gd` (`MatchSession`) | level, 16 characters, player rig, bots, warm-up, respawns, headshot stats, rows |
+| `match/spawn_selector.gd` | spawn choice (free, unseen, far from enemies); used instead of `SpawnPoints` |
+| `match/callsigns.gd`, `match/audio_hook.gd` | bot names; safe calls into the optional `Audio` autoload |
+| `ui/menus/*` | `MenuScreen` base, main, setup, character select (`AvatarPreview`), settings, loading, `MenuStyle` |
+| `ui/match/*` | `MatchHud` = `ScoreBar` (score, clock, notices, countdown), `DeathOverlay`, `Scoreboard`; `PauseMenu`, `ResultsScreen` |
+
+**Signals.** `MenuScreen.action(name)` and `option_chosen(key, value)` go to `App`. `MatchSession.finished(winning_team)`
+follows `Game.match_ended`. Rules and scores stay in `Game`.
+
+**Lifetime.** A match is one `MatchSession` node (PAUSABLE, under the ALWAYS `App`). `App.end_session()` removes it,
+unpauses and calls `Game.reset_match()`. Anything per-match belongs under the session; respawn timers are plain
+numbers in it, not SceneTree timers.
+
+**Optional pieces, picked up by path:** `game/maps/arena/arena.tscn` (else `levels/greybox.tscn`),
+`game/bots/bot_brain.gd` (else a standing `DummyBrain` shooter), `Audio` autoload (else silent),
+`assets/avatars/*.glb` previews (else text cards). Spawn characters at their position *before* `add_child`,
+or the arena's sea `KillZone` sees them at the origin.
+
+**Add a setup option:** values in `App.CHOICES`, default in `App.options`, a row in `SetupMenu.ROWS`, apply it in
+`App._apply_config` (add a `MatchConfig` field if the match needs it).
+
+**Add a game mode:** subclass `MatchSession` (override `_spawn_everyone`, `_on_died` or end conditions), add a
+`mode` setup option, and instantiate that class in `App.start_match`. Scoring other than team kills goes through
+`Game.report_kill`, which is core.
+
+**Scripted runs** (after `--`): `--autotest`, `--kill-limit=N`, `--time-limit=SEC`, `--warmup=SEC`, `--scoreboard`,
+`--menu-shot=main|setup|settings|character|loading|pause|results`. `--screenshot` can hang if the window is covered
+(it waits for `frame_post_draw`).
+
+The weapon selector row moved down (`SelectorView.TOP` = 62) to clear the score bar.
+
+## Bots
+
+`game/bots/`. `BotBrain` (child of a Character, `difficulty` set before adding) owns the helpers and runs a
+utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins, and its `tick()` steers each physics tick.
+
+| behaviour | score | when |
+|---|---|---|
+| `BotRoam` | 1 | default: travels between tactical points in its lane, drawn to teammates' sightings |
+| `BotHunt` | 2 | an enemy was seen or heard but is out of view: hold the angle, go there, search |
+| `BotFight` | 3 | a noticed enemy is in view: strafe at the preferred range, or charge with the katana |
+| `BotCover` | 4 | badly hurt or reloading under threat: run to a point that blocks the threat's line of sight |
+
+- Helpers: `BotSenses` (view cone, line of sight, hearing; the only source of enemy knowledge), `BotAim`, `BotGun`,
+  `BotNav` (NavigationAgent3D, separation, stuck recovery). `BotWorld` is shared by all bots: `cover_point` markers sorted
+  into three lanes between the team spawns, claims, sightings. Maps with fewer than 16 cover points get random navmesh points.
+- Numbers: `game/bots/bot_tuning.tres` (easy / normal / hard, plus shared values), documented in `bot_skill.gd` and
+  `bot_tuning.gd`. `BotPersonality` varies each bot, seeded from its display name or `seed_value`.
+- Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`
+  (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
+- Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.
+- Balance: `godot --headless --path . --fixed-fps 64 res://game/bots/debug/bot_sim.tscn -- --minutes=3 [--per-team=8]
+  [--difficulty=0|1|2] [--team1=0|1|2] [--map=res://...]` plays a bots-only match and prints kills, brain cost, idle and stuck spots.
