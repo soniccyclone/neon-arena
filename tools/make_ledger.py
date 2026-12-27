@@ -7,11 +7,15 @@ Each SESSIONS argument is a session file (`<session-id>.jsonl`) or a Claude Code
 (`~/.claude/projects/<project>/`), in which case every session in it is used. Sessions are written
 in the order they started. Subagent metadata is read from the folder named after each session.
 
+The ledger opens with a token usage table: tokens per model for each session, counted from the
+transcripts (main conversation plus its subagents). If the `ccusage` tool is installed, its cost
+estimate is added; that is an estimate at API list prices, not a bill.
+
 Email addresses, the home path and internal ids are scrubbed. Extra words to remove (e.g. an
 employer's name) go one per line in `.ledger-scrub` at the repo root (not committed), or
 comma-separated in the LEDGER_SCRUB environment variable.
 """
-import glob, json, os, re, sys
+import glob, json, os, re, shutil, subprocess, sys
 
 repo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 args = sys.argv[1:]
@@ -41,6 +45,69 @@ def started(path):
 
 
 sessions.sort(key=started)
+FIELDS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
+
+
+def usage(session):
+    """{(where, model): [input, cache write, cache read, output]} for a session and its subagents."""
+    total = {}
+    files = [("main", session)] + [("subagents", f) for f in glob.glob(session[:-len(".jsonl")] + "/subagents/*.jsonl")]
+    for where, path in files:
+        seen = {}  # a streamed reply is logged several times; the last record per request has the totals
+        for line in open(path):
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            m = d.get("message") if d.get("type") == "assistant" else None
+            if isinstance(m, dict) and m.get("usage"):
+                seen[(m.get("id"), d.get("requestId"))] = (m.get("model"), m["usage"])
+        for model, u in seen.values():
+            row = total.setdefault((where, model), [0, 0, 0, 0])
+            for i, f in enumerate(FIELDS):
+                row[i] += u.get(f) or 0
+    return total
+
+
+def ccusage_costs():
+    """{session id: {model: cost in USD}} from ccusage, or {} if it is not installed."""
+    if not shutil.which("ccusage"):
+        return {}
+    try:
+        data = json.loads(subprocess.run(["ccusage", "session", "--json"], capture_output=True, text=True, timeout=120).stdout)
+        return {s["period"]: {b["modelName"]: b["cost"] for b in s["modelBreakdowns"]} for s in data["session"]}
+    except Exception:
+        return {}
+
+
+def usage_section():
+    costs = ccusage_costs()
+    n = lambda v: "{:,}".format(v)
+    lines = ["## Token usage", "",
+             "Counted from the session transcripts when this file was generated. \"Cache write\" and \"cache",
+             "read\" are input tokens stored in and served from the prompt cache; most input is cache reads,",
+             "because each step re-reads the conversation so far."]
+    lines += ["Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.", ""] if costs else [""]
+    lines += ["| Session | Model | Used by | Input | Cache write | Cache read | Output |" + (" Est. cost |" if costs else ""),
+              "|---|---|---|---:|---:|---:|---:|" + ("---:|" if costs else "")]
+    grand, grand_cost = [0, 0, 0, 0], 0.0
+    for number, session in enumerate(sessions, 1):
+        sid = os.path.basename(session)[:-len(".jsonl")]
+        per_model = {}
+        for (where, model), row in sorted(usage(session).items()):
+            entry = per_model.setdefault(model, {"where": [], "row": [0, 0, 0, 0]})
+            entry["where"].append(where)
+            entry["row"] = [a + b for a, b in zip(entry["row"], row)]
+        for model, entry in sorted(per_model.items(), key=lambda kv: -kv[1]["row"][3]):
+            cost = costs.get(sid, {}).get(model)
+            grand = [a + b for a, b in zip(grand, entry["row"])]
+            grand_cost += cost or 0.0
+            lines.append("| %d | %s | %s | %s |" % (number, model, " + ".join(entry["where"]), " | ".join(n(v) for v in entry["row"]))
+                         + ((" $%.2f |" % cost if cost is not None else " n/a |") if costs else ""))
+    lines.append("| **All** | | | %s |" % " | ".join("**%s**" % n(v) for v in grand) + (" **$%.2f** |" % grand_cost if costs else ""))
+    return lines + [""]
+
+
 agents = {}
 for session in sessions:
     for meta in glob.glob(session[:-len(".jsonl")] + "/subagents/*.meta.json"):
@@ -75,6 +142,7 @@ out = ["# Build ledger", "",
        "- Tool calls are reduced to one line each; their output is omitted.",
        "- Briefs given to subagents and the reports they sent back are in collapsed sections.",
        "- Email addresses, home paths and internal ids have been scrubbed. Model reasoning is not included.", ""]
+out += usage_section()
 tools = []
 n = 0
 

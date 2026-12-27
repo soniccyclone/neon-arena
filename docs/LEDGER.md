@@ -11,6 +11,23 @@ the game itself.
 - Briefs given to subagents and the reports they sent back are in collapsed sections.
 - Email addresses, home paths and internal ids have been scrubbed. Model reasoning is not included.
 
+## Token usage
+
+Counted from the session transcripts when this file was generated. "Cache write" and "cache
+read" are input tokens stored in and served from the prompt cache; most input is cache reads,
+because each step re-reads the conversation so far.
+Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
+
+| Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
+|---|---|---|---:|---:|---:|---:|---:|
+| 1 | claude-opus-5-6 | subagents | 538 | 2,189,820 | 40,348,004 | 613,546 | $31.29 |
+| 1 | claude-fable-5-2 | main | 568 | 662,512 | 39,569,811 | 264,651 | $29.10 |
+| 1 | claude-sonnet-5-6 | subagents | 148 | 615,524 | 7,988,153 | 213,571 | $4.47 |
+| 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
+| 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
+| 2 | claude-fable-5-2 | main | 32 | 57,324 | 728,030 | 15,259 | $1.67 |
+| **All** | | | **1,326** | **3,682,513** | **88,721,483** | **1,146,158** | **$66.58** |
+
 ## Session 1 · 2026-12-26
 
 ---
@@ -2926,9 +2943,91 @@ Do you want me to commit this as it is, or first bring the neon lines back on da
 
 > No this is a good spot to commit at. Do so now and push. I didn't notice any problems with seeing characters at a distance.
 
-<details><summary>1 tool call</summary>
+<details><summary>2 tool calls</summary>
 
 - `Bash` Regenerate the ledger, stage the game repo and scan both repos for private details before committing
+- `Bash` Update the workspace README, then commit and push both repos
+
+</details>
+
+**Claude:**
+
+The restyle is committed and pushed in both repos.
+
+- **neon-arena** (`368eb6e`): the renderer switch, new look, render-scale setting, the style contract in `docs/ART_STYLE.md`, and the before-and-after images.
+- **neon-arena-blender** (`c7f3cce`): the textured, baked-lighting map, the 3,000-triangle avatars, and the two new scripts for textures and the lighting bake. I also updated its README, which still said the avatar script needed an open Blender window.
+
+As the standing rule requires, the ledger was regenerated and went out with the game repo push. It grew by about 1,090 lines, mostly the four agents' briefs and reports, and the privacy scan of everything staged came back clean.
+
+Still as they were:
+
+- **The web build is not republished.** https://soniccyclone.github.io/neon-arena/ still shows the old look, and the new one has not been exported or run in a browser.
+- **Ticket #10 is still open.** Both commits reference it. What remains on it is the part this pass didn't touch: bot and physics cost, and a test on real weak hardware.
+- **The unfinished benchmark files** from the stopped agent are still parked in a git stash in the game repo, not in the project.
+
+Want me to export the web build with the new look, boot-test it locally, and republish it to GitHub Pages?
+
+---
+
+### Prompt 45
+
+> Hey let's add a rule to our claude.md that for the ledger tracking we also need to be tracking token usage. I'd like to get a feel for the cost of this whole project by the end of it. I do have ccusage installed now but I'm sure you can also just pull those numbers yourself from where telemetry gets stored for claude code.
+
+<details><summary>5 tool calls</summary>
+
+- `Bash` Check what token usage the session transcripts record and what ccusage reports
+- `Bash` See how ccusage identifies sessions and reports cost
+- `Bash` Add a token usage table to the ledger generator and regenerate
+- `Bash` Inspect the second session that appeared in the ledger and what lines changed
+- `Bash` Scan the regenerated ledger and add the token-usage rule to both CLAUDE.md files
+
+</details>
+
+**Claude:**
+
+The rule is in both `CLAUDE.md` files, and the ledger now opens with a token usage table. So far the project has used about 92 million tokens, which `ccusage` prices at about $66 at API list rates. Nothing is committed yet.
+
+## What I built
+
+- **The ledger script counts tokens itself.** `tools/make_ledger.py` reads usage straight from the session transcripts, including every subagent's, and writes a "Token usage" table at the top of `docs/LEDGER.md`.
+- **Cost comes from `ccusage` when it's installed.** The script asks it for the dollar figures; without it, the table shows tokens only. I didn't hard-code any prices.
+- **The two sources agree.** My counts for the subagent models match `ccusage` exactly, token for token.
+
+## Where it stands now
+
+| Session | Model | Used by | Output tokens | Est. cost |
+|---|---|---|---:|---:|
+| 1 | Opus 5.6 | subagents | 613,546 | $31.29 |
+| 1 | Fable 5.2 | main conversation | 261,500 | $28.63 |
+| 1 | Sonnet 5.6 | subagents | 213,571 | $4.47 |
+| 1 | Haiku 5.5 | web-fetch subagents | 10,706 | $0.01 |
+| 2 | Fable 5.2 | main conversation | 15,259 | $1.67 |
+| 2 | Haiku 5.5 | web-fetch subagents | 28,425 | $0.03 |
+| **All** | | | **1,143,007** | **$66.11** |
+
+- **Almost all the volume is cache reads** (about 87 million tokens): each step re-reads the conversation so far, and those are billed at a small fraction of normal input.
+- **The cost is an estimate, not a bill.** It is what `ccusage` thinks these tokens would cost through the API; on a subscription you aren't charged per token. I can't vouch for its price table for these models.
+- **The table is a snapshot.** It reflects usage at the moment the ledger was regenerated, so this conversation's latest turns are only counted next time.
+
+## The rule
+
+Added to "The build ledger" in both files: the usage table must be kept in every regeneration, figures are never typed in by hand, and any cost reported to you is labelled as a list-price estimate.
+
+## One thing you should know
+
+The ledger now has a **Session 2**: the separate conversation you ran in this workspace to verify the retrospective's sources. The script picks up every session in the project folder, as the rule requires, and it was already included in the last push. It was scrubbed the same way and the scan is clean.
+
+Want me to commit and push the two `CLAUDE.md` files, the script and the regenerated ledger?
+
+---
+
+### Prompt 46
+
+> yes commit and push. Then rebuild and deploy the web build.
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Regenerate the ledger, then commit and push both repos
 
 </details>
 
@@ -2936,7 +3035,7 @@ Do you want me to commit this as it is, or first bring the neon lines back on da
 
 ---
 
-### Prompt 45
+### Prompt 47
 
 > In docs/RETROSPECTIVE.md in the neon-arena repo, the "Compared with other models"
 > section rests on search-result summaries that were never opened. Please verify it
@@ -3123,7 +3222,7 @@ Want me to apply this wording to docs/RETROSPECTIVE.md in the neon-arena repo, w
 
 ---
 
-### Prompt 46
+### Prompt 48
 
 > I want you to finish opening the web pages first and open the OpenAI one you said you hadn't opened yet!
 
@@ -3327,7 +3426,7 @@ Shall I apply this wording and the two Sources changes to docs/RETROSPECTIVE.md 
 
 ---
 
-### Prompt 47
+### Prompt 49
 
 > give me the link and I'll download it for you
 
@@ -3345,7 +3444,7 @@ If the scores are missing from the saved HTML because the page draws them with s
 
 ---
 
-### Prompt 48
+### Prompt 50
 
 > It's in my Downloads folder
 
