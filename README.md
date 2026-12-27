@@ -95,3 +95,7 @@ The second command plays the whole game through simulated keyboard and mouse inp
 - `icon.png`: (c) 2018 Juan Linietsky, Fernando Miguel Calabró, CC-BY 3.0, from the same demo.
   Its licence is in `demo/LICENSE.md`; the rest of the demo has been removed.
 - PT Sans: SIL Open Font License, `assets/fonts/OFL.txt`.
+
+## Licence
+
+MIT, see `LICENSE`. Three third-party files keep their own licences; see `NOTICE.md`.
