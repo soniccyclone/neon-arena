@@ -24,7 +24,6 @@ const ATTACH_KATANA: Basis = Basis(Vector3(0, 0, -1), Vector3(-0.939693, 0.34202
 @export var max_stride: float = 1.45
 @export var max_crouch_playback_speed: float = 2.6
 @export var blend_rate: float = 12.0
-@export var glow_energy: float = 3.2
 ## The death clip is frozen (tree off) after this long.
 @export var death_settle_sec: float = 1.5
 
@@ -61,11 +60,12 @@ func _on_bound() -> void:
 	character.respawned.connect(_on_respawned)
 	character.crouch_changed.connect(_on_crouch_changed)
 	_build_model()
+	add_child(BlobShadow.new(character))
 
 
 func set_first_person(enabled: bool) -> void:
 	_first_person = enabled
-	_apply_shadow_mode()
+	model.visible = not enabled
 
 
 func get_muzzle_position() -> Vector3:
@@ -144,11 +144,11 @@ func _build_model() -> void:
 	_attachment = BoneAttachment3D.new()
 	_attachment.bone_name = "weapon_r"
 	skeleton.add_child(_attachment)
-	TeamGlow.apply(model, Game.team_color(character.team), glow_energy)
-	TeamRim.apply(model, Game.team_color(character.team))
+	CheapMaterials.apply_lit(model, Game.team_color(character.team), true)
 	if character.weapons != null and character.weapons.current != null:
 		_show_weapon(character.weapons.current.def)
-	_apply_shadow_mode()
+	# In first person the player sees their own blob shadow, but not the body.
+	model.visible = not _first_person
 
 
 func _show_weapon(def: WeaponDef) -> void:
@@ -160,7 +160,7 @@ func _show_weapon(def: WeaponDef) -> void:
 	# instantiate_model() turns the GLB to face -Z; undo that for the +Z grip transforms.
 	weapon_model.basis = grip * Basis(Vector3.UP, PI)
 	_attachment.add_child(weapon_model)
-	TeamGlow.apply(weapon_model, Game.team_color(character.team), glow_energy)
+	CheapMaterials.apply_lit(weapon_model, Game.team_color(character.team), true)
 	_muzzle = weapon_model.find_child(def.muzzle_node, true, false) as Node3D
 	var hold: String = "rifle"
 	if def.kind == WeaponDef.Kind.MELEE:
@@ -168,17 +168,6 @@ func _show_weapon(def: WeaponDef) -> void:
 	elif def.slot == 2:
 		hold = "pistol"
 	animation_tree[&"parameters/hold/transition_request"] = hold
-	_apply_shadow_mode()
-
-
-## In first person the body is not drawn but still casts its shadow.
-func _apply_shadow_mode() -> void:
-	if model == null:
-		return
-	var mode: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY \
-			if _first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
-		(node as MeshInstance3D).cast_shadow = mode
 
 
 func _one_shot(clip: String, speed: float = 1.0) -> void:
@@ -210,9 +199,7 @@ func _on_identity_changed() -> void:
 	if wanted != _model_id:
 		_build_model()
 		return
-	var color: Color = Game.team_color(character.team)
-	TeamGlow.apply(model, color, glow_energy)
-	TeamRim.apply(model, color)
+	CheapMaterials.apply_lit(model, Game.team_color(character.team), true)
 
 
 func _on_died(_killer: Character, _weapon_id: StringName, _headshot: bool) -> void:

@@ -157,36 +157,55 @@ Tests: extend `TestBase`, name methods `test_*`. `step([chars], ticks)` runs cha
 
 ## Visuals and maps
 
+**Look** (rules in `ART_STYLE.md`). The renderer is Compatibility everywhere. The arena has no Light3D, shadow map,
+post-processing or MSAA. All materials are swapped at runtime by `CheapMaterials` (cached overrides; the GLBs stay plain):
+
+| call | used for | result |
+|---|---|---|
+| `apply_world(root)` | the map | `baked.gdshader`: texture x `COLOR_0`. A surface without `COLOR_0` gets `lit.gdshader` instead |
+| `apply_lit(root, team, true)` | avatars and the weapons they hold | `lit.gdshader`: sun and ambient per vertex, armour painted in the team colour, team rim that covers the figure by 35 m |
+| `apply_lit(root, team, false, view_tuning)` | first-person arms and weapons | `lit_viewmodel.gdshader`: the same with its own field of view and depth |
+
+`M_Glow*` becomes unlit team colour, other emissive materials unlit in their own colour or texture. Paint and gloss per
+material name are in `CheapMaterials.FINISH`. Sun and ambient are constants in `lit.gdshaderinc`; the sun direction must match
+the light baked into the map. In this renderer shaders see display (sRGB) colours, while glTF `COLOR_0` is linear, so
+the shaders convert it. Culling is forced on because the GLBs mark everything double-sided.
+
+- `BlobShadow` (child of every `AvatarVisual`): one ray down per frame, a disc on the ground's slope, faded by height.
+- `Fx.make_halo(size, color)`: additive camera-facing glow (`halo.gdshader`), used by the lighthouse lamp in `beacon.gd`.
+- `SkyDome`: vertex-coloured dome with one drifting cloud texture. `sea.gdshader`: one wave texture scrolled twice.
+  Both meet the fog at the same horizon colour; change `fog_light_color`, `background_color` and `SkyDome.RINGS` together.
+- `tools/gen_visual_textures.py` makes the textures in `game/visuals/textures/`.
+- Render scale: `UserSettings.render_height` (480 by default, 720, 0 = native) sets the window's `scaling_3d_scale`; the
+  HUD stays native. `--render-height=N` overrides it for one run.
+
 **Avatars** (`game/visuals/`). `AvatarVisual` (the `visual_scene` of `character.tscn`) picks the GLB from `avatar_id`.
-`TeamGlow.apply(node, color, energy)` recolours `M_Glow*` surfaces with cached override materials; the viewmodel uses it too.
 `AvatarAnimTree` sets loop flags, strips leg tracks from the upper-body clips and builds this tree:
 idle <-> 4-way directional blend (time-scaled to ground speed) -> crouch idle/walk -> jump = body;
 hold_rifle / hold_pistol / hold_melee (by weapon) -> fire / swing / reload one-shots = upper body, bone-filtered over the body;
 a final alive / death_back / death_forward switch (chosen from where the last hit came from).
 `AimPitchModifier` then bends `spine_02/03` by the look pitch, and `StrideModifier` lengthens steps so that feet keep up with
-the body (the clips are a jog at 2.9 m/s, the game runs at 5.6 and sprints at 8.1). `TeamRim` is an overlay shader that tints
-the outline, and at 40 m the whole figure, in the team colour. The weapon hangs on `weapon_r`; in first person the body is
-shadow-only. The tree stops once a corpse has settled.
+the body (the clips are a jog at 2.9 m/s, the game runs at 5.6 and sprints at 8.1). The weapon hangs on
+`weapon_r`; in first person the body is not drawn. The tree stops once a corpse has settled.
 
 **Add a weapon model**: a GLB with its origin at the grip, barrel +Z and an empty named `muzzle` (or set `muzzle_node`).
 Set `model` in the `.tres`, then tune `viewmodel_offset` / `viewmodel_rotation_deg`. Third person picks the grip by `kind`
 (melee vs gun) and the hold pose by kind and slot (slot 2 = pistol). Glow parts need a material named `M_Glow*`.
 
 **Arena** (`game/maps/arena/arena.tscn`). `arena.gd` turns the GLB empties into `Marker3D`s in `spawn_team0/1` and `cover_point`,
-hides the flat sea and sets the navigation map cell size (0.2 / 0.125, restored on exit). The navmesh syncs a few physics
+hides the flat sea, converts the materials (`CheapMaterials.apply_world`) and sets the navigation map cell size (0.2 / 0.125, restored on exit). The navmesh syncs a few physics
 frames after loading. After changing the GLB or movement hull, run `godot --headless --path . -s tools/bake_arena_nav.gd`.
 
 **Add a map**: collision on layer 1 (`-col` / `-colonly` suffixes), Marker3Ds in the three groups (-Z = facing), a baked
 `NavigationRegion3D`, and `KillZone`s. Keep KillZones below y = -0.5 around the world origin: a new Character sits at the
 origin until `respawn()` moves it.
 
-**Tunables**: exports on `AvatarVisual` (clip ground speeds, playback caps, glow energy), environment / sun / fog in
-`arena.tscn`, `sea.gdshader` uniforms, `beacon.gd` exports, `lamp_energy` in `arena.gd`.
+**Tunables**: exports on `AvatarVisual` (clip ground speeds, playback caps, and so on), fog in `arena.tscn`, `sea.gdshader`
+uniforms, `beacon.gd` exports, sky colours in `sky_dome.gd`, sun and ambient in `lit.gdshaderinc`, finishes in `cheap_materials.gd`.
 
 **Screenshots**: `godot --path . res://game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=arena|avatars|fp|all`
-writes `docs/shots/vis_*.png`. `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
-firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo. Check arms with
-`--rendering-method gl_compatibility` too.
+writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows. `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
+firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo.
 
 ## Match flow and menus
 

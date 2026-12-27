@@ -12,9 +12,6 @@ const GROUPS: Dictionary[String, StringName] = {
 	"spawn_t0_": &"spawn_team0", "spawn_t1_": &"spawn_team1", "cover_": &"cover_point",
 }
 
-## Lamp glass glow multiplier.
-@export var lamp_energy: float = 4.0
-
 var _old_cell: Vector2 = Vector2.ZERO
 
 
@@ -45,7 +42,7 @@ func _ready() -> void:
 				_add_marker(markers, empty, GROUPS[prefix])
 	# The animated sea replaces the flat one.
 	(glb.get_node("Sea") as Node3D).visible = false
-	_boost_lamp(glb.get_node("Landmark") as MeshInstance3D)
+	CheapMaterials.apply_world(glb)
 
 
 func _add_marker(parent: Node3D, empty: Node3D, group: StringName) -> void:
@@ -56,12 +53,3 @@ func _add_marker(parent: Node3D, empty: Node3D, group: StringName) -> void:
 	if group != &"cover_point":
 		marker.global_position.y += SPAWN_LIFT
 	marker.add_to_group(group)
-
-
-func _boost_lamp(landmark: MeshInstance3D) -> void:
-	for i: int in landmark.mesh.get_surface_count():
-		var material: BaseMaterial3D = landmark.get_active_material(i) as BaseMaterial3D
-		if material != null and material.resource_name == "M_LampGlass":
-			var bright: BaseMaterial3D = material.duplicate() as BaseMaterial3D
-			bright.emission_energy_multiplier = lamp_energy
-			landmark.set_surface_override_material(i, bright)

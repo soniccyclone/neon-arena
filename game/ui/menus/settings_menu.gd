@@ -11,6 +11,9 @@ const SLIDERS: Array[Dictionary] = [
 ]
 const TOGGLES: Array[Array] = [[&"invert_y", "INVERT Y"], [&"fullscreen", "FULLSCREEN (F11)"], [&"vsync", "VSYNC"]]
 
+## Rows of the 3D view (`UserSettings.render_height`).
+const RENDER_HEIGHTS: Array[Array] = [[480, "480P"], [720, "720P"], [0, "NATIVE"]]
+
 var _over_game: bool
 var _toggles: Dictionary[StringName, Button] = {}
 
@@ -37,7 +40,8 @@ func _build() -> void:
 		body.add_child(_slider_row(spec))
 	for spec: Array in TOGGLES:
 		body.add_child(_toggle_row(spec[0], spec[1]))
-	add_gap(10)
+	body.add_child(_render_row())
+	add_gap(6)
 	add_button("BACK", &"back", null, 260.0, &"back")
 	UserSettings.changed.connect(_refresh)
 
@@ -85,6 +89,20 @@ func _toggle_row(key: StringName, title: String) -> HBoxContainer:
 		UserSettings.set_value(key, on))
 	line.add_child(toggle)
 	_toggles[key] = toggle
+	return line
+
+
+func _render_row() -> HBoxContainer:
+	var line: HBoxContainer = MenuStyle.row(16)
+	line.add_child(_title("RENDER SCALE (3D VIEW)"))
+	var group: ButtonGroup = ButtonGroup.new()
+	for choice: Array in RENDER_HEIGHTS:
+		var node: Button = MenuStyle.button(choice[1],
+				func() -> void: UserSettings.set_value(&"render_height", choice[0]), 118.0)
+		node.toggle_mode = true
+		node.button_group = group
+		node.button_pressed = UserSettings.render_height == choice[0]
+		line.add_child(node)
 	return line
 
 

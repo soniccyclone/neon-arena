@@ -1,32 +1,30 @@
 shader_type spatial;
-// Flat plane to the horizon; waves are only in the normal and colour, so it cannot z-fight.
+// Flat plane to the horizon. Two copies of one 64-pixel wave texture scroll over each other; where
+// their crests meet the water glints. Far away it turns into the horizon colour through the fog.
+render_mode unshaded, shadows_disabled;
 
-uniform vec3 deep_color : source_color = vec3(0.015, 0.09, 0.16);
-uniform vec3 shallow_color : source_color = vec3(0.04, 0.22, 0.28);
-uniform float wave_strength = 0.16;
-uniform float wave_speed = 1.0;
+uniform sampler2D waves : hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform vec3 deep_color : source_color = vec3(0.05, 0.17, 0.33);
+uniform vec3 shallow_color : source_color = vec3(0.10, 0.42, 0.50);
+uniform vec3 crest_color : source_color = vec3(0.32, 0.50, 0.62);
+uniform vec3 glint_color : source_color = vec3(1.0, 0.76, 0.60);
+/// Half size of the island on X and Z, metres: the water is shallow around it.
+uniform vec2 island = vec2(68.0, 44.0);
+uniform float tile_metres = 17.0;
 
-varying vec3 world_pos;
+varying vec2 v_uv;
+varying vec2 v_place;
 
 void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-vec2 wave(vec2 p, vec2 dir, float freq, float speed) {
-	return dir * cos(dot(p, dir) * freq + TIME * speed * wave_speed);
+	v_uv = VERTEX.xz / tile_metres;
+	v_place = VERTEX.xz / island;
 }
 
 void fragment() {
-	vec2 p = world_pos.xz;
-	vec2 slope = wave(p, normalize(vec2(1.0, 0.3)), 0.55, 1.3)
-			+ wave(p, normalize(vec2(-0.4, 1.0)), 0.9, 1.7) * 0.6
-			+ wave(p, normalize(vec2(0.7, -0.8)), 2.1, 2.6) * 0.3;
-	// Calm the ripples far away so they do not shimmer.
-	float fade = 1.0 / (1.0 + length(VERTEX) * 0.05);
-	slope *= wave_strength * fade;
-	vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
-	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
-	ALBEDO = mix(deep_color, shallow_color, clamp(slope.x * 2.0 + 0.4, 0.0, 1.0));
-	ROUGHNESS = 0.18;
-	SPECULAR = 0.5;
+	float a = texture(waves, v_uv + TIME * vec2(0.012, 0.007)).r;
+	float b = texture(waves, v_uv * 0.73 + TIME * vec2(-0.006, 0.013)).r;
+	float shore = clamp(1.9 - length(v_place) * 1.1, 0.0, 1.0);
+	vec3 water = mix(deep_color, shallow_color, shore);
+	water = mix(water, crest_color, (a + b) * 0.13);
+	ALBEDO = water + glint_color * (a * b * 0.3);
 }

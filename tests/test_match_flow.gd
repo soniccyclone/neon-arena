@@ -249,11 +249,12 @@ func test_settings_round_trip() -> void:
 	for key: StringName in UserSettings.KEYS:
 		before[key] = UserSettings.get(key)
 	var wanted: Dictionary = {&"mouse_sensitivity": 4.2, &"invert_y": true, &"fov": 81.0, &"master_volume": 0.5,
-			&"sfx_volume": 0.25, &"music_volume": 0.0, &"fullscreen": true, &"vsync": false}
+			&"sfx_volume": 0.25, &"music_volume": 0.0, &"fullscreen": true, &"vsync": false, &"render_height": 720}
 	for key: StringName in wanted:
 		UserSettings.set_value(key, wanted[key])
 	var view: ViewTuning = load("res://game/tuning/view.tres") as ViewTuning
 	check(view.mouse_sensitivity == 4.2 and view.invert_y and view.camera_fov == 81.0, "applied to the view")
+	check(UserSettings.get_render_scale(1440.0) == 0.5 and UserSettings.get_render_scale(600.0) == 1.0, "720 rows, never upsampled")
 	check(AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Music")), "zero volume mutes")
 	UserSettings.save_settings()
 	for key: StringName in before:

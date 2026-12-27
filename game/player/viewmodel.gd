@@ -2,7 +2,7 @@ class_name Viewmodel
 extends Node3D
 ## First-person weapon and arms in front of the camera, with procedural motion. Models come from
 ## `WeaponDef.model`; weapons without one get a box placeholder. Materials are adjusted so the
-## weapon uses its own field of view and never clips into walls (see `prepare_model`).
+## weapon uses its own field of view and never clips into walls (see `CheapMaterials.apply_lit`).
 
 const HOLSTER_SEC: float = 0.07
 const SWING_SEC: float = 0.36
@@ -23,10 +23,6 @@ const SWING_BACK_KEYS: Array[Array] = [
 	[0.62, Vector3(0.1, -0.06, -0.06), Vector3(-44, 0, -80)],
 	[1.0, Vector3.ZERO, Vector3.ZERO],
 ]
-
-## Source material -> viewmodel variant. Shared by every rig: per-rig copies would pile up over
-## rematches, and die while the renderer still refers to them.
-static var _variants: Dictionary[BaseMaterial3D, BaseMaterial3D] = {}
 
 var _controller: PlayerController
 var _character: Character
@@ -54,9 +50,10 @@ func bind(controller: PlayerController) -> void:
 	_tuning = controller.tuning
 	_flash = MeshInstance3D.new()
 	var quad: QuadMesh = QuadMesh.new()
-	quad.size = Vector2(0.25, 0.16)
+	quad.size = Vector2(0.46, 0.32)
 	_flash.mesh = quad
-	_flash.material_override = _apply_view_settings(Fx.make_glow_material(Fx.flash_color(Game.team_color(_character.team))))
+	_flash.material_override = CheapMaterials.apply_view(
+			Fx.make_glow_material(Fx.flash_color(Game.team_color(_character.team))), _tuning)
 	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flash.visible = false
 	add_child(_flash)
@@ -86,20 +83,9 @@ func get_muzzle_position() -> Vector3:
 	return camera.global_transform * Vector3(local.x * ratio, local.y * ratio, local.z)
 
 
-## Makes every mesh under `root` render as a viewmodel. Call for anything added here.
+## Makes every mesh under `root` render as a viewmodel, in the team colour. Call for anything added here.
 func prepare_model(root: Node) -> void:
-	var nodes: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
-	if root is MeshInstance3D:
-		nodes.append(root)
-	for node: Node in nodes:
-		var mesh: MeshInstance3D = node as MeshInstance3D
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for i: int in mesh.mesh.get_surface_count():
-			var material: BaseMaterial3D = mesh.get_active_material(i) as BaseMaterial3D
-			if material != null:
-				if not _variants.has(material):
-					_variants[material] = _apply_view_settings(material.duplicate() as BaseMaterial3D)
-				mesh.set_surface_override_material(i, _variants[material])
+	CheapMaterials.apply_lit(root, Game.team_color(_character.team), false, _tuning)
 
 
 func _process(delta: float) -> void:
@@ -180,14 +166,14 @@ func _show_pending() -> void:
 func _build_arms() -> void:
 	if _arms.skeleton == null or _arms.avatar_id != _character.avatar_id:
 		_arms.build(_character.avatar_id, prepare_model)
-	TeamGlow.apply(_arms, Game.team_color(_character.team))
+	else:
+		prepare_model(_arms)
 
 
 func _create_model(def: WeaponDef) -> void:
 	var model: Node3D = def.instantiate_model()
 	add_child(model)
 	prepare_model(model)
-	TeamGlow.apply(model, Game.team_color(_character.team))
 	var muzzle: Node3D = model.find_child(def.muzzle_node, true, false) as Node3D
 	if muzzle == null:
 		muzzle = Node3D.new()
@@ -195,14 +181,6 @@ func _create_model(def: WeaponDef) -> void:
 		model.add_child(muzzle)
 	_models[def.id] = model
 	_muzzles[def.id] = muzzle
-
-
-func _apply_view_settings(material: BaseMaterial3D) -> BaseMaterial3D:
-	material.use_z_clip_scale = true
-	material.z_clip_scale = _tuning.viewmodel_depth_scale
-	material.use_fov_override = true
-	material.fov_override = _tuning.viewmodel_fov
-	return material
 
 
 func _on_weapon_changed(weapon: WeaponInstance, _previous: WeaponInstance) -> void:

@@ -2,6 +2,7 @@ extends Node3D
 ## Autoload `Fx`: pooled, fire-and-forget tracers, impacts, muzzle flashes and sounds.
 ## Everything is procedural; nothing here affects gameplay.
 
+const HALO: Shader = preload("res://game/fx/halo.gdshader")
 const TRACER_POOL: int = 48
 const TRACER_SPEED: float = 260.0
 const TRACER_LENGTH: float = 5.0
@@ -33,7 +34,6 @@ class Tracer:
 
 class Flash:
 	var mesh: MeshInstance3D
-	var light: OmniLight3D
 	var time_left: float
 
 
@@ -58,7 +58,6 @@ func _process(delta: float) -> void:
 			f.time_left -= delta
 			if f.time_left <= 0.0:
 				f.mesh.visible = false
-				f.light.visible = false
 
 
 func tracer(from: Vector3, to: Vector3, color: Color) -> void:
@@ -91,17 +90,14 @@ func impact(at: Vector3, normal: Vector3, color: Color, scale_factor: float = 1.
 	p.restart()
 
 
-func muzzle_flash(at: Vector3, color: Color, show_mesh: bool = true) -> void:
+func muzzle_flash(at: Vector3, color: Color) -> void:
 	var f: Flash = _flashes[_next_flash]
 	_next_flash = (_next_flash + 1) % FLASH_POOL
 	f.time_left = FLASH_SEC
 	f.mesh.global_position = at
 	f.mesh.scale = Vector3.ONE * randf_range(0.8, 1.25)
-	f.mesh.visible = show_mesh
+	f.mesh.visible = true
 	(f.mesh.material_override as StandardMaterial3D).albedo_color = flash_color(color)
-	f.light.global_position = at
-	f.light.light_color = color
-	f.light.visible = true
 
 
 func play_at(stream: AudioStream, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.05) -> void:
@@ -113,7 +109,7 @@ func play_flat(stream: AudioStream, volume_db: float = 0.0, bus: StringName = &"
 	sounds.play_flat(stream, volume_db, bus, pitch_jitter)
 
 
-## Bright enough to bloom, so flashes read against sunlit walls.
+## Over-bright, so the middle of the flash clips to white and reads against sunlit walls.
 static func flash_color(color: Color) -> Color:
 	var hot: Color = color.lerp(Color.WHITE, 0.3) * FLASH_BRIGHTNESS
 	hot.a = 1.0
@@ -134,6 +130,21 @@ static func make_glow_material(color: Color) -> StandardMaterial3D:
 	material.albedo_texture = texture
 	material.albedo_color = color
 	return material
+
+
+## A steady camera-facing glow around a light source. The alpha of `color` is its strength.
+static func make_halo(size: float, color: Color) -> MeshInstance3D:
+	var halo: MeshInstance3D = MeshInstance3D.new()
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2.ONE * size
+	halo.mesh = quad
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = HALO
+	material.set_shader_parameter(&"color", color)
+	material.set_shader_parameter(&"strength", color.a)
+	halo.material_override = material
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return halo
 
 
 static func make_additive_material() -> StandardMaterial3D:
@@ -172,7 +183,7 @@ func _make_flash() -> Flash:
 	var f: Flash = Flash.new()
 	f.mesh = MeshInstance3D.new()
 	var quad: QuadMesh = QuadMesh.new()
-	quad.size = Vector2(0.4, 0.4)
+	quad.size = Vector2(0.7, 0.7)
 	f.mesh.mesh = quad
 	var material: StandardMaterial3D = make_glow_material(Color.WHITE)
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -180,12 +191,7 @@ func _make_flash() -> Flash:
 	f.mesh.material_override = material
 	f.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	f.mesh.visible = false
-	f.light = OmniLight3D.new()
-	f.light.omni_range = 5.0
-	f.light.light_energy = 1.6
-	f.light.visible = false
 	add_child(f.mesh)
-	add_child(f.light)
 	return f
 
 

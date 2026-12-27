@@ -30,8 +30,9 @@ func _on_fired(weapon: WeaponInstance, shot: ShotResult) -> void:
 	var color: Color = Game.team_color(_character.team)
 	var muzzle: Vector3 = get_muzzle_position()
 	Fx.tracer(muzzle, shot.end, color)
-	# The viewmodel draws its own flash, so only cast the light in first person.
-	Fx.muzzle_flash(muzzle, color, not is_local)
+	# The viewmodel draws its own flash.
+	if not is_local:
+		Fx.muzzle_flash(muzzle, color)
 	_show_hit(shot, 1.0)
 
 

@@ -91,10 +91,13 @@ func test_rig_shows_only_the_arms_of_the_chosen_avatar() -> void:
 		check(mesh.custom_aabb.has_point(Vector3.ZERO), "bounds surround the camera, or the web renderer culls the arms")
 		check(mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "arms cast no shadow")
 		for i: int in mesh.mesh.get_surface_count():
-			var material: BaseMaterial3D = mesh.get_active_material(i) as BaseMaterial3D
-			check(material.use_z_clip_scale and material.use_fov_override, "surface %d renders as a viewmodel" % i)
-			if material.resource_name.begins_with(TeamGlow.PREFIX):
-				check(material.emission.is_equal_approx(Game.team_color(1)), "arm glow is in the team colour")
+			var material: Material = mesh.get_active_material(i)
+			var glow: BaseMaterial3D = material as BaseMaterial3D
+			if glow != null:
+				check(glow.use_z_clip_scale and glow.use_fov_override, "surface %d renders as a viewmodel" % i)
+				check(glow.albedo_color.is_equal_approx(CheapMaterials.glow_color(Game.team_color(1))), "arm glow is in the team colour")
+			else:
+				check((material as ShaderMaterial).shader == CheapMaterials.LIT_VIEWMODEL, "surface %d renders as a viewmodel" % i)
 		c.free()
 
 

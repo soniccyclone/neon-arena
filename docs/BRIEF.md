@@ -1,6 +1,6 @@
 # Neon Arena — shared brief (read this first)
 
-A single-player arena FPS against bots, built in Godot 4.7.1 (GDScript, Forward+), in
+A single-player arena FPS against bots, built in Godot 4.7.1 (GDScript, Compatibility renderer), in
 `~/code-stuff/godot/neon-arena`. Several agents work on it in stages; this file is the
 shared contract. `docs/ARCHITECTURE.md` (written by the core-gameplay agent) documents the real
 code APIs once they exist — read it too if it is there.

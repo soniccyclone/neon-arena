@@ -21,7 +21,7 @@ func _glow_colors(root: Node) -> Array[Color]:
 		for i: int in mesh.mesh.get_surface_count():
 			var material: BaseMaterial3D = mesh.get_active_material(i) as BaseMaterial3D
 			if material != null and material.resource_name.begins_with("M_Glow"):
-				colors.append(material.emission)
+				colors.append(material.albedo_color)
 	return colors
 
 
@@ -49,12 +49,12 @@ func test_team_colour_is_per_instance() -> void:
 	var b: Character = _avatar(&"male", 1, Vector3(3, 0, 0))
 	check(not _glow_colors(a.visual).is_empty(), "has glow surfaces")
 	for color: Color in _glow_colors(a.visual):
-		check(color.is_equal_approx(Game.team_color(0)), "a stays cyan")
+		check(color.is_equal_approx(CheapMaterials.glow_color(Game.team_color(0))), "a stays cyan")
 	for color: Color in _glow_colors(b.visual):
-		check(color.is_equal_approx(Game.team_color(1)), "b is amber")
+		check(color.is_equal_approx(CheapMaterials.glow_color(Game.team_color(1))), "b is amber")
 	b.team = 0
 	for color: Color in _glow_colors(b.visual):
-		check(color.is_equal_approx(Game.team_color(0)), "b recolours on team change")
+		check(color.is_equal_approx(CheapMaterials.glow_color(Game.team_color(0))), "b recolours on team change")
 	var fresh: Node = (load("res://assets/avatars/avatar_male.glb") as PackedScene).instantiate()
 	for color: Color in _glow_colors(fresh):
 		check(not color.is_equal_approx(Game.team_color(1)), "imported material untouched")
@@ -135,10 +135,8 @@ func test_viewmodel_sits_lower_right_in_team_colour() -> void:
 		if id != &"katana":
 			check(muzzle.x > 0.0 and muzzle.y < 0.0, "%s muzzle is lower right: %s" % [id, muzzle])
 		for color: Color in _glow_colors(rig.viewmodel):
-			check(color.is_equal_approx(Game.team_color(1)), id + " viewmodel glow is amber")
-	for mesh: Node in (c.visual as AvatarVisual).model.find_children("*", "MeshInstance3D", true, false):
-		check((mesh as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,
-				"own body is shadow only in first person")
+			check(color.is_equal_approx(CheapMaterials.glow_color(Game.team_color(1))), id + " viewmodel glow is amber")
+	check(not (c.visual as AvatarVisual).model.visible, "own body is not drawn in first person")
 
 
 ## While a foot is on the ground it must travel backwards about as fast as the body moves forwards.

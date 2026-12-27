@@ -1,7 +1,7 @@
 extends Node3D
 ## Visual check: stages shots in the arena, saves docs/shots/vis_*.png and quits.
 ##   godot --path . game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=all
-## `--viewer` = arena | avatars | fp | all, or arms: the first-person arms with every weapon at every
+## `--viewer` = arena | avatars | fp | all, shadows (blob shadows: flat, slope, in the air), or arms: the first-person arms with every weapon at every
 ## moment, saved as arms_<avatar>_<weapon>_<moment>.png. For arms, `--avatar=male|female` and
 ## `--weapon=ID` narrow it down, `--shot-dir=PATH` saves elsewhere, `--shot-tag=TEXT` is added to the names.
 
@@ -35,6 +35,8 @@ func _ready() -> void:
 		await _avatars()
 	if what in ["fp", "all"]:
 		await _first_person()
+	if what == "shadows":
+		await _shadows()
 	if what == "arms":
 		for id: StringName in [&"male", &"female"]:
 			if CmdArgs.extra.get("avatar", id) == id:
@@ -87,6 +89,39 @@ func _avatars() -> void:
 	await _save("range_40m")
 	for c: Character in far:
 		c.queue_free()
+
+
+## One character standing on a slope, one on the flat and one in the air beside it.
+func _shadows() -> void:
+	var slope: Vector3 = Vector3.ZERO
+	for i: int in 4000:
+		var at: Vector2 = Vector2(-30.0 + (i % 80) * 0.75, -20.0 + (i / 80) * 0.75)
+		if [Vector2.ZERO, Vector2(0.8, 0), Vector2(-0.8, 0), Vector2(0, 0.8), Vector2(0, -0.8)].all(
+				func(o: Vector2) -> bool: return _slope_at(at + o) != Vector3.ZERO):
+			slope = _slope_at(at)
+			break
+	var cast: Array[Character] = [_spawn(&"male", 0, slope + Vector3.UP * 0.1, 0.0)]
+	await _wait(0.4)
+	_look(slope + Vector3(2.5, 2.2, 3.0), slope + Vector3(0, 0.6, 0))
+	await _wait(0.1)
+	await _save("shadow_slope")
+	var flat: Vector3 = Vector3(-12, 1.1, 9)
+	cast.append(_spawn(&"female", 1, flat, PI))
+	cast.append(_spawn(&"male", 0, flat + Vector3(1.6, 0, 0), PI))
+	await _wait(0.4)
+	_look(flat + Vector3(0.8, 2.4, 4.0), flat + Vector3(0.8, 0.9, 0))
+	cast[2].intent.jump = true
+	await _wait(0.3)
+	await _save("shadow_jump")
+
+
+## The ground at x, z if it is a slope on one of the ramps, else zero.
+func _slope_at(at: Vector2) -> Vector3:
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+			Vector3(at.x, 6, at.y), Vector3(at.x, -1, at.y), Layers.WORLD))
+	if hit.is_empty() or hit.normal.y < 0.86 or hit.normal.y > 0.97 or hit.position.y < 1.5:
+		return Vector3.ZERO
+	return hit.position
 
 
 func _first_person() -> void:
@@ -199,4 +234,4 @@ func _wait(seconds: float) -> void:
 
 
 func _save(shot: String) -> void:
-	CmdArgs.save_screenshot("docs/shots/vis_%s.png" % shot)
+	CmdArgs.save_screenshot((CmdArgs.extra.get("shot-dir", "docs/shots") as String).path_join("vis_%s.png" % shot))

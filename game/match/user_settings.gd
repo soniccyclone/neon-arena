@@ -6,7 +6,7 @@ signal changed()
 
 const SECTION: String = "settings"
 const KEYS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"fov", &"master_volume",
-		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync"]
+		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height"]
 ## Buses a volume slider drives.
 const BUSES: Dictionary[StringName, Array] = {
 	&"master_volume": [&"Master"], &"sfx_volume": [&"SFX", &"UI"], &"music_volume": [&"Music"]}
@@ -23,6 +23,9 @@ var sfx_volume: float = 1.0
 var music_volume: float = 1.0
 var fullscreen: bool = false
 var vsync: bool = true
+## Rows of pixels the 3D view is drawn with before it is stretched (bilinear) to the window; the HUD
+## and menus always use the window's own resolution. 0 = native. Never draws more than the window has.
+var render_height: int = 480
 
 var _base_db: Dictionary[StringName, float] = {}
 
@@ -38,6 +41,9 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		if not CmdArgs.scripted:
 			load_settings()
+		if CmdArgs.extra.has("render-height"):
+			render_height = CmdArgs.extra["render-height"].to_int()
+		get_window().size_changed.connect(_apply_render_scale)
 		apply()
 
 
@@ -66,6 +72,7 @@ func apply() -> void:
 				var volume: float = get(key)
 				AudioServer.set_bus_volume_db(index, _base_db[bus] + linear_to_db(maxf(volume, 0.0001)))
 				AudioServer.set_bus_mute(index, volume <= 0.001)
+	_apply_render_scale()
 	_apply_window()
 
 
@@ -89,6 +96,15 @@ func load_settings() -> void:
 		var value: Variant = file.get_value(SECTION, key, get(key))
 		if typeof(value) == typeof(get(key)):
 			set(key, value)
+
+
+## The share of the window's resolution used by the 3D view.
+func get_render_scale(window_height: float) -> float:
+	return clampf(render_height / maxf(1.0, window_height), 0.1, 1.0) if render_height > 0 else 1.0
+
+
+func _apply_render_scale() -> void:
+	get_window().scaling_3d_scale = get_render_scale(get_window().size.y)
 
 
 func _apply_window() -> void:

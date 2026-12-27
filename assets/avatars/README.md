@@ -1,9 +1,19 @@
 # Avatars
 
 `avatar_male.glb`, `avatar_female.glb`: 63-bone skeleton, meshes `SM_<Name>_Body/_Arms/_Head`, 17
-animations with the same names, lengths and tracked bones on both. About 11.5k triangles each.
-Source: `neon-arena-blender/scenes/avatar_anims.py` (run `blender -b --python scenes/avatar_anims.py`; it
-rewrites both GLBs and `scenes/avatars_animated.blend`).
+animations with the same names, lengths and tracked bones on both.
+Source: `neon-arena-blender/scenes/avatars.py` (meshes, skeleton, weights) then `scenes/avatar_anims.py`
+(animations; rewrites both GLBs). Both run headless: `blender -b --python scenes/<script>.py`.
+
+| triangles | Body | Arms | Head | total |
+|---|---|---|---|---|
+| male | 1,480 | 1,154 | 318 | 2,952 |
+| female | 1,470 | 1,154 | 320 | 2,944 |
+
+- `_Arms` serves both third person and the first-person hands, so its fingers are still separate.
+- `COLOR_0` is baked ambient occlusion (linear, white = unoccluded, floor 0.35; glow surfaces are pure
+  white). Multiply it into the lit colour of `M_Suit`, `M_Armor` and `M_Visor`.
+- Normals are smooth around the limbs and hard only at plate edges, for per-vertex lighting.
 
 ## Skeleton facts
 
@@ -13,6 +23,8 @@ rewrites both GLBs and `scenes/avatars_animated.blend`).
 - Node path `SK_Male/Skeleton3D` (or `SK_Female/Skeleton3D`), `AnimationPlayer` beside `SK_*`.
 - `camera_socket` (child of `head`) is the eye point. `weapon_r` / `weapon_l` are in the palms; see
   `../weapons/README.md` for the attach transform.
+- The animations key 33 bones (23 in the upper-body ones). `*_02` and `*_03` finger bones have no tracks:
+  in third person the first joint closes the whole finger, like a mitten. First-person code poses all three.
 - `ik_*` bones are not animated and stay at their rest position. Do not read hand positions from them.
 - Glow material: `M_Glow_Cyan` (male), `M_Glow_Amber` (female). Match on the prefix `M_Glow`.
 
@@ -66,7 +78,7 @@ static func prepare(ap: AnimationPlayer) -> void:
 				a.remove_track(i)
 ```
 
-The upper-body set is `spine_01..03`, `neck_01`, `head`, and clavicle / arm / hand / finger bones of
-both sides. Aim pitch: rotate `spine_01..03` after the animation is applied. The holds twist the
+The upper-body set is `spine_01..03`, `neck_01`, `head`, and clavicle / arm / hand / first finger-joint
+bones of both sides. Aim pitch: rotate `spine_01..03` after the animation is applied. The holds twist the
 spine (28° for the rifle), so rotate about the character's sideways axis in skeleton space, not the
 bone's local X. Holds aim level; under `run` the pelvis moves the barrel by a few degrees.
