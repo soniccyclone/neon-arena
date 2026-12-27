@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 run_speed = 5.6
-sprint_speed = 8.1
+sprint_speed = 9.5
 crouch_speed = 2.4
 ground_accelerate = 10.0
 friction = 4.5
@@ -17,9 +17,9 @@ stamina_refill = 25.0
 stamina_recover_min = 25.0
 slide_start_speed = 6.5
 slide_end_speed = 3.0
-slide_friction = 6.0
-slide_slope_accel = 26.0
-slide_max_speed = 10.5
+slide_friction = 8.5
+slide_slope_accel = 37.0
+slide_max_speed = 12.0
 slide_steer_deg = 40.0
 slide_stamina_cost = 20.0
 slide_cooldown = 0.6

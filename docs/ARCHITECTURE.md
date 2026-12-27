@@ -218,7 +218,7 @@ idle <-> 4-way directional blend (time-scaled to ground speed) -> crouch idle/wa
 hold_rifle / hold_pistol / hold_melee (by weapon) -> fire / swing / reload one-shots = upper body, bone-filtered over the body;
 a final alive / death_back / death_forward switch (chosen from where the last hit came from).
 `AimPitchModifier` then bends `spine_02/03` by the look pitch, and `StrideModifier` lengthens steps so that feet keep up with
-the body (the clips are a jog at 2.9 m/s, the game runs at 5.6 and sprints at 8.1). The weapon hangs on
+the body (the clips are a jog at 2.9 m/s, the game runs at 5.6 and sprints at 9.5). The weapon hangs on
 `weapon_r`; in first person the body is not drawn. The `slide` clip leans back at the hips and `AvatarVisual.SLIDE_LEAN` bends the spine
 forward by as much, to keep the gun on the aim. The tree stops once a corpse has settled.
 

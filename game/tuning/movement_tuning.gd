@@ -5,7 +5,7 @@ extends Resource
 
 @export_group("Ground speed")
 @export var run_speed: float = 5.6
-@export var sprint_speed: float = 8.1
+@export var sprint_speed: float = 9.5
 @export var crouch_speed: float = 2.4
 ## Ground acceleration factor (per second, multiplied by the wished speed).
 @export var ground_accelerate: float = 10.0
@@ -30,13 +30,13 @@ extends Resource
 ## The slide is over below this. A little above crouch speed, so it flows into a crouch walk.
 @export var slide_end_speed: float = 3.0
 ## Speed lost per second on level ground, m/s². The length of a slide from speed v is
-## (v² - slide_end_speed²) / (2 x slide_friction): 4.7 m in 0.85 s from a sprint.
-@export var slide_friction: float = 6.0
+## (v² - slide_end_speed²) / (2 x slide_friction): 4.8 m in 0.76 s from a sprint.
+@export var slide_friction: float = 8.5
 ## Speed gained per second down a slope (lost going up), times the sine of its angle. Slopes
 ## steeper than asin(slide_friction / slide_slope_accel), 13 degrees, speed a slide up.
-@export var slide_slope_accel: float = 26.0
+@export var slide_slope_accel: float = 37.0
 ## A slope cannot push a slide past this. Faster speed brought into the slide is kept.
-@export var slide_max_speed: float = 10.5
+@export var slide_max_speed: float = 12.0
 ## The strafe keys bend the path by at most this many degrees per second.
 @export var slide_steer_deg: float = 40.0
 ## About the stamina that sprinting for the length of a slide would take.
