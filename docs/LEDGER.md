@@ -21,12 +21,12 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | 1 | claude-opus-5-6 | subagents | 538 | 2,189,820 | 40,348,004 | 613,546 | $31.29 |
-| 1 | claude-fable-5-2 | main | 568 | 662,512 | 39,569,811 | 264,651 | $29.10 |
+| 1 | claude-fable-5-2 | main | 574 | 664,894 | 40,534,855 | 267,243 | $29.44 |
 | 1 | claude-sonnet-5-6 | subagents | 148 | 615,524 | 7,988,153 | 213,571 | $4.47 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 32 | 57,324 | 728,030 | 15,259 | $1.67 |
-| **All** | | | **1,326** | **3,682,513** | **88,721,483** | **1,146,158** | **$66.58** |
+| **All** | | | **1,332** | **3,684,895** | **89,686,527** | **1,148,750** | **$66.92** |
 
 ## Session 1 · 2026-12-26
 
@@ -3025,9 +3025,21 @@ Want me to commit and push the two `CLAUDE.md` files, the script and the regener
 
 > yes commit and push. Then rebuild and deploy the web build.
 
-<details><summary>1 tool call</summary>
+<details><summary>2 tool calls</summary>
 
 - `Bash` Regenerate the ledger, then commit and push both repos
+- `Bash` Recreate the browser boot test as a repo script, export the web build and boot it in headless Firefox
+
+</details>
+
+**Claude:**
+
+Both repos are pushed; the new web build boots cleanly in a browser at 60 fps, so I'm checking a frame and then deploying.
+
+<details><summary>2 tool calls</summary>
+
+- `Read` /tmp/claude-session/scratchpad/web/web_35.png
+- `Bash` Commit the boot test script, push, and deploy the web build to GitHub Pages
 
 </details>
 
