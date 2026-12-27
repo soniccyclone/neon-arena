@@ -91,6 +91,24 @@ func test_warmup_blocks_input_then_starts() -> void:
 	await _finish()
 
 
+func test_look_is_free_during_warmup_and_kept_at_go() -> void:
+	app.start_match()
+	var session: MatchSession = app.session
+	var rig: PlayerController = session.controller
+	session.warmup_left = 0.1
+	check(rig.look_while_disabled and not rig.input_enabled, "only looking is allowed in the countdown")
+	var before: Vector2 = rig.get_view()
+	rig.look(Vector2(400, -150))
+	var turned: Vector2 = rig.get_view()
+	check(absf(angle_difference(turned.x, before.x)) > 0.05 and turned.y > before.y, "the view turns")
+	await _frames(12)
+	check(Game.state == Game.MatchState.PLAYING, "started")
+	check(rig.get_view().is_equal_approx(turned), "the view is kept when the match starts")
+	check_near(angle_difference(session.player.yaw, turned.x), 0.0, 0.001, "the character faces the same way")
+	check(not rig.look_while_disabled, "back to normal input rules")
+	await _finish()
+
+
 func test_kill_updates_scores_and_rows() -> void:
 	app.set_option(&"team", 0)
 	var session: MatchSession = await _start()

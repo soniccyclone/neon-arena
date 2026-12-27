@@ -13,6 +13,8 @@ const SLOT_ACTIONS: Array[StringName] = [&"slot_1", &"slot_2", &"slot_3"]
 @export var tuning: ViewTuning = preload("res://game/tuning/view.tres")
 ## false: the player's keys and mouse do nothing (menus, match over).
 @export var input_enabled: bool = true: set = set_input_enabled
+## true: the mouse still turns the view while `input_enabled` is false (the warm-up countdown).
+@export var look_while_disabled: bool = false
 ## true: something else writes the character's intent (a bot, a test) and the camera just follows.
 @export var spectate: bool = false
 
@@ -74,7 +76,9 @@ func set_input_enabled(enabled: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not input_enabled or spectate or CmdArgs.autotest:
+	if spectate or CmdArgs.autotest:
+		return
+	if not input_enabled and not look_while_disabled:
 		return
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
 	if motion != null:
@@ -85,6 +89,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		# The desktop took the pointer back during play: this click only returns it.
 		set_mouse_captured(true)
 		_swallow_fire = true
+		return
+	if not input_enabled:
 		return
 	if event.is_echo() or not character.alive:
 		return
@@ -123,6 +129,19 @@ func look(counts: Vector2) -> void:
 	var vertical: float = -counts.y if not tuning.invert_y else counts.y
 	_pitch = clampf(_pitch + vertical * scale, -PI * 0.494, PI * 0.494)
 	viewmodel.add_look_delta(Vector2(-counts.x, vertical) * scale)
+
+
+## Where the player is looking: x = yaw, y = pitch, radians.
+func get_view() -> Vector2:
+	return Vector2(_yaw, _pitch)
+
+
+## Points the view (and the character) somewhere, e.g. to keep it across a respawn.
+func set_view(view: Vector2) -> void:
+	_yaw = wrapf(view.x, -PI, PI)
+	_pitch = clampf(view.y, -PI * 0.494, PI * 0.494)
+	character.intent.yaw = _yaw
+	character.intent.pitch = _pitch
 
 
 func _physics_process(delta: float) -> void:

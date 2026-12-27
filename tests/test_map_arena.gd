@@ -199,3 +199,38 @@ func test_rocks_are_not_inside_out() -> void:
 			volume -= faces[t].dot(faces[t + 1].cross(faces[t + 2])) / 6.0
 		check(volume > 0.0, "rock at %s faces outwards" % faces[part[0]].snappedf(0.1))
 	check(rocks > 10, "%d rocks checked" % rocks)
+
+
+## Whatever a cover point hides behind at waist height must also hide a crouched player's head.
+func test_cover_hides_a_crouched_player() -> void:
+	var tuning: MovementTuning = load("res://game/tuning/movement.tres") as MovementTuning
+	check(tuning.crouch_height <= MovementTuning.LOW_COVER_HEIGHT - 0.08, "crouched hull fits under low cover")
+	check(tuning.stand_eye_height >= MovementTuning.LOW_COVER_HEIGHT + 0.2, "a standing player sees over low cover")
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var covered: int = 0
+	var exposed: PackedStringArray = []
+	for node: Node in _group("cover_point"):
+		var p: Vector3 = (node as Node3D).global_position
+		var solid: Array[bool] = []
+		for i: int in 16:
+			var waist: Dictionary = _ray(space, p + Vector3.UP * 0.8, _dir(i), 1.5)
+			solid.append(not waist.is_empty() and absf((waist["normal"] as Vector3).y) <= 0.5)
+		for i: int in 16:
+			# Only directions well inside the cover: a ray past the edge of a round rock says nothing.
+			if not (solid[i] and solid[(i + 1) % 16] and solid[(i + 15) % 16]):
+				continue
+			covered += 1
+			# The top of a crouched head, tested from where the body would be stopped by the cover.
+			if _ray(space, p + Vector3.UP * tuning.crouch_height, _dir(i), 1.5 + 0.6).is_empty():
+				exposed.append("%s dir %d" % [node.name, i])
+	check(covered > 150, "cover points have cover next to them (%d rays)" % covered)
+	check(exposed.is_empty(), "cover lower than a crouched head at: %s" % ", ".join(exposed.slice(0, 12)))
+
+
+func _dir(i: int) -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0)
+
+
+func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, length: float) -> Dictionary:
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + dir * length, Layers.WORLD)
+	return space.intersect_ray(query)

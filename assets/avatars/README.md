@@ -24,7 +24,7 @@ rewrites both GLBs and `scenes/avatars_animated.blend`).
 | `run` | 0.667 | yes | full | forward; feet match the ground at 2.9 m/s |
 | `run_back` | 0.667 | yes | full | backpedal; 2.0 m/s |
 | `strafe_left` / `strafe_right` | 0.600 | yes | full | the character's own left / right; 1.8 m/s |
-| `crouch_idle` | 2.000 | yes | full | right knee low, helmet top about 1.41 m (male) |
+| `crouch_idle` | 2.000 | yes | full | kneeling, right knee low, helmet top about 1.20 m (male); must stay under the 1.25 m crouch hull |
 | `crouch_walk` | 0.933 | yes | full | forward; 0.95 m/s |
 | `jump` | 0.667 | yes | full | airborne hold, feet tucked (no take-off or landing) |
 | `hold_rifle` | 2.000 | yes | upper | smg |

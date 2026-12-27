@@ -42,6 +42,7 @@ func _ready() -> void:
 	Game.match_ended.connect(_on_match_ended)
 	warmup_left = warmup_sec
 	controller.input_enabled = false
+	controller.look_while_disabled = true  # look around during the countdown; nothing else
 	_set_brains_enabled(false)
 	if warmup_left <= 0.0:
 		_begin()
@@ -172,8 +173,12 @@ func _begin() -> void:
 	Game.start_match()
 	_set_brains_enabled(true)
 	controller.input_enabled = true
+	controller.look_while_disabled = false
+	var view: Vector2 = controller.get_view()
 	for c: Character in Game.characters:
 		c.respawn(c.global_transform, Game.config.spawn_protection_sec)
+	# The respawn resets the view to the spawn's facing; keep where the player was looking.
+	controller.set_view(view)
 	AudioHook.stinger(&"countdown_go")
 	AudioHook.stinger(&"match_start")
 

@@ -28,11 +28,14 @@ extends Resource
 @export_group("Hull")
 @export var hull_radius: float = 0.38
 ## Hull heights also place the head hitbox (0.16 m below the top), so keep them in step with the
-## avatar poses: the crouched avatar's helmet tops out at about 1.41 m.
+## avatar poses: the crouched avatar's helmet tops out at about 1.21 m.
+## The crouched hull must stay below the map's standard low cover (`LOW_COVER_HEIGHT`), and the
+## standing eye above it, so crouching hides you and standing lets you shoot over.
+const LOW_COVER_HEIGHT: float = 1.35
 @export var stand_height: float = 1.8
-@export var crouch_height: float = 1.4
+@export var crouch_height: float = 1.25
 @export var stand_eye_height: float = 1.62
-@export var crouch_eye_height: float = 1.22
+@export var crouch_eye_height: float = 1.06
 @export var dead_eye_height: float = 0.35
 ## Seconds for the eye to travel between standing and crouched.
 @export var crouch_time: float = 0.14
