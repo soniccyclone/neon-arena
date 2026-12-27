@@ -1,5 +1,7 @@
 # Neon Arena
 
+**[Play it in your browser](https://soniccyclone.github.io/neon-arena/)** (desktop Chrome, Edge or Firefox; click the page to capture the mouse).
+
 A single-player first-person arena shooter: 8 v 8 team deathmatch against bots on a lighthouse island,
 with Source-style movement. Built with Godot 4.7.1.
 
@@ -97,6 +99,12 @@ The second command plays the whole game through simulated keyboard and mouse inp
 - `icon.png`: (c) 2018 Juan Linietsky, Fernando Miguel Calabró, CC-BY 3.0, from the same demo.
   Its licence is in `demo/LICENSE.md`; the rest of the demo has been removed.
 - PT Sans: SIL Open Font License, `assets/fonts/OFL.txt`.
+
+## Web build
+
+The browser version is a Godot web export (Compatibility renderer, single-threaded) served from the
+`gh-pages` branch. With Godot's web export templates installed, `tools/deploy_web.sh` rebuilds and
+republishes it.
 
 ## Licence
 

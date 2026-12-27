@@ -14,4 +14,5 @@ func _build() -> void:
 	add_gap(34)
 	add_button("PLAY", &"play")
 	add_button("SETTINGS", &"settings")
-	add_button("QUIT", &"quit", null, 300.0, &"back")
+	if not OS.has_feature("web"):  # a browser tab cannot be quit from inside
+		add_button("QUIT", &"quit", null, 300.0, &"back")
