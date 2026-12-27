@@ -40,7 +40,7 @@ The game also pauses when its window loses focus. Sensitivity, field of view, vo
 
 ## What is in it
 
-- Three weapon slots with one weapon each: katana (1), pistol (2), machine gun (3)
+- Three weapon slots with one weapon each: machine gun (1), pistol (2), katana (3)
 - Male and female avatar, cyan and amber teams, 15 bots at three skill levels
 - One map with three lanes: harbour, street and cliff
 

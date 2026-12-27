@@ -24,9 +24,9 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
   direction indicator, headshot multiplier, kill feed, low time-to-kill but not instant.
 - Weapon slots, exactly three for now, one weapon each (more will be added later, so keep the
   slot/weapon data model open-ended — several weapons per slot must be possible):
-  - slot 1: katana (melee, fast swing, high damage, short range)
+  - slot 1: machine gun (full-auto SMG/rifle, spread grows while firing)
   - slot 2: pistol (semi-auto, accurate)
-  - slot 3: machine gun (full-auto SMG/rifle, spread grows while firing)
+  - slot 3: katana (melee, fast swing, high damage, short range)
 - Weapon selection works like HL2 deathmatch: a selector row at the top of the screen showing the
   slots; mouse wheel or number keys move the highlight and open the selector, primary fire
   confirms, it auto-closes after a short timeout. Q swaps to the last weapon.

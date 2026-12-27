@@ -81,9 +81,9 @@ An empty magazine reloads by itself.
 
 | id | slot | damage | head | interval | magazine / reserve |
 |---|---|---|---|---|---|
-| `katana` | 1 | 65 (no headshots) | | 0.45 s | |
+| `katana` | 3 | 65 (no headshots) | | 0.45 s | |
 | `pistol` | 2 | 24 | x2.5 | 0.15 s semi | 15 / infinite |
-| `smg` | 3 | 12 | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
+| `smg` | 1 | 12 | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
 
 **Add a weapon**: copy a file in `game/weapons/defs/`, give it a new `id`, `slot` and `slot_order`, and
 add it to `default_loadout.tres`. Several weapons per slot work. For a slot number above 3, also add an input
