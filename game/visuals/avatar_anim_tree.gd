@@ -1,12 +1,12 @@
 class_name AvatarAnimTree
 extends RefCounted
 ## Prepares the avatar clips and builds the layered AnimationTree (see docs/ARCHITECTURE.md).
-##   stand (idle <-> directional) -> crouch -> air  = lower/full body
+##   stand (idle <-> directional) -> crouch -> slide -> air  = lower/full body
 ##   hold pose -> fire / swing / reload one-shots  = upper body, bone filtered over the above
 ##   alive / death_back / death_forward            = final switch
 
 const LOOPS: Array[String] = ["idle", "run", "run_back", "strafe_left", "strafe_right", "crouch_idle",
-	"crouch_walk", "jump", "hold_rifle", "hold_pistol", "hold_melee"]
+	"crouch_walk", "slide", "jump", "hold_rifle", "hold_pistol", "hold_melee"]
 const UPPER: Array[String] = ["hold_rifle", "hold_pistol", "hold_melee", "fire_rifle", "fire_pistol",
 	"melee_swing", "reload"]
 const LEGS: Array[String] = ["root", "pelvis", "thigh", "calf", "foot", "ball"]
@@ -44,8 +44,10 @@ static func build(player: AnimationPlayer) -> AnimationTree:
 	_add(graph, "crouch_speed", AnimationNodeTimeScale.new(), ["crouch_walk"])
 	_add(graph, "crouch", AnimationNodeBlend2.new(), ["crouch_idle", "crouch_speed"])
 	_add(graph, "stance", AnimationNodeBlend2.new(), ["stand", "crouch"])
+	_add(graph, "clip_slide", _clip("slide"))
+	_add(graph, "slide", AnimationNodeBlend2.new(), ["stance", "clip_slide"])
 	_add(graph, "jump", _clip("jump"))
-	_add(graph, "air", AnimationNodeBlend2.new(), ["stance", "jump"])
+	_add(graph, "air", AnimationNodeBlend2.new(), ["slide", "jump"])
 
 	var hold: AnimationNodeTransition = AnimationNodeTransition.new()
 	hold.xfade_time = 0.15

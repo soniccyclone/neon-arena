@@ -1,6 +1,6 @@
 # Avatars
 
-`avatar_male.glb`, `avatar_female.glb`: 63-bone skeleton, meshes `SM_<Name>_Body/_Arms/_Head`, 17
+`avatar_male.glb`, `avatar_female.glb`: 63-bone skeleton, meshes `SM_<Name>_Body/_Arms/_Head`, 18
 animations with the same names, lengths and tracked bones on both.
 Source: `neon-arena-blender/scenes/avatars.py` (meshes, skeleton, weights) then `scenes/avatar_anims.py`
 (animations; rewrites both GLBs). Both run headless: `blender -b --python scenes/<script>.py`.
@@ -38,6 +38,7 @@ Source: `neon-arena-blender/scenes/avatars.py` (meshes, skeleton, weights) then 
 | `strafe_left` / `strafe_right` | 0.600 | yes | full | the character's own left / right; 1.8 m/s |
 | `crouch_idle` | 2.000 | yes | full | kneeling, right knee low, helmet top about 1.20 m (male); must stay under the 1.25 m crouch hull |
 | `crouch_walk` | 0.933 | yes | full | forward; 0.95 m/s |
+| `slide` | 0.667 | yes | full | crouch slide, left leg in front; hips lean back 14°, so bend the spine forward by that when a hold is layered over it |
 | `jump` | 0.667 | yes | full | airborne hold, feet tucked (no take-off or landing) |
 | `hold_rifle` | 2.000 | yes | upper | smg |
 | `hold_pistol` | 2.000 | yes | upper | pistol, two hands |
@@ -62,7 +63,7 @@ better than faster legs.
 
 ```gdscript
 const LOOPS: Array[String] = ["idle", "run", "run_back", "strafe_left", "strafe_right", "crouch_idle",
-	"crouch_walk", "jump", "hold_rifle", "hold_pistol", "hold_melee"]
+	"crouch_walk", "slide", "jump", "hold_rifle", "hold_pistol", "hold_melee"]
 const UPPER: Array[String] = ["hold_rifle", "hold_pistol", "hold_melee", "fire_rifle", "fire_pistol",
 	"melee_swing", "reload"]
 const LEGS: Array[String] = ["pelvis", "thigh", "calf", "foot", "ball"]

@@ -189,6 +189,7 @@ func _movement() -> void:
 	await seconds(0.8)
 	check(c.is_on_floor(), "lands")
 	await _sprint_until_empty()
+	await _crouch_slides()
 
 
 func _sprint_until_empty() -> void:
@@ -214,6 +215,55 @@ func _sprint_until_empty() -> void:
 	key(KEY_W, false)
 	await seconds(c.tuning.stamina_refill_delay + c.tuning.stamina_max / c.tuning.stamina_refill + StaminaBar.FADE_OUT_SEC + 0.3)
 	check(c.stamina.get_fraction() == 1.0 and not c.stamina.exhausted and bar.modulate.a == 0.0, "refilled, bar gone")
+
+
+## With each crouch key: sprint, slide to the end, and stay down until the key says otherwise.
+func _crouch_slides() -> void:
+	var c: Character = me()
+	for code: Key in [KEY_CTRL, KEY_C]:
+		var by: String = "Ctrl" if code == KEY_CTRL else "C"
+		c.respawn(OPEN)
+		await frames(4)
+		key(KEY_W, true)
+		key(KEY_SHIFT, true)
+		await seconds(0.5)
+		var from: float = c.global_position.x
+		key(code, true)
+		await frames()
+		check(c.sliding and c.crouching, "%s slides out of a sprint" % by)
+		if code == KEY_C:
+			key(KEY_C, false)
+		await seconds(0.3)
+		check(c.sliding and c.get_eye_position().y - c.global_position.y < c.tuning.crouch_eye_height, "%s: camera is low" % by)
+		await seconds(1.0)
+		check(not c.sliding and c.crouching, "%s: crouched afterwards, sprint still held" % by)
+		check(c.global_position.x - from > 4.0 and c.global_position.x - from < 7.0, "%s: went %.1f m" % [by, c.global_position.x - from])
+		if code == KEY_CTRL:
+			key(KEY_CTRL, false)
+		else:
+			await tap(KEY_C)
+		await seconds(0.3)
+		check(not c.crouching and c.sprinting, "%s: up and sprinting again" % by)
+		key(KEY_SHIFT, false)
+		key(KEY_W, false)
+		await seconds(0.4)
+	# Jumping out of a C slide.
+	c.respawn(OPEN)
+	await frames(4)
+	key(KEY_W, true)
+	key(KEY_SHIFT, true)
+	await seconds(0.5)
+	await tap(KEY_C)
+	await seconds(0.1)
+	var speed: float = c.get_horizontal_speed()
+	check(c.sliding, "sliding before the jump")
+	await tap(KEY_SPACE)
+	await seconds(0.1)
+	check(not c.sliding and not c.crouching and not c.is_on_floor(), "Space jumps out of the slide")
+	check(c.get_horizontal_speed() > speed - 0.5, "and keeps the speed: %.1f -> %.1f" % [speed, c.get_horizontal_speed()])
+	key(KEY_SHIFT, false)
+	key(KEY_W, false)
+	await seconds(1.0)
 
 
 func _held() -> StringName:

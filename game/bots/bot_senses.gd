@@ -163,7 +163,7 @@ func _listen(c: Character, id: int, noise: BotWorld.Ear, eye: Vector3) -> void:
 	var fired: bool = _heard.get(id, noise.shots) != noise.shots
 	_heard[id] = noise.shots
 	var distance: float = eye.distance_to(c.global_position)
-	var steps: bool = distance < _brain.skill.hear_steps_range and not c.crouching \
+	var steps: bool = distance < _brain.skill.hear_steps_range and (not c.crouching or c.sliding) \
 			and c.get_horizontal_speed() > 4.0
 	if not steps and not (fired and distance < _brain.skill.hear_guns_range):
 		return

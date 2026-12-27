@@ -31,7 +31,7 @@ func test_models_and_animations() -> void:
 		var v: AvatarVisual = c.visual as AvatarVisual
 		check(v != null, "character uses AvatarVisual")
 		check(v.model.scene_file_path.ends_with("avatar_%s.glb" % id), "model for %s" % id)
-		check(v.animation_player.get_animation_list().size() == 17, "17 animations")
+		check(v.animation_player.get_animation_list().size() == 18, "18 animations")
 		for n: String in AvatarAnimTree.UPPER:
 			var animation: Animation = v.animation_player.get_animation(n)
 			check(animation.get_track_count() > 0, n + " has tracks")
@@ -137,6 +137,37 @@ func test_viewmodel_sits_lower_right_in_team_colour() -> void:
 		for color: Color in _glow_colors(rig.viewmodel):
 			check(color.is_equal_approx(CheapMaterials.glow_color(Game.team_color(1))), id + " viewmodel glow is amber")
 	check(not (c.visual as AvatarVisual).model.visible, "own body is not drawn in first person")
+
+
+func _head(v: AvatarVisual) -> Vector3:
+	return v.skeleton.global_transform * v.skeleton.get_bone_global_pose(v.skeleton.find_bone("head")).origin
+
+
+func test_slide_pose_fits_the_hitboxes() -> void:
+	for id: StringName in [&"male", &"female"]:
+		var c: Character = _avatar(id, 0, Vector3(0, 0, 18))
+		var v: AvatarVisual = c.visual as AvatarVisual
+		c.intent.move = Vector2(0, 1)
+		c.intent.sprint = true
+		step([c], seconds(0.5))
+		c.intent.crouch = true
+		step([c], 10)
+		await _frames(40)
+		check(c.sliding, "sliding")
+		var head: Vector3 = _head(v)
+		var left: Vector3 = v.skeleton.global_transform * v.skeleton.get_bone_global_pose(v.skeleton.find_bone("foot_l")).origin
+		var off: Vector3 = head - c.get_head_position()
+		check(c.global_position.z - left.z > 0.5 and left.y < 0.3, "%s leading leg is out in front" % id)
+		check(absf(_barrel(v).y) < 0.2 and _barrel(v).z < -0.85, "%s gun stays on the aim: %s" % [id, _barrel(v)])
+		step([c], seconds(1.2))
+		await _frames(40)
+		check(c.crouching and not c.sliding, "crouched")
+		var crouched: Vector3 = _head(v) - c.get_head_position()
+		print("      %s: head bone to hitbox centre, sliding %s, crouched %s" % [id, off, crouched])
+		# The crouch pose is the reference for the height: its helmet fills the crouched hull.
+		check(absf(off.y - crouched.y) < 0.05, "%s head is as high as in a crouch" % id)
+		check(Vector2(off.x, off.z).length() < 0.15, "%s head is above the feet" % id)
+		c.free()
 
 
 ## While a foot is on the ground it must travel backwards about as fast as the body moves forwards.

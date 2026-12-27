@@ -10,6 +10,7 @@ const WHIZ: AudioStream = preload("res://assets/audio/streams/whiz.tres")
 const STEP_HARD: AudioStream = preload("res://assets/audio/streams/step_hard.tres")
 const STEP_SOFT: AudioStream = preload("res://assets/audio/streams/step_soft.tres")
 const JUMP: AudioStream = preload("res://assets/audio/jump.wav")
+const SLIDE: AudioStream = preload("res://assets/audio/slide.wav")
 const LAND_SOFT: AudioStream = preload("res://assets/audio/land_soft.wav")
 const LAND_HARD: AudioStream = preload("res://assets/audio/land_hard.wav")
 const HURT: AudioStream = preload("res://assets/audio/hurt.wav")
@@ -32,6 +33,6 @@ static func far_version(stream: AudioStream) -> AudioStream:
 static func category(stream: AudioStream) -> StringName:
 	if stream == SMG_FIRE or stream == PISTOL_FIRE:
 		return &"gun"
-	if stream == STEP_HARD or stream == STEP_SOFT:
+	if stream in [STEP_HARD, STEP_SOFT, SLIDE]:
 		return &"step"
 	return &"sfx"

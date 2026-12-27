@@ -24,6 +24,34 @@ extends Resource
 ## After running dry, sprinting and spending stay locked until this much is back.
 @export var stamina_recover_min: float = 25.0
 
+@export_group("Slide")
+## Crouching at this speed or faster, out of a sprint, starts a slide. Between run and sprint speed.
+@export var slide_start_speed: float = 6.5
+## The slide is over below this. A little above crouch speed, so it flows into a crouch walk.
+@export var slide_end_speed: float = 3.0
+## Speed lost per second on level ground, m/s². The length of a slide from speed v is
+## (v² - slide_end_speed²) / (2 x slide_friction): 4.7 m in 0.85 s from a sprint.
+@export var slide_friction: float = 6.0
+## Speed gained per second down a slope (lost going up), times the sine of its angle. Slopes
+## steeper than asin(slide_friction / slide_slope_accel), 13 degrees, speed a slide up.
+@export var slide_slope_accel: float = 26.0
+## A slope cannot push a slide past this. Faster speed brought into the slide is kept.
+@export var slide_max_speed: float = 10.5
+## The strafe keys bend the path by at most this many degrees per second.
+@export var slide_steer_deg: float = 40.0
+## About the stamina that sprinting for the length of a slide would take.
+@export var slide_stamina_cost: float = 20.0
+## Seconds from the end of one slide to the earliest start of the next.
+@export var slide_cooldown: float = 0.6
+## Letting go of crouch ends a slide, but not before this. Makes a tapped key a short slide.
+@export var slide_min_time: float = 0.3
+## Lower than a crouch: this is the camera dip, and also where shots start.
+@export var slide_eye_height: float = 0.95
+## Camera tilt while sliding. Constant, and always to the same side, so it does not rock.
+@export var slide_camera_roll_deg: float = 2.5
+## Tilt of the first-person weapon and arms on top of that.
+@export var slide_weapon_roll_deg: float = 9.0
+
 @export_group("Air")
 @export var air_accelerate: float = 10.0
 ## Cap on the speed air acceleration may add along the wish direction. Small = air-strafing.

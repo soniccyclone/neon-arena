@@ -6,6 +6,8 @@ extends Node3D
 
 const HOLSTER_SEC: float = 0.07
 const SWING_SEC: float = 0.36
+## Where the weapon shifts to while sliding, metres in view space.
+const SLIDE_OFFSET: Vector3 = Vector3(-0.015, -0.012, 0.02)
 ## Katana swing keys: time 0..1, position offset (m), rotation (deg) about the grip in view space:
 ## x tips the blade forward (negative), z sweeps it across the screen (positive = to the left).
 ## Two cuts alternate, right to left and back.
@@ -37,6 +39,7 @@ var _bob_phase: float = 0.0
 var _bob_weight: float = 0.0
 var _kick: float = 0.0
 var _land_dip: float = 0.0
+var _slide_weight: float = 0.0
 var _swing_time: float = 1.0
 var _swing_mirror: bool = true
 var _flash_time: float = 0.0
@@ -106,7 +109,9 @@ func _process(delta: float) -> void:
 
 func _apply_pose(delta: float) -> void:
 	var grounded: bool = _character.is_on_floor() and _character.alive
-	var speed: float = _character.get_horizontal_speed() if grounded else 0.0
+	# No steps in a slide, so no bob: the weapon is held low and canted instead.
+	var speed: float = _character.get_horizontal_speed() if grounded and not _character.sliding else 0.0
+	_slide_weight = lerpf(_slide_weight, 1.0 if _character.sliding else 0.0, 1.0 - exp(-12.0 * delta))
 	_bob_weight = lerpf(_bob_weight, clampf(speed / _character.tuning.run_speed, 0.0, 1.3), 1.0 - exp(-10.0 * delta))
 	_bob_phase = fposmod(_bob_phase + speed * _tuning.bob_frequency * delta, TAU * 2.0)
 	var bob: Vector2 = Vector2(cos(_bob_phase * 0.5 + PI * 0.5), -absf(sin(_bob_phase * 0.5))) * _tuning.bob_amount * _bob_weight
@@ -117,6 +122,8 @@ func _apply_pose(delta: float) -> void:
 	var turn: Vector3 = _shown.viewmodel_rotation_deg
 	turn += Vector3(_kick * _shown.viewmodel_kick_deg - rad_to_deg(_sway.y), rad_to_deg(_sway.x), 0.0)
 	turn.x -= _get_switch_dip() * 30.0
+	at += SLIDE_OFFSET * _slide_weight
+	turn.z += _character.tuning.slide_weapon_roll_deg * _slide_weight
 	var reload: float = sin(PI * _character.weapons.get_reload_progress())
 	at += Vector3(-0.03, -0.09, 0.03) * reload
 	turn += Vector3(22.0, 8.0, -28.0) * reload

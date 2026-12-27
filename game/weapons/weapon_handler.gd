@@ -104,6 +104,7 @@ func start_reload() -> bool:
 
 
 ## Current cone half-angle in degrees, including movement and sustained fire. Drives the crosshair.
+## A slide spreads like sprinting at the same speed: no crouch bonus, no extra penalty.
 func get_spread_deg() -> float:
 	if current == null or current.def.kind == WeaponDef.Kind.MELEE:
 		return 0.0
@@ -113,7 +114,7 @@ func get_spread_deg() -> float:
 	spread += def.spread_moving * clampf(speed / character.tuning.run_speed, 0.0, 1.5)
 	if not character.is_on_floor():
 		spread += def.spread_airborne
-	elif character.crouching:
+	elif character.crouching and not character.sliding:
 		spread *= def.spread_crouch_scale
 	return spread
 

@@ -29,12 +29,17 @@ var _reload_latch: bool = false
 ## Crouch switched on with the toggle key (C). Holding Ctrl crouches as well; in a browser Ctrl+W
 ## closes the tab, so the toggle is the safe way to crouch there.
 var _crouch_toggled: bool = false
+## C was pressed since the last tick.
+var _toggle_latch: bool = false
+## Sprint held with forward, as of the last tick.
+var _was_sprinting: bool = false
 var _select_id: StringName = &""
 var _select_last: bool = false
 ## Set when a click confirmed the selector: that click must not also shoot.
 var _swallow_fire: bool = false
 var _roll: float = 0.0
 var _death_roll: float = 0.0
+var _slide_roll: float = 0.0
 
 @onready var camera: Camera3D = $Camera
 @onready var viewmodel: Viewmodel = $Camera/Viewmodel
@@ -111,6 +116,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_crouch_toggled = false  # jumping stands you up
 	elif event.is_action_pressed(&"crouch_toggle"):
 		_crouch_toggled = not _crouch_toggled
+		_toggle_latch = true
 	elif event.is_action_pressed(&"reload"):
 		_reload_latch = true
 	elif event.is_action_pressed(&"last_weapon"):
@@ -163,8 +169,12 @@ func _physics_process(delta: float) -> void:
 	intent.move = Input.get_vector(&"move_left", &"move_right", &"move_back", &"move_forward")
 	intent.jump = Input.is_action_pressed(&"jump") or _jump_latch
 	intent.sprint = Input.is_action_pressed(&"sprint")
-	if intent.sprint and intent.move.y > 0.0:
-		_crouch_toggled = false  # so does sprinting
+	# Starting to sprint stands you up too. Sprint that was already held does not, so that C can
+	# start a slide out of a sprint and leave you crouched after it.
+	var sprinting: bool = intent.sprint and intent.move.y > 0.0
+	if sprinting and not _was_sprinting and not _toggle_latch:
+		_crouch_toggled = false
+	_was_sprinting = sprinting
 	intent.crouch = Input.is_action_pressed(&"crouch") or _crouch_toggled
 	var fire_held: bool = Input.is_action_pressed(&"fire")
 	if not fire_held:
@@ -188,11 +198,13 @@ func _update_camera(delta: float) -> void:
 	_roll *= exp(-9.0 * delta)
 	var wanted_roll: float = 0.0 if character.alive else deg_to_rad(tuning.death_roll_deg)
 	_death_roll = lerpf(_death_roll, wanted_roll, 1.0 - exp(-7.0 * delta))
+	var slide_roll: float = deg_to_rad(character.tuning.slide_camera_roll_deg) if character.sliding else 0.0
+	_slide_roll = lerpf(_slide_roll, slide_roll, 1.0 - exp(-9.0 * delta))
 	var recoil: Vector2 = character.get_interpolated_recoil()
 	var feet: Vector3 = character.get_global_transform_interpolated().origin
 	camera.fov = tuning.camera_fov
 	camera.global_transform = Transform3D(
-			Basis.from_euler(Vector3(_pitch + recoil.y, _yaw + recoil.x, _roll + _death_roll)),
+			Basis.from_euler(Vector3(_pitch + recoil.y, _yaw + recoil.x, _roll + _death_roll + _slide_roll)),
 			feet + Vector3.UP * character.get_interpolated_view_height())
 
 
@@ -203,6 +215,7 @@ func _move_selector(direction: int) -> void:
 
 func _clear_latches() -> void:
 	_jump_latch = false
+	_toggle_latch = false
 	_fire_latch = false
 	_reload_latch = false
 	_select_id = &""
@@ -211,6 +224,8 @@ func _clear_latches() -> void:
 
 func _on_respawned() -> void:
 	_crouch_toggled = false
+	_was_sprinting = false
+	_slide_roll = 0.0
 	_yaw = character.yaw
 	_pitch = 0.0
 	_death_roll = 0.0

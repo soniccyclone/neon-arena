@@ -21,6 +21,8 @@ signal melee_landed(weapon: WeaponInstance, shot: ShotResult)
 signal reload_started(weapon: WeaponInstance)
 signal reload_finished(weapon: WeaponInstance)
 signal crouch_changed(crouching: bool)
+## A crouch slide began or ended.
+signal slide_changed(sliding: bool)
 signal jumped()
 signal landed(fall_speed: float)
 signal footstep()
@@ -43,6 +45,8 @@ var pitch: float = 0.0
 var crouching: bool = false
 ## Moving at sprint, not merely asking to. Stays true through a jump that carries sprint speed.
 var sprinting: bool = false
+## In a crouch slide. `crouching` is true as well.
+var sliding: bool = false
 ## Drained by sprinting; other moves pay with `stamina.spend(amount)`.
 var stamina: CharacterStamina
 ## Eye above the feet, metres. Moves smoothly between stances.
@@ -187,6 +191,11 @@ func get_hull_height() -> float:
 	return tuning.crouch_height if crouching else tuning.stand_height
 
 
+## Whether a crouching character has the headroom to stand up on the spot.
+func can_stand() -> bool:
+	return not test_move(global_transform, Vector3.UP * (tuning.stand_height - tuning.crouch_height))
+
+
 func get_horizontal_speed() -> float:
 	return Vector2(velocity.x, velocity.z).length()
 
@@ -264,6 +273,7 @@ func _reset_state() -> void:
 func _die(killer: Character, weapon_id: StringName, headshot: bool) -> void:
 	alive = false
 	sprinting = false
+	_motor.reset()
 	intent.clear()
 	_update_collision_layers()
 	died.emit(killer, weapon_id, headshot)
@@ -282,6 +292,8 @@ func _update_eye(delta: float) -> void:
 	var target: float = tuning.dead_eye_height
 	if alive:
 		target = tuning.crouch_eye_height if crouching else tuning.stand_eye_height
+		if sliding:
+			target = tuning.slide_eye_height
 	var rate: float = (tuning.stand_eye_height - tuning.crouch_eye_height) / tuning.crouch_time
 	eye_height = move_toward(eye_height, target, rate * delta)
 	view_step_offset = clampf(view_step_offset, -0.7, 0.7) * exp(-tuning.step_smooth_rate * delta)

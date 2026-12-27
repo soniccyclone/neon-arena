@@ -300,6 +300,17 @@ def characters():
     single("character", "jump", "Jump: suit servo and push-off",
            lambda: mix((bp(noise(0.2), np.linspace(500, 1800, n_of(0.2)), 1.2) * bump(0.2, 0.06, 0.045), 1.6, 0),
                        (charge(0.18, 260, 620), 0.22, 0), (sweep(0.12, 170, 80, 0.02) * env(0.12, 0.022), 0.7, 0)), -6.0)
+
+    def crouch_slide():
+        # Loud at the start and fading, like the speed, so that a slide cut short does not stand out.
+        d = 0.8
+        fade = np.exp(-t_of(d) / 0.3) * np.minimum(1, t_of(d) / 0.02)
+        grain = 0.6 + 0.4 * lp(noise(d), 60) / 0.05
+        scrape = bp(noise(d), np.linspace(1900, 650, n_of(d)), 0.8) * np.clip(grain, 0.2, 1.4)
+        return mix((scrape * fade, 1.6, 0), (lp(noise(d), 420) * fade, 1.3, 0),
+                   (hp(noise(d), 3600) * fade ** 2, 0.22, 0), (sweep(0.16, 150, 60, 0.025) * env(0.16, 0.035), 0.9, 0),
+                   (charge(0.3, 520, 210), 0.12, 0))
+    single("character", "slide", "Crouch slide: drop, then boots and suit scraping along", crouch_slide, -5.0)
     single("character", "land_soft", "Light landing",
            lambda: mix((sweep(0.22, 150, 55, 0.025) * env(0.22, 0.05), 1.0, 0),
                        (lp(noise(0.2), 1300) * env(0.2, 0.03), 1.2, 0), (clack(900, 0.008), 0.15, 0.015)), -4.0)

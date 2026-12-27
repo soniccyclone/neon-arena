@@ -16,11 +16,13 @@ var _tuning: MovementTuning
 var _jump_was_held: bool = false
 var _jump_buffer: float = 0.0
 var _step_distance: float = 0.0
+var _slide: CharacterSlide
 
 
 func _init(body: Character) -> void:
 	_body = body
 	_tuning = body.tuning
+	_slide = CharacterSlide.new(body)
 	body.floor_max_angle = deg_to_rad(_tuning.max_slope_deg)
 	body.floor_snap_length = _tuning.step_height
 
@@ -29,17 +31,20 @@ func reset() -> void:
 	_jump_buffer = 0.0
 	_jump_was_held = false
 	_step_distance = 0.0
+	_slide.reset()
 
 
 func tick(intent: CharacterIntent, delta: float) -> void:
-	_update_crouch(intent.crouch)
 	var grounded: bool = _body.is_on_floor()
 	_jump_buffer = maxf(0.0, _jump_buffer - delta)
 	if intent.jump and not _jump_was_held:
 		_jump_buffer = _tuning.jump_buffer_sec + delta
 	_jump_was_held = intent.jump
-	# Jumping skips this tick's friction, so a well-timed landing keeps its speed.
-	if grounded and _jump_buffer > 0.0:
+	var jumping: bool = grounded and _jump_buffer > 0.0
+	_slide.update(intent, grounded, jumping, delta)
+	_update_crouch(intent.crouch or _slide.active)
+	# Jumping skips this tick's friction, so a well-timed landing or a jump out of a slide keeps its speed.
+	if jumping:
 		_jump_buffer = 0.0
 		grounded = false
 		_body.velocity.y = _tuning.get_jump_velocity()
@@ -49,7 +54,9 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	var wish: Vector3 = Basis(Vector3.UP, intent.yaw) * Vector3(input.x, 0.0, -input.y)
 	var wish_speed: float = wish.length() * _get_max_speed(intent)
 	var wish_dir: Vector3 = wish.normalized()
-	if grounded:
+	if _slide.active:
+		_slide.apply(intent, delta)
+	elif grounded:
 		_body.velocity.y = 0.0
 		_apply_friction(delta)
 		_accelerate(wish_dir, wish_speed, wish_speed, _tuning.ground_accelerate, delta)
@@ -222,7 +229,7 @@ func _update_crouch(wanted: bool) -> void:
 	if airborne and not _body.test_move(_body.global_transform, Vector3.DOWN * shift):
 		_shift_feet(-shift)
 		_body.set_crouching(false)
-	elif not _body.test_move(_body.global_transform, Vector3.UP * shift):
+	elif _body.can_stand():
 		_body.set_crouching(false)
 
 

@@ -10,6 +10,9 @@ const MODELS: Dictionary[StringName, PackedScene] = {
 ## Weapon grips in the `weapon_r` bone, for GLBs facing +Z (assets/weapons/README.md).
 const ATTACH_GUN: Basis = Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0))
 const ATTACH_KATANA: Basis = Basis(Vector3(0, 0, -1), Vector3(-0.939693, 0.342020, 0), Vector3(0.342020, 0.939693, 0))
+## Degrees the `slide` clip leans the body back from the hips (`SLIDE_LEAN` in avatar_anims.py). The
+## spine makes up for it, so that the gun stays on the aim.
+const SLIDE_LEAN: float = 14.0
 
 @export_group("Authored ground speeds (male), m/s")
 @export var run_anim_speed: float = 2.9
@@ -42,6 +45,7 @@ var _first_person: bool = false
 var _move: Vector2 = Vector2.ZERO
 var _move_weight: float = 0.0
 var _crouch_weight: float = 0.0
+var _slide_weight: float = 0.0
 var _air_weight: float = 0.0
 var _air_time: float = 0.0
 var _dead_time: float = 0.0
@@ -93,6 +97,7 @@ func _process(delta: float) -> void:
 	_air_time = 0.0 if character.is_on_floor() else _air_time + delta
 	_move_weight = lerpf(_move_weight, clampf(speed / 1.0, 0.0, 1.0), weight)
 	_crouch_weight = lerpf(_crouch_weight, 1.0 if character.crouching else 0.0, weight)
+	_slide_weight = lerpf(_slide_weight, 1.0 if character.sliding else 0.0, weight)
 	# A short grace period keeps stairs and bumps from flickering into the jump pose.
 	_air_weight = lerpf(_air_weight, 1.0 if _air_time > 0.1 else 0.0, weight)
 	if speed > 0.1:
@@ -114,8 +119,9 @@ func _process(delta: float) -> void:
 	animation_tree[&"parameters/crouch/blend_amount"] = _move_weight
 	animation_tree[&"parameters/crouch_speed/scale"] = -crouch_rate if planar.y < -0.3 else crouch_rate
 	animation_tree[&"parameters/stance/blend_amount"] = _crouch_weight
+	animation_tree[&"parameters/slide/blend_amount"] = _slide_weight
 	animation_tree[&"parameters/air/blend_amount"] = _air_weight
-	_aim.pitch = character.pitch
+	_aim.pitch = character.pitch - deg_to_rad(SLIDE_LEAN) * _slide_weight * (1.0 - _air_weight)
 
 
 func _build_model() -> void:
@@ -219,6 +225,7 @@ func _on_respawned() -> void:
 	_move = Vector2.ZERO
 	_move_weight = 0.0
 	_crouch_weight = 0.0
+	_slide_weight = 0.0
 	_air_weight = 0.0
 	_air_time = 0.0
 	_height_ease = 0.0

@@ -288,6 +288,17 @@ func test_audio_jump_land_and_steps() -> void:
 	_expect(SoundBank.STEP_HARD, "crouched steps")
 
 
+func test_audio_slide() -> void:
+	var a: Character = spawn(Vector3(0, 0, 18), 0)
+	a.intent.move = Vector2(0, 1)
+	a.intent.sprint = true
+	_run([a], seconds(0.5))
+	_heard.clear()
+	a.intent.crouch = true
+	_run([a], seconds(0.7))
+	check(a.sliding and _heard == [SoundBank.SLIDE], "one scrape and no steps while sliding: %s" % [_heard])
+
+
 func test_audio_soft_ground() -> void:
 	var ground: StaticBody3D = StaticBody3D.new()
 	ground.name = "Ground"

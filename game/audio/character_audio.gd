@@ -34,6 +34,7 @@ func _ready() -> void:
 	_character.reload_started.connect(_on_reload_started)
 	_character.reload_finished.connect(func(w: WeaponInstance) -> void: _play(w.def.reload_end_sound, -6.0))
 	_character.jumped.connect(func() -> void: _play(SoundBank.JUMP, -16.0 if _fx.is_local else -8.0))
+	_character.slide_changed.connect(_on_slide_changed)
 	_character.landed.connect(_on_landed)
 	_character.footstep.connect(_on_footstep)
 	_character.damaged.connect(_on_damaged)
@@ -111,7 +112,7 @@ func _tick_crouch_steps() -> void:
 	var moved: float = Vector2(at.x - _last_position.x, at.z - _last_position.z).length()
 	_last_position = at
 	# A large jump is a teleport.
-	if not _character.crouching or not _character.is_on_floor() or moved > 1.0:
+	if not _character.crouching or _character.sliding or not _character.is_on_floor() or moved > 1.0:
 		return
 	_crouch_distance += moved
 	if _crouch_distance >= _character.tuning.footstep_distance * 0.75:
@@ -133,6 +134,11 @@ func _on_soft_ground() -> bool:
 		return false
 	var body: Node = hit.collider as Node
 	return str(body.name).begins_with("Ground") or str(body.get_parent().name).begins_with("Ground")
+
+
+func _on_slide_changed(sliding: bool) -> void:
+	if sliding:
+		_play(SoundBank.SLIDE, -13.0 if _fx.is_local else 0.0)
 
 
 func _on_landed(fall_speed: float) -> void:
