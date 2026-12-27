@@ -1,8 +1,9 @@
 # Build ledger
 
-This is the conversation that produced this game, exported from the Claude Code session
-transcript. It starts with setting up the Blender MCP server and modelling the lighthouse and
-avatars (kept in a separate repo), then covers building the game itself.
+Every conversation that produced this game, exported from the Claude Code session transcripts,
+one section per session in the order they happened. It starts with setting up the Blender MCP
+server and modelling the lighthouse and avatars (kept in a separate repo), then covers building
+the game itself.
 
 - **Prompts** are the human's messages, verbatim.
 - **Claude** entries are the assistant's replies, verbatim.
@@ -10,9 +11,11 @@ avatars (kept in a separate repo), then covers building the game itself.
 - Briefs given to subagents and the reports they sent back are in collapsed sections.
 - Email addresses, home paths and internal ids have been scrubbed. Model reasoning is not included.
 
+## Session 1 · 2026-12-26
+
 ---
 
-## Prompt 1
+### Prompt 1
 
 > Ok get the blender mcp server working for me so I can take AI generating/modifying 3d files out for a spin. I've heard you specifically are very good at creating 3d models in blender.
 
@@ -104,7 +107,7 @@ Sources:
 
 ---
 
-## Prompt 2
+### Prompt 2
 
 > Ok use the gh cli to make a private repo for me and push this stuff you've setup to it
 
@@ -139,7 +142,7 @@ The commit is authored with your global git identity, which is the gmail address
 
 ---
 
-## Prompt 3
+### Prompt 3
 
 > ok gh is installed and logged in, push it
 
@@ -157,7 +160,7 @@ It went to the `soniccyclone` account, which is what `gh` was logged in as.
 
 ---
 
-## Prompt 4
+### Prompt 4
 
 > model a low-poly lighthouse on a rocky island
 
@@ -198,7 +201,7 @@ None of this is committed or pushed yet.
 
 ---
 
-## Prompt 5
+### Prompt 5
 
 > Next up let's make two fps game avatars, one male, one female. Make them both have helmets on. Scifi style, in the theme of tron. They will be getting used in an fps game so model and rig accordingly.
 
@@ -269,7 +272,7 @@ Files are in `~/code-stuff/blender-mcp`:
 
 ---
 
-## Prompt 6
+### Prompt 6
 
 > commit and push this`
 
@@ -288,7 +291,7 @@ The commit includes the lighthouse and avatar scenes (`.blend` files and build s
 
 ---
 
-## Prompt 7
+### Prompt 7
 
 > It looks like we've got godot on this machine. Looks like we've got the third person shooter example downloaded as well. Use that as a base to create a simple arena shooter with these two models as the characters that can be selected. Game should feel like a valve fps, feeling very similar to half life 2 or left 4 dead 2. Make one simple mode: 16 player team deathmatch. Go ahead and write a bots ai for me so that I can simply play the game once you're done with it. For more gameplay decisions: make switching weapons be done same as deathmatch half life with the selector up top that you scroll through. Ignore grenades for now and just have one primary machine gun, one pistol, and one katana. I will add more stuff later but for now let's just have the three weapon type slots and fill them each with one default weapon for me to play with against bots. Create a simple arena based off of that lighthouse model we made (so you'll need to make a bigger map themed like it to support 16 players with proper cover spots and such). When you're done I expect to see a fully playable game where I can turn it on, navigate the menus to start match, select my character, and play up to either a time limit or a kills limit. Also this may take a lot to create so ensure you use multiple subagents of opus and sonnet to ensure you don't destroy your token limit in the process of doing this.
 
@@ -402,7 +405,7 @@ When all three are back I'll check their output, then start stage 2 (bot AI, men
 
 ---
 
-## Prompt 8
+### Prompt 8
 
 > Do not forget about sound effects
 
@@ -1033,7 +1036,7 @@ The work used eight subagents across three stages (four Opus, four Sonnet).
 
 ---
 
-## Prompt 9
+### Prompt 9
 
 > commit and push the blender-mcp changes
 > 
@@ -1062,7 +1065,7 @@ Glad it's fun!
 
 ---
 
-## Prompt 10
+### Prompt 10
 
 > Ok we need to choose a license for this repo before we create it. I'm fine with people like actually just straight up copying this repo to learn how to make a FUN 3d FPS game with AI coding. Would MIT be the best there? Or would Apache 2.0 be better? I've leaned apache 2.0 in the past due to the anti patent trolling part of it. But I want literally anyone to be able to copy any part of this repo they want to use for literally anything. I'm fine if they even make money off of it (even though it'll probs just be an educational thing).
 
@@ -1098,7 +1101,7 @@ Want me to add an MIT LICENSE file with that exclusion note to neon-arena, commi
 
 ---
 
-## Prompt 11
+### Prompt 11
 
 > yes go with MIT. Before we push though we should come up with a repo name. And also, how would I get a ledger of this conversation we've had? I see you already compacted so you'll have already lost some context over it yourself.
 
@@ -1140,7 +1143,7 @@ Which repo name do you want, should it be public or private, and do you want the
 
 ---
 
-## Prompt 12
+### Prompt 12
 
 > neon-arena, public, and yes add the scrubbed ledger
 
@@ -1175,7 +1178,7 @@ The raw transcript on disk is untouched; copy it somewhere durable if you want t
 
 ---
 
-## Prompt 13
+### Prompt 13
 
 > Well that's probably because you didn't make a LICENSE file? I don't see one.
 
@@ -1203,7 +1206,7 @@ The MIT badge should appear in the sidebar at https://github.com/soniccyclone/ne
 
 ---
 
-## Prompt 14
+### Prompt 14
 
 > What are you talking about??
 >
@@ -1221,7 +1224,7 @@ Want me to add an MIT LICENSE file to blender-mcp, commit it and push it to the 
 
 ---
 
-## Prompt 15
+### Prompt 15
 
 > Ha, I'm so confused, why did we end up with separate dirs??
 
@@ -1247,7 +1250,7 @@ Which do you want: copy the Blender scripts and `.blend` files into neon-arena a
 
 ---
 
-## Prompt 16
+### Prompt 16
 
 > Explain to me more first how the blender-mcp dir interacted with the neon-arena dir. Since you definitely were using this dir for your mcp server setups.
 
@@ -1289,7 +1292,7 @@ So the part of `blender-mcp` that belongs with the game is only `scenes/` (scrip
 
 ---
 
-## Prompt 17
+### Prompt 17
 
 > No but you yourself as the AI agent used all the tools here in the blender-mcp dir to create the neon-arena dir.
 
@@ -1314,7 +1317,7 @@ Want me to add an MIT LICENSE to blender-mcp, link the two READMEs to each other
 
 ---
 
-## Prompt 18
+### Prompt 18
 
 > Ok what do we need to do to make blender-mcp public? Like a different name will be required at the very least.
 
@@ -1355,7 +1358,7 @@ Want me to do steps 1 to 4 with the name neon-arena-blender, push them while the
 
 ---
 
-## Prompt 19
+### Prompt 19
 
 > yes go with neon-arena-blender
 
@@ -1404,7 +1407,7 @@ Two things are as you might not expect:
 
 ---
 
-## Prompt 20
+### Prompt 20
 
 > So I have a question: is it possible to compile this game for the browser? Ya know so that we could then just expose a github pages site that lets people click a button to immediately play the game to get a feel for what we've done.
 
@@ -1440,7 +1443,7 @@ Want me to install the Godot 4.7.1 export templates, build a web export, and get
 
 ---
 
-## Prompt 21
+### Prompt 21
 
 > yes go ahead and get it running locally
 
@@ -1534,7 +1537,7 @@ Nothing has been committed or pushed, and GitHub Pages isn't set up yet; tell me
 
 ---
 
-## Prompt 22
+### Prompt 22
 
 > It plays perfect. Get this up onto github pages for me to send to people!
 
@@ -1562,7 +1565,7 @@ The web export preset, the deploy script, the README changes and the Quit-button
 
 ---
 
-## Prompt 23
+### Prompt 23
 
 > add first person arms to the game
 
@@ -1739,7 +1742,7 @@ Want me to push this to GitHub and republish the web build on GitHub Pages, or d
 
 ---
 
-## Prompt 24
+### Prompt 24
 
 > push it and republish the web build
 
@@ -1771,7 +1774,7 @@ If the page still shows the floating gun, your browser has the old build cached;
 
 ---
 
-## Prompt 25
+### Prompt 25
 
 > update the ledger with the rest of this conversation
 
@@ -1796,7 +1799,7 @@ It's regenerated from the full transcript each time, so it can be refreshed agai
 
 ---
 
-## Prompt 26
+### Prompt 26
 
 > Ok and then we gotta open up a few github tickets in the neon-arena repo so that we can come back to some gameplay problems to fix later:
 > - crouching should let you actually find cover. either the map needs to be updated with taller boxes or crouching should bring you lower so your head isn't always exposed next to boxes
@@ -1845,7 +1848,7 @@ The crouch ticket includes the current numbers: crouching only lowers you from 1
 
 ---
 
-## Prompt 27
+### Prompt 27
 
 > Add to the networking ticket an idea to piggyback off of tailscale/cloudflare. None of this is at scale and would only be for people to do personal matches with each other so I know they wouldn't care. Then we don't even need matchmaking or even server lists since players can just send their own custom url directly to each other just to establish the link, or something.
 
@@ -1875,7 +1878,7 @@ The comment also proposes a first milestone: a desktop host behind a Cloudflare 
 
 ---
 
-## Prompt 28
+### Prompt 28
 
 > update the ledger with the rest of this conversation
 
@@ -1897,7 +1900,7 @@ The ledger is updated and pushed (commit `41d2ca8`): `docs/LEDGER.md` now runs t
 
 ---
 
-## Prompt 29
+### Prompt 29
 
 > And finally, make a write up on your overall performance during this endeavour and how we think it would compare to say OpenAI's offerings here. I've heard they have a very good game dev model now.
 
@@ -1968,7 +1971,7 @@ Sources:
 
 ---
 
-## Prompt 30
+### Prompt 30
 
 > yes add it to the repo and update the ledger
 
@@ -1994,7 +1997,7 @@ The retrospective's section on OpenAI still rests on search summaries I couldn't
 
 ---
 
-## Prompt 31
+### Prompt 31
 
 > Ok, look through our gh issues and suggest to me what to work on next.
 
@@ -2027,7 +2030,7 @@ I'd put the movement batch ahead of the weapons batch either way: it changes how
 
 ---
 
-## Prompt 32
+### Prompt 32
 
 > fix the countdown look and crouch cover bugs
 
@@ -2112,7 +2115,7 @@ Nearly there: all man-made cover passes, and I'm tightening the test so it ignor
 
 ---
 
-## Prompt 33
+### Prompt 33
 
 > Wait why aren't you using subagents to do this work?
 > 
@@ -2178,7 +2181,7 @@ Want me to push both repos, republish the web build, and close tickets #1 and #2
 
 ---
 
-## Prompt 34
+### Prompt 34
 
 > push both, republish the web build, and close the tickets
 
@@ -2205,7 +2208,7 @@ The cleared folder also took the script that regenerates the build ledger. The l
 
 ---
 
-## Prompt 35
+### Prompt 35
 
 > update the ledger with the rest of this conversation
 
@@ -2220,9 +2223,63 @@ The cleared folder also took the script that regenerates the build ledger. The l
 
 Add handling for `attachment` records of type `queued_command` from a human.
 
-<details><summary>1 tool call</summary>
+<details><summary>2 tool calls</summary>
 
 - `Bash` Include mid-task messages, regenerate, re-scan, commit and push
+- `Bash` See what the privacy scan matched in the new script
+
+</details>
+
+**Claude:**
+
+The ledger is updated and pushed (commit `71e6af0`): `docs/LEDGER.md` now runs through the ticket recommendations, the two bug fixes, the push and web republish, ending at this request.
+
+- **Size:** about 2,230 lines and 35 prompts. The change against the previous version is additions only, so the earlier content is unchanged.
+- **Your mid-task message** ("Wait why aren't you using subagents…") is included as its own prompt, marked as sent while I was working. The first regeneration missed it because the transcript stores those differently; I fixed that before committing.
+- **Scrubbing:** re-scanned; the only hit is still the one quote of the LICENSE copyright line.
+
+The generator now lives in the repo as `tools/make_ledger.py`, so it can't be lost to a cleared temp folder again. It contains no personal details: it reads the home path from the machine it runs on, and extra words to remove (such as your employer's name) are passed in through an environment variable, not written in the file. Its header explains how to run it.
+
+---
+
+### Prompt 36
+
+> Write up a gh issue about performance. For how simple this game looks it is NOT justifiable that it doesn't have toaster level of performance. I expect to be able to run this on machines that can only run like og counter strike sort of deal. The graphical style of this game does not justify anymore than that. Ensure you write up in that ticket that we will work on a reasonable degradation of graphical fidelity as we optimize how this looks. I don't need the modern low poly style, I unironically enjoy gamecube games look and feel.
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Create the performance issue in the neon-arena repo
+
+</details>
+
+**Claude:**
+
+Written for: you and anyone picking this up later in the public repo.
+
+The ticket is open: https://github.com/soniccyclone/neon-arena/issues/10, titled "Performance: run on very low-end hardware, with a deliberate GameCube-era look".
+
+It says what you asked for:
+
+- **Performance comes first, and the look changes to pay for it.** The graphics get stepped down deliberately and reasonably as we optimise, framed as a planned restyle.
+- **GameCube-era is the target look, not modern low poly.** No real-time shadows, ambient occlusion, bloom or fog; simple lighting, strong colour and cheap tricks done well.
+
+I also added things you didn't ask for:
+
+- **A hard limit.** Godot 4 needs a GPU with OpenGL 3.3 or WebGL 2, so roughly 2011-onwards integrated graphics. A real original-Counter-Strike-era PC can't start this engine at all, so the ticket treats that as the spirit of the goal and names the engine's floor as the practical one.
+- **A proposed target, marked as to be confirmed:** 60 fps at 720p in a full match on a 2012-era integrated-graphics laptop, and 30 fps or better in the browser on the same machine.
+- **Where the cost probably is.** The desktop build uses the heavy renderer with post-processing; the 16 avatars at about 11,500 triangles each outweigh the whole map; each avatar is drawn twice for the team outline. These are suspects from reading the project, not measurements.
+- **Measure first.** The work list starts with a repeatable benchmark and a real low-end test machine, because every number we have comes from your high-end desktop.
+
+---
+
+### Prompt 37
+
+> update the ledger with the rest of this conversation. And then you see the new claude.md I just made? Also update that so that you know to keep on updating the ledger with ALL conversations we have in this repo. By the end these two repos will serve as open source examples of HOW to vibe code a FUN video game. And can hopefully even just serve as a template to kickstart others maybe too!
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Find the new CLAUDE.md and check both repos' state
+- `Bash` Make the ledger script cover every session in a project folder, regenerate and scan
 
 </details>
 
