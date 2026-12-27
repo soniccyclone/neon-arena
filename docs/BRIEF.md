@@ -32,7 +32,7 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
   confirms, it auto-closes after a short timeout. Q swaps to the last weapon.
 - No grenades.
 
-Controls: WASD move, mouse look, Space jump, Ctrl crouch, Shift sprint, LMB fire, R reload,
+Controls: WASD move, mouse look, Space jump, C toggles crouch (Ctrl holds it), Shift sprint, LMB fire, R reload,
 1/2/3 + wheel selector, Q last weapon, Tab scoreboard (hold), Esc pause.
 
 ## Teams and characters

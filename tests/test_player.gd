@@ -88,6 +88,29 @@ func test_fire_confirms_selector_without_shooting() -> void:
 	check(c.weapons.current.def.id == &"smg", "Q swaps back")
 
 
+func test_c_toggles_crouch() -> void:
+	var c: Character = spawn(Vector3(0, 0, 12))
+	var rig: PlayerController = _attach_rig(c)
+	rig.set_physics_process(false)
+	_press(rig, &"crouch_toggle")
+	rig._physics_process(DT)
+	check(c.intent.crouch, "C crouches without being held")
+	rig._physics_process(DT)
+	check(c.intent.crouch, "and stays crouched")
+	_press(rig, &"crouch_toggle")
+	rig._physics_process(DT)
+	check(not c.intent.crouch, "C again stands up")
+	_press(rig, &"crouch_toggle")
+	_press(rig, &"jump")
+	rig._physics_process(DT)
+	check(not c.intent.crouch and c.intent.jump, "jumping stands you up")
+	_press(rig, &"crouch_toggle")
+	rig.input_enabled = false
+	rig.input_enabled = true
+	rig._physics_process(DT)
+	check(not c.intent.crouch, "the toggle does not survive input being switched off")
+
+
 func test_mouse_look_is_raw_and_clamped() -> void:
 	var c: Character = spawn(Vector3(0, 0, 12))
 	var rig: PlayerController = _attach_rig(c)
@@ -126,7 +149,7 @@ func _key(code: Key, down: bool, ctrl: bool = false, shift: bool = false) -> Inp
 func test_input_map_matches_the_controls() -> void:
 	var keys: Dictionary[Key, StringName] = {
 		KEY_W: &"move_forward", KEY_S: &"move_back", KEY_A: &"move_left", KEY_D: &"move_right",
-		KEY_SPACE: &"jump", KEY_CTRL: &"crouch", KEY_SHIFT: &"sprint", KEY_R: &"reload", KEY_Q: &"last_weapon",
+		KEY_SPACE: &"jump", KEY_CTRL: &"crouch", KEY_C: &"crouch_toggle", KEY_SHIFT: &"sprint", KEY_R: &"reload", KEY_Q: &"last_weapon",
 		KEY_1: &"slot_1", KEY_2: &"slot_2", KEY_3: &"slot_3", KEY_TAB: &"scoreboard", KEY_ESCAPE: &"pause"}
 	for code: Key in keys:
 		check(_key(code, true).is_action_pressed(keys[code]), "%s bound" % keys[code])

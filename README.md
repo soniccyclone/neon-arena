@@ -25,7 +25,9 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 | | |
 |---|---|
 | W A S D, mouse | move, look |
-| Space / Ctrl / Shift | jump / crouch / sprint (forward only) |
+| Space / Shift | jump / sprint (forward only) |
+| C | crouch on/off (jumping or sprinting stands you up) |
+| Ctrl | crouch while held (avoid in a browser: Ctrl+W closes the tab) |
 | Left mouse | fire, swing, confirm the highlighted weapon |
 | R | reload |
 | Mouse wheel, 1 2 3 | open the weapon bar at the top and move through it |

@@ -26,6 +26,9 @@ var _pitch: float = 0.0
 var _jump_latch: bool = false
 var _fire_latch: bool = false
 var _reload_latch: bool = false
+## Crouch switched on with the toggle key (C). Holding Ctrl crouches as well; in a browser Ctrl+W
+## closes the tab, so the toggle is the safe way to crouch there.
+var _crouch_toggled: bool = false
 var _select_id: StringName = &""
 var _select_last: bool = false
 ## Set when a click confirmed the selector: that click must not also shoot.
@@ -68,6 +71,7 @@ func set_mouse_captured(captured: bool) -> void:
 func set_input_enabled(enabled: bool) -> void:
 	input_enabled = enabled
 	if not enabled:
+		_crouch_toggled = false
 		_clear_latches()
 		if selector != null:
 			selector.close()
@@ -104,6 +108,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_fire_latch = true
 	elif event.is_action_pressed(&"jump"):
 		_jump_latch = true
+		_crouch_toggled = false  # jumping stands you up
+	elif event.is_action_pressed(&"crouch_toggle"):
+		_crouch_toggled = not _crouch_toggled
 	elif event.is_action_pressed(&"reload"):
 		_reload_latch = true
 	elif event.is_action_pressed(&"last_weapon"):
@@ -155,8 +162,10 @@ func _physics_process(delta: float) -> void:
 		return
 	intent.move = Input.get_vector(&"move_left", &"move_right", &"move_back", &"move_forward")
 	intent.jump = Input.is_action_pressed(&"jump") or _jump_latch
-	intent.crouch = Input.is_action_pressed(&"crouch")
 	intent.sprint = Input.is_action_pressed(&"sprint")
+	if intent.sprint and intent.move.y > 0.0:
+		_crouch_toggled = false  # so does sprinting
+	intent.crouch = Input.is_action_pressed(&"crouch") or _crouch_toggled
 	var fire_held: bool = Input.is_action_pressed(&"fire")
 	if not fire_held:
 		_swallow_fire = false
@@ -201,6 +210,7 @@ func _clear_latches() -> void:
 
 
 func _on_respawned() -> void:
+	_crouch_toggled = false
 	_yaw = character.yaw
 	_pitch = 0.0
 	_death_roll = 0.0
