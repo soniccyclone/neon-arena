@@ -21,12 +21,12 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | 1 | claude-opus-5-6 | subagents | 538 | 2,189,820 | 40,348,004 | 613,546 | $31.29 |
-| 1 | claude-fable-5-2 | main | 630 | 683,874 | 48,526,123 | 278,748 | $31.80 |
+| 1 | claude-fable-5-2 | main | 642 | 686,353 | 50,254,070 | 281,092 | $32.28 |
 | 1 | claude-sonnet-5-6 | subagents | 148 | 615,524 | 7,988,153 | 213,571 | $4.47 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
-| 2 | claude-fable-5-2 | main | 32 | 57,324 | 728,030 | 15,259 | $1.67 |
-| **All** | | | **1,388** | **3,703,875** | **97,677,795** | **1,160,255** | **$69.28** |
+| 2 | claude-fable-5-2 | main | 46 | 122,925 | 1,107,374 | 18,711 | $2.94 |
+| **All** | | | **1,414** | **3,771,955** | **99,785,086** | **1,166,051** | **$71.02** |
 
 ## Session 1 · 2026-12-26
 
@@ -3189,17 +3189,85 @@ Suite is green at 106; running the scripted playthrough once since it presses th
 
 Both pass; committing, pushing and deploying now.
 
-<details><summary>1 tool call</summary>
+<details><summary>3 tool calls</summary>
 
 - `Bash` Commit the slot swap, refresh the ledger, push, deploy the web build and boot-test it
+- `Bash` Close both tickets with notes and wait for GitHub Pages to finish building
+- `Bash` Correct the commit reference in my closing comment on issue 12
 
 </details>
+
+**Claude:**
+
+Both fixes are pushed, live on the web build, and tickets #11 and #12 are closed.
+
+- **#11, crouch toggle:** C toggles crouch; Ctrl still crouches while held.
+- **#12, weapon slots:** the machine gun is now on 1 and the katana on 3; the pistol stays on 2. The wheel order follows the same sequence.
+- **Web build:** republished at https://soniccyclone.github.io/neon-arena/ with both changes. GitHub reports the Pages build as finished; a hard refresh (Ctrl+Shift+R) gets past a cached copy.
+
+Checks:
+
+- The suite passes 106 of 106, and the scripted playthrough passes all 126 checks. Two selector tests and the playthrough assumed the old slot order, so I updated them to the new one.
+- The published build booted in headless Firefox with no console errors at about 60 fps.
+- Nobody has pressed C or the number keys in the live browser build yet.
+
+The ledger was regenerated and pushed with the game repo, as the rule requires.
+
+One slip to mention: my first closing comment on #12 cited a made-up commit reference. I corrected it straight away to the real one, `b40dce3`.
+
+---
+
+### Prompt 51
+
+> look through our gh issues and suggest what to work on next
+
+<details><summary>1 tool call</summary>
+
+- `Bash` List open issues and read any new ones or new comments
+
+</details>
+
+**Claude:**
+
+Seven feature tickets and the performance ticket are open, with nothing new since we last looked. I'd finish the performance ticket (#10) next, because the part left on it gates whether the restyle achieved its goal.
+
+## Why #10 first
+
+The restyle is done, but the ticket's own "done" conditions are not met:
+
+- **It has never run on weak hardware.** The only numbers are from this machine with the GPU bypassed, which is a rough stand-in.
+- **The simulation side is untouched.** Fifteen bots, 64-tick physics and the animation of 16 skeletons cost the same as before, and on an old CPU those may now be the limit, not the graphics.
+- **The ticket has no record of what was done.** Both restyle commits reference it, but there's no comment on it.
+
+The useful next step is small: try the live web build on the weakest machine you own (an old laptop, a Chromebook, a phone-class device won't work) and tell me the frame rate and where it stutters. That one data point decides whether #10 needs more work or can be closed, and it costs no tokens.
+
+## After that
+
+| Order | Tickets | Why |
+|---|---|---|
+| 1 | #10 performance | Confirm on real hardware; cut bot and physics cost only if that shows a problem |
+| 2 | #7 stamina → #8 crouch slide → #6 dodge roll | The movement batch. Crouch is now deeper and has a toggle, so the slide has a settled base to build on |
+| 3 | #3 iron sights → #4 pickups and sniper → #5 hammer | The sniper scope builds on iron sights; the hammer needs pickups |
+| ? | #9 multiplayer | Still the big decision |
+
+My earlier point about multiplayer stands: every feature in rows 2 and 3 is written for a game with no networking and would need reworking to sync between players. If #9 is something you really intend to do, its foundation is cheaper to build before those batches than after. If it's a "maybe someday", go straight to the movement batch, which changes how every second of play feels.
+
+## Two loose ends not on the board
+
+- **A flaky test.** `test_feet_do_not_slide` failed once in several runs since the restyle. It's not ticketed.
+- **Parked benchmark code.** The stopped agent's unfinished benchmark files are still in a git stash in the game repo. If you try weak hardware and want numbers, they could be revived; otherwise the stash can be dropped.
+
+---
+
+### Prompt 52
+
+> start on the movement batch with stamina
 
 ## Session 2 · 2026-12-27
 
 ---
 
-### Prompt 51
+### Prompt 53
 
 > In docs/RETROSPECTIVE.md in the neon-arena repo, the "Compared with other models"
 > section rests on search-result summaries that were never opened. Please verify it
@@ -3386,7 +3454,7 @@ Want me to apply this wording to docs/RETROSPECTIVE.md in the neon-arena repo, w
 
 ---
 
-### Prompt 52
+### Prompt 54
 
 > I want you to finish opening the web pages first and open the OpenAI one you said you hadn't opened yet!
 
@@ -3590,7 +3658,7 @@ Shall I apply this wording and the two Sources changes to docs/RETROSPECTIVE.md 
 
 ---
 
-### Prompt 53
+### Prompt 55
 
 > give me the link and I'll download it for you
 
@@ -3608,7 +3676,7 @@ If the scores are missing from the saved HTML because the page draws them with s
 
 ---
 
-### Prompt 54
+### Prompt 56
 
 > It's in my Downloads folder
 
@@ -3675,5 +3743,39 @@ And the Sources entry becomes:
 ```
 
 Shall I apply the full revised section and Sources changes to docs/RETROSPECTIVE.md in the neon-arena repo, without committing?
+
+---
+
+### Prompt 57
+
+> yes, apply it and commit
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Replace the comparison section and update the Sources list in the retrospective
+- `Bash` Commit the retrospective change in the game repo
+
+</details>
+
+**Claude:**
+
+The revised section and Sources changes are in docs/RETROSPECTIVE.md and committed in the neon-arena repo as `3b248c7` on `master`. Nothing is pushed.
+
+One sentence differs from what I showed you: the section's intro now says one source "blocked automated access and was read from a copy the director saved in a browser", since the AAAWorld page did get read in the end.
+
+I committed directly on `master`, matching the repo's existing history. The ledger was not regenerated, because that is tied to pushing; it will need doing before the push so this conversation is included.
+
+---
+
+### Prompt 58
+
+> regenerate the ledger and push
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Find the session folders and see how the ledger was last regenerated
+- `Bash` Regenerate the ledger from all sessions and check what changed
+
+</details>
 
 *The ledger ends here: this last prompt is the request that produced this version of the file.*
