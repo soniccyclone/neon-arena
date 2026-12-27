@@ -21,12 +21,12 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | 1 | claude-opus-5-6 | subagents | 538 | 2,189,820 | 40,348,004 | 613,546 | $31.29 |
-| 1 | claude-fable-5-2 | main | 574 | 664,894 | 40,534,855 | 267,243 | $29.44 |
+| 1 | claude-fable-5-2 | main | 610 | 674,763 | 45,470,604 | 274,345 | $30.87 |
 | 1 | claude-sonnet-5-6 | subagents | 148 | 615,524 | 7,988,153 | 213,571 | $4.47 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 32 | 57,324 | 728,030 | 15,259 | $1.67 |
-| **All** | | | **1,332** | **3,684,895** | **89,686,527** | **1,148,750** | **$66.92** |
+| **All** | | | **1,368** | **3,694,764** | **94,622,276** | **1,155,852** | **$68.35** |
 
 ## Session 1 · 2026-12-26
 
@@ -3036,10 +3036,113 @@ Want me to commit and push the two `CLAUDE.md` files, the script and the regener
 
 Both repos are pushed; the new web build boots cleanly in a browser at 60 fps, so I'm checking a frame and then deploying.
 
-<details><summary>2 tool calls</summary>
+<details><summary>3 tool calls</summary>
 
 - `Read` /tmp/claude-session/scratchpad/web/web_35.png
 - `Bash` Commit the boot test script, push, and deploy the web build to GitHub Pages
+- `Bash` Wait for GitHub Pages to finish and confirm the live site serves the new build
+
+</details>
+
+**Claude:**
+
+Everything is pushed and the new look is live at https://soniccyclone.github.io/neon-arena/.
+
+- **Committed and pushed:** both `CLAUDE.md` files with the token-usage rule, the ledger script with its usage table, and the regenerated ledger.
+- **Web build:** re-exported with the GameCube-era look and published. GitHub reports the Pages build as finished and the live game data matches what I exported. A hard refresh (Ctrl+Shift+R) gets past a cached copy.
+
+Before publishing I booted the new build in a headless Firefox. It started with no console errors, held about 60 fps in a bot-played match on this machine, and the frame I looked at shows the new textures, sky, baked shadows and team-coloured arms drawing correctly.
+
+One addition you didn't ask for: that browser check is now a script in the repo, `tools/web_boot_test.py`. The earlier version lived in a temp folder and was lost, so I rebuilt it somewhere durable. It serves the exported build locally, runs a bot match in a throwaway Firefox profile, and prints the console output and frame rate.
+
+Not checked: playing the web build by hand, and how it runs on anything weaker than this machine.
+
+---
+
+### Prompt 47
+
+> Wait did this convo get put into the ledger yet as of last turn? Your claude.md is informing you to keep it up to date correct?
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Check how far the pushed ledger goes
+- `Bash` Locate the last prompts and session headings in the ledger
+
+</details>
+
+**Claude:**
+
+Mostly, but not completely: the pushed ledger runs up to your "yes commit and push. Then rebuild and deploy the web build" message and the work I'd done at that point. It does not yet contain my final reply from that turn (the deploy result) or this exchange.
+
+And yes, `CLAUDE.md` tells me to keep it up to date. The rule as written is: regenerate the ledger whenever the game repo is pushed, and whenever you ask. I followed that; the last regeneration was just before the push that preceded the deploy.
+
+The gap is built into that rule. The ledger is generated from the transcript during a turn, so it can never include the reply that ends that turn, and anything said after the last push waits for the next one. In practice the published ledger always trails by the tail of the latest conversation.
+
+Two ways to tighten it:
+
+1. **Leave it as is** and accept the lag; the next push catches everything up. This is what I'd do, since nothing is lost, only delayed.
+2. **Regenerate and push at the start of every turn** in this workspace, so the lag is never more than one exchange. That means a ledger-only commit on almost every message, which clutters the history and conflicts with the "push only when asked" rule.
+
+I can catch it up now with a ledger-only commit and push if you want it current as of this message.
+
+---
+
+### Prompt 48
+
+> Yeah I'm not worried about it I was just confused when my next suggested message was to have you update the ledger since I thought I had automated it. Seems like we have automated it. Ok next up, pickup gh issue #11 cause it's making the game unplayable in the browser right now. In fact I'd say we really just need to add hitting the C key as a toggle crouch button. Leaving Ctrl as hold crouch is still fine,.
+
+<details><summary>6 tool calls</summary>
+
+- `Bash` Read issue 11 and find where crouch input is defined and used
+- `Bash` Read issue 11's text and list open issues
+- `Bash` Find any on-screen control hints and the player test's key helper
+- `Bash` Add the C crouch toggle to the input map, player controller and docs
+- `Bash` Add tests for the crouch toggle and run the suite
+- `Bash` Get the test totals
+
+</details>
+
+**Claude:**
+
+The crouch toggle is in and its tests pass; one unrelated visuals test failed, so I'm checking whether that's flaky or was already broken.
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Re-run the suite several times, with and without the crouch change
+- `Bash` Commit the crouch toggle locally
+
+</details>
+
+**Claude:**
+
+C now toggles crouch, and Ctrl still crouches while held. It's committed locally as `ac347fc`; it is not pushed or on the web build yet, and ticket #11 is still open.
+
+How the toggle behaves:
+
+- **C once crouches, C again stands.** No holding needed, so Ctrl+W never comes up.
+- **Jumping stands you up**, and so does sprinting forward.
+- **It resets** when you respawn and when input is switched off (countdown, match end, pause).
+- **Ctrl is unchanged**, so desktop players lose nothing. In a browser, Ctrl+W will still close the tab if someone uses it; the README controls table now warns about that.
+
+I did this one inline, not with a subagent: it was about a dozen lines in the player controller, one new input binding and a test.
+
+Checks:
+
+- The suite passes 106 of 106, including a new test for the toggle and the C binding.
+- One unrelated test, `test_feet_do_not_slide`, failed once in four runs and passed the other three, with and without this change. It looks flaky since the restyle; I haven't investigated it.
+- Nobody has pressed C in a real match yet.
+
+Since the browser is where this bites, want me to push, republish the web build and close ticket #11?
+
+---
+
+### Prompt 49
+
+> yes push, republish the web build, and close #11
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Regenerate the ledger, push, export the web build and boot-test it in headless Firefox
 
 </details>
 
@@ -3047,7 +3150,7 @@ Both repos are pushed; the new web build boots cleanly in a browser at 60 fps, s
 
 ---
 
-### Prompt 47
+### Prompt 50
 
 > In docs/RETROSPECTIVE.md in the neon-arena repo, the "Compared with other models"
 > section rests on search-result summaries that were never opened. Please verify it
@@ -3234,7 +3337,7 @@ Want me to apply this wording to docs/RETROSPECTIVE.md in the neon-arena repo, w
 
 ---
 
-### Prompt 48
+### Prompt 51
 
 > I want you to finish opening the web pages first and open the OpenAI one you said you hadn't opened yet!
 
@@ -3438,7 +3541,7 @@ Shall I apply this wording and the two Sources changes to docs/RETROSPECTIVE.md 
 
 ---
 
-### Prompt 49
+### Prompt 52
 
 > give me the link and I'll download it for you
 
@@ -3456,7 +3559,7 @@ If the scores are missing from the saved HTML because the page draws them with s
 
 ---
 
-### Prompt 50
+### Prompt 53
 
 > It's in my Downloads folder
 
