@@ -1206,11 +1206,7 @@ The MIT badge should appear in the sidebar at https://github.com/soniccyclone/ne
 ## Prompt 14
 
 > What are you talking about??
-
----
-
-## Prompt 15
-
+>
 > [attached: a screenshot of the editor's file explorer]
 
 **Claude:**
@@ -1225,7 +1221,7 @@ Want me to add an MIT LICENSE file to blender-mcp, commit it and push it to the 
 
 ---
 
-## Prompt 16
+## Prompt 15
 
 > Ha, I'm so confused, why did we end up with separate dirs??
 
@@ -1251,7 +1247,7 @@ Which do you want: copy the Blender scripts and `.blend` files into neon-arena a
 
 ---
 
-## Prompt 17
+## Prompt 16
 
 > Explain to me more first how the blender-mcp dir interacted with the neon-arena dir. Since you definitely were using this dir for your mcp server setups.
 
@@ -1293,7 +1289,7 @@ So the part of `blender-mcp` that belongs with the game is only `scenes/` (scrip
 
 ---
 
-## Prompt 18
+## Prompt 17
 
 > No but you yourself as the AI agent used all the tools here in the blender-mcp dir to create the neon-arena dir.
 
@@ -1318,7 +1314,7 @@ Want me to add an MIT LICENSE to blender-mcp, link the two READMEs to each other
 
 ---
 
-## Prompt 19
+## Prompt 18
 
 > Ok what do we need to do to make blender-mcp public? Like a different name will be required at the very least.
 
@@ -1359,7 +1355,7 @@ Want me to do steps 1 to 4 with the name neon-arena-blender, push them while the
 
 ---
 
-## Prompt 20
+## Prompt 19
 
 > yes go with neon-arena-blender
 
@@ -1408,7 +1404,7 @@ Two things are as you might not expect:
 
 ---
 
-## Prompt 21
+## Prompt 20
 
 > So I have a question: is it possible to compile this game for the browser? Ya know so that we could then just expose a github pages site that lets people click a button to immediately play the game to get a feel for what we've done.
 
@@ -1444,7 +1440,7 @@ Want me to install the Godot 4.7.1 export templates, build a web export, and get
 
 ---
 
-## Prompt 22
+## Prompt 21
 
 > yes go ahead and get it running locally
 
@@ -1538,7 +1534,7 @@ Nothing has been committed or pushed, and GitHub Pages isn't set up yet; tell me
 
 ---
 
-## Prompt 23
+## Prompt 22
 
 > It plays perfect. Get this up onto github pages for me to send to people!
 
@@ -1566,7 +1562,7 @@ The web export preset, the deploy script, the README changes and the Quit-button
 
 ---
 
-## Prompt 24
+## Prompt 23
 
 > add first person arms to the game
 
@@ -1743,7 +1739,7 @@ Want me to push this to GitHub and republish the web build on GitHub Pages, or d
 
 ---
 
-## Prompt 25
+## Prompt 24
 
 > push it and republish the web build
 
@@ -1775,7 +1771,7 @@ If the page still shows the floating gun, your browser has the old build cached;
 
 ---
 
-## Prompt 26
+## Prompt 25
 
 > update the ledger with the rest of this conversation
 
@@ -1784,6 +1780,110 @@ If the page still shows the floating gun, your browser has the old build cached;
 - `Bash` Regenerate the ledger from the full transcript and scan it for private details and stray system text
 - `Bash` Tidy the image reference and ending, regenerate, commit and push the ledger
 - `Bash` Tidy the image reference and ending, regenerate, commit and push the ledger
+
+</details>
+
+**Claude:**
+
+The ledger is updated and pushed: `docs/LEDGER.md` in neon-arena now runs through the licence, the public release of both repos, the web build, GitHub Pages and the first-person arms, ending at this request (commit `d1cfc20`).
+
+- **Size:** about 1,780 lines, covering all 26 of your prompts.
+- **Scrubbing:** same rules as before. I re-scanned it; your name appears once, where my reply quotes the LICENSE copyright line.
+- **Your screenshot** is replaced by a one-line placeholder, not embedded. It shows up as its own numbered prompt right after "What are you talking about??", so the prompt count is one higher than the number of messages you sent.
+- **The arms subagent's** brief and report are included in collapsed sections, like the earlier ones.
+
+It's regenerated from the full transcript each time, so it can be refreshed again whenever you want.
+
+---
+
+## Prompt 26
+
+> Ok and then we gotta open up a few github tickets in the neon-arena repo so that we can come back to some gameplay problems to fix later:
+> - crouching should let you actually find cover. either the map needs to be updated with taller boxes or crouching should bring you lower so your head isn't always exposed next to boxes
+> - camera look should be unlocked during countdown
+> - we should have iron sights on all non-melee weapons
+> - add a sniper rifle that is a pickup on the map (so we will need to support map pickups for this)
+> - add literally the gravity hammer from halo as a pickup on the map (direct hit is insta kill but aoe damage is one third health and knocks enemies away)
+> - add dodge roll
+> - add stamina to sprinting
+> - add crouch sliding to sprinting
+> - add p2p multiplayer (we can figure out how to maintain some sort of nat punchthrough node since I'm guessing we cannot do true peerless p2p just from github pages)
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Look up crouch heights, the countdown lock and cover heights to ground the tickets
+- `Bash` Create the nine GitHub issues in the neon-arena repo
+
+</details>
+
+**Claude:**
+
+Written for: you and anyone picking these up later in the public repo.
+
+All nine tickets are open in neon-arena:
+
+| # | Ticket | Label |
+|---|---|---|
+| [1](https://github.com/soniccyclone/neon-arena/issues/1) | Crouching does not give real cover behind boxes | bug |
+| [2](https://github.com/soniccyclone/neon-arena/issues/2) | Allow looking around during the pre-match countdown | bug |
+| [3](https://github.com/soniccyclone/neon-arena/issues/3) | Iron sights on all non-melee weapons | enhancement |
+| [4](https://github.com/soniccyclone/neon-arena/issues/4) | Map pickups, with a sniper rifle as the first pickup weapon | enhancement |
+| [5](https://github.com/soniccyclone/neon-arena/issues/5) | Shockwave hammer: heavy melee pickup with area knockback | enhancement |
+| [6](https://github.com/soniccyclone/neon-arena/issues/6) | Dodge roll | enhancement |
+| [7](https://github.com/soniccyclone/neon-arena/issues/7) | Stamina for sprinting | enhancement |
+| [8](https://github.com/soniccyclone/neon-arena/issues/8) | Crouch slide out of a sprint | enhancement |
+| [9](https://github.com/soniccyclone/neon-arena/issues/9) | Online multiplayer (peer-to-peer) | enhancement |
+
+Each has a short description, the scope or open questions, and a "done when" list. Where tickets depend on each other (the hammer and sniper on pickups, the sniper scope on iron sights, roll and slide on stamina), they say so.
+
+Two things differ from how you phrased them:
+
+- **The hammer is written as an original weapon.** Ticket 5 keeps exactly the mechanics you described (direct hit kills, the shockwave does a third of health and throws enemies back), but asks for its own name and look in the game's neon style. I won't build a copy of Halo's gravity hammer itself, and a public repo is better off without one anyway.
+- **Multiplayer confirms your guess.** GitHub Pages can't introduce players to each other, so ticket 9 plans for browser-to-browser play with one player hosting, plus a small signalling service hosted elsewhere. It also notes the bigger cost: the game has no networking model at all today, so that ticket is the largest by far and should be split once the approach is agreed.
+
+The crouch ticket includes the current numbers: crouching only lowers you from 1.8 m to 1.4 m, which is why low cover doesn't hide your head.
+
+---
+
+## Prompt 27
+
+> Add to the networking ticket an idea to piggyback off of tailscale/cloudflare. None of this is at scale and would only be for people to do personal matches with each other so I know they wouldn't care. Then we don't even need matchmaking or even server lists since players can just send their own custom url directly to each other just to establish the link, or something.
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Add the Tailscale/Cloudflare idea as a comment on the multiplayer issue
+
+</details>
+
+**Claude:**
+
+Written for: you and anyone picking up the multiplayer ticket later.
+
+The idea is on ticket 9 as a comment: https://github.com/soniccyclone/neon-arena/issues/9#issuecomment-8109311939
+
+It lays out the approach you described and it holds up: with a tunnel there's no matchmaking, server list, signalling service or NAT punch-through for us to run.
+
+- **How it works:** the host runs the desktop build as a plain WebSocket server and exposes it with Cloudflare Tunnel or Tailscale Funnel, which hands back a public HTTPS address. Friends open a join link containing that address, from a browser or the desktop build.
+- **Main catch:** the host has to be on the desktop build with `cloudflared` or Tailscale installed, because a browser tab can't accept connections.
+- **Quality trade-off:** traffic is relayed over TCP through the provider, so latency will be higher than a direct link. That's likely fine for a few friends but needs measuring at 16 players.
+- **Best-quality variant:** if everyone is on the same tailnet, desktop players can connect directly to the host over UDP.
+- **What it doesn't remove:** the game still needs a host-authoritative networking model built in; the tunnel only solves how players reach each other.
+
+I wrote the comment from what I know of both services and did not test either tool here. The specifics (account-free Cloudflare quick tunnels, Funnel's limits) should be re-checked against their current docs before building on them.
+
+The comment also proposes a first milestone: a desktop host behind a Cloudflare quick tunnel with one browser joining by link.
+
+---
+
+## Prompt 28
+
+> update the ledger with the rest of this conversation
+
+<details><summary>3 tool calls</summary>
+
+- `Bash` Regenerate the ledger, merging the screenshot note into its prompt, and re-scan it
+- `Bash` Fold the screenshot note into its prompt, regenerate, commit and push the ledger
+- `Bash` Fold the screenshot note into its prompt, regenerate, commit and push the ledger
 
 </details>
 
