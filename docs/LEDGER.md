@@ -21,12 +21,12 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | 1 | claude-opus-5-6 | subagents | 538 | 2,189,820 | 40,348,004 | 613,546 | $31.29 |
-| 1 | claude-fable-5-2 | main | 610 | 674,763 | 45,470,604 | 274,345 | $30.87 |
+| 1 | claude-fable-5-2 | main | 630 | 683,874 | 48,526,123 | 278,748 | $31.80 |
 | 1 | claude-sonnet-5-6 | subagents | 148 | 615,524 | 7,988,153 | 213,571 | $4.47 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 32 | 57,324 | 728,030 | 15,259 | $1.67 |
-| **All** | | | **1,368** | **3,694,764** | **94,622,276** | **1,155,852** | **$68.35** |
+| **All** | | | **1,388** | **3,703,875** | **97,677,795** | **1,160,255** | **$69.28** |
 
 ## Session 1 · 2026-12-26
 
@@ -3146,11 +3146,60 @@ Since the browser is where this bites, want me to push, republish the web build 
 
 </details>
 
+---
+
+### Prompt 50
+
+> Then pound out 12 real quick since it's trivial.
+> 
+> (sent while the assistant was working)
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Read issue 12 and find how weapon slots are defined
+- `Bash` Swap the machine gun to slot 1 and the katana to slot 3, then run the tests
+
+</details>
+
+**Claude:**
+
+Slots are swapped; two selector tests and a few docs still assume the old order, so I'm updating those.
+
+<details><summary>3 tool calls</summary>
+
+- `Bash` Find code and tests that depend on specific slot numbers
+- `Bash` Update the selector tests and docs for the new slot order
+- `Bash` Fix the brief, then run the test suite and the scripted playthrough
+
+</details>
+
+**Claude:**
+
+Suite is green at 106; running the scripted playthrough once since it presses the weapon number keys, then I'll push and deploy both fixes together.
+
+<details><summary>3 tool calls</summary>
+
+- `Bash` See whether the scripted playthrough depends on slot numbers and how to run it
+- `Bash` Read the playthrough steps that use the wheel and number keys
+- `Bash` Update the scripted playthrough for the new slots and run it
+
+</details>
+
+**Claude:**
+
+Both pass; committing, pushing and deploying now.
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Commit the slot swap, refresh the ledger, push, deploy the web build and boot-test it
+
+</details>
+
 ## Session 2 · 2026-12-27
 
 ---
 
-### Prompt 50
+### Prompt 51
 
 > In docs/RETROSPECTIVE.md in the neon-arena repo, the "Compared with other models"
 > section rests on search-result summaries that were never opened. Please verify it
@@ -3337,7 +3386,7 @@ Want me to apply this wording to docs/RETROSPECTIVE.md in the neon-arena repo, w
 
 ---
 
-### Prompt 51
+### Prompt 52
 
 > I want you to finish opening the web pages first and open the OpenAI one you said you hadn't opened yet!
 
@@ -3541,7 +3590,7 @@ Shall I apply this wording and the two Sources changes to docs/RETROSPECTIVE.md 
 
 ---
 
-### Prompt 52
+### Prompt 53
 
 > give me the link and I'll download it for you
 
@@ -3559,7 +3608,7 @@ If the scores are missing from the saved HTML because the page draws them with s
 
 ---
 
-### Prompt 53
+### Prompt 54
 
 > It's in my Downloads folder
 
