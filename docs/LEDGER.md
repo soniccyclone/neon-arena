@@ -2276,10 +2276,55 @@ I also added things you didn't ask for:
 
 > update the ledger with the rest of this conversation. And then you see the new claude.md I just made? Also update that so that you know to keep on updating the ledger with ALL conversations we have in this repo. By the end these two repos will serve as open source examples of HOW to vibe code a FUN video game. And can hopefully even just serve as a template to kickstart others maybe too!
 
-<details><summary>2 tool calls</summary>
+<details><summary>4 tool calls</summary>
 
 - `Bash` Find the new CLAUDE.md and check both repos' state
 - `Bash` Make the ledger script cover every session in a project folder, regenerate and scan
+- `Bash` Add the ledger rules to CLAUDE.md, then commit and push the ledger and script in the game repo
+- `Bash` Remove the compiled Python file I committed by mistake and ignore such files
+
+</details>
+
+**Claude:**
+
+The ledger is updated and pushed, and your `CLAUDE.md` now tells future sessions to keep it complete.
+
+## Ledger
+
+- **Covers:** through the performance ticket, ending at this request. It's about 2,290 lines and 37 prompts.
+- **New layout:** it is now divided into sessions ("Session 1 · 2026-12-26"), with prompts numbered underneath. This conversation is all one session, so there is one heading for now.
+- **The script handles every conversation.** `tools/make_ledger.py` now takes a whole Claude Code project folder and writes every session in it, in the order they started. Before, it took a single session file, so a new conversation would have been left out.
+- **Scrub words moved out of the command line.** Extra words to remove (your employer's name) now live in `.ledger-scrub` in the game repo, which is git-ignored, so nobody has to remember to pass them.
+
+## CLAUDE.md
+
+I replaced the one-line ledger note with a section called "The build ledger". It says:
+
+- why the ledger exists (the two repos are an open example of building a game with AI) and that it must cover every conversation in this workspace;
+- regenerate it from all sessions and include it whenever the game repo is pushed, and whenever asked;
+- how to run the script, and to check that earlier sessions come out unchanged with new material appended;
+- keep `.ledger-scrub` uncommitted and scan new material for personal details;
+- never hand-edit it or leave out a conversation because it went badly.
+
+I tied the automatic update to pushes because your file also says "commit or push only when asked"; this way the ledger never triggers a push on its own.
+
+## Things to know
+
+- **`CLAUDE.md` is still untracked.** It sits in the `blender-mcp` folder and I haven't committed it. If these repos are to work as a template, it belongs in the public repo.
+- **It only loads for sessions started in this folder.** A conversation opened directly in `~/code-stuff/godot/neon-arena` would not see it, and its transcript would be stored under a different project folder. The script can take both folders, and the file says so, but the game repo has no `CLAUDE.md` of its own.
+- **I made one mistake on the way.** A compiled Python file got committed and pushed with the ledger. I removed it in a follow-up commit and added `__pycache__/` to `.gitignore`; it contained no personal details.
+
+Want me to commit and push `CLAUDE.md` to neon-arena-blender, and add a short `CLAUDE.md` to the game repo that points to it?
+
+---
+
+### Prompt 38
+
+> yes commit and push it, and add the game repo one
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Write the game repo's CLAUDE.md, regenerate the ledger and scan all three files
 
 </details>
 
