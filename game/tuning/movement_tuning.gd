@@ -13,6 +13,17 @@ extends Resource
 ## Below this speed friction acts as if moving at this speed, so stops are crisp.
 @export var stop_speed: float = 2.54
 
+@export_group("Stamina")
+@export var stamina_max: float = 100.0
+## Per second of sprinting. Full to empty takes `stamina_max / stamina_sprint_drain` seconds.
+@export var stamina_sprint_drain: float = 20.0
+## Seconds after the last sprinting or spending before stamina starts to come back.
+@export var stamina_refill_delay: float = 0.8
+## Per second, once the delay is over.
+@export var stamina_refill: float = 25.0
+## After running dry, sprinting and spending stay locked until this much is back.
+@export var stamina_recover_min: float = 25.0
+
 @export_group("Air")
 @export var air_accelerate: float = 10.0
 ## Cap on the speed air acceleration may add along the wish direction. Small = air-strafing.

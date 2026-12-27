@@ -3,6 +3,7 @@ extends Node
 ## Looks at a running match for a developer. Added by App for these user args (with --autotest):
 ##   --watch=CAMERA@SEC,CAMERA@SEC,...   screenshots at those match times, then quit
 ##   --watch-name=PREFIX                 files are docs/shots/PREFIX_CAMERA_SEC.png (default "watch")
+##   --stamina=FRACTION                  holds the player's stamina there; below the recovery mark = exhausted
 ##   --perf=SEC                          frame and tick times over SEC seconds, then quit
 ## Cameras: fp (the player's view), action (behind a bot in a fight), side (beside a fighting bot),
 ## and the fixed ones in FIXED.
@@ -53,6 +54,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if Game.state != Game.MatchState.PLAYING:
 		return
+	if CmdArgs.extra.has("stamina"):
+		_hold_stamina(CmdArgs.extra["stamina"].to_float())
 	if _perf_sec > 0.0:
 		_measure()
 	elif not _shots.is_empty() and Game.time_elapsed >= float(_shots[0][0]):
@@ -68,6 +71,12 @@ func _process(_delta: float) -> void:
 			_session.controller.camera.make_current()
 		if _shots.is_empty():
 			get_tree().quit()
+
+
+func _hold_stamina(fraction: float) -> void:
+	var player: Character = _session.player
+	player.stamina.value = fraction * player.tuning.stamina_max
+	player.stamina.exhausted = player.stamina.value < player.tuning.stamina_recover_min
 
 
 func _aim(view: String) -> bool:

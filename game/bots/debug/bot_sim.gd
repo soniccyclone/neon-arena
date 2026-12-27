@@ -49,6 +49,8 @@ var kill_distances: PackedFloat32Array = []
 ## Rounded position -> number of times the stuck recovery fired there.
 var stuck_spots: Dictionary[Vector3i, int] = {}
 var state_ticks: Dictionary[String, int] = {}
+## Samples of living bots: all, sprinting, out of stamina.
+var stamina_ticks: Array[int] = [0, 0, 0]
 ## Samples per lane of the map (by position, not by assignment).
 var lane_ticks: Array[int] = [0, 0, 0]
 var brain_usec: int = 0
@@ -211,6 +213,8 @@ func get_report() -> String:
 		total += n
 	for state: String in state_ticks:
 		lines.append("  %-6s %4.1f %%" % [state, 100.0 * state_ticks[state] / total])
+	lines.append("  sprinting %.1f %%, exhausted %.1f %%" % [100.0 * stamina_ticks[1] / maxi(1, stamina_ticks[0]),
+			100.0 * stamina_ticks[2] / maxi(1, stamina_ticks[0])])
 	lines.append("  samples per lane: %s" % [lane_ticks])
 	for t: Track in tracks:
 		lines.append("  %s k%d d%d travelled %.0f m, longest still %.1f s at %s (%s)" % [t.character.display_name,
@@ -257,6 +261,9 @@ func _sample() -> void:
 		state_ticks[state] = state_ticks.get(state, 0) + 1
 		if t.brain.world != null and not t.brain.world.points.is_empty():
 			lane_ticks[t.brain.world.get_lane_at(c.global_position)] += 1
+		stamina_ticks[0] += 1
+		stamina_ticks[1] += int(c.sprinting)
+		stamina_ticks[2] += int(c.stamina.exhausted)
 		t.travelled += t.last.distance_to(c.global_position)
 		t.last = c.global_position
 		if t.brain.nav != null and t.brain.nav.stuck_count != t.stuck_seen:

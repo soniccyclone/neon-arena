@@ -9,7 +9,7 @@ project.godot             input map, layers, autoloads, Jolt, 64 ticks/s, physic
 game/core/                cmd_args.gd (autoload CmdArgs), game.gd (autoload Game), match_config.gd,
                           layers.gd, spawn_points.gd, kill_zone.gd, mouse_capture.gd (the only code that captures the mouse)
 game/tuning/              movement.tres, view.tres and their scripts (all documented numbers)
-game/character/           character.tscn/.gd, character_motor.gd (movement), character_intent.gd,
+game/character/           character.tscn/.gd, character_motor.gd (movement), character_stamina.gd, character_intent.gd,
                           hitbox.gd, character_visual.gd (base class), placeholder_visual.*
 game/weapons/             weapon_def.gd, defs/*.tres, loadout_def.gd, default_loadout.tres,
                           weapon_instance.gd (ammo), weapon_handler.gd (runtime), hitscan.gd, shot_result.gd
@@ -57,7 +57,7 @@ about 0.25 loses to friction. Set `yaw` before calling `move_towards`. Dead char
 **Methods**: `respawn`, `kill(killer, weapon_id)`, `take_damage(amount, attacker, weapon_id, headshot) -> dealt`,
 `get_eye_position`, `get_aim_direction` (includes recoil), `get_aim_point` (chest), `get_head_position`,
 `has_line_of_sight(point)` (world only), `get_hull_height`, `get_horizontal_speed`, `is_spawn_protected`.
-**State**: `health`, `alive`, `yaw`, `pitch`, `crouching`, `kills`, `deaths`, `velocity`, `weapons`, `visual`.
+**State**: `health`, `alive`, `yaw`, `pitch`, `crouching`, `sprinting`, `stamina`, `kills`, `deaths`, `velocity`, `weapons`, `visual`.
 
 **Signals**: `damaged(amount, attacker, from_position, headshot)`, `died(killer, weapon_id, headshot)`,
 `respawned`, `health_changed(health)`, `identity_changed`, `hit_landed(victim, amount, headshot, killed)`,
@@ -69,6 +69,16 @@ about 0.25 loses to friction. Set `yaw` before calling `move_towards`. Dead char
 acceleration with a 0.76 m/s wish cap (air-strafing works), a landing-tick jump skips friction, crouching in
 the air lifts the feet, 0.45 m step up and down, sprint only with forward input. The hull is a cylinder with zero
 margin; do not swap in a capsule, stepping depends on the sharp rim. There is no fall damage.
+
+**Stamina** (`CharacterStamina`, `character.stamina`; the same for player and bots). The motor sets `character.sprinting`
+when the body really moves faster than a run with sprint allowed, and ticks the pool with it: standing, crouching, strafing or
+pushing against a wall with sprint held costs nothing. Jumping is free, but a jump out of a sprint stays `sprinting` (and draining)
+until it lands or slows down. Refill starts `stamina_refill_delay` after the last cost. At zero the pool is
+`exhausted`: no sprinting or spending until `stamina_recover_min` is back. `respawn` refills it.
+
+- Query: `value`, `get_fraction()`, `exhausted`, `can_spend(amount)`. Signal: `exhausted_changed(exhausted)`.
+- Pay for a move: `if character.stamina.spend(cost): start it`. It returns false and takes nothing if the character
+  cannot afford it, restarts the refill delay, and may exhaust. Put the cost in `MovementTuning`.
 
 ## Weapons
 
@@ -131,13 +141,15 @@ Shoulders, elbow directions and the reload path are constants at the top of `fir
 
 HUD widgets are full-screen Controls bound by `Hud.bind(controller)`. They read the Character, `controller.selector`
 and `Game.kill_reported`. Hide everything with `controller.hud.visible = false`. New widgets: use `HudStyle`.
+`StaminaBar` (bottom centre, between health and ammo) polls `character.stamina`: hidden when full, fades out over 0.5 s, and red and
+flashing while exhausted, with a notch at the level where sprinting returns.
 
 Selector: the wheel or 1/2/3 opens it and moves the highlight, the same number steps through a slot, fire confirms (that click
 does not shoot), it closes after `WeaponSelector.timeout_sec` (1.6), Q swaps to the last weapon.
 
 ## Tunables
 
-`game/tuning/movement.tres` (speeds, friction, jump, hull, steps), `game/tuning/view.tres` (sensitivity, fov, sway, bob),
+`game/tuning/movement.tres` (speeds, stamina, friction, jump, hull, steps), `game/tuning/view.tres` (sensitivity, fov, sway, bob),
 `game/weapons/defs/*.tres` (everything about a weapon), `game/core/match_config.gd` (match defaults),
 `Character.MAX_HEALTH`, constants at the top of `fx.gd`, `viewmodel.gd` and each HUD script.
 A `.tres` lists only some values; the rest come from the defaults in its script.
@@ -244,6 +256,7 @@ or the arena's sea `KillZone` sees them at the origin.
 `--menu-shot=main|setup|settings|character|loading|pause|results`. `--max-seconds=N` (default 90)
 kills an automated run that does not end. `--scripted` marks a run as driven by simulated input: no mouse capture, no saved settings.
 `--watch=fp@6,action@12,street@20` saves pictures of a running match and `--perf=12` prints frame times (`game/debug/match_watch.gd`).
+With either, `--stamina=0.5` holds the player's stamina at that share (below the recovery mark it shows as exhausted).
 
 **End to end:** `tests/e2e/` plays menus, all weapons, pause, death, respawn, results and rematch through simulated input:
 `godot --headless --path . --fixed-fps 64 res://tests/e2e/e2e.tscn -- --scripted`. In a window, drop `--headless --fixed-fps 64`
@@ -268,11 +281,13 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   into three lanes between the team spawns, claims, sightings. Maps with fewer than 16 cover points get random navmesh points.
 - Numbers: `game/bots/bot_tuning.tres` (easy / normal / hard, plus shared values), documented in `bot_skill.gd` and
   `bot_tuning.gd`. `BotPersonality` varies each bot, seeded from its display name or `seed_value`.
+- Stamina: roaming and hunting use `brain.sprint_to_travel()`, which stops at `stamina_reserve` (0.4) and resumes at `stamina_resume`
+  (0.9), so there is something left to reach cover or charge. Those two set `brain.sprint` directly and may run dry.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.
 - Balance: `godot --headless --path . --fixed-fps 64 res://game/bots/debug/bot_sim.tscn -- --minutes=3 [--per-team=8]
-  [--difficulty=0|1|2] [--team1=0|1|2] [--map=res://...]` plays a bots-only match and prints kills, brain cost, idle and stuck spots.
+  [--difficulty=0|1|2] [--team1=0|1|2] [--map=res://...]` plays a bots-only match and prints kills, brain cost, time spent sprinting and exhausted, idle and stuck spots.
   `--seed=N` makes a run repeatable, `--proxy` lets the first bot play like an average person, and
   `--set=normal.push_chance:0.09,chase_range:15` tries tuning values without editing files.
 - Pace is set mainly by `push_chance`, `hold_depth_*`, `chase_range` and `advance_range`, and by `respawn_delay_sec` in `MatchConfig`.

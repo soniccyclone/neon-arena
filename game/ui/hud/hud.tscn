@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://game/ui/hud/kill_feed.gd" id="4"]
 [ext_resource type="Script" path="res://game/ui/hud/selector_view.gd" id="5"]
 [ext_resource type="Script" path="res://game/ui/hud/death_notice.gd" id="6"]
+[ext_resource type="Script" path="res://game/ui/hud/stamina_bar.gd" id="7"]
 
 [node name="Hud" type="CanvasLayer"]
 layer = 5
@@ -41,6 +42,16 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("3")
+
+[node name="StaminaBar" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("7")
 
 [node name="KillFeed" type="Control" parent="."]
 layout_mode = 3

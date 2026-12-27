@@ -48,6 +48,8 @@ var _roam: BotRoam
 var _next_think: float = 0.0
 var _jump_until: float = 0.0
 var _last_hurt: float = -100.0
+## Down to the stamina reserve: no travel sprints until it has mostly refilled.
+var _saving_stamina: bool = false
 var _active: bool = false
 var _label: Label3D
 
@@ -127,6 +129,16 @@ func _physics_process(delta: float) -> void:
 func jump() -> void:
 	if character.is_on_floor() and now > _jump_until + 0.2:
 		_jump_until = now + JUMP_HOLD_SEC
+
+
+## Sprints to get somewhere sooner, but keeps a reserve. Set `sprint` directly when it is urgent.
+func sprint_to_travel() -> void:
+	var left: float = character.stamina.get_fraction()
+	if left <= tuning.stamina_reserve:
+		_saving_stamina = true
+	elif left >= tuning.stamina_resume:
+		_saving_stamina = false
+	sprint = not _saving_stamina
 
 
 func was_hurt_recently(seconds: float) -> bool:

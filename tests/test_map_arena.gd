@@ -103,6 +103,7 @@ func test_boundary_holds() -> void:
 		c.intent.move = Vector2(0, 1)
 		c.intent.sprint = true
 		for hop: int in 8:
+			c.stamina.reset() # Every hop at full sprint: the worst case.
 			c.intent.jump = true
 			step([c], 8)
 			c.intent.jump = false

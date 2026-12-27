@@ -114,6 +114,35 @@ class GoTo extends BotBehaviour:
 		brain.aim.look_along(brain.move)
 
 
+func test_bots_run_out_of_stamina_like_anyone() -> void:
+	var bot: Character = _spawn_live(Vector3(16, 0, -14), 0)
+	var brain: BotBrain = _add_brain(bot)
+	Game.start_match()
+	await _run(0.2)
+	var goto: GoTo = GoTo.new(brain)
+	goto.point = Vector3(-14, 0, 14)
+	brain._behaviours.assign([goto])
+	check(await _run_until(func() -> bool: return bot.sprinting, 3.0) >= 0.0, "the bot sprints")
+	check(bot.stamina.get_fraction() < 1.0, "and pays for it")
+	bot.stamina.value = 5.0
+	check(await _run_until(func() -> bool: return bot.stamina.exhausted, 2.0) >= 0.0, "runs dry")
+	await _run(0.6)
+	check(brain.sprint and bot.get_horizontal_speed() < bot.tuning.run_speed + 0.05, "still wants to sprint, only runs")
+
+
+func test_bots_keep_a_stamina_reserve_when_travelling() -> void:
+	var bot: Character = _spawn_live(Vector3(0, 0, 13), 0)
+	var brain: BotBrain = _add_brain(bot)
+	Game.start_match()
+	await _run(0.2)
+	brain.set_physics_process(false)
+	var steps: Array[Array] = [[1.0, true], [0.5, true], [brain.tuning.stamina_reserve, false], [0.7, false], [0.95, true], [0.5, true]]
+	for s: Array in steps:
+		bot.stamina.value = float(s[0]) * bot.tuning.stamina_max
+		brain.sprint_to_travel()
+		check(brain.sprint == bool(s[1]), "travel sprint at %.0f %% should be %s" % [float(s[0]) * 100.0, s[1]])
+
+
 ## Mean time for a bot to kill an enemy 12 m away, starting 80 degrees off to the side.
 func _duel_time(difficulty: MatchConfig.Difficulty, strafing: bool, rounds: int) -> float:
 	var total: float = 0.0

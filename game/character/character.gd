@@ -41,6 +41,10 @@ var deaths: int = 0
 var yaw: float = 0.0
 var pitch: float = 0.0
 var crouching: bool = false
+## Moving at sprint, not merely asking to. Stays true through a jump that carries sprint speed.
+var sprinting: bool = false
+## Drained by sprinting; other moves pay with `stamina.spend(amount)`.
+var stamina: CharacterStamina
 ## Eye above the feet, metres. Moves smoothly between stances.
 var eye_height: float = 1.62
 ## Decaying camera offset that hides instant step-ups.
@@ -61,6 +65,7 @@ var _previous_recoil: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
+	stamina = CharacterStamina.new(tuning)
 	_motor = CharacterMotor.new(self)
 	_hull.radius = tuning.hull_radius
 	# Jolt rounds hull edges by the margin; a sharp rim is needed for clean step-ups and snapping.
@@ -247,6 +252,8 @@ func _reset_state() -> void:
 	view_step_offset = 0.0
 	_previous_view_height = eye_height
 	set_crouching(false)
+	sprinting = false
+	stamina.reset()
 	_motor.reset()
 	_update_collision_layers()
 	weapons.reset_loadout()
@@ -256,6 +263,7 @@ func _reset_state() -> void:
 
 func _die(killer: Character, weapon_id: StringName, headshot: bool) -> void:
 	alive = false
+	sprinting = false
 	intent.clear()
 	_update_collision_layers()
 	died.emit(killer, weapon_id, headshot)

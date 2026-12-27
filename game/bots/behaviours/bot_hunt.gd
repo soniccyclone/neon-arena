@@ -68,7 +68,8 @@ func tick(_delta: float) -> void:
 		return
 	brain.move = brain.nav.follow()
 	var distance: float = brain.nav.distance_left()
-	brain.sprint = distance > 18.0
+	if distance > 18.0:
+		brain.sprint_to_travel()
 	# Look where the enemy should be when near, where the bot is going when far.
 	if distance < 14.0 or brain.move == Vector3.ZERO or brain.now - _lead.last_hurt_me < 0.8:
 		brain.aim.look_at(eyes)

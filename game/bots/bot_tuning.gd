@@ -12,6 +12,10 @@ extends Resource
 
 @export_group("Movement")
 @export var sprint_min_distance: float = 7.0
+## Roaming and hunting bots stop sprinting at this share of their stamina, which leaves the rest for
+## running to cover or charging, and start again at the second.
+@export var stamina_reserve: float = 0.4
+@export var stamina_resume: float = 0.9
 @export var separation_radius: float = 1.6
 ## Wants to move but travelled less than `stuck_distance` in this time = stuck.
 @export var stuck_sec: float = 0.6

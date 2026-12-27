@@ -8,6 +8,8 @@ const WALKABLE_SNAP_MARGIN: float = 0.05
 ## shallower overlap would rest on the rim and look like a steep slope.
 const MIN_STEP_ADVANCE: float = 0.06
 const STEP_DOWN_NUDGE: float = 0.02
+## Sprinting counts (and costs stamina) once this much faster than a run.
+const SPRINT_MARGIN: float = 0.1
 
 var _body: Character
 var _tuning: MovementTuning
@@ -57,6 +59,7 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 				_tuning.air_accelerate, delta)
 	_clamp_velocity()
 	_move(grounded, delta)
+	_update_sprint(intent, grounded, delta)
 
 
 ## Gravity and friction only, for corpses.
@@ -73,10 +76,20 @@ func tick_dead(delta: float) -> void:
 func _get_max_speed(intent: CharacterIntent) -> float:
 	if _body.crouching:
 		return _tuning.crouch_speed
-	# Sprint only while moving mostly forward.
-	if intent.sprint and intent.move.y > 0.1:
-		return _tuning.sprint_speed
-	return _tuning.run_speed
+	return _tuning.sprint_speed if _may_sprint(intent) else _tuning.run_speed
+
+
+## Sprint only while moving mostly forward, and not when out of breath.
+func _may_sprint(intent: CharacterIntent) -> bool:
+	return intent.sprint and intent.move.y > 0.1 and not _body.crouching and not _body.stamina.exhausted
+
+
+## Goes by the speed really reached, so pushing against a wall is free. In the air nothing slows
+## the body, so a jump out of a sprint goes on costing stamina even with the key released.
+func _update_sprint(intent: CharacterIntent, grounded: bool, delta: float) -> void:
+	var fast: bool = _body.get_horizontal_speed() > _tuning.run_speed + SPRINT_MARGIN
+	_body.sprinting = fast and (_may_sprint(intent) if grounded else _body.sprinting)
+	_body.stamina.tick(_body.sprinting, delta)
 
 
 func _apply_friction(delta: float) -> void:

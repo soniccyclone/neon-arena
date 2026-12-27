@@ -64,7 +64,8 @@ func tick(_delta: float) -> void:
 	if brain.move == Vector3.ZERO:
 		_keep_watch()
 		return
-	brain.sprint = brain.nav.distance_left() > brain.tuning.sprint_min_distance
+	if brain.nav.distance_left() > brain.tuning.sprint_min_distance:
+		brain.sprint_to_travel()
 	brain.aim.look_along(brain.move.rotated(Vector3.UP, _glance * (0.5 if brain.sprint else 1.0)))
 
 

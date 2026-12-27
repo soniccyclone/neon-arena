@@ -188,6 +188,32 @@ func _movement() -> void:
 	key(KEY_SPACE, false)
 	await seconds(0.8)
 	check(c.is_on_floor(), "lands")
+	await _sprint_until_empty()
+
+
+func _sprint_until_empty() -> void:
+	var c: Character = me()
+	var bar: StaminaBar = app.session.controller.hud.stamina_bar
+	c.respawn(OPEN)
+	await seconds(0.8)
+	check(c.stamina.get_fraction() == 1.0 and bar.modulate.a == 0.0, "full stamina, no bar")
+	var began: float = Game.time_elapsed
+	key(KEY_W, true)
+	key(KEY_SHIFT, true)
+	while not c.stamina.exhausted and Game.time_elapsed - began < 20.0:
+		await get_tree().physics_frame
+		if c.global_position.x > OPEN.origin.x + 6.0:
+			c.global_position.x -= 6.0 # The street is shorter than a full sprint.
+	var lasted: float = Game.time_elapsed - began
+	check(absf(lasted - c.tuning.stamina_max / c.tuning.stamina_sprint_drain) < 0.5, "sprint lasted %.2f s" % lasted)
+	check(bar.modulate.a == 1.0, "bar shown")
+	await seconds(0.6)
+	check(c.stamina.exhausted and absf(c.get_horizontal_speed() - c.tuning.run_speed) < 0.1,
+			"only runs when empty, %.2f m/s" % c.get_horizontal_speed())
+	key(KEY_SHIFT, false)
+	key(KEY_W, false)
+	await seconds(c.tuning.stamina_refill_delay + c.tuning.stamina_max / c.tuning.stamina_refill + StaminaBar.FADE_OUT_SEC + 0.3)
+	check(c.stamina.get_fraction() == 1.0 and not c.stamina.exhausted and bar.modulate.a == 0.0, "refilled, bar gone")
 
 
 func _held() -> StringName:

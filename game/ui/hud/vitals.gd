@@ -4,6 +4,8 @@ extends Control
 
 const MARGIN: float = 28.0
 const PANEL_HEIGHT: float = 62.0
+const HEALTH_WIDTH: float = 190.0
+const AMMO_WIDTH: float = 230.0
 
 var _hud: Hud
 var _pulse: float = 0.0
@@ -30,7 +32,7 @@ func _draw_health() -> void:
 	var health: float = _hud.character.health
 	var low: bool = health <= 25.0
 	var accent: Color = HudStyle.DANGER if low else _hud.get_accent()
-	var rect: Rect2 = Rect2(MARGIN, size.y - MARGIN - PANEL_HEIGHT, 190, PANEL_HEIGHT)
+	var rect: Rect2 = Rect2(MARGIN, size.y - MARGIN - PANEL_HEIGHT, HEALTH_WIDTH, PANEL_HEIGHT)
 	HudStyle.draw_panel(self, rect, accent)
 	var origin: Vector2 = rect.position
 	HudStyle.text(self, origin + Vector2(16, 24), "HEALTH", 13, HudStyle.DIM)
@@ -45,7 +47,7 @@ func _draw_ammo() -> void:
 	var handler: WeaponHandler = _hud.character.weapons
 	var weapon: WeaponInstance = handler.current
 	var accent: Color = _hud.get_accent()
-	var rect: Rect2 = Rect2(size.x - MARGIN - 230, size.y - MARGIN - PANEL_HEIGHT, 230, PANEL_HEIGHT)
+	var rect: Rect2 = Rect2(size.x - MARGIN - AMMO_WIDTH, size.y - MARGIN - PANEL_HEIGHT, AMMO_WIDTH, PANEL_HEIGHT)
 	if not weapon.def.uses_ammo():
 		return
 	var low: bool = weapon.magazine <= weapon.def.magazine_size / 5
