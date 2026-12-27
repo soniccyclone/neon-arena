@@ -344,3 +344,55 @@ func test_arena_match_8v8() -> void:
 	check(world.points.size() == 130, "all cover points usable: %d" % world.points.size())
 	for lane: int in BotWorld.LANES:
 		check(world.lane_of.count(lane) >= 15, "lane %d has %d points" % [lane, world.lane_of.count(lane)])
+
+
+## Hurt over and over in a fight, with full stamina: how often each skill rolls, and where it ends up.
+func test_rolls_sideways_under_fire_by_skill() -> void:
+	Game.start_match()
+	var rolls: Dictionary[int, int] = {}
+	for difficulty: int in 3:
+		var bot: Character = _spawn_live(Vector3(0, 0, 8), 0)
+		var enemy: Character = _spawn_live(Vector3(0, 0, -4), 1, 180.0)
+		_add_brain(bot, difficulty)
+		var count: Array[int] = [0]
+		bot.dodge_changed.connect(func(now: bool) -> void:
+			if now:
+				count[0] += 1
+				var to: Vector3 = (enemy.global_position - bot.global_position).normalized()
+				check(absf(bot.dodge_direction.dot(to)) < 0.35, "sideways to the enemy"))
+		for i: int in seconds(40.0):
+			bot.health = Character.MAX_HEALTH
+			enemy.health = Character.MAX_HEALTH
+			if i % 32 == 0:
+				bot.stamina.reset()
+				bot.take_damage(1.0, enemy, &"smg")
+			await get_tree().physics_frame
+		rolls[difficulty] = count[0]
+		bot.free()
+		enemy.free()
+	print("      rolls in 40 s under constant fire: easy %d, normal %d, hard %d" % [rolls[0], rolls[1], rolls[2]])
+	check(rolls[0] == 0 and rolls[1] > 0 and rolls[2] > rolls[1], "never on easy, more on hard: %s" % rolls)
+
+
+func test_does_not_jump_out_of_a_roll() -> void:
+	Game.start_match()
+	var bot: Character = _spawn_live(Vector3(0, 0, 8), 0)
+	var brain: BotBrain = _add_brain(bot, 2)
+	bot.intent.dodge = true
+	step([bot], 5)
+	check(bot.dodging and bot.is_on_floor(), "rolling")
+	brain.jump()
+	check(brain._jump_until <= brain.now, "asks for no jump")
+
+
+func test_does_not_roll_into_walls_or_off_ledges() -> void:
+	Game.start_match()
+	var bot: Character = _spawn_live(Vector3(0, 0, 8), 0)
+	var brain: BotBrain = _add_brain(bot)
+	await _run(0.3)
+	brain.set_physics_process(false)
+	for spec: Array in [[Vector3(0, 0, 8), Vector3.RIGHT, true], [Vector3(0, 0, 17), Vector3.BACK, false],
+			[Vector3(-3, 0, -4), Vector3.FORWARD, false], [Vector3(-12, 1.5, -15), Vector3.BACK, false]]:
+		bot.respawn(Transform3D(Basis.IDENTITY, spec[0]))
+		await _run(0.1)
+		check(brain.roll(spec[1]) == spec[2], "from %s towards %s: %s" % spec)

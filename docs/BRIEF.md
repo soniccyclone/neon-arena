@@ -32,7 +32,7 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
   confirms, it auto-closes after a short timeout. Q swaps to the last weapon.
 - No grenades.
 
-Controls: WASD move, mouse look, Space jump, C toggles crouch (Ctrl holds it), Shift sprint, either crouch key while sprinting slides, LMB fire, R reload,
+Controls: WASD move, mouse look, Space jump, C toggles crouch (Ctrl holds it), Shift sprint, either crouch key while sprinting slides, V dodge-rolls along the held direction (backwards without one; also in the air, out of a slide, and cancelling another roll; jump during a roll on the ground = bullet jump with the speed of the roll), LMB fire, R reload,
 1/2/3 + wheel selector, Q last weapon, Tab scoreboard (hold), Esc pause.
 
 ## Teams and characters

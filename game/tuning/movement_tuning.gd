@@ -52,6 +52,22 @@ extends Resource
 ## Tilt of the first-person weapon and arms on top of that.
 @export var slide_weapon_roll_deg: float = 9.0
 
+@export_group("Dodge")
+## Metres a dodge roll covers with nothing in the way, and seconds it takes. Their ratio, the average
+## speed, must stay well above `sprint_speed`, or there is no point in dodging.
+@export var dodge_distance: float = 5.5
+@export var dodge_time: float = 0.4
+## How uneven the speed is: it falls from (1 + this) to (1 - this) times the average. 0 = constant.
+@export_range(0.0, 1.0) var dodge_ease: float = 0.5
+## Stamina is the only limit on rolls: they can be chained, and cancelled into one another.
+@export var dodge_stamina_cost: float = 30.0
+## The camera dip.
+@export var dodge_eye_height: float = 0.9
+## The camera leans this far towards the roll and is level again when it ends.
+@export var dodge_camera_tilt_deg: float = 5.0
+## Tilt of the first-person weapon and arms while they are lowered for the roll.
+@export var dodge_weapon_roll_deg: float = 24.0
+
 @export_group("Air")
 @export var air_accelerate: float = 10.0
 ## Cap on the speed air acceleration may add along the wish direction. Small = air-strafing.
@@ -61,6 +77,7 @@ extends Resource
 @export var jump_height: float = 1.15
 ## A jump pressed this long before landing still counts.
 @export var jump_buffer_sec: float = 0.06
+## Everything but a dodge roll stays below this, also a jump out of a roll.
 @export var max_horizontal_speed: float = 14.0
 @export var max_fall_speed: float = 45.0
 

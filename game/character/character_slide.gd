@@ -2,7 +2,7 @@ class_name CharacterSlide
 extends RefCounted
 ## The crouch slide of one Character, run by its motor. A fresh crouch press at sprint speed starts
 ## it; from then on the body keeps its direction and loses speed to slide friction until it is slow,
-## stands up, jumps or leaves the ground. On level ground a slide never adds speed.
+## stands up, jumps, dodges or leaves the ground. On level ground a slide never adds speed.
 
 var active: bool = false
 
@@ -38,7 +38,9 @@ func update(intent: CharacterIntent, grounded: bool, jumping: bool, delta: float
 	_crouch_was_held = intent.crouch
 	if active:
 		_time += delta
-		if jumping or not grounded:
+		if _body.dodging:
+			_set_active(false)
+		elif jumping or not grounded:
 			_set_active(false)
 			# Carried speed costs stamina in the air, as after a sprint.
 			_body.sprinting = true

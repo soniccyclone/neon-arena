@@ -23,6 +23,8 @@ signal reload_finished(weapon: WeaponInstance)
 signal crouch_changed(crouching: bool)
 ## A crouch slide began or ended.
 signal slide_changed(sliding: bool)
+## A dodge roll began (also when it cut another one short, without an end in between) or ended.
+signal dodge_changed(dodging: bool)
 signal jumped()
 signal landed(fall_speed: float)
 signal footstep()
@@ -47,6 +49,12 @@ var crouching: bool = false
 var sprinting: bool = false
 ## In a crouch slide. `crouching` is true as well.
 var sliding: bool = false
+## In a dodge roll. `crouching` is true as well.
+var dodging: bool = false
+## Where the last roll went: horizontal, in world space.
+var dodge_direction: Vector3 = Vector3.BACK
+## Whether the last roll was left early, by a jump.
+var dodge_cut_short: bool = false
 ## Drained by sprinting; other moves pay with `stamina.spend(amount)`.
 var stamina: CharacterStamina
 ## Eye above the feet, metres. Moves smoothly between stances.
@@ -59,6 +67,7 @@ var _motor: CharacterMotor
 var _hull: CylinderShape3D = CylinderShape3D.new()
 var _protection_left: float = 0.0
 var _previous_view_height: float = 1.62
+var _previous_dodge: float = 1.0
 var _previous_recoil: Vector2 = Vector2.ZERO
 
 @onready var weapons: WeaponHandler = $WeaponHandler
@@ -95,12 +104,17 @@ func _exit_tree() -> void:
 func _physics_process(delta: float) -> void:
 	_previous_view_height = get_view_height()
 	_previous_recoil = weapons.recoil
+	_previous_dodge = _motor.dodge.progress
 	_protection_left = maxf(0.0, _protection_left - delta)
 	if alive:
 		yaw = wrapf(intent.yaw, -PI, PI)
 		pitch = clampf(intent.pitch, -PI * 0.494, PI * 0.494)
 		rotation.y = yaw
 		_motor.tick(intent, delta)
+		if _motor.dodge.progress < _previous_dodge:
+			_previous_dodge = 0.0 # A new roll.
+		elif dodge_cut_short and not dodging:
+			_previous_dodge = 1.0 # The rest is skipped, not hurried through.
 		weapons.tick(intent, delta)
 	else:
 		_motor.tick_dead(delta)
@@ -226,6 +240,11 @@ func get_interpolated_recoil() -> Vector2:
 	return _previous_recoil.lerp(weapons.recoil, Engine.get_physics_interpolation_fraction())
 
 
+## 0..1 through a dodge roll, for its camera and body motion; 1 when there is none.
+func get_interpolated_dodge_progress() -> float:
+	return lerpf(_previous_dodge, _motor.dodge.progress, Engine.get_physics_interpolation_fraction())
+
+
 # --- Identity and stance ------------------------------------------------------------------------
 
 func set_team(value: int) -> void:
@@ -267,6 +286,7 @@ func _reset_state() -> void:
 	_update_collision_layers()
 	weapons.reset_loadout()
 	_previous_recoil = Vector2.ZERO
+	_previous_dodge = 1.0
 	health_changed.emit(health)
 
 
@@ -294,6 +314,8 @@ func _update_eye(delta: float) -> void:
 		target = tuning.crouch_eye_height if crouching else tuning.stand_eye_height
 		if sliding:
 			target = tuning.slide_eye_height
+		elif dodging:
+			target = tuning.dodge_eye_height
 	var rate: float = (tuning.stand_eye_height - tuning.crouch_eye_height) / tuning.crouch_time
 	eye_height = move_toward(eye_height, target, rate * delta)
 	view_step_offset = clampf(view_step_offset, -0.7, 0.7) * exp(-tuning.step_smooth_rate * delta)

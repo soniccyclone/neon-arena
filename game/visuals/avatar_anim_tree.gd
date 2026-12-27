@@ -3,6 +3,7 @@ extends RefCounted
 ## Prepares the avatar clips and builds the layered AnimationTree (see docs/ARCHITECTURE.md).
 ##   stand (idle <-> directional) -> crouch -> slide -> air  = lower/full body
 ##   hold pose -> fire / swing / reload one-shots  = upper body, bone filtered over the above
+##   roll (dodge)                                  = full body over both, position set by `seek_roll`
 ##   alive / death_back / death_forward            = final switch
 
 const LOOPS: Array[String] = ["idle", "run", "run_back", "strafe_left", "strafe_right", "crouch_idle",
@@ -12,6 +13,11 @@ const UPPER: Array[String] = ["hold_rifle", "hold_pistol", "hold_melee", "fire_r
 const LEGS: Array[String] = ["root", "pelvis", "thigh", "calf", "foot", "ball"]
 const HOLDS: Array[String] = ["rifle", "pistol", "melee"]
 const ONE_SHOTS: Array[String] = ["fire_rifle", "fire_pistol", "melee_swing", "reload"]
+
+
+## Shows `share` (0..1) of the roll clip on the next frame.
+static func seek_roll(tree: AnimationTree, player: AnimationPlayer, share: float) -> void:
+	tree[&"parameters/seek_roll/seek_request"] = share * player.get_animation("roll").length
 
 
 ## Sets loop flags and removes leg tracks from the upper-body clips. Safe to call repeatedly.
@@ -74,13 +80,17 @@ static func build(player: AnimationPlayer) -> AnimationTree:
 		upper.set_filter_path(rifle.track_get_path(i), true)
 	_add(graph, "upper", upper, ["air", below])
 
+	_add(graph, "clip_roll", _clip("roll"))
+	_add(graph, "seek_roll", AnimationNodeTimeSeek.new(), ["clip_roll"])
+	_add(graph, "roll", AnimationNodeBlend2.new(), ["upper", "seek_roll"])
+
 	var life: AnimationNodeTransition = AnimationNodeTransition.new()
 	life.xfade_time = 0.12
 	for n: String in ["alive", "death_back", "death_forward"]:
 		life.add_input(n)
 	_add(graph, "death_back", _clip("death_back"))
 	_add(graph, "death_forward", _clip("death_forward"))
-	_add(graph, "life", life, ["upper", "death_back", "death_forward"])
+	_add(graph, "life", life, ["roll", "death_back", "death_forward"])
 	graph.connect_node("output", 0, "life")
 
 	var tree: AnimationTree = AnimationTree.new()

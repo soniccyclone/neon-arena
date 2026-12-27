@@ -31,7 +31,7 @@ func test_models_and_animations() -> void:
 		var v: AvatarVisual = c.visual as AvatarVisual
 		check(v != null, "character uses AvatarVisual")
 		check(v.model.scene_file_path.ends_with("avatar_%s.glb" % id), "model for %s" % id)
-		check(v.animation_player.get_animation_list().size() == 18, "18 animations")
+		check(v.animation_player.get_animation_list().size() == 19, "19 animations")
 		for n: String in AvatarAnimTree.UPPER:
 			var animation: Animation = v.animation_player.get_animation(n)
 			check(animation.get_track_count() > 0, n + " has tracks")
@@ -167,6 +167,59 @@ func test_slide_pose_fits_the_hitboxes() -> void:
 		# The crouch pose is the reference for the height: its helmet fills the crouched hull.
 		check(absf(off.y - crouched.y) < 0.05, "%s head is as high as in a crouch" % id)
 		check(Vector2(off.x, off.z).length() < 0.15, "%s head is above the feet" % id)
+		c.free()
+
+
+func test_roll_fits_the_hull_and_faces_the_way_it_goes() -> void:
+	for id: StringName in [&"male", &"female"]:
+		for spec: Array in [[Vector2(0, 1), 0.0], [Vector2(1, 0), -PI * 0.5], [Vector2(-1, 0), PI * 0.5], [Vector2(0, -1), 0.0]]:
+			var c: Character = _avatar(id, 0, Vector3(0, 0, 11))
+			var v: AvatarVisual = c.visual as AvatarVisual
+			await _frames(10)
+			c.intent.move = spec[0]
+			c.intent.dodge = true
+			step([c], 1)
+			c.intent.move = Vector2.ZERO
+			step([c], 12)
+			await _frames(12)
+			check(c.dodging, "rolling")
+			var head: float = _head(v).y - c.global_position.y
+			var hips: float = (v.skeleton.global_transform * v.skeleton.get_bone_global_pose(v.skeleton.find_bone("pelvis"))).origin.y
+			check(head < 0.5, "%s %s: head tucked under at %.2f m" % [id, spec[0], head])
+			check(hips < c.tuning.crouch_height and hips > 0.1, "%s %s: hips inside the hull at %.2f m" % [id, spec[0], hips])
+			check(absf(angle_difference(v.model.rotation.y - PI, spec[1])) < 0.05, "%s %s: turned %.2f" % [id, spec[0], v.model.rotation.y - PI])
+			step([c], seconds(1.0))
+			await _frames(40)
+			check(absf(angle_difference(v.model.rotation.y, PI)) < 0.001 and _head(v).y > 1.35 and _barrel(v).z < -0.85, "%s up again, gun forward" % id)
+			c.free()
+
+
+func test_a_roll_cut_short_tumbles_on() -> void:
+	for spec: Array in [[Vector2(0, 1), Vector2(1, 0)], [Vector2(1, 0), Vector2(-1, 0)], [Vector2(0, 1), Vector2(0, -1)],
+			[Vector2(0, -1), Vector2(1, 0)], [Vector2(1, 0), null]]: # null: by a jump.
+		var c: Character = _avatar(&"male", 0, Vector3(0, 0, 11))
+		var v: AvatarVisual = c.visual as AvatarVisual
+		await _frames(5)
+		c.intent.move = spec[0]
+		c.intent.dodge = true
+		step([c], 12)
+		await _frames(12)
+		var at: float = v._roll_at
+		var turn: float = v._roll_turn
+		check(at > 0.2 and at < 0.8, "halfway: %.2f" % at)
+		if spec[1] == null:
+			c.intent.jump = true
+		else:
+			c.intent.move = spec[1]
+			c.intent.dodge = true
+		step([c], 1)
+		v._process(0.001)
+		check(absf(angle_difference(v._roll_at * TAU, at * TAU)) < 0.09 * TAU, "%s: goes on in the clip: %.2f -> %.2f" % [spec, at, v._roll_at])
+		check(absf(v._roll_turn - turn) < 0.6, "%s: does not snap round: %.2f -> %.2f" % [spec, turn, v._roll_turn])
+		c.intent.move = Vector2.ZERO
+		step([c], seconds(1.0))
+		await _frames(40)
+		check(not c.dodging and absf(angle_difference(v.model.rotation.y, PI)) < 0.001 and _head(v).y > 1.35, "%s: stands at the end" % [spec])
 		c.free()
 
 

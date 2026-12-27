@@ -3,11 +3,16 @@ extends BotBehaviour
 ## Shoot what is in view while strafing around the preferred range, or charge with the katana.
 
 const PLANT_SEC: float = 0.7
+## Under fire for this long after a hit.
+const UNDER_FIRE_SEC: float = 0.6
+## Bots do not chain dodge rolls: at least this long from the start of one to the next.
+const ROLL_INTERVAL_SEC: float = 1.4
 
 var _side: float = 1.0
 var _next_side: float = 0.0
 ## Standing still (or crouched) to steady the aim until this time.
 var _plant_until: float = 0.0
+var _next_roll: float = 0.0
 var _plant_crouched: bool = false
 ## +1 close in, -1 back off, 0 hold the distance.
 var _advance: float = 0.0
@@ -48,6 +53,8 @@ func think() -> void:
 		_side = -_side
 	if brain.rng.randf() < brain.skill.dodge_jumps_per_sec * brain.tuning.think_interval and distance < brain.tuning.far_range:
 		brain.jump()
+	if _wants_roll() and (brain.roll(_get_side_direction()) or brain.roll(-_get_side_direction())):
+		_next_roll = brain.now + ROLL_INTERVAL_SEC
 
 
 func tick(_delta: float) -> void:
@@ -92,6 +99,12 @@ func _change_side(distance: float) -> void:
 	if brain.rng.randf() < stands and not brain.was_hurt_recently(0.8):
 		_plant_until = brain.now + PLANT_SEC * brain.rng.randf_range(0.6, 1.4)
 		_plant_crouched = distance > brain.tuning.near_range and brain.rng.randf() < 0.4
+
+
+func _wants_roll() -> bool:
+	return brain.now >= _next_roll and brain.was_hurt_recently(UNDER_FIRE_SEC) \
+			and brain.character.stamina.can_spend(brain.character.tuning.dodge_stamina_cost) \
+			and brain.rng.randf() < brain.skill.dodge_rolls_per_sec * brain.tuning.think_interval
 
 
 func _get_side_direction() -> Vector3:

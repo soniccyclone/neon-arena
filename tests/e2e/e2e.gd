@@ -190,6 +190,7 @@ func _movement() -> void:
 	check(c.is_on_floor(), "lands")
 	await _sprint_until_empty()
 	await _crouch_slides()
+	await _dodges()
 
 
 func _sprint_until_empty() -> void:
@@ -264,6 +265,93 @@ func _crouch_slides() -> void:
 	key(KEY_SHIFT, false)
 	key(KEY_W, false)
 	await seconds(1.0)
+
+
+## V with each direction key, and without one.
+func _dodges() -> void:
+	var c: Character = me()
+	for spec: Array in [[KEY_W, Vector3(1, 0, 0)], [KEY_S, Vector3(-1, 0, 0)], [KEY_NONE, Vector3(-1, 0, 0)],
+			[KEY_A, Vector3(0, 0, -1)], [KEY_D, Vector3(0, 0, 1)]]:
+		var code: Key = spec[0]
+		var by: String = "V + " + OS.get_keycode_string(code) if code != KEY_NONE else "V alone"
+		# There is a wall behind OPEN.
+		c.respawn(OPEN.translated(Vector3(6, 0, 0)) if (spec[1] as Vector3).x < 0.0 else OPEN)
+		await frames(4)
+		if code != KEY_NONE:
+			key(code, true)
+			await frames()
+		var from: Vector3 = c.global_position
+		var began: float = Game.time_elapsed
+		key(KEY_V, true)
+		while not c.dodging and Game.time_elapsed - began < 0.5:
+			await get_tree().physics_frame
+		key(KEY_V, false)
+		check(c.dodging and c.crouching and c.stamina.get_fraction() < 0.75, "%s rolls, for stamina" % by)
+		if code != KEY_NONE:
+			key(code, false)
+		while c.dodging and Game.time_elapsed - began < 2.0:
+			await get_tree().physics_frame
+		var went: float = (c.global_position - from).dot(spec[1])
+		var speed: float = went / (Game.time_elapsed - began)
+		check(went > 4.0 and went < c.tuning.dodge_distance + 0.6, "%s: went %.1f m" % [by, went])
+		if went > 5.0:
+			check(speed > c.tuning.sprint_speed * 1.15, "%s: %.1f m/s, faster than a sprint" % [by, speed])
+		await tap(KEY_V)
+		check(c.dodging, "%s: a second roll straight after it" % by)
+	# To the right, and in the middle of that to the left.
+	c.respawn(OPEN)
+	await frames(4)
+	key(KEY_D, true)
+	await tap(KEY_V)
+	check(c.dodging and c.dodge_direction.z > 0.99, "rolls right")
+	key(KEY_D, false)
+	key(KEY_A, true)
+	await tap(KEY_V)
+	key(KEY_A, false)
+	check(c.dodging and c.dodge_direction.z < -0.99, "and turns it into a roll to the left at once")
+	check(c.stamina.value < 45.0, "for the price of two")
+	# Space early in a roll.
+	c.respawn(OPEN)
+	await frames(4)
+	key(KEY_W, true)
+	await tap(KEY_V)
+	check(c.dodging, "rolls forward")
+	await tap(KEY_SPACE)
+	check(not c.dodging and not c.is_on_floor(), "Space jumps out of the roll")
+	check(c.get_horizontal_speed() > c.tuning.sprint_speed + 1.0 and c.get_horizontal_speed() < c.tuning.max_horizontal_speed + 0.01,
+			"a bullet jump at %.1f m/s" % c.get_horizontal_speed())
+	key(KEY_W, false)
+	await seconds(1.0)
+	# Out of a jump, sideways, and out of a slide.
+	c.respawn(OPEN)
+	await frames(4)
+	await tap(KEY_SPACE)
+	key(KEY_D, true)
+	await frames()
+	var before: float = c.global_position.z
+	key(KEY_V, true)
+	await frames()
+	key(KEY_V, false)
+	check(c.dodging and not c.is_on_floor(), "V dodges in the air")
+	key(KEY_D, false)
+	await seconds(1.0)
+	check(c.is_on_floor() and not c.dodging and c.global_position.z - before > 4.0, "went %.1f m" % (c.global_position.z - before))
+	c.respawn(OPEN)
+	await frames(4)
+	key(KEY_W, true)
+	key(KEY_SHIFT, true)
+	await seconds(0.4)
+	key(KEY_CTRL, true)
+	await frames()
+	check(c.sliding, "sliding before the dodge")
+	key(KEY_V, true)
+	await frames()
+	key(KEY_V, false)
+	check(c.dodging and not c.sliding, "V dodges out of a slide")
+	for code: Key in [KEY_W, KEY_SHIFT, KEY_CTRL]:
+		key(code, false)
+	await seconds(1.0)
+	check(not c.dodging and not c.crouching, "standing afterwards")
 
 
 func _held() -> StringName:

@@ -9,6 +9,9 @@ extends Node
 const SELECTOR_MOVE_SOUND: AudioStream = preload("res://assets/audio/selector_move.wav")
 const SELECTOR_CONFIRM_SOUND: AudioStream = preload("res://assets/audio/selector_confirm.wav")
 const SLOT_ACTIONS: Array[StringName] = [&"slot_1", &"slot_2", &"slot_3"]
+## The lean of a dodge roll that another one cuts short is gone after this long, and after a jump.
+const CANCEL_EASE_SEC: float = 0.2
+const JUMP_EASE_SEC: float = 0.1
 
 @export var tuning: ViewTuning = preload("res://game/tuning/view.tres")
 ## false: the player's keys and mouse do nothing (menus, match over).
@@ -26,6 +29,7 @@ var _pitch: float = 0.0
 var _jump_latch: bool = false
 var _fire_latch: bool = false
 var _reload_latch: bool = false
+var _dodge_latch: bool = false
 ## Crouch switched on with the toggle key (C). Holding Ctrl crouches as well; in a browser Ctrl+W
 ## closes the tab, so the toggle is the safe way to crouch there.
 var _crouch_toggled: bool = false
@@ -40,6 +44,10 @@ var _swallow_fire: bool = false
 var _roll: float = 0.0
 var _death_roll: float = 0.0
 var _slide_roll: float = 0.0
+## Lean of a dodge roll. What another roll or a jump cuts short is eased out from `_dodge_tilt_from`.
+var _dodge_tilt: Vector2 = Vector2.ZERO
+var _dodge_tilt_from: Vector2 = Vector2.ZERO
+var _dodge_tilt_age: float = INF
 
 @onready var camera: Camera3D = $Camera
 @onready var viewmodel: Viewmodel = $Camera/Viewmodel
@@ -60,6 +68,7 @@ func _ready() -> void:
 	if character.visual != null:
 		character.visual.set_first_person(true)
 	character.respawned.connect(_on_respawned)
+	character.dodge_changed.connect(_on_dodge_changed)
 	character.damaged.connect(_on_damaged)
 	character.died.connect(_on_died)
 	viewmodel.bind(self)
@@ -117,6 +126,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"crouch_toggle"):
 		_crouch_toggled = not _crouch_toggled
 		_toggle_latch = true
+	elif event.is_action_pressed(&"dodge"):
+		_dodge_latch = true
 	elif event.is_action_pressed(&"reload"):
 		_reload_latch = true
 	elif event.is_action_pressed(&"last_weapon"):
@@ -182,6 +193,7 @@ func _physics_process(delta: float) -> void:
 	intent.fire = fire_held and not _swallow_fire
 	intent.fire_pressed = _fire_latch
 	intent.reload = _reload_latch
+	intent.dodge = _dodge_latch
 	intent.select_weapon = _select_id
 	intent.select_last = _select_last
 	_clear_latches()
@@ -203,9 +215,25 @@ func _update_camera(delta: float) -> void:
 	var recoil: Vector2 = character.get_interpolated_recoil()
 	var feet: Vector3 = character.get_global_transform_interpolated().origin
 	camera.fov = tuning.camera_fov
+	_dodge_tilt_age += delta
+	_dodge_tilt = _get_dodge_tilt()
 	camera.global_transform = Transform3D(
-			Basis.from_euler(Vector3(_pitch + recoil.y, _yaw + recoil.x, _roll + _death_roll + _slide_roll)),
+			Basis.from_euler(Vector3(_pitch + recoil.y + _dodge_tilt.y, _yaw + recoil.x, _roll + _death_roll + _slide_roll + _dodge_tilt.x)),
 			feet + Vector3.UP * character.get_interpolated_view_height())
+
+
+## Lean towards the roll: x = about the view axis, y = pitch, radians. Exactly zero at the end of the
+## roll, when shooting is possible again, and very soon after a jump out of it.
+func _get_dodge_tilt() -> Vector2:
+	var amount: float = sin(PI * character.get_interpolated_dodge_progress()) * deg_to_rad(character.tuning.dodge_camera_tilt_deg)
+	var local: Vector3 = Basis(Vector3.UP, -_yaw) * character.dodge_direction
+	var ease_sec: float = CANCEL_EASE_SEC if character.dodging else JUMP_EASE_SEC
+	return Vector2(-local.x, local.z) * amount + _dodge_tilt_from * (1.0 - smoothstep(0.0, ease_sec, _dodge_tilt_age))
+
+
+func _on_dodge_changed(dodging: bool) -> void:
+	_dodge_tilt_from = _dodge_tilt if dodging or character.dodge_cut_short else Vector2.ZERO
+	_dodge_tilt_age = 0.0
 
 
 func _move_selector(direction: int) -> void:
@@ -218,6 +246,7 @@ func _clear_latches() -> void:
 	_toggle_latch = false
 	_fire_latch = false
 	_reload_latch = false
+	_dodge_latch = false
 	_select_id = &""
 	_select_last = false
 
@@ -226,6 +255,7 @@ func _on_respawned() -> void:
 	_crouch_toggled = false
 	_was_sprinting = false
 	_slide_roll = 0.0
+	_dodge_tilt_from = Vector2.ZERO
 	_yaw = character.yaw
 	_pitch = 0.0
 	_death_roll = 0.0

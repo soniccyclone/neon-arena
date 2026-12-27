@@ -1,6 +1,6 @@
 # Avatars
 
-`avatar_male.glb`, `avatar_female.glb`: 63-bone skeleton, meshes `SM_<Name>_Body/_Arms/_Head`, 18
+`avatar_male.glb`, `avatar_female.glb`: 63-bone skeleton, meshes `SM_<Name>_Body/_Arms/_Head`, 19
 animations with the same names, lengths and tracked bones on both.
 Source: `neon-arena-blender/scenes/avatars.py` (meshes, skeleton, weights) then `scenes/avatar_anims.py`
 (animations; rewrites both GLBs). Both run headless: `blender -b --python scenes/<script>.py`.
@@ -39,6 +39,7 @@ Source: `neon-arena-blender/scenes/avatars.py` (meshes, skeleton, weights) then 
 | `crouch_idle` | 2.000 | yes | full | kneeling, right knee low, helmet top about 1.20 m (male); must stay under the 1.25 m crouch hull |
 | `crouch_walk` | 0.933 | yes | full | forward; 0.95 m/s |
 | `slide` | 0.667 | yes | full | crouch slide, left leg in front; hips lean back 14°, so bend the spine forward by that when a hold is layered over it |
+| `roll` | 0.500 | no | full | dodge: one forward roll over the right shoulder, in place; starts and ends in the crouch pose. Played backwards it is a roll to the rear |
 | `jump` | 0.667 | yes | full | airborne hold, feet tucked (no take-off or landing) |
 | `hold_rifle` | 2.000 | yes | upper | smg |
 | `hold_pistol` | 2.000 | yes | upper | pistol, two hands |

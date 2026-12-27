@@ -1,7 +1,7 @@
 extends Node3D
 ## Visual check: stages shots in the arena, saves docs/shots/vis_*.png and quits.
 ##   godot --path . game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=all
-## `--viewer` = arena | avatars | fp | all, shadows (blob shadows: flat, slope, in the air), slide (a crouch slide from both views), or arms: the first-person arms with every weapon at every
+## `--viewer` = arena | avatars | fp | all, shadows (blob shadows: flat, slope, in the air), slide (a crouch slide from both views), roll (a dodge roll from both views), or arms: the first-person arms with every weapon at every
 ## moment, saved as arms_<avatar>_<weapon>_<moment>.png. For arms, `--avatar=male|female` and
 ## `--weapon=ID` narrow it down, `--shot-dir=PATH` saves elsewhere, `--shot-tag=TEXT` is added to the names.
 
@@ -39,6 +39,8 @@ func _ready() -> void:
 		await _shadows()
 	if what == "slide":
 		await _slide()
+	if what == "roll":
+		await _roll()
 	if what == "arms":
 		for id: StringName in [&"male", &"female"]:
 			if CmdArgs.extra.get("avatar", id) == id:
@@ -151,6 +153,38 @@ func _start_slide(cast: Array[Character]) -> void:
 	for c: Character in cast:
 		c.intent.crouch = true
 	await _wait(0.4)
+
+
+## Three characters at different moments of a dodge roll to the right of the picture, the middle one
+## sideways, and then the player halfway through a roll to the right, saved as roll_tp.png and roll_fp.png.
+func _roll() -> void:
+	var street: Vector3 = Vector3(-13, 1.1, 9)
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var cast: Array[Character] = []
+	for i: int in 3:
+		cast.append(_spawn([&"male", &"female"][i % 2], i % 2, street + Vector3(0, 0, -0.9 * i), 0.0 if i == 1 else -PI * 0.5))
+	await _wait(0.4)
+	for c: Character in cast:
+		c.intent.move = Vector2(1, 0) if c == cast[1] else Vector2(0, 1)
+		c.intent.dodge = true
+		await _wait(0.09)
+	var middle: Vector3 = cast[1].global_position
+	_look(middle + Vector3(0.0, 1.1, 3.7), middle + Vector3(0, 0.5, 0))
+	await get_tree().process_frame
+	await _save_frozen("roll_tp")
+	for c: Character in cast:
+		c.queue_free()
+	var player: Character = _spawn(&"male", 1, street + Vector3(0, 0, -1.5), -PI * 0.5)
+	var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+	rig.spectate = true
+	player.add_child(rig)
+	var enemy: Character = _spawn(&"female", 0, street + Vector3(16, 0, 0), PI * 0.5)
+	enemy.intent.yaw = PI * 0.5
+	await _wait(0.8)
+	player.intent.move = Vector2(1, 0)
+	player.intent.dodge = true
+	await _wait(0.18)
+	await _save_frozen("roll_fp")
 
 
 func _save_frozen(shot: String) -> void:

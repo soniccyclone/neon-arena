@@ -1,7 +1,8 @@
 class_name CharacterMotor
 extends RefCounted
 ## Source-style movement for a Character: friction with stop speed, wish-speed acceleration,
-## capped air acceleration (air-strafing), buffered jump, crouch hull, step up/down.
+## capped air acceleration (air-strafing), buffered jump, crouch hull, step up/down. Slides and dodge
+## rolls take over the horizontal part while they last.
 
 const WALKABLE_SNAP_MARGIN: float = 0.05
 ## A step-up moves at least this far forward. The hull's bottom rim is slightly rounded, so a
@@ -10,6 +11,8 @@ const MIN_STEP_ADVANCE: float = 0.06
 const STEP_DOWN_NUDGE: float = 0.02
 ## Sprinting counts (and costs stamina) once this much faster than a run.
 const SPRINT_MARGIN: float = 0.1
+
+var dodge: CharacterDodge
 
 var _body: Character
 var _tuning: MovementTuning
@@ -23,6 +26,7 @@ func _init(body: Character) -> void:
 	_body = body
 	_tuning = body.tuning
 	_slide = CharacterSlide.new(body)
+	dodge = CharacterDodge.new(body)
 	body.floor_max_angle = deg_to_rad(_tuning.max_slope_deg)
 	body.floor_snap_length = _tuning.step_height
 
@@ -32,17 +36,29 @@ func reset() -> void:
 	_jump_was_held = false
 	_step_distance = 0.0
 	_slide.reset()
+	dodge.reset()
 
 
 func tick(intent: CharacterIntent, delta: float) -> void:
 	var grounded: bool = _body.is_on_floor()
 	_jump_buffer = maxf(0.0, _jump_buffer - delta)
-	if intent.jump and not _jump_was_held:
+	var jump_pressed: bool = intent.jump and not _jump_was_held
+	if jump_pressed:
 		_jump_buffer = _tuning.jump_buffer_sec + delta
 	_jump_was_held = intent.jump
-	var jumping: bool = grounded and _jump_buffer > 0.0
+	var was_dodging: bool = dodge.active
+	dodge.update(intent, grounded and jump_pressed, delta)
+	# A dodge that starts on this tick combines with a jump. A roll under way is left by one, but only by a
+	# press on the ground during the roll, not by a buffered one.
+	var jumping: bool = grounded and _jump_buffer > 0.0 and (not dodge.active or not was_dodging or jump_pressed)
 	_slide.update(intent, grounded, jumping, delta)
-	_update_crouch(intent.crouch or _slide.active)
+	_update_crouch(intent.crouch or _slide.active or dodge.active)
+	if was_dodging and not dodge.active:
+		# It neither costs the speed brought in nor adds any beyond the normal limit, except by a jump out of it.
+		var speed: float = dodge.take_exit_speed(_get_max_speed(intent))
+		_body.velocity = _body.dodge_direction * speed + Vector3.UP * _body.velocity.y
+		# Speed above a run costs stamina in the air, as after a sprint.
+		_body.sprinting = true
 	# Jumping skips this tick's friction, so a well-timed landing or a jump out of a slide keeps its speed.
 	if jumping:
 		_jump_buffer = 0.0
@@ -54,7 +70,10 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	var wish: Vector3 = Basis(Vector3.UP, intent.yaw) * Vector3(input.x, 0.0, -input.y)
 	var wish_speed: float = wish.length() * _get_max_speed(intent)
 	var wish_dir: Vector3 = wish.normalized()
-	if _slide.active:
+	if dodge.active:
+		dodge.apply(delta)
+		_body.velocity.y = 0.0 if grounded else _body.velocity.y - _tuning.gravity * delta * 0.5
+	elif _slide.active:
 		_slide.apply(intent, delta)
 	elif grounded:
 		_body.velocity.y = 0.0
@@ -119,8 +138,14 @@ func _accelerate(dir: Vector3, target_speed: float, wish_speed: float, accel: fl
 
 
 func _clamp_velocity() -> void:
-	var flat: Vector2 = Vector2(_body.velocity.x, _body.velocity.z).limit_length(_tuning.max_horizontal_speed)
-	_body.velocity = Vector3(flat.x, maxf(_body.velocity.y, -_tuning.max_fall_speed), flat.y)
+	_body.velocity.y = maxf(_body.velocity.y, -_tuning.max_fall_speed)
+	if not dodge.active:
+		_limit_speed(_tuning.max_horizontal_speed)
+
+
+func _limit_speed(limit: float) -> void:
+	var flat: Vector2 = Vector2(_body.velocity.x, _body.velocity.z).limit_length(limit)
+	_body.velocity = Vector3(flat.x, _body.velocity.y, flat.y)
 
 
 func _move(grounded: bool, delta: float) -> void:

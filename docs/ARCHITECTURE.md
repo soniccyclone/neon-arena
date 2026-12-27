@@ -48,7 +48,7 @@ Set `team`, `avatar_id` (`&"male"` / `&"female"`) and `display_name` before `add
 `process_physics_priority = -10` that writes `character.intent` in `_physics_process`:
 
 - held: `move: Vector2` (x right, y forward, relative to yaw), `yaw`, `pitch` (radians), `jump`, `crouch`, `sprint`, `fire`
-- one-shot, cleared every tick: `fire_pressed`, `reload`, `select_weapon: StringName`, `select_last`
+- one-shot, cleared every tick: `fire_pressed`, `reload`, `dodge`, `select_weapon: StringName`, `select_last`
 - helpers: `look_at_point(from, to)`, `move_towards(world_direction, amount)`, `clear()`
 
 Jump and semi-auto fire trigger on the press, so release them between uses. A `move` length under
@@ -57,12 +57,12 @@ about 0.25 loses to friction. Set `yaw` before calling `move_towards`. Dead char
 **Methods**: `respawn`, `kill(killer, weapon_id)`, `take_damage(amount, attacker, weapon_id, headshot) -> dealt`,
 `get_eye_position`, `get_aim_direction` (includes recoil), `get_aim_point` (chest), `get_head_position`,
 `has_line_of_sight(point)` (world only), `get_hull_height`, `can_stand`, `get_horizontal_speed`, `is_spawn_protected`.
-**State**: `health`, `alive`, `yaw`, `pitch`, `crouching`, `sprinting`, `sliding`, `stamina`, `kills`, `deaths`, `velocity`, `weapons`, `visual`.
+**State**: `health`, `alive`, `yaw`, `pitch`, `crouching`, `sprinting`, `sliding`, `dodging`, `dodge_direction`, `dodge_cut_short`, `stamina`, `kills`, `deaths`, `velocity`, `weapons`, `visual`.
 
 **Signals**: `damaged(amount, attacker, from_position, headshot)`, `died(killer, weapon_id, headshot)`,
 `respawned`, `health_changed(health)`, `identity_changed`, `hit_landed(victim, amount, headshot, killed)`,
 `weapon_changed(weapon, previous)`, `fired(weapon, shot)`, `dry_fired(weapon)`, `melee_swung(weapon)`,
-`melee_landed(weapon, shot)`, `reload_started(weapon)`, `reload_finished(weapon)`, `crouch_changed(crouching)`, `slide_changed(sliding)`,
+`melee_landed(weapon, shot)`, `reload_started(weapon)`, `reload_finished(weapon)`, `crouch_changed(crouching)`, `slide_changed(sliding)`, `dodge_changed(dodging)`,
 `jumped`, `landed(fall_speed)`, `footstep`. `killer` / `attacker` may be null; `weapon` is a `WeaponInstance`.
 
 **Movement** (`CharacterMotor`): friction with stop speed, acceleration towards wish speed, air
@@ -81,15 +81,15 @@ until it lands or slows down. Refill starts `stamina_refill_delay` after the las
   cannot afford it, restarts the refill delay, and may exhaust. Put the cost in `MovementTuning`.
 
 **Crouch slide** (`CharacterSlide`, owned by the motor; `character.sliding`; the same for player and bots; numbers in the Slide group
-of `movement.tres`). While it is active the motor calls its `apply()` instead of walking friction and acceleration. A move of
-another kind (the dodge roll) can be a sibling class used the same way.
+of `movement.tres`). While it is active the motor calls its `apply()` instead of walking friction and acceleration. The dodge
+roll is a sibling class used the same way.
 
 - *Start*: a fresh crouch press while `sprinting`, on the ground, at `slide_start_speed` or faster, with some movement input, off
   cooldown, and with stamina to `spend`. Otherwise the press is a plain crouch. Pressed in the air and still held, it starts on landing.
   Jump pressed on the same tick wins.
 - *During*: crouched hull, lower eye, constant friction, slope pull. Only the strafe keys steer, relative to the direction of
   travel, so looking around never bends the path. Forward and sprint do nothing.
-- *End*: below `slide_end_speed`; or crouch let go, after `slide_min_time` and with headroom; or jumping or leaving the ground.
+- *End*: below `slide_end_speed`; or crouch let go, after `slide_min_time` and with headroom; or jumping, dodging or leaving the ground.
   Then the normal crouch rules apply: crouched while crouch is wanted or the ceiling is low, else standing.
 - *Speed*: on level ground a slide only loses speed. A slope adds speed up to `slide_max_speed`; faster speed brought in is kept, not raised.
   Jumping keeps all of it, and carried speed drains stamina in the air. So bunny-hopping is untouched and slides add nothing to it
@@ -97,6 +97,33 @@ another kind (the dodge roll) can be a sibling class used the same way.
 - *Accuracy*: the spread of sprinting at the same speed, without the crouch bonus.
 - *Bots* never ask for it: they crouch only when standing still, which is a plain crouch even at sprint speed. An intent with
   movement and crouch at sprint speed does slide. Bots hear a slide like running steps.
+
+**Dodge roll** (`CharacterDodge`, owned by the motor; `character.dodging`; the same for player and bots; numbers in the Dodge group of
+`movement.tres`). Covers `dodge_distance` in `dodge_time`, starting fast and easing out. The average must stay well above `sprint_speed`.
+
+- *Start*: `intent.dodge` with stamina to `spend`, on the ground, in the air, out of a slide (which ends at once) or during another roll.
+  Together with a jump both happen: a normal roll, but through the air. The direction is `move` at the press, relative to yaw, or
+  backwards; nothing bends it later.
+- *No waiting*: a press acts on the tick it arrives or does nothing. There is no cooldown and no input buffer, on purpose; do not add one.
+  Stamina is the only limit, three rolls from a full pool however fast they are pressed.
+- *Cancelling*: a press during a roll replaces it with a fresh full one in the new direction, at the full price. The speed brought in stays
+  that of the roll that was cut short. `dodge_changed(true)` is emitted again. Without the stamina the roll goes on.
+- *Bullet jump*: a jump pressed during a roll, on the ground, ends the roll and is a normal full jump, along the roll. It keeps the speed the
+  roll has at that moment (falling from 20 to 7 m/s), cut to `max_horizontal_speed` (14 m/s, so the first half of the roll gives all of
+  it), and never less than *End* gives. This is the one way in which a dodge adds lasting speed, on purpose. Only a press on the ground
+  during the roll counts: one that is still in the jump buffer when the roll starts or lands does not.
+- *Chaining*: a roll that starts within `CHAIN_SEC` of the end of another brings in the speed that one ended with, not what friction left.
+- *During*: crouched hull (and no standing up under a low ceiling), lower eye, full damage. Walls stop or deflect it, slopes and steps are
+  followed. In the air only the horizontal part is replaced: vertical speed is kept and gravity acts as usual, so dodges cannot hold or
+  gain height, and jump does nothing. The roll alone may exceed `max_horizontal_speed`.
+- *End*: the speed is the larger of the speed at its start and the normal maximum of the stance (sprint, run or crouch), along the dodge
+  direction. So it keeps a bunny hop going, even round a corner, and, but for the bullet jump, adds nothing lasting (`test_dodge_chains_do_not_build_speed` prints the
+  comparison). Speed above a run costs stamina in the air, as always.
+- *Weapons*: no firing or cutting, and a cut under way is lost. A reload pauses and goes on afterwards. Switching works, and the draw time runs on.
+- *View*: camera lean and weapon dip follow `get_interpolated_dodge_progress()` and are back at zero when shooting is possible again
+  (0.1 s later after a bullet jump). A cancel eases over from the current lean, and in third person the body tumbles on from where it is in the clip.
+- *Bots*: `brain.roll(direction)` refuses walls and ledges. `BotFight` calls it sideways while being hit, at `dodge_rolls_per_sec` (0 on easy), never chained, and never jumps out of one.
+  Bots hear a roll like running steps.
 
 **Crouch keys** (`PlayerController`): Ctrl crouches while held. C toggles; C again, a jump, or *starting* to sprint clears it (sprint that
 was already held does not, so C out of a sprint slides and leaves you crouched). Clearing it during a slide ends the slide.
@@ -170,7 +197,7 @@ does not shoot), it closes after `WeaponSelector.timeout_sec` (1.6), Q swaps to 
 
 ## Tunables
 
-`game/tuning/movement.tres` (speeds, stamina, slide, friction, jump, hull, steps), `game/tuning/view.tres` (sensitivity, fov, sway, bob),
+`game/tuning/movement.tres` (speeds, stamina, slide, dodge, friction, jump, hull, steps), `game/tuning/view.tres` (sensitivity, fov, sway, bob),
 `game/weapons/defs/*.tres` (everything about a weapon), `game/core/match_config.gd` (match defaults),
 `Character.MAX_HEALTH`, constants at the top of `fx.gd`, `viewmodel.gd` and each HUD script.
 A `.tres` lists only some values; the rest come from the defaults in its script.
@@ -216,11 +243,13 @@ the shaders convert it. Culling is forced on because the GLBs mark everything do
 `AvatarAnimTree` sets loop flags, strips leg tracks from the upper-body clips and builds this tree:
 idle <-> 4-way directional blend (time-scaled to ground speed) -> crouch idle/walk -> slide -> jump = body;
 hold_rifle / hold_pistol / hold_melee (by weapon) -> fire / swing / reload one-shots = upper body, bone-filtered over the body;
+roll = full body over both, at the position in the clip that matches the progress of the dodge;
 a final alive / death_back / death_forward switch (chosen from where the last hit came from).
 `AimPitchModifier` then bends `spine_02/03` by the look pitch, and `StrideModifier` lengthens steps so that feet keep up with
 the body (the clips are a jog at 2.9 m/s, the game runs at 5.6 and sprints at 9.5). The weapon hangs on
 `weapon_r`; in first person the body is not drawn. The `slide` clip leans back at the hips and `AvatarVisual.SLIDE_LEAN` bends the spine
-forward by as much, to keep the gun on the aim. The tree stops once a corpse has settled.
+forward by as much, to keep the gun on the aim. The `roll` clip is a forward roll: the model
+turns to face the roll, and for one to the rear it turns away and the clip runs backwards. The tree stops once a corpse has settled.
 
 **Add a weapon model**: a GLB with its origin at the grip, barrel +Z and an empty named `muzzle` (or set `muzzle_node`).
 Set `model` in the `.tres`, then tune `viewmodel_offset` / `viewmodel_rotation_deg`. Third person picks the grip by `kind`
@@ -238,7 +267,7 @@ origin until `respawn()` moves it.
 uniforms, `beacon.gd` exports, sky colours in `sky_dome.gd`, sun and ambient in `lit.gdshaderinc`, finishes in `cheap_materials.gd`.
 
 **Screenshots**: `godot --path . res://game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=arena|avatars|fp|all`
-writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--viewer=slide` writes `slide_tp.png` and `slide_fp.png`. `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
+writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--viewer=slide` writes `slide_tp.png` and `slide_fp.png`, `--viewer=roll` `roll_tp.png` and `roll_fp.png`. `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
 firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo.
 
 ## Match flow and menus

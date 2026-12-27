@@ -8,6 +8,9 @@ const HOLSTER_SEC: float = 0.07
 const SWING_SEC: float = 0.36
 ## Where the weapon shifts to while sliding, metres in view space.
 const SLIDE_OFFSET: Vector3 = Vector3(-0.015, -0.012, 0.02)
+## And while dodging.
+const DODGE_OFFSET: Vector3 = Vector3(0.1, -0.13, 0.04)
+const DODGE_PITCH_DEG: float = -14.0
 ## Katana swing keys: time 0..1, position offset (m), rotation (deg) about the grip in view space:
 ## x tips the blade forward (negative), z sweeps it across the screen (positive = to the left).
 ## Two cuts alternate, right to left and back.
@@ -40,6 +43,11 @@ var _bob_weight: float = 0.0
 var _kick: float = 0.0
 var _land_dip: float = 0.0
 var _slide_weight: float = 0.0
+## How far the weapon is down for a dodge roll, 0..1, how far it was at the last start or early end of
+## one, and how long ago that was.
+var _lowered: float = 0.0
+var _lowered_from: float = 0.0
+var _lowered_age: float = INF
 var _swing_time: float = 1.0
 var _swing_mirror: bool = true
 var _flash_time: float = 0.0
@@ -67,6 +75,7 @@ func bind(controller: PlayerController) -> void:
 	_character.weapon_changed.connect(_on_weapon_changed)
 	_character.fired.connect(_on_fired)
 	_character.melee_swung.connect(_on_melee_swung)
+	_character.dodge_changed.connect(_on_dodge_changed)
 	_character.landed.connect(func(speed: float) -> void: _land_dip = clampf(speed * 0.004, 0.0, 0.05))
 	_character.died.connect(func(_k: Character, _w: StringName, _h: bool) -> void: visible = false)
 	_character.respawned.connect(func() -> void: visible = true)
@@ -109,8 +118,9 @@ func _process(delta: float) -> void:
 
 func _apply_pose(delta: float) -> void:
 	var grounded: bool = _character.is_on_floor() and _character.alive
-	# No steps in a slide, so no bob: the weapon is held low and canted instead.
-	var speed: float = _character.get_horizontal_speed() if grounded and not _character.sliding else 0.0
+	# No steps in a slide or a roll, so no bob: the weapon is held low and canted instead.
+	var speed: float = _character.get_horizontal_speed() if grounded and not _character.sliding \
+			and not _character.dodging else 0.0
 	_slide_weight = lerpf(_slide_weight, 1.0 if _character.sliding else 0.0, 1.0 - exp(-12.0 * delta))
 	_bob_weight = lerpf(_bob_weight, clampf(speed / _character.tuning.run_speed, 0.0, 1.3), 1.0 - exp(-10.0 * delta))
 	_bob_phase = fposmod(_bob_phase + speed * _tuning.bob_frequency * delta, TAU * 2.0)
@@ -124,6 +134,15 @@ func _apply_pose(delta: float) -> void:
 	turn.x -= _get_switch_dip() * 30.0
 	at += SLIDE_OFFSET * _slide_weight
 	turn.z += _character.tuning.slide_weapon_roll_deg * _slide_weight
+	# Down in the first part of a roll, and back up by its end.
+	var roll: float = _character.get_interpolated_dodge_progress()
+	_lowered_age += delta
+	if _character.dodging or not _character.dodge_cut_short:
+		_lowered = lerpf(_lowered_from, 1.0, smoothstep(0.0, 0.25, roll)) * (1.0 - smoothstep(0.65, 1.0, roll))
+	else:
+		_lowered = _lowered_from * (1.0 - smoothstep(0.0, PlayerController.JUMP_EASE_SEC, _lowered_age))
+	at += DODGE_OFFSET * _lowered
+	turn += Vector3(DODGE_PITCH_DEG, 0.0, _character.tuning.dodge_weapon_roll_deg) * _lowered
 	var reload: float = sin(PI * _character.weapons.get_reload_progress())
 	at += Vector3(-0.03, -0.09, 0.03) * reload
 	turn += Vector3(22.0, 8.0, -28.0) * reload
@@ -136,6 +155,11 @@ func _apply_pose(delta: float) -> void:
 	model.transform = Transform3D(swing * Basis.from_euler(turn * (PI / 180.0)), at)
 	_flash.global_position = _muzzles[_shown.id].global_position
 	_arms.pose(_shown, model.transform, _character.weapons.get_reload_progress(), _kick, _swing_time)
+
+
+func _on_dodge_changed(_dodging: bool) -> void:
+	_lowered_from = _lowered
+	_lowered_age = 0.0
 
 
 ## 1 = fully lowered. Old weapon drops during HOLSTER_SEC, then the new one rises.

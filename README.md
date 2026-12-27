@@ -29,6 +29,8 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 | C | crouch on/off (jumping or a new press of sprint stands you up) |
 | Ctrl | crouch while held (avoid in a browser: Ctrl+W closes the tab) |
 | C or Ctrl while sprinting | slide (uses stamina); A / D steer a little, jump out of it to keep the speed |
+| V | dodge roll along the held direction, backwards without one (uses stamina; no shooting during it). Also in the air, out of a slide, and in the middle of another roll to change direction, while stamina lasts; you keep the speed you had |
+| Space during a dodge roll | bullet jump: ends the roll and takes its speed into the jump. The earlier, the faster |
 | Left mouse | fire, swing, confirm the highlighted weapon |
 | R | reload |
 | Mouse wheel, 1 2 3 | open the weapon bar at the top and move through it |
@@ -53,7 +55,7 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 |---|---|
 | Bots: aim, reaction, aggression, how often they push | `game/bots/bot_tuning.tres` |
 | Weapons: damage, rate, spread, recoil, ammo, position on screen | `game/weapons/defs/*.tres` |
-| Movement: speeds, sprint stamina (pool, drain, refill, lock-out), crouch slide (friction, slopes, cost, cooldown, camera tilt), friction, jump, crouch | `game/tuning/movement.tres` |
+| Movement: speeds, sprint stamina (pool, drain, refill, lock-out), crouch slide (friction, slopes, cost, cooldown, camera tilt), dodge roll (distance, time, cost), friction, jump, crouch | `game/tuning/movement.tres` |
 | Default sensitivity, field of view, sway | `game/tuning/view.tres` |
 | Match defaults, respawn delay | `game/core/match_config.gd` |
 | Options offered in the setup menu | `CHOICES` in `game/match/app.gd` |

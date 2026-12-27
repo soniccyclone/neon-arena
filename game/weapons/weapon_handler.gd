@@ -85,7 +85,7 @@ func is_reloading() -> bool:
 
 
 func is_ready_to_fire() -> bool:
-	return current != null and not is_reloading() and _time >= _next_fire and not current.is_empty()
+	return current != null and not character.dodging and not is_reloading() and _time >= _next_fire and not current.is_empty()
 
 
 ## 0..1 while reloading, else 0.
@@ -96,7 +96,7 @@ func get_reload_progress() -> float:
 
 
 func start_reload() -> bool:
-	if is_reloading() or current == null or not current.can_reload() or _time < _ready_at:
+	if is_reloading() or character.dodging or current == null or not current.can_reload() or _time < _ready_at:
 		return false
 	_reload_done = _time + current.def.reload_time
 	character.reload_started.emit(current)
@@ -114,7 +114,7 @@ func get_spread_deg() -> float:
 	spread += def.spread_moving * clampf(speed / character.tuning.run_speed, 0.0, 1.5)
 	if not character.is_on_floor():
 		spread += def.spread_airborne
-	elif character.crouching and not character.sliding:
+	elif character.crouching and not character.sliding and not character.dodging:
 		spread *= def.spread_crouch_scale
 	return spread
 
@@ -129,6 +129,11 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 		equip_last()
 	elif not intent.select_weapon.is_empty():
 		equip(intent.select_weapon)
+	if character.dodging:
+		# Hands are busy: a reload waits and goes on after the roll, a cut under way is lost.
+		_melee_hit_at = -1.0
+		if is_reloading():
+			_reload_done += delta
 	if is_reloading() and _time >= _reload_done:
 		_reload_done = -1.0
 		current.reload()
@@ -148,7 +153,7 @@ func _tick_trigger(intent: CharacterIntent, delta: float) -> void:
 		_press_until = _time + PRESS_BUFFER_SEC
 	var buffered: bool = _time <= _press_until
 	var wants_fire: bool = buffered or (intent.fire and current.def.automatic)
-	if is_reloading() or _time < _next_fire:
+	if character.dodging or is_reloading() or _time < _next_fire:
 		return
 	if current.is_empty():
 		if pressed and not current.can_reload():

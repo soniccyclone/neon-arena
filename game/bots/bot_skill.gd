@@ -51,5 +51,7 @@ extends Resource
 ## 0 = stands still to shoot, 1 = never stops strafing.
 @export_range(0.0, 1.0) var dodge: float = 0.6
 @export var dodge_jumps_per_sec: float = 0.08
+## Chance per second of a sideways dodge roll while being hit. Needs the stamina and a clear way.
+@export var dodge_rolls_per_sec: float = 0.4
 ## Looks for cover below this health.
 @export var retreat_health: float = 40.0

@@ -311,6 +311,16 @@ def characters():
                    (hp(noise(d), 3600) * fade ** 2, 0.22, 0), (sweep(0.16, 150, 60, 0.025) * env(0.16, 0.035), 0.9, 0),
                    (charge(0.3, 520, 210), 0.12, 0))
     single("character", "slide", "Crouch slide: drop, then boots and suit scraping along", crouch_slide, -5.0)
+
+    def dodge_roll():
+        # A whoosh with the push-off, then the back and the boots coming down in the second half.
+        d = 0.46
+        air = bp(noise(d), 380 + 1500 * bump(d, 0.12, 0.09), 1.1) * bump(d, 0.12, 0.085)
+        cloth = bp(noise(d), 1500, 0.8) * bump(d, 0.2, 0.09) * np.clip(0.6 + 8 * lp(noise(d), 60), 0.2, 1.4)
+        return mix((air, 2.2, 0), (cloth, 0.7, 0), (sweep(0.14, 160, 65, 0.025) * env(0.14, 0.03), 0.6, 0),
+                   (lp(noise(0.16), 520) * env(0.16, 0.035, 0.008), 1.5, 0.17), (sweep(0.16, 130, 52, 0.03) * env(0.16, 0.04, 0.004), 0.9, 0.17),
+                   (lp(noise(0.12), 1100) * env(0.12, 0.022, 0.003), 0.8, 0.33), (charge(0.25, 300, 640), 0.1, 0))
+    single("character", "roll", "Dodge roll: whoosh, then back and boots touching down", dodge_roll, -5.0)
     single("character", "land_soft", "Light landing",
            lambda: mix((sweep(0.22, 150, 55, 0.025) * env(0.22, 0.05), 1.0, 0),
                        (lp(noise(0.2), 1300) * env(0.2, 0.03), 1.2, 0), (clack(900, 0.008), 0.15, 0.015)), -4.0)

@@ -51,6 +51,7 @@ Attack = time to the loudest 5 ms block; decay = time from there to the first bl
 | step_soft_4.wav | character | Boot on grass or earth (variant 4/4) | 0.20 | -4.0 | -18.7 | 488 | 5 | 105 | synth |
 | jump.wav | character | Jump: suit servo and push-off | 0.20 | -6.0 | -17.3 | 818 | 60 | 120 | synth |
 | slide.wav | character | Crouch slide: drop, then boots and suit scraping along | 0.80 | -5.0 | -22.5 | 2039 | 45 | 350 | synth |
+| roll.wav | character | Dodge roll: whoosh, then back and boots touching down | 0.46 | -5.0 | -19.9 | 1821 | 130 | 145 | synth |
 | land_soft.wav | character | Light landing | 0.22 | -4.0 | -17.6 | 135 | 0 | 110 | synth |
 | land_hard.wav | character | Heavy landing after a drop | 0.50 | -1.5 | -12.5 | 111 | 0 | 270 | synth |
 | hurt.wav | character | Local player takes damage (thud and suit crackle) | 0.28 | -2.0 | -12.9 | 140 | 0 | 185 | synth |

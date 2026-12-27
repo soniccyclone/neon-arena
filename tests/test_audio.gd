@@ -299,6 +299,15 @@ func test_audio_slide() -> void:
 	check(a.sliding and _heard == [SoundBank.SLIDE], "one scrape and no steps while sliding: %s" % [_heard])
 
 
+func test_audio_dodge() -> void:
+	var a: Character = spawn(Vector3(0, 0, 18), 0)
+	_heard.clear()
+	a.intent.move = Vector2(0, 1)
+	a.intent.dodge = true
+	_run([a], seconds(0.3))
+	check(a.dodging and _heard == [SoundBank.ROLL], "one whoosh and no steps in a roll: %s" % [_heard])
+
+
 func test_audio_soft_ground() -> void:
 	var ground: StaticBody3D = StaticBody3D.new()
 	ground.name = "Ground"

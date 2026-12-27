@@ -22,6 +22,8 @@ var fire: bool = false
 ## Optional explicit trigger press, for clicks shorter than one tick.
 var fire_pressed: bool = false
 var reload: bool = false
+## Dodge roll along `move`, or backwards without one.
+var dodge: bool = false
 ## Weapon id to switch to, or empty.
 var select_weapon: StringName = &""
 var select_last: bool = false
@@ -55,5 +57,6 @@ func clear() -> void:
 func clear_one_shots() -> void:
 	fire_pressed = false
 	reload = false
+	dodge = false
 	select_weapon = &""
 	select_last = false

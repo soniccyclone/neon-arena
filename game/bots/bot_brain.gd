@@ -47,6 +47,8 @@ var _cover: BotCover
 var _roam: BotRoam
 var _next_think: float = 0.0
 var _jump_until: float = 0.0
+## World direction of a roll to make this tick, or zero.
+var _roll: Vector3 = Vector3.ZERO
 var _last_hurt: float = -100.0
 ## Down to the stamina reserve: no travel sprints until it has mostly refilled.
 var _saving_stamina: bool = false
@@ -127,8 +129,23 @@ func _physics_process(delta: float) -> void:
 # --- For behaviours -----------------------------------------------------------------------------
 
 func jump() -> void:
-	if character.is_on_floor() and now > _jump_until + 0.2:
+	if character.is_on_floor() and not character.dodging and now > _jump_until + 0.2:
 		_jump_until = now + JUMP_HOLD_SEC
+
+
+## Dodge roll along a flat world direction, unless in the air or with a wall or a ledge in the way.
+func roll(direction: Vector3) -> bool:
+	if not character.is_on_floor():
+		return false
+	var distance: float = character.tuning.dodge_distance
+	for share: float in [0.25, 0.5, 0.75, 1.0]:
+		if not nav.is_walkable(direction, distance * share):
+			return false
+	var raised: Transform3D = character.global_transform.translated(Vector3.UP * character.tuning.step_height)
+	if character.test_move(raised, direction * distance):
+		return false
+	_roll = direction
+	return true
 
 
 ## Sprints to get somewhere sooner, but keeps a reserve. Set `sprint` directly when it is urgent.
@@ -202,6 +219,7 @@ func _set_up() -> void:
 func _activate() -> void:
 	_active = true
 	target = null
+	_roll = Vector3.ZERO
 	senses.reset()
 	aim.reset()
 	gun.reset()
@@ -253,6 +271,10 @@ func _switch(next: BotBehaviour) -> void:
 func _write_movement() -> void:
 	var intent: CharacterIntent = character.intent
 	var direction: Vector3 = nav.adjust(move)
+	intent.dodge = _roll != Vector3.ZERO
+	if intent.dodge:
+		direction = _roll
+		_roll = Vector3.ZERO
 	# Small pushes would only fight friction.
 	if direction.length_squared() < 0.09:
 		intent.move = Vector2.ZERO
