@@ -21,12 +21,12 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | 1 | claude-opus-5-6 | subagents | 602 | 2,612,614 | 45,546,739 | 696,244 | $36.10 |
-| 1 | claude-fable-5-2 | main | 674 | 736,811 | 54,247,768 | 292,333 | $34.34 |
+| 1 | claude-fable-5-2 | main | 698 | 750,315 | 54,899,731 | 297,499 | $34.89 |
 | 1 | claude-sonnet-5-6 | subagents | 148 | 615,524 | 7,988,153 | 213,571 | $4.47 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 54 | 127,572 | 1,477,255 | 19,899 | $3.13 |
-| **All** | | | **1,518** | **4,249,854** | **109,347,400** | **1,261,178** | **$78.08** |
+| **All** | | | **1,542** | **4,263,358** | **109,999,363** | **1,266,344** | **$78.64** |
 
 ## Session 1 · 2026-12-26
 
@@ -3674,10 +3674,92 @@ The work is uncommitted in both repos: 32 files in the game repo and the animati
 
 > Make it so.
 
-<details><summary>2 tool calls</summary>
+<details><summary>5 tool calls</summary>
 
 - `Bash` Commit the slide work in both repos
 - `Bash` Regenerate the ledger and check the diff for removed lines and personal details
+- `Bash` Show how headings and the usage table changed in the ledger
+- `Bash` Commit the ledger and push both repos
+- `Bash` Export and publish the web build, boot-test it in headless Firefox, and check issue 8
+
+</details>
+
+**Claude:**
+
+The crouch slide is committed, pushed and live, and #8 is closed.
+
+- **Game repo:** `8271e70` "Add crouch slide" plus `8124a28` with the regenerated ledger, pushed to `master`.
+- **Blender repo:** `da7d7af` with the slide animation, pushed to `main`.
+- **Ledger:** the slide session was appended and the token table updated; the estimate now reads about $78 at API list prices (an estimate, not a bill). No personal details in the new part.
+- **Web build:** republished from `8124a28` at https://soniccyclone.github.io/neon-arena/. The headless Firefox boot test showed no console errors and about 60 fps; I did not inspect the saved frames this time.
+- **Issue #8:** closed automatically by the commit.
+
+Still only yours to judge by playing: how the slide feels and sounds, the "stays crouched after a C slide with Shift held" behaviour, and the missing cue when a slide is refused.
+
+---
+
+### Prompt 56
+
+> The gameplay all felt good. However, sprinting is not fast enough now with the stamina limit. I wrote that up as a ticket so let's fix that first before we move on to the dodge. Since dodge HAS to be faster than a sprint since there's no point in it if you can just sprint to dodge.
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Read the new sprint-speed ticket and find the current speed values and where tests depend on them
+- `Bash` Raise sprint speed to 9.5 m/s and run the test suite and playthrough
+
+</details>
+
+**Claude:**
+
+Raising sprint from 8.1 to 9.5 m/s made slides run 7.4 m instead of 4.7 m, which broke three checks; looking at those now.
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Read the three failing slide checks
+- `Bash` Raise slide friction and slope cap to match the faster sprint, then re-run tests
+
+</details>
+
+**Claude:**
+
+Tests are green again (142/142, playthrough 144/144); tidying the slope setting and the comments that quote the old numbers.
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Keep the slope threshold at 13 degrees, update the defaults and comments, re-run tests
+
+</details>
+
+**Claude:**
+
+Sprint is now 9.5 m/s, up from 8.1 (running stays at 5.6, so sprint is about 1.7× a run instead of 1.45×). Tests pass: 142 of 142, and the scripted playthrough 144 of 144. It is not committed, and I haven't played it.
+
+I did this inline since it is a tuning change in [movement.tres](../godot/neon-arena/game/tuning/movement.tres). The 9.5 figure is my pick, since the ticket gives no number.
+
+The faster sprint stretched slides from 4.7 m to 7.4 m, so I retuned three slide values to keep them feeling as they did:
+
+| Setting | Before | Now | Why |
+|---|---|---|---|
+| `slide_friction` | 6.0 | 8.5 | Slide is back to about 4.8 m, in 0.76 s |
+| `slide_slope_accel` | 26 | 37 | Slopes still start speeding a slide up at about 13° |
+| `slide_max_speed` | 10.5 | 12.0 | A downhill slide stays clearly faster than a sprint |
+
+The air-strafe cap is still 14 m/s, so bunny hopping is untouched. Bots sprint at the new speed too, since they share the same tuning. Stamina is unchanged, so a full bar now covers about 47 m instead of 40 m.
+
+For the dodge roll (#6), this sets the bar: it needs to move faster than 9.5 m/s.
+
+Want me to commit this, regenerate the ledger, push the game repo, close issue #15 and republish the web build so you can try it in the browser?
+
+---
+
+### Prompt 57
+
+> yes commit, push, close #15, and republish the web build. And then start on the dodge
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Commit the sprint change, regenerate the ledger and scan the new part
+- `Bash` Read the dodge roll ticket
 
 </details>
 
@@ -3685,7 +3767,7 @@ The work is uncommitted in both repos: 32 files in the game repo and the animati
 
 ---
 
-### Prompt 56
+### Prompt 58
 
 > In docs/RETROSPECTIVE.md in the neon-arena repo, the "Compared with other models"
 > section rests on search-result summaries that were never opened. Please verify it
@@ -3872,7 +3954,7 @@ Want me to apply this wording to docs/RETROSPECTIVE.md in the neon-arena repo, w
 
 ---
 
-### Prompt 57
+### Prompt 59
 
 > I want you to finish opening the web pages first and open the OpenAI one you said you hadn't opened yet!
 
@@ -4076,7 +4158,7 @@ Shall I apply this wording and the two Sources changes to docs/RETROSPECTIVE.md 
 
 ---
 
-### Prompt 58
+### Prompt 60
 
 > give me the link and I'll download it for you
 
@@ -4094,7 +4176,7 @@ If the scores are missing from the saved HTML because the page draws them with s
 
 ---
 
-### Prompt 59
+### Prompt 61
 
 > It's in my Downloads folder
 
@@ -4164,7 +4246,7 @@ Shall I apply the full revised section and Sources changes to docs/RETROSPECTIVE
 
 ---
 
-### Prompt 60
+### Prompt 62
 
 > yes, apply it and commit
 
@@ -4185,7 +4267,7 @@ I committed directly on `master`, matching the repo's existing history. The ledg
 
 ---
 
-### Prompt 61
+### Prompt 63
 
 > regenerate the ledger and push
 
