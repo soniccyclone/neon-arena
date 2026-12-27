@@ -1,7 +1,7 @@
 # Neon Arena — shared brief (read this first)
 
 A single-player arena FPS against bots, built in Godot 4.7.1 (GDScript, Forward+), in
-`/home/nathan/code-stuff/godot/neon-arena`. Several agents work on it in stages; this file is the
+`~/code-stuff/godot/neon-arena`. Several agents work on it in stages; this file is the
 shared contract. `docs/ARCHITECTURE.md` (written by the core-gameplay agent) documents the real
 code APIs once they exist — read it too if it is there.
 
@@ -41,7 +41,7 @@ Two teams: team 0 = CYAN, team 1 = AMBER. The two avatar models (male, female) a
 characters; bots get a random model. The avatar's glow material is recoloured at runtime to the
 team colour, so team is readable at a glance regardless of model. No friendly fire.
 
-## Assets (made in Blender, source in `/home/nathan/code-stuff/blender-mcp`)
+## Assets (made in Blender, source in `~/code-stuff/blender-mcp`)
 
 - `assets/avatars/avatar_male.glb`, `assets/avatars/avatar_female.glb` — skinned, 63-bone skeleton
   (pelvis, spine_01..03, neck_01, head, clavicle/upperarm/lowerarm/hand _l/_r, fingers,

@@ -62,7 +62,7 @@ Pressing the slot number again steps through several weapons in one slot.
 
 ## Rebuild the art and sound
 
-Models come from Blender scripts in the separate `blender-mcp` project (`/home/nathan/code-stuff/blender-mcp`).
+Models come from Blender scripts in the separate `blender-mcp` project (`~/code-stuff/blender-mcp`).
 Run them from there:
 
 ```
