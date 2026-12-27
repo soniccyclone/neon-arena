@@ -2,7 +2,7 @@
 
 `avatar_male.glb`, `avatar_female.glb`: 63-bone skeleton, meshes `SM_<Name>_Body/_Arms/_Head`, 17
 animations with the same names, lengths and tracked bones on both. About 11.5k triangles each.
-Source: `blender-mcp/scenes/avatar_anims.py` (run `blender -b --python scenes/avatar_anims.py`; it
+Source: `neon-arena-blender/scenes/avatar_anims.py` (run `blender -b --python scenes/avatar_anims.py`; it
 rewrites both GLBs and `scenes/avatars_animated.blend`).
 
 ## Skeleton facts

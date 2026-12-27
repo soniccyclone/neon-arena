@@ -1,6 +1,6 @@
 # Weapons
 
-Source: `blender-mcp/scenes/weapons.py` (run `blender -b --python scenes/weapons.py`).
+Source: `neon-arena-blender/scenes/weapons.py` (run `blender -b --python scenes/weapons.py`).
 
 | file | size (length x height x width, m) | triangles | empty | empty position in Godot |
 |---|---|---|---|---|

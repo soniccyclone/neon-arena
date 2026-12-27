@@ -62,8 +62,10 @@ Pressing the slot number again steps through several weapons in one slot.
 
 ## Rebuild the art and sound
 
-Models come from Blender scripts in the separate `blender-mcp` project (`~/code-stuff/blender-mcp`).
-Run them from there:
+Models come from Blender scripts in the companion repo
+[neon-arena-blender](https://github.com/soniccyclone/neon-arena-blender), which is also the workspace
+this game was built from. Check it out next to this folder (or set `NEON_ARENA_DIR` to this
+folder) and run them from there:
 
 ```
 blender -b --python scenes/arena.py -- --no-render    # map; writes assets/maps/arena.glb here
