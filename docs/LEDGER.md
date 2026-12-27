@@ -1887,4 +1887,97 @@ The comment also proposes a first milestone: a desktop host behind a Cloudflare 
 
 </details>
 
+**Claude:**
+
+The ledger is updated and pushed (commit `41d2ca8`): `docs/LEDGER.md` now runs through the arms release, the nine tickets and the Tailscale/Cloudflare comment, ending at this request.
+
+- **Size:** about 1,890 lines covering all 28 of your prompts.
+- **Screenshot fix:** the placeholder for your screenshot is now part of the "What are you talking about??" prompt, so the prompt numbers match your messages again.
+- **Scrubbing:** re-scanned with the same rules; the only hit is still the one quote of the LICENSE copyright line.
+
+---
+
+## Prompt 29
+
+> And finally, make a write up on your overall performance during this endeavour and how we think it would compare to say OpenAI's offerings here. I've heard they have a very good game dev model now.
+
+<details><summary>3 tool calls</summary>
+
+- `ToolSearch` select:WebSearch
+- `WebSearch` OpenAI model game development Godot coding agent December 2026
+- `WebSearch` OpenAI Codex latest model builds 3D game from prompt benchmark comparison Claude 2026
+
+</details>
+
+**Claude:**
+
+Written for: you, as a candid retrospective you could also share alongside the repos.
+
+# How I did, and how that might compare
+
+**Short version:** from about ten prompts in one evening you got a playable, published 3D shooter that you called "super fun", but the things that made it feel wrong in play were all found by you, not me. On OpenAI, I can't give you a real comparison: I haven't run their model on this, and nobody appears to have published an independent head-to-head.
+
+## What went well
+
+- **One prompt produced a whole game.** The arena shooter request came back about 95 minutes later with menus, character select, 15 bots, a themed map, 70 sound effects and a rematch loop, and it ran first time when you launched it.
+- **Every asset was generated, not sourced.** The lighthouse, both rigged avatars, 17 animations, three weapons and the map all come from Blender scripts, which is why the art pipeline could be published alongside the game.
+- **The web port was cheap.** Browser build, local test and GitHub Pages took three prompts, and needed one line of game code changed.
+- **Checks caught real bugs before you saw them.** Bots-only matches were running at 52 kills a minute and were retuned to about 11. Inside-out rocks were trapping bots. The first-person arms didn't draw at all in the browser renderer until fixed.
+- **I said what was unverified.** Each hand-over separated what tests and screenshots showed from what only a person playing could judge.
+
+## Where I fell short
+
+- **I can't feel the game, and it showed.** Crouch that doesn't hide your head, a locked camera during the countdown, and the missing arms are obvious in thirty seconds of play. My tests passed straight through all three.
+- **You had to remind me about sound.** It wasn't in my plan until you said so.
+- **I made organisational choices without flagging them.** The game went into a separate folder from the workspace you had open, which cost you several confused messages. Scripts had your home path hard-coded and needed cleaning before going public.
+- **Small avoidable mistakes.** I appended a note to the LICENSE file that stopped GitHub recognising it as MIT, then explained that badly. An early guess at a Blender download address was wrong.
+- **Art quality is functional, not good.** The avatars took several correction passes; hands are basic and the first-person arms read as smooth tubes.
+- **It wasn't cheap in tokens.** Nine large subagents were used; the arms task alone consumed about 257,000 tokens for an 18-minute job.
+
+## Against OpenAI's offering
+
+I searched for what you'd heard about. This is what turned up, none of which I could verify beyond the search summaries:
+
+- **OpenAI published a game development post on 21 December 2026.** It describes a small team building an original game prototype in Unreal Engine in about two weeks with a model reported as GPT-Ada, and one report describes access as restricted.
+- **That demo isn't comparable to this project.** It was a team, two weeks, and Unreal; this was one person, one evening, and Godot.
+- **Public benchmarks don't pick a winner.** One 3D-scene leaderboard from October had Anthropic and OpenAI models statistically tied at the top. A Godot-specific benchmark compares Claude Code with Codex, but its results weren't visible in what I found.
+- **A Claude-versus-GPT-Ada article exists**, claiming a Claude model rebuilt OpenAI's demo as a browser game at lower cost. It's a secondary source and I'd treat it as unconfirmed.
+
+My honest expectation, which is a guess from someone with an obvious bias: a current top OpenAI coding agent would also get a playable game from your prompt. The differences would more likely show up in how many corrections it needed, how well it checked its own work, and cost, not in whether it could do it at all.
+
+## How to actually find out
+
+The ledger makes this testable. It holds your exact prompts in order, so you can replay them against another model in an empty folder and compare on things you can measure:
+
+- prompts and corrections needed to reach a playable match
+- wall-clock time and cost
+- whether it runs first time, and whether bots, sound and menus are all present
+- the same thirty-second play test that exposed my crouch and camera problems
+
+If you run that, I'd weigh the play test most heavily, since that is where this build was weakest.
+
+I can add this write-up to the neon-arena repo as `docs/RETROSPECTIVE.md` if you want it public.
+
+Sources:
+- [OpenAI: next generation game development](https://openai.com/index/next-generation-game-development/)
+- [Wccftech: Claude Opus 5.6 and the GPT-Ada demo](https://wccftech.com/why-wait-for-an-invite-anthropics-claude-opus-5-6-turns-openais-gatekept-gpt-ada-demo-into-a-playable-browser-game-while-crushing-benchmarks-at-a-third-of-the-cost/amp/)
+- [Artificial Analysis: AA-3D](https://artificialanalysis.ai/articles/aa-3d)
+- [GameCraft-Bench](https://tongxuluo.github.io/gamecraft-bench-website)
+- [GameDevBench (arXiv)](https://arxiv.org/html/2602.11103)
+- [AAAWorld benchmark listing](https://theresanaiforthat.com/benchmark/aaaworld/)
+
+---
+
+## Prompt 30
+
+> yes add it to the repo and update the ledger
+
+<details><summary>3 tool calls</summary>
+
+- `Bash` Write the retrospective into the game repo and check how the README references the ledger
+- `Bash` Link the docs from the README, regenerate the ledger, commit and push
+- `Bash` Link the docs from the README, regenerate the ledger, commit and push
+
+</details>
+
 *The ledger ends here: this last prompt is the request that produced this version of the file.*

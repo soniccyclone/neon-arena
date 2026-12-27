@@ -5,6 +5,10 @@
 A single-player first-person arena shooter: 8 v 8 team deathmatch against bots on a lighthouse island,
 with Source-style movement. Built with Godot 4.7.1.
 
+The whole game was built by AI coding agents from a handful of prompts. The full conversation is in
+[docs/LEDGER.md](docs/LEDGER.md), and the model's own assessment of how it went is in
+[docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md).
+
 ## Run
 
 ```
