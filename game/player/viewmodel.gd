@@ -1,6 +1,6 @@
 class_name Viewmodel
 extends Node3D
-## First-person weapon in front of the camera, with procedural motion. Models come from
+## First-person weapon and arms in front of the camera, with procedural motion. Models come from
 ## `WeaponDef.model`; weapons without one get a box placeholder. Materials are adjusted so the
 ## weapon uses its own field of view and never clips into walls (see `prepare_model`).
 
@@ -45,6 +45,7 @@ var _swing_time: float = 1.0
 var _swing_mirror: bool = true
 var _flash_time: float = 0.0
 var _flash: MeshInstance3D
+var _arms: FirstPersonArms
 
 
 func bind(controller: PlayerController) -> void:
@@ -59,6 +60,10 @@ func bind(controller: PlayerController) -> void:
 	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flash.visible = false
 	add_child(_flash)
+	_arms = FirstPersonArms.new()
+	add_child(_arms)
+	_build_arms()
+	_character.identity_changed.connect(_build_arms)
 	_character.weapon_changed.connect(_on_weapon_changed)
 	_character.fired.connect(_on_fired)
 	_character.melee_swung.connect(_on_melee_swung)
@@ -81,7 +86,7 @@ func get_muzzle_position() -> Vector3:
 	return camera.global_transform * Vector3(local.x * ratio, local.y * ratio, local.z)
 
 
-## Makes every mesh under `root` render as a viewmodel. Call for anything added here (e.g. arms).
+## Makes every mesh under `root` render as a viewmodel. Call for anything added here.
 func prepare_model(root: Node) -> void:
 	var nodes: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
 	if root is MeshInstance3D:
@@ -137,6 +142,7 @@ func _apply_pose(delta: float) -> void:
 	var model: Node3D = _models[_shown.id]
 	model.transform = Transform3D(swing * Basis.from_euler(turn * (PI / 180.0)), at)
 	_flash.global_position = _muzzles[_shown.id].global_position
+	_arms.pose(_shown, model.transform, _character.weapons.get_reload_progress(), _kick, _swing_time)
 
 
 ## 1 = fully lowered. Old weapon drops during HOLSTER_SEC, then the new one rises.
@@ -168,6 +174,13 @@ func _show_pending() -> void:
 	if not _models.has(_shown.id):
 		_create_model(_shown)
 	_models[_shown.id].visible = true
+
+
+## Also called when the character's avatar or team changes.
+func _build_arms() -> void:
+	if _arms.skeleton == null or _arms.avatar_id != _character.avatar_id:
+		_arms.build(_character.avatar_id, prepare_model)
+	TeamGlow.apply(_arms, Game.team_color(_character.team))
 
 
 func _create_model(def: WeaponDef) -> void:

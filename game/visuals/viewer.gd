@@ -1,7 +1,9 @@
 extends Node3D
 ## Visual check: stages shots in the arena, saves docs/shots/vis_*.png and quits.
 ##   godot --path . game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=all
-## `--viewer` = arena | avatars | fp | all.
+## `--viewer` = arena | avatars | fp | all, or arms: the first-person arms with every weapon at every
+## moment, saved as arms_<avatar>_<weapon>_<moment>.png. For arms, `--avatar=male|female` and
+## `--weapon=ID` narrow it down, `--shot-dir=PATH` saves elsewhere, `--shot-tag=TEXT` is added to the names.
 
 const CHARACTER: PackedScene = preload("res://game/character/character.tscn")
 const PLAYER_RIG: PackedScene = preload("res://game/player/player_rig.tscn")
@@ -21,8 +23,8 @@ func _ready() -> void:
 	add_child(_camera)
 	_camera.fov = 74.0
 	_camera.far = 4000.0
-	get_tree().create_timer(14.0).timeout.connect(get_tree().quit)
 	var what: String = CmdArgs.extra.get("viewer", "all")
+	get_tree().create_timer(50.0 if what == "arms" else 14.0).timeout.connect(get_tree().quit)
 	await _wait(0.6)
 	if what in ["arena", "all"]:
 		for shot: Array in ARENA_SHOTS:
@@ -33,6 +35,10 @@ func _ready() -> void:
 		await _avatars()
 	if what in ["fp", "all"]:
 		await _first_person()
+	if what == "arms":
+		for id: StringName in [&"male", &"female"]:
+			if CmdArgs.extra.get("avatar", id) == id:
+				await _arms(id)
 	get_tree().quit()
 
 
@@ -109,6 +115,69 @@ func _first_person() -> void:
 	for i: int in 8:
 		await _wait(0.07)
 		await _save("swing_%d" % i)
+
+
+## Idle, firing, reloading, swinging and switching, seen by a player using avatar `id`.
+func _arms(id: StringName) -> void:
+	var player: Character = _spawn(id, 0 if id == &"male" else 1, Vector3(-13, 1.1, 9.5), -PI * 0.5)
+	var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+	rig.spectate = true
+	player.add_child(rig)
+	player.intent.select_weapon = &"katana"
+	await _wait(0.4)
+	for weapon: StringName in [&"smg", &"pistol", &"katana"]:
+		if CmdArgs.extra.get("weapon", weapon) != weapon:
+			continue
+		var shot: String = "%s_%s_" % [id, weapon]
+		if player.weapons.current.def.id != weapon:
+			player.intent.select_weapon = weapon
+			await player.weapon_changed
+		await _wait(0.12)
+		await _save_arms(shot + "switch")
+		await _wait(0.6)
+		await _save_arms(shot + "idle")
+		if weapon == &"katana":
+			for cut: int in 2:
+				for moment: float in [0.05, 0.12, 0.18, 0.24]:
+					# The direction alternates; an extra cut brings it back.
+					if moment > 0.05:
+						await _swing(player)
+						await _wait(0.45)
+					await _swing(player)
+					await _wait(moment)
+					await _save_arms(shot + "swing%d_%d" % [cut, int(moment * 100.0)])
+					await _wait(0.45)
+			continue
+		await _swing(player)
+		await get_tree().process_frame
+		await _save_arms(shot + "fire")
+		await _wait(0.4)
+		player.intent.reload = true
+		for progress: float in [0.16, 0.26, 0.5, 0.65, 0.8]:
+			while player.weapons.get_reload_progress() < progress:
+				await get_tree().process_frame
+			await _save_arms(shot + "reload_%d" % int(progress * 100.0))
+		await player.reload_finished
+		await _wait(0.05) # Past the current tick, which ends by clearing the intent.
+	player.queue_free()
+	await _wait(0.1)
+
+
+## One shot or cut.
+func _swing(player: Character) -> void:
+	player.intent.fire = true
+	await (player.melee_swung if player.weapons.current.def.kind == WeaponDef.Kind.MELEE else player.fired)
+	player.intent.fire = false
+
+
+## Saves with the game clock stopped, so that the slow save does not skip the next moments.
+func _save_arms(shot: String) -> void:
+	Engine.time_scale = 0.0
+	var dir: String = CmdArgs.extra.get("shot-dir", "docs/shots")
+	CmdArgs.save_screenshot(dir.path_join("arms_%s%s.png" % [shot, CmdArgs.extra.get("shot-tag", "")]))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Engine.time_scale = 1.0
 
 
 func _spawn(id: StringName, team: int, at: Vector3, yaw: float) -> Character:

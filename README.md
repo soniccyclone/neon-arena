@@ -58,7 +58,12 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 1. Copy a file in `game/weapons/defs/`. Set a new `id`, the `slot` (1 to 3) and the `slot_order` within it.
 2. Point `model` at a GLB with its grip at the origin, the barrel along +Z and an empty called `muzzle`.
    Then adjust `viewmodel_offset`.
-3. Add the file to `game/weapons/default_loadout.tres`.
+3. Place the first-person hands: `left_hand_offset` is the point the left palm holds, in metres from the
+   right-hand grip (barrel along -Z), and `magazine_hand_offset` is where it goes in a reload. The rotation and curl
+   fields next to them fine-tune the grip. To look at it:
+   `godot --path . res://game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=arms`
+   (add a new weapon's id to the list in `_arms()` in `viewer.gd`).
+4. Add the file to `game/weapons/default_loadout.tres`.
 
 Pressing the slot number again steps through several weapons in one slot.
 

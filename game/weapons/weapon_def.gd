@@ -85,6 +85,20 @@ enum Kind { HITSCAN, MELEE }
 ## Backwards travel (m) and upward tilt (deg) of the viewmodel per shot.
 @export var viewmodel_kick: float = 0.05
 @export var viewmodel_kick_deg: float = 3.0
+@export_subgroup("First-person hands")
+## Palm centres in weapon space: barrel or blade along -Z, up +Y, origin at the right-hand grip.
+## A rotation of zero is a fist around an upright grip: fingers forward, thumb up, palm on the side.
+@export var right_hand_offset: Vector3 = Vector3.ZERO
+@export var right_hand_rotation_deg: Vector3 = Vector3.ZERO
+## Finger curl: x = index, y = other fingers, z = thumb. 0 = straight, 1 = closed fist.
+@export var right_hand_curl: Vector3 = Vector3(0.42, 1.0, 1.0)
+@export var left_hand_offset: Vector3 = Vector3(0, 0, -0.2)
+@export var left_hand_rotation_deg: Vector3 = Vector3(0, -38, 0)
+@export var left_hand_curl: Vector3 = Vector3(1.0, 1.0, 1.0)
+## Where the left hand grabs the magazine during a reload.
+@export var magazine_hand_offset: Vector3 = Vector3(0, -0.12, -0.1)
+@export var magazine_hand_rotation_deg: Vector3 = Vector3(0, -38, 0)
+@export_subgroup("")
 ## Selector silhouette in a 100 x 40 box.
 @export var icon_polygon: PackedVector2Array = PackedVector2Array()
 

@@ -14,7 +14,7 @@ game/character/           character.tscn/.gd, character_motor.gd (movement), cha
 game/weapons/             weapon_def.gd, defs/*.tres, loadout_def.gd, default_loadout.tres,
                           weapon_instance.gd (ammo), weapon_handler.gd (runtime), hitscan.gd, shot_result.gd
 game/player/              player_rig.tscn = player_controller.gd + camera + viewmodel.gd + HUD,
-                          weapon_selector.gd (state machine), placeholder_weapons.gd
+                          first_person_arms.gd + two_bone_ik.gd (the player's arms), weapon_selector.gd (state machine), placeholder_weapons.gd
 game/ui/hud/              hud.tscn and one script per widget, hud_style.gd (colours, panel, text)
 game/fx/                  fx.gd (autoload Fx: pooled tracers, sparks, flashes, sounds), character_fx.gd
 game/levels/              greybox.* (code-built test level), test_range.* (weapon range, open by path), dummy_brain.gd
@@ -88,6 +88,7 @@ An empty magazine reloads by itself.
 **Add a weapon**: copy a file in `game/weapons/defs/`, give it a new `id`, `slot` and `slot_order`, and
 add it to `default_loadout.tres`. Several weapons per slot work. For a slot number above 3, also add an input
 action, extend `PlayerController.SLOT_ACTIONS` and raise `SelectorView.SLOT_COUNT`.
+Set the hand grips too (see First-person arms).
 Give a new behaviour (shotgun, projectile) its own `WeaponDef.Kind` and branch in `WeaponHandler._tick_trigger`.
 
 ## Game autoload
@@ -110,6 +111,23 @@ Add `player_rig.tscn` as a child of a Character **that is already in the tree**;
 `input_enabled = false` freezes the player; `spectate = true` leaves `intent` to someone else while the camera follows;
 `set_mouse_captured(bool)` goes through `MouseCapture`, which only pretends in automated and headless runs. A click while
 the mouse is free during play recaptures it and does not fire.
+
+**First-person arms** (`FirstPersonArms`, child of the viewmodel): the `SM_*_Arms` mesh of the player's own avatar on its
+own skeleton, posed once per frame after the weapon has its final transform. The hands are placed on the weapon and
+`TwoBoneIK` fills in the elbows, so sway, recoil, swings, reloads and draws need no arm animation. A shoulder out of
+reach slides towards its hand, below the picture. During a reload the left hand goes to the magazine, out of view and
+back; during a cut it lets go of the hilt. Grips are numbers in `WeaponDef`, group "First-person hands", in weapon space
+(barrel -Z, up +Y, origin at the right-hand grip; same for both avatars, as they place the palm and not the wrist):
+
+| field | meaning |
+|---|---|
+| `right_hand_offset`, `left_hand_offset` | palm centre |
+| `*_hand_rotation_deg` | zero = fist around an upright grip: fingers forward, thumb up; -38 about Y turns the left hand onto a foregrip |
+| `*_hand_curl` | x index, y other fingers, z thumb; 0 straight, 1 fist |
+| `magazine_hand_offset`, `magazine_hand_rotation_deg` | where the left hand goes in a reload |
+
+Shoulders, elbow directions and the reload path are constants at the top of `first_person_arms.gd`. The mesh has a
+`custom_aabb` around the camera: without it the Compatibility renderer (web build) culled the arms.
 
 HUD widgets are full-screen Controls bound by `Hud.bind(controller)`. They read the Character, `controller.selector`
 and `Game.kill_reported`. Hide everything with `controller.hud.visible = false`. New widgets: use `HudStyle`.
@@ -166,7 +184,9 @@ origin until `respawn()` moves it.
 `arena.tscn`, `sea.gdshader` uniforms, `beacon.gd` exports, `lamp_energy` in `arena.gd`.
 
 **Screenshots**: `godot --path . res://game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=arena|avatars|fp|all`
-writes `docs/shots/vis_*.png`.
+writes `docs/shots/vis_*.png`. `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
+firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo. Check arms with
+`--rendering-method gl_compatibility` too.
 
 ## Match flow and menus
 
