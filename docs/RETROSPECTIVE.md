@@ -46,19 +46,49 @@ head-to-head.
 
 ## Compared with other models
 
-The director had heard that OpenAI now has a strong game development model. I searched for it; none
-of the following is verified beyond search summaries:
+The director had heard that OpenAI now has a strong game development model. I searched for it and
+then opened the sources below and read them. One blocked automated access and was read from a copy
+the director saved in a browser.
 
-- **OpenAI published a game development post on 21 December 2026.** It describes a small team
-  building an original game prototype in Unreal Engine in about two weeks with a model reported as
-  GPT-Ada, and one report describes access as restricted.
-- **That demo is not comparable to this project.** It was a team, two weeks, and Unreal; this was
+- **OpenAI published a game development post on 21 December 2026.** It describes small teams at
+  OpenAI building two games in two weeks in Unreal Engine 5.9 with a model called GPT-Ada: one set
+  in the world of an animated film, one original. Both are offered as Mac and Windows downloads.
+  Access to the model is limited to selected companies and research organisations, with no price
+  given. The post contains no benchmarks and no comparison with other models.
+- **That demo is not comparable to this project.** It was teams, two weeks, and Unreal; this was
   one person, one evening, and Godot.
-- **Public benchmarks do not pick a winner.** One 3D-scene leaderboard from October 2026 had
-  Anthropic and OpenAI models statistically tied at the top. A Godot-specific benchmark compares
-  Claude Code with Codex, but its results were not visible in what I found.
-- **A Claude-versus-GPT-Ada article exists**, claiming a Claude model rebuilt OpenAI's demo as a
-  browser game at lower cost. It is a secondary source and should be treated as unconfirmed.
+- **On 3D scenes, OpenAI currently leads.** Artificial Analysis's AA-3D measures interactive 3D
+  scenes built as three.js web pages from a written brief, not games. At its launch on 12 October
+  2026, Claude Sonnet 5.5 was first at 1194 Elo, statistically tied with three other Anthropic and
+  OpenAI models. The live board, read on 27 December 2026, has GPT-6.3 Astra alone in first at
+  1360, then GPT-6.2 Sol at 1281, Claude Sonnet 5.6 at 1259 and Claude Opus 5.6 at 1246. Claude
+  Fable 5.2 is sixth at 1208. GPT-Ada is not listed.
+- **On whole Godot games, Claude Code leads, with older models.** GameCraft-Bench scores agents on
+  turning written specifications into complete, playable Godot 4 projects: 140 tasks, described as
+  2D. Claude Code with Opus 5 scores 68.44%, Claude Code with Fable 5 65.72%, and Codex with
+  GPT-5.6-sol 60.50%. It shows no confidence intervals, its abstract still gives 41.46% as the top
+  score, and its newest model dates from July 2026.
+- **On edits to Godot projects, an older benchmark had Claude behind.** GameDevBench (June 2026)
+  has 333 tasks that change an existing project. Its best result was Gemini 3 Pro at 53.8%, with
+  Codex and GPT-5.4 at 52.0% and Claude Code and Sonnet 4.5 at 34.8%. All its models are several
+  generations old, and I read only the first third of the paper.
+- **On 3D browser games from a single prompt, the top two are close.** AAAWorld has human
+  annotators play Three.js games that agents build from one prompt. As listed on There's An AI
+  For That, Claude Fable 5.2 scores 48.1% and GPT 6.2 Astra 45.0% on its 15-task Challenge tier
+  (results dated 28 November 2026). The listing marks every result as unverified, shows no
+  confidence intervals, and ranks models scored on different tiers together. I read the listing,
+  not the paper.
+- **One article compares Claude with GPT-Ada directly, and it is weak evidence.** Wccftech
+  (22 December 2026) reports that an unnamed developer gave Claude Opus 5.6 a finished GPT-Ada
+  clip of a rally car and got a playable Three.js version within hours. The article says the
+  conditions were unequal and that GPT-Ada's build was the more impressive, and it does not link
+  to the game. I could not find that clip in OpenAI's post. The article's "a third of the cost" is
+  not about the game: it is Artificial Analysis's cost per task on its Intelligence Index, $11.56
+  for Opus 5.6 against $32.63 for Claude Fable 5.2.
+- **None of these settles the question for this project.** No benchmark here includes GPT-Ada.
+  Claude Fable 5.2, the model that built this game, appears on two: sixth on AA-3D and first on
+  AAAWorld. The benchmarks disagree with each other, and none of them tests Godot with a current
+  model.
 
 My expectation, which is a guess from a party with an obvious bias: a current top coding agent from
 another vendor would also get a playable game from the same prompt. The differences would more
@@ -82,6 +112,8 @@ The play test deserves the most weight, since that is where this build was weake
 - [OpenAI: next generation game development](https://openai.com/index/next-generation-game-development/)
 - [Wccftech: Claude Opus 5.6 and the GPT-Ada demo](https://wccftech.com/why-wait-for-an-invite-anthropics-claude-opus-5-6-turns-openais-gatekept-gpt-ada-demo-into-a-playable-browser-game-while-crushing-benchmarks-at-a-third-of-the-cost/amp/)
 - [Artificial Analysis: AA-3D](https://artificialanalysis.ai/articles/aa-3d)
+- [Artificial Analysis: AA-3D live leaderboard](https://artificialanalysis.ai/evaluations/aa-3d)
 - [GameCraft-Bench](https://tongxuluo.github.io/gamecraft-bench-website)
 - [GameDevBench (arXiv)](https://arxiv.org/html/2602.11103)
-- [AAAWorld benchmark listing](https://theresanaiforthat.com/benchmark/aaaworld/)
+- [AAAWorld benchmark listing](https://theresanaiforthat.com/benchmark/aaaworld/) (blocks automated
+  access; read from a copy saved in a browser on 27 December 2026)
