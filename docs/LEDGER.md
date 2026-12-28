@@ -21,12 +21,12 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | 1 | claude-opus-5-6 | subagents | 716 | 3,745,168 | 56,984,564 | 850,717 | $47.14 |
-| 1 | claude-fable-5-2 | main | 774 | 783,831 | 57,639,619 | 316,701 | $36.74 |
+| 1 | claude-fable-5-2 | main | 792 | 787,545 | 58,440,406 | 319,095 | $37.06 |
 | 1 | claude-sonnet-5-6 | subagents | 148 | 615,524 | 7,988,153 | 213,571 | $4.47 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 54 | 127,572 | 1,477,255 | 19,899 | $3.13 |
-| **All** | | | **1,732** | **5,429,428** | **124,177,076** | **1,440,019** | **$91.53** |
+| **All** | | | **1,750** | **5,433,142** | **124,977,863** | **1,442,413** | **$91.85** |
 
 ## Session 1 · 2026-12-26
 
@@ -4394,9 +4394,60 @@ Want me to commit both repos, regenerate the ledger, push, close issue #6 and re
 
 > yes commit, push, close #6, and republish the web build
 
-<details><summary>1 tool call</summary>
+<details><summary>2 tool calls</summary>
 
 - `Bash` Commit the dodge work in both repos, regenerate the ledger and scan the new part
+- `Bash` Commit the ledger, push both repos, republish and boot-test the web build, check issue 6
+
+</details>
+
+**Claude:**
+
+The dodge roll is committed, pushed and live, and #6 is closed.
+
+- **Game repo:** `73ff381` "Add dodge roll with roll-cancel and bullet jump" plus `ccef5ea` with the regenerated ledger, pushed to `master`.
+- **Blender repo:** `7e99fa5` with the roll animation, pushed to `main`.
+- **Ledger:** this session's dodge work is appended, with no personal details in the new part. The token table now reads about $91.50 at API list prices (an estimate, not a bill).
+- **Web build:** republished from `ccef5ea` at https://soniccyclone.github.io/neon-arena/. The headless Firefox boot test showed no console errors at about 60 fps; I did not inspect the saved frames.
+- **Issue #6:** closed automatically by the commit.
+
+Still only yours to judge by playing: how roll-cancels and bullet jumps feel, how strong the bullet jump is (one gives 14 m/s instantly), the roll sound, and how the air dodge looks in third person.
+
+---
+
+### Prompt 67
+
+> Hey make native scale the default rendering for now.
+
+<details><summary>3 tool calls</summary>
+
+- `Bash` Read issue 13 and find where the render scale default is set
+- `Bash` Read issue 13 and list every use of the render height setting
+- `Bash` Make native the default render height and run the tests
+
+</details>
+
+**Claude:**
+
+Native is now the default render scale; the test suite still passes at 184 of 184. It is not committed or deployed.
+
+The change is one line in [user_settings.gd](../godot/neon-arena/game/match/user_settings.gd), plus the matching sentence in the architecture doc. The 480p and 720p options are still in the settings menu.
+
+Anyone who already has saved settings keeps what they saved, so on your machine and in your browser it may still show 480p until you switch it in the settings menu. New players get native.
+
+This covers half of issue #13 ("Remove 480p and make native the default rendering"): the default is done, the 480p option is not removed, so I'd leave the ticket open.
+
+Want me to commit this, regenerate the ledger, push the game repo and republish the web build?
+
+---
+
+### Prompt 68
+
+> yes commit, push, and republish the web build
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Commit, regenerate and scan the ledger, push, republish and boot-test the web build
 
 </details>
 
@@ -4404,7 +4455,7 @@ Want me to commit both repos, regenerate the ledger, push, close issue #6 and re
 
 ---
 
-### Prompt 67
+### Prompt 69
 
 > In docs/RETROSPECTIVE.md in the neon-arena repo, the "Compared with other models"
 > section rests on search-result summaries that were never opened. Please verify it
@@ -4591,7 +4642,7 @@ Want me to apply this wording to docs/RETROSPECTIVE.md in the neon-arena repo, w
 
 ---
 
-### Prompt 68
+### Prompt 70
 
 > I want you to finish opening the web pages first and open the OpenAI one you said you hadn't opened yet!
 
@@ -4795,7 +4846,7 @@ Shall I apply this wording and the two Sources changes to docs/RETROSPECTIVE.md 
 
 ---
 
-### Prompt 69
+### Prompt 71
 
 > give me the link and I'll download it for you
 
@@ -4813,7 +4864,7 @@ If the scores are missing from the saved HTML because the page draws them with s
 
 ---
 
-### Prompt 70
+### Prompt 72
 
 > It's in my Downloads folder
 
@@ -4883,7 +4934,7 @@ Shall I apply the full revised section and Sources changes to docs/RETROSPECTIVE
 
 ---
 
-### Prompt 71
+### Prompt 73
 
 > yes, apply it and commit
 
@@ -4904,7 +4955,7 @@ I committed directly on `master`, matching the repo's existing history. The ledg
 
 ---
 
-### Prompt 72
+### Prompt 74
 
 > regenerate the ledger and push
 
