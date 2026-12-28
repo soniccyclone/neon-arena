@@ -34,9 +34,13 @@ the full working rules. If that repo is checked out (on the original machine it 
 `docs/LEDGER.md` is the published history of every conversation that built this game. It must stay
 complete.
 
-- Whenever you push this repo, first regenerate the ledger and include it in that push. Also
-  regenerate it whenever asked.
-- Regenerate from every session, passing each Claude Code project folder that has been used: the
+- The ledger is additive: it only grows. The script keeps sessions whose transcripts are gone or
+  have become shorter, refuses to write a ledger with fewer prompts than before, and treats a
+  conversation continued under a new session id as the same session. Per-session token figures
+  live in `docs/ledger_sessions.json`; commit it with the ledger.
+- Whenever you push this repo, first update the ledger and include it in that push. Also
+  update it whenever asked.
+- Update it from every session, passing each Claude Code project folder that has been used: the
   one for the companion workspace and, if sessions were run from this folder, this one too:
   `python3 tools/make_ledger.py ~/.claude/projects/<workspace project folder> [~/.claude/projects/<this folder's project folder>]`
 - Words to scrub beyond the defaults are listed in `.ledger-scrub` here, which is not committed.
@@ -45,7 +49,7 @@ complete.
 - The ledger also tracks token usage, so the cost of the whole project can be read off at the
   end. `tools/make_ledger.py` writes a "Token usage" table at the top of the ledger: tokens per
   model for every session, main conversation and subagents, counted from the transcripts, plus
-  the `ccusage` tool's cost estimate when it is installed. Keep that table in every regeneration,
+  the `ccusage` tool's cost estimate when it is installed. Keep that table in every update,
   and never type usage figures in by hand. When reporting usage or cost to the user, take the
   numbers from that table or from `ccusage`, and say that the cost is an estimate at API list
   prices, not a bill.
