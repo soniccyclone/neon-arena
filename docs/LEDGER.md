@@ -21,12 +21,12 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | 1 | claude-opus-5-6 | subagents | 716 | 3,745,168 | 56,984,564 | 850,717 | $47.14 |
-| 1 | claude-fable-5-2 | main | 792 | 787,545 | 58,440,406 | 319,095 | $37.06 |
+| 1 | claude-fable-5-2 | main | 822 | 795,231 | 59,758,713 | 323,371 | $37.62 |
 | 1 | claude-sonnet-5-6 | subagents | 148 | 615,524 | 7,988,153 | 213,571 | $4.47 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 54 | 127,572 | 1,477,255 | 19,899 | $3.13 |
-| **All** | | | **1,750** | **5,433,142** | **124,977,863** | **1,442,413** | **$91.85** |
+| **All** | | | **1,780** | **5,440,828** | **126,296,170** | **1,446,689** | **$92.40** |
 
 ## Session 1 · 2026-12-26
 
@@ -4451,11 +4451,95 @@ Want me to commit this, regenerate the ledger, push the game repo and republish 
 
 </details>
 
-## Session 2 · 2026-12-27
+**Claude:**
+
+The native default is committed, pushed and live.
+
+- **Game repo:** `e14dce5` "Make native the default render scale" plus `e929846` with the regenerated ledger, pushed to `master`. No personal details in the new ledger part.
+- **Web build:** republished from `e929846` at https://soniccyclone.github.io/neon-arena/. The headless Firefox boot test showed no console errors at about 60 fps, now rendering at native scale.
+
+Issue #13 is still open, since the 480p option remains in the settings menu. If your browser still shows 480p, that is your saved setting from before; switch it once in the settings menu.
 
 ---
 
 ### Prompt 69
+
+> Let's close #13 as well and state we left 480p in to come back to later for performance reasons. Also I finally tested performance on my laptop and it's better but still not the 60fps that like half life 2 would have had. So still more to do there but we can ignore working on performance for now.
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Close issue 13 with a note and record the laptop result on the performance ticket
+
+</details>
+
+**Claude:**
+
+Issue #13 is closed, with a comment saying native is now the default and that 480p and 720p were left in the menu on purpose to come back to for performance.
+
+I also added a short note to the performance ticket (#10) recording your laptop result: better after the restyle, still short of the 60 fps target, and parked for now while gameplay goes first. You didn't ask for that one, so say if you'd rather I reword or remove it.
+
+Open tickets now: #3 iron sights, #4 pickups and sniper, #5 shockwave hammer, #9 multiplayer, #10 performance (parked) and #14 bots using both avatars.
+
+---
+
+### Prompt 70
+
+> ok slam out #14 real quick since that's just a trivial coin flip
+
+<details><summary>4 tool calls</summary>
+
+- `Bash` Read issue 14 and find where bots get their avatar
+- `Bash` Read the spawn code and related tests
+- `Bash` Check the avatar list and how a character's avatar id is applied
+- `Bash` Read the existing bot avatar test and how the visual picks its model
+
+</details>
+
+---
+
+### Prompt 71
+
+> bots would of course select their avis at match start
+> 
+> (sent while the assistant was working)
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Give bots an even shuffled mix of avatars at match start, add a test, run the suite
+- `Bash` Check how the two avatars differ and which screenshots show them
+
+</details>
+
+**Claude:**
+
+Bots now get an even, shuffled mix of the two avatars at match start, so both always appear. The suite passes at 184 of 184; it is not committed.
+
+One thing you should know: bots were already picking an avatar at random when the match starts, one coin flip each. So I could not reproduce "bots only use one avatar" from the code. What I changed:
+
+- **Even mix:** in [match_session.gd](../godot/neon-arena/game/match/match_session.gd), the 15 bots now draw from a half-and-half list in random order, instead of 15 independent flips that could come out lopsided.
+- **Test:** a new check confirms at least seven of each among the bots, and that the model actually shown on each character is the avatar it was given. That passes, so the right model is being loaded.
+
+My guess at what you saw: the two avatars are hard to tell apart in play. In a match both take their team's colour, so the cyan/amber difference from the character select is gone, and what is left is build and height (eye height 1.70 m against 1.58 m). If that is the real complaint, the fix is in the models (a more distinct silhouette), not in the selection.
+
+Want me to commit this, regenerate the ledger, push, close issue #14 and republish the web build, or leave #14 open for a more distinct female silhouette?
+
+---
+
+### Prompt 72
+
+> yes commit, push, close #14, and republish the web build. Then begin iron sights.
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Commit, regenerate the ledger, push, republish and boot-test the web build, check issue 14, read the iron sights ticket
+
+</details>
+
+## Session 2 · 2026-12-27
+
+---
+
+### Prompt 73
 
 > In docs/RETROSPECTIVE.md in the neon-arena repo, the "Compared with other models"
 > section rests on search-result summaries that were never opened. Please verify it
@@ -4642,7 +4726,7 @@ Want me to apply this wording to docs/RETROSPECTIVE.md in the neon-arena repo, w
 
 ---
 
-### Prompt 70
+### Prompt 74
 
 > I want you to finish opening the web pages first and open the OpenAI one you said you hadn't opened yet!
 
@@ -4846,7 +4930,7 @@ Shall I apply this wording and the two Sources changes to docs/RETROSPECTIVE.md 
 
 ---
 
-### Prompt 71
+### Prompt 75
 
 > give me the link and I'll download it for you
 
@@ -4864,7 +4948,7 @@ If the scores are missing from the saved HTML because the page draws them with s
 
 ---
 
-### Prompt 72
+### Prompt 76
 
 > It's in my Downloads folder
 
@@ -4934,7 +5018,7 @@ Shall I apply the full revised section and Sources changes to docs/RETROSPECTIVE
 
 ---
 
-### Prompt 73
+### Prompt 77
 
 > yes, apply it and commit
 
@@ -4955,7 +5039,7 @@ I committed directly on `master`, matching the repo's existing history. The ledg
 
 ---
 
-### Prompt 74
+### Prompt 78
 
 > regenerate the ledger and push
 
