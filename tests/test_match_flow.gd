@@ -273,3 +273,19 @@ func test_settings_round_trip() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UserSettings.path))
 	UserSettings.path = real_path
 	await _finish()
+
+
+func test_third_person_debug_view() -> void:
+	var session: MatchSession = await _start()
+	var controller: PlayerController = session.controller
+	var eye: Vector3 = controller.camera.global_position
+	check(not session.player.visual.model.visible and controller.viewmodel.visible, "first person: arms, no body")
+	controller.third_person = true
+	controller._update_camera(0.0)
+	check(session.player.visual.model.visible and not controller.viewmodel.visible, "third person: body, no arms")
+	var back: float = controller.camera.global_position.distance_to(eye)
+	check(back > 0.2 and back < 3.6, "camera pulled back %.2f m" % back)
+	controller.third_person = false
+	controller._update_camera(0.0)
+	check(controller.camera.global_position.distance_to(eye) < 0.15 and not session.player.visual.model.visible, "and back")
+	await _finish()

@@ -12,6 +12,8 @@ const SLOT_ACTIONS: Array[StringName] = [&"slot_1", &"slot_2", &"slot_3"]
 ## The lean of a dodge roll that another one cuts short is gone after this long, and after a jump.
 const CANCEL_EASE_SEC: float = 0.2
 const JUMP_EASE_SEC: float = 0.1
+## Where the debug third-person camera sits, from the eye, in view space.
+const THIRD_PERSON_OFFSET: Vector3 = Vector3(0.0, 0.45, 3.4)
 
 @export var tuning: ViewTuning = preload("res://game/tuning/view.tres")
 ## false: the player's keys and mouse do nothing (menus, match over).
@@ -20,6 +22,9 @@ const JUMP_EASE_SEC: float = 0.1
 @export var look_while_disabled: bool = false
 ## true: something else writes the character's intent (a bot, a test) and the camera just follows.
 @export var spectate: bool = false
+## Debug view: the camera sits behind the character and the body is drawn in place of the first-person
+## arms and weapon, to watch the third-person animation. Shots still come from the eye. Toggled with T.
+var third_person: bool = false: set = set_third_person
 
 var character: Character
 var selector: WeaponSelector
@@ -77,7 +82,17 @@ func _ready() -> void:
 	viewmodel.bind(self)
 	hud.bind(self)
 	camera.make_current()
+	third_person = CmdArgs.extra.has("third-person")
 	_update_camera(0.0)
+
+
+func set_third_person(enabled: bool) -> void:
+	third_person = enabled
+	if viewmodel == null or character == null:
+		return
+	viewmodel.visible = character.alive and not enabled
+	if character.visual != null:
+		character.visual.set_first_person(not enabled)
 
 
 ## Locks the pointer for play or frees it for menus.
@@ -113,6 +128,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_swallow_fire = true
 		return
 	if not input_enabled:
+		return
+	if event.is_action_pressed(&"toggle_third_person") and not event.is_echo():
+		third_person = not third_person
 		return
 	if event.is_echo() or not character.alive:
 		return
@@ -239,6 +257,21 @@ func _update_camera(delta: float) -> void:
 	camera.global_transform = Transform3D(
 			Basis.from_euler(Vector3(_pitch + recoil.y + _dodge_tilt.y, _yaw + recoil.x, _roll + _death_roll + _slide_roll + _dodge_tilt.x)),
 			feet + Vector3.UP * character.get_interpolated_view_height())
+	if third_person:
+		viewmodel.visible = false # A respawn shows it again.
+		_pull_camera_back()
+
+
+## Moves the camera behind and a little above the eye, stopping short of walls.
+func _pull_camera_back() -> void:
+	var eye: Vector3 = camera.global_position
+	var wanted: Vector3 = eye + camera.global_basis * THIRD_PERSON_OFFSET
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, wanted, 1)
+	query.exclude = [character.get_rid()]
+	var hit: Dictionary = character.get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		wanted = eye.lerp(hit.position, maxf(0.0, 1.0 - 0.25 / maxf(0.25, eye.distance_to(hit.position))))
+	camera.global_position = wanted
 
 
 ## Lean towards the roll: x = about the view axis, y = pitch, radians. Exactly zero at the end of the
