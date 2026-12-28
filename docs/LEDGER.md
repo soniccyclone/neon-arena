@@ -21,13 +21,13 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | 1 | claude-opus-5-6 | subagents | 1,110 | 6,328,298 | 85,519,444 | 1,278,150 | $77.35 |
-| 1 | claude-fable-5-2 | main | 1,324 | 1,661,619 | 102,769,916 | 487,358 | $66.64 |
+| 1 | claude-fable-5-2 | main | 1,354 | 1,676,803 | 104,629,949 | 499,342 | $67.74 |
 | 1 | claude-sonnet-5-6 | subagents | 172 | 753,799 | 8,996,382 | 236,514 | $5.15 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 54 | 127,572 | 1,477,255 | 19,899 | $3.13 |
 | 3 | claude-fable-5-2 | main | 8 | 135,884 | 218,052 | 539 | $2.24 |
-| **All** | | | **2,708** | **9,164,505** | **199,068,534** | **2,061,591** | **$154.55** |
+| **All** | | | **2,738** | **9,179,689** | **200,928,567** | **2,073,575** | **$155.65** |
 
 ## Session 1 · 2026-12-26
 
@@ -7603,9 +7603,72 @@ Want me to commit both repos, update the ledger, push and republish the web buil
 
 > yes commit, push, and republish the web build
 
-<details><summary>1 tool call</summary>
+<details><summary>2 tool calls</summary>
 
 - `Bash` Update the ledger and scan the new part for personal details
+- `Bash` Commit and push both repos, publish the web build and boot-test it
+
+</details>
+
+**Claude:**
+
+Committed, pushed and republished.
+
+- **Game repo:** `7d42772` (1.5 m jump, bots jumping cover, solid roofs, rebaked navmesh) and `6777d96` (ledger).
+- **Blender repo:** `c4f8487` (roof and decoration colliders, the three new Design taste rules in CLAUDE.md, the ramp post screenshot).
+- **Web build:** live from `6777d96` at https://soniccyclone.github.io/neon-arena/. My boot test in headless Firefox ran at about 59 fps with no errors.
+- **Tests before committing:** suite 271 passed, 0 failed; scripted playthrough 224 checks, 0 failed.
+
+Still unverified by anyone: how the bots look when they jump cover, and how the roofs and the higher jump feel in play.
+
+---
+
+### Prompt 122
+
+> Ok real quick, we need to setup gha to be creating the game download release and web builds for us. Make it a manual gha so that I can either click the button myself on the web interface to do a release or ask you to do so for me.
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Look at export presets, ignored files, existing releases and how Pages is served
+- `Bash` Read the export preset, installed templates and token scopes
+
+</details>
+
+---
+
+### Prompt 123
+
+> I want mac, windows, and linux downloads in the release files btw.
+> 
+> (sent while the assistant was working)
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Check which export templates are installed locally, how the remote is reached and the project's rendering settings
+- `Bash` Add Linux, Windows and macOS export presets and a manually started release workflow, then check the project still imports and exports locally
+
+</details>
+
+**Claude:**
+
+Workflow and the three desktop presets are written. Committing and pushing so I can start a first run on GitHub and see whether it works.
+
+<details><summary>4 tool calls</summary>
+
+- `Bash` Update the ledger, commit, push and start the first release run
+- `Bash` Read the publishing notes in the README and CLAUDE.md
+- `Bash` Document the release workflow in the README and CLAUDE.md
+- `Bash` Update the ledger, commit, push the game repo and start the first release run on GitHub
+
+</details>
+
+**Claude:**
+
+What's left is to commit and push the game repo and start a first run of the Release workflow, so that we know it really produces the web build and the three downloads.
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Update the ledger, commit, push the game repo and start the first release run on GitHub
 
 </details>
 
@@ -7615,7 +7678,7 @@ Want me to commit both repos, update the ledger, push and republish the web buil
 
 ---
 
-### Prompt 122
+### Prompt 124
 
 > In docs/RETROSPECTIVE.md in the neon-arena repo, the "Compared with other models"
 > section rests on search-result summaries that were never opened. Please verify it
@@ -7802,7 +7865,7 @@ Want me to apply this wording to docs/RETROSPECTIVE.md in the neon-arena repo, w
 
 ---
 
-### Prompt 123
+### Prompt 125
 
 > I want you to finish opening the web pages first and open the OpenAI one you said you hadn't opened yet!
 
@@ -8006,7 +8069,7 @@ Shall I apply this wording and the two Sources changes to docs/RETROSPECTIVE.md 
 
 ---
 
-### Prompt 124
+### Prompt 126
 
 > give me the link and I'll download it for you
 
@@ -8024,7 +8087,7 @@ If the scores are missing from the saved HTML because the page draws them with s
 
 ---
 
-### Prompt 125
+### Prompt 127
 
 > It's in my Downloads folder
 
@@ -8094,7 +8157,7 @@ Shall I apply the full revised section and Sources changes to docs/RETROSPECTIVE
 
 ---
 
-### Prompt 126
+### Prompt 128
 
 > yes, apply it and commit
 
@@ -8115,7 +8178,7 @@ I committed directly on `master`, matching the repo's existing history. The ledg
 
 ---
 
-### Prompt 127
+### Prompt 129
 
 > regenerate the ledger and push
 
@@ -8146,7 +8209,7 @@ The web build was not redeployed, since only docs changed.
 
 ---
 
-### Prompt 128
+### Prompt 130
 
 > edit the global claude settings to turn off "how is claude doing this session" questions.
 
@@ -8159,7 +8222,7 @@ The web build was not redeployed, since only docs changed.
 
 ---
 
-### Prompt 129
+### Prompt 131
 
 > # Update Config Skill
 > 
