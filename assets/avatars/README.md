@@ -36,7 +36,7 @@ Source: `neon-arena-blender/scenes/avatars.py` (meshes, skeleton, weights) then 
 | `run` | 0.667 | yes | full | forward; feet match the ground at 2.9 m/s |
 | `run_back` | 0.667 | yes | full | backpedal; 2.0 m/s |
 | `strafe_left` / `strafe_right` | 0.600 | yes | full | the character's own left / right; 1.8 m/s |
-| `crouch_idle` | 2.000 | yes | full | kneeling, right knee low, helmet top about 1.20 m (male); must stay under the 1.25 m crouch hull |
+| `crouch_idle` | 2.000 | yes | full | kneeling, right knee low, helmet top about 1.20 m (male), 4-5 cm more under the upright holds; must stay under the 1.25 m crouch hull |
 | `crouch_walk` | 0.933 | yes | full | forward; 0.95 m/s |
 | `slide` | 0.667 | yes | full | crouch slide, left leg in front; hips lean back 14°, so bend the spine forward by that when a hold is layered over it |
 | `roll` | 0.500 | no | full | dodge: one forward roll over the right shoulder, in place; starts and ends in the crouch pose. Played backwards it is a roll to the rear |
@@ -46,7 +46,7 @@ Source: `neon-arena-blender/scenes/avatars.py` (meshes, skeleton, weights) then 
 | `hold_melee` | 2.000 | yes | upper | katana guard, two hands |
 | `fire_rifle` | 0.133 | no | upper | starts and ends on `hold_rifle` frame 0 |
 | `fire_pistol` | 0.200 | no | upper | starts and ends on `hold_pistol` frame 0 |
-| `melee_swing` | 0.467 | no | upper | starts and ends on `hold_melee`; blade crosses the front at 0.20-0.27 s |
+| `melee_swing` | 0.467 | no | upper | starts and ends on `hold_melee`; wide cut from over the right shoulder (0.07 s) across the front (0.10 s, when the hit lands) to the left hip (0.20-0.27 s) |
 | `reload` | 1.500 | no | upper | authored on the smg; left hand on the magazine at 0.33 s and 1.13 s |
 | `death_back` | 1.000 | no | full | falls away from its facing direction, ends face up |
 | `death_forward` | 1.000 | no | full | drops to the knees, ends face down |

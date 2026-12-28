@@ -1,7 +1,7 @@
 extends Node3D
 ## Visual check: stages shots in the arena, saves docs/shots/vis_*.png and quits.
 ##   godot --path . game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=all
-## `--viewer` = arena | avatars | fp | all, shadows (blob shadows: flat, slope, in the air), slide (a crouch slide from both views), roll (a dodge roll from both views), aim (iron sights), or arms: the first-person arms with every weapon at every
+## `--viewer` = arena | avatars | fp | all, shadows (blob shadows: flat, slope, in the air), slide (a crouch slide from both views), roll (a dodge roll from both views), aim (iron sights), swing (katana cuts on the body, as strips), or arms: the first-person arms with every weapon at every
 ## moment, saved as arms_<avatar>_<weapon>_<moment>.png. For arms, `--avatar=male|female` and
 ## `--viewer=aim` saves aim_<weapon>.png (enemy at 15 m, head on the centre), _10m, _30m, _raise (half way up), _fire and _reload; the avatar, unless male, is added to the name.
 ## `--weapon=ID` narrow it down, `--shot-dir=PATH` saves elsewhere, `--shot-tag=TEXT` is added to the names.
@@ -15,6 +15,8 @@ const ARENA_SHOTS: Array[Array] = [
 	["middle", Vector3(-12, 2.7, 10), Vector3(4, 7, -8)],
 	["harbour", Vector3(-16, 3.5, 27), Vector3(16, 2, 29)],
 ]
+## Seconds after the cut begins, for the strips of `--viewer=swing`; the first one is before it.
+const SWING_MOMENTS: Array[float] = [0.0, 0.03, 0.08, 0.13, 0.19, 0.27, 0.42]
 
 var _camera: Camera3D = Camera3D.new()
 
@@ -42,6 +44,10 @@ func _ready() -> void:
 		await _slide()
 	if what == "roll":
 		await _roll()
+	if what == "swing":
+		for id: StringName in [&"male", &"female"]:
+			if CmdArgs.extra.get("avatar", id) == id:
+				await _swings(id)
 	if what == "aim":
 		await _aim(StringName(CmdArgs.extra.get("avatar", "male")))
 	if what == "arms":
@@ -188,6 +194,66 @@ func _roll() -> void:
 	player.intent.dodge = true
 	await _wait(0.18)
 	await _save_frozen("roll_fp")
+
+
+## One katana cut as others see it, as strips of moments from just before it to its end:
+## swing_<avatar>_front.png from the eyes of a victim 3 m away, _behind.png through the debug third-person
+## view, and from the front quarter _crouch.png, _run.png and _roll.png, the last during a dodge roll.
+func _swings(id: StringName) -> void:
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_camera.fov = 50.0
+	for view: String in ["front", "behind", "crouch", "run", "roll"]:
+		var c: Character = _spawn(id, 0 if id == &"male" else 1, Vector3(-9 if view == "behind" else -13, 1.1, 9), -PI * 0.5)
+		c.intent.select_weapon = &"katana"
+		c.intent.crouch = view == "crouch"
+		if view == "behind":
+			var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+			rig.spectate = true
+			c.add_child(rig)
+			rig.third_person = true
+		await _wait(0.45)
+		if view in ["run", "roll"]:
+			c.intent.move = Vector2(0, 1)
+			c.intent.dodge = view == "roll"
+			await _wait(0.06 if view == "roll" else 0.15)
+		var eye: Vector3 = Vector3(3, 1.6, 0) if view == "front" else Vector3(2.4, 1.4, -2.2)
+		var target: Vector3 = Vector3(0, 1.15 if view in ["front", "run"] else 0.7, 0)
+		var strip: Image = null
+		var at: float = 0.0
+		for i: int in SWING_MOMENTS.size():
+			if i == 1:
+				await _swing(c)
+			if i > 0:
+				await _wait(SWING_MOMENTS[i] - at)
+				at = SWING_MOMENTS[i]
+			if view != "behind":
+				var feet: Vector3 = c.get_global_transform_interpolated().origin
+				_look(feet + eye, feet + target)
+			strip = await _add_to_strip(strip, i, SWING_MOMENTS.size(), view == "behind")
+		var path: String = (CmdArgs.extra.get("shot-dir", "docs/shots") as String).path_join("swing_%s_%s.png" % [id, view])
+		strip.save_png(ProjectSettings.globalize_path("res://").path_join(path) if path.is_relative_path() else path)
+		c.queue_free()
+		await _wait(0.05)
+
+
+## Puts the middle of the picture, or with `low` a smaller part below that, into place `index` of a strip,
+## with the game clock stopped.
+func _add_to_strip(strip: Image, index: int, count: int, low: bool) -> Image:
+	Engine.time_scale = 0.0
+	await get_tree().process_frame # The camera may only just have moved here.
+	RenderingServer.force_draw()
+	var picture: Image = get_viewport().get_texture().get_image()
+	var height: int = picture.get_height()
+	var cell: Vector2i = Vector2i(height * 3 / 4, height) * (3 if low else 5) / 5
+	picture = picture.get_region(Rect2i(Vector2i((picture.get_width() - cell.x) / 2, height - cell.y), cell))
+	picture.resize(330, 440)
+	if strip == null:
+		strip = Image.create_empty(330 * count, 440, false, picture.get_format())
+	strip.blit_rect(picture, Rect2i(0, 0, 330, 440), Vector2i(330 * index, 0))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Engine.time_scale = 1.0
+	return strip
 
 
 func _save_frozen(shot: String) -> void:

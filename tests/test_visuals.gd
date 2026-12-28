@@ -154,19 +154,24 @@ func test_slide_pose_fits_the_hitboxes() -> void:
 		step([c], 10)
 		await _frames(40)
 		check(c.sliding, "sliding")
+		var sliding_barrel: Vector3 = _barrel(v)
 		var head: Vector3 = _head(v)
 		var left: Vector3 = v.skeleton.global_transform * v.skeleton.get_bone_global_pose(v.skeleton.find_bone("foot_l")).origin
 		var off: Vector3 = head - c.get_head_position()
 		check(c.global_position.z - left.z > 0.5 and left.y < 0.3, "%s leading leg is out in front" % id)
-		check(absf(_barrel(v).y) < 0.2 and _barrel(v).z < -0.85, "%s gun stays on the aim: %s" % [id, _barrel(v)])
 		step([c], seconds(1.2))
 		await _frames(40)
 		check(c.crouching and not c.sliding, "crouched")
 		var crouched: Vector3 = _head(v) - c.get_head_position()
 		print("      %s: head bone to hitbox centre, sliding %s, crouched %s" % [id, off, crouched])
-		# The crouch pose is the reference for the height: its helmet fills the crouched hull.
-		check(absf(off.y - crouched.y) < 0.05, "%s head is as high as in a crouch" % id)
+		# The crouch pose is the reference for the height: its helmet fills the crouched hull. It holds the gun more upright.
+		check(absf(off.y - crouched.y) < 0.07, "%s head is as high as in a crouch" % id)
 		check(Vector2(off.x, off.z).length() < 0.15, "%s head is above the feet" % id)
+		c.intent.crouch = false
+		c.intent.move = Vector2.ZERO
+		step([c], seconds(0.5))
+		await _frames(40)
+		check(sliding_barrel.angle_to(_barrel(v)) < 0.05, "%s gun stays on the aim: %s, standing %s" % [id, sliding_barrel, _barrel(v)])
 		c.free()
 
 
@@ -271,3 +276,110 @@ func test_fire_and_reload_show_on_others() -> void:
 	step([c], 2)
 	await _frames(2)
 	check(v.animation_tree["parameters/reload/active"], "reload one-shot plays")
+
+
+## Runs a character and its twin side by side; only the first one does `act`. Returns the furthest that the hands
+## and the weapon tip get from the twin's, in metres, whether the one-shots were active, and the path of the tip.
+## The trees are advanced by hand, so frame times do not matter.
+func _compare_with_twin(id: StringName, weapon: StringName, state: String, clips: Array[String], act: Callable, sec: float) -> Dictionary:
+	var pair: Array[Character] = []
+	for x: float in [0.0, 2.5]:
+		var c: Character = _avatar(id, 0, Vector3(x, 0, 11))
+		(c.visual as AvatarVisual).animation_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		equip(c, weapon)
+		c.intent.crouch = state == "crouch"
+		c.intent.move = Vector2(0, 1) if state in ["run", "roll"] else Vector2.ZERO
+		pair.append(c)
+	_animate(pair, seconds(0.4))
+	for c: Character in pair:
+		c.intent.dodge = state == "roll"
+	_animate(pair, 6)
+	act.call(pair[0])
+	var result: Dictionary = {"hand_r": 0.0, "hand_l": 0.0, "tip": 0.0, "active": false}
+	var path: PackedVector3Array = []
+	for i: int in seconds(sec):
+		_animate(pair, 1)
+		pair[0].intent.fire = false
+		var tree: AnimationTree = (pair[0].visual as AvatarVisual).animation_tree
+		result.active = result.active or clips.all(func(n: String) -> bool: return tree["parameters/%s/active" % n])
+		for part: String in ["hand_r", "hand_l", "tip"]:
+			result[part] = maxf(result[part], _part_at(pair[0], part).distance_to(_part_at(pair[1], part)))
+		path.append(_part_at(pair[0], "tip"))
+	result["path"] = path
+	for n: String in clips:
+		check(not (pair[0].visual as AvatarVisual).animation_tree["parameters/%s/active" % n], n + " ends")
+	for c: Character in pair:
+		c.free()
+	return result
+
+
+func _animate(characters: Array[Character], ticks: int) -> void:
+	for i: int in ticks:
+		step(characters, 1)
+		for c: Character in characters:
+			(c.visual as AvatarVisual)._process(DT)
+			(c.visual as AvatarVisual).animation_tree.advance(DT)
+
+
+## Where a hand or the weapon tip is, seen from the character (x = right, -z = forward).
+func _part_at(c: Character, part: String) -> Vector3:
+	var v: AvatarVisual = c.visual as AvatarVisual
+	var bone: String = "weapon_r" if part == "tip" else part
+	var pose: Transform3D = v.skeleton.global_transform * v.skeleton.get_bone_global_pose(v.skeleton.find_bone(bone))
+	var at: Vector3 = pose.origin
+	if part == "tip":
+		at = pose * v.weapon_model.transform * (v.weapon_model.global_transform.affine_inverse() * v._muzzle.global_position)
+	return c.global_transform.affine_inverse() * at
+
+
+func test_katana_cut_shows_on_the_body() -> void:
+	for id: StringName in [&"male", &"female"]:
+		for state: String in ["stand", "run", "crouch", "roll"]:
+			var clips: Array[String] = ["melee_swing", AvatarAnimTree.SWING_OVER_ROLL]
+			var cut: Dictionary = _compare_with_twin(id, &"katana", state, clips, func(c: Character) -> void: c.intent.fire = true, 0.6)
+			print("      %s %s: hand %.2f m, tip %.2f m" % [id, state, cut.hand_r, cut.tip])
+			check(cut.active, "%s %s: swing one-shots play" % [id, state])
+			check(cut.hand_r > 0.3 and cut.tip > 1.0, "%s %s: hand moves %.2f m, tip %.2f m" % [id, state, cut.hand_r, cut.tip])
+			if state == "roll":
+				continue
+			# From the right to the left, through the middle as the hit lands.
+			var path: PackedVector3Array = cut.path
+			var right: int = 0
+			var left: int = 0
+			for i: int in path.size():
+				right = i if path[i].x > path[right].x else right
+				left = i if path[i].x < path[left].x else left
+			var middle: int = right
+			while middle < left and path[middle].x > 0.0:
+				middle += 1
+			check(path[right].x > 0.6 and path[left].x < -0.6 and right < left, "%s %s: wide cut, %.2f to %.2f" % [id, state, path[right].x, path[left].x])
+			check_near(middle * DT, load("res://game/weapons/defs/katana.tres").melee_hit_delay, 0.035, "%s %s: crosses the front" % [id, state])
+
+
+func test_gun_one_shots_move_the_hands() -> void:
+	for spec: Array in [[&"smg", "fire_rifle", 0.02], [&"pistol", "fire_pistol", 0.02], [&"smg", "reload", 0.15], [&"pistol", "reload", 0.15]]:
+		var reload: bool = spec[1] == "reload"
+		var act: Callable = func(c: Character) -> void:
+			if reload:
+				c.weapons.current.magazine = 1
+				c.intent.reload = true
+			else:
+				c.intent.fire = true
+		var clips: Array[String] = [spec[1]]
+		var moved: Dictionary = _compare_with_twin(&"male", spec[0], "stand", clips, act, 2.5 if reload else 0.4)
+		print("      %s %s: hands %.3f and %.3f m" % [spec[0], spec[1], moved.hand_r, moved.hand_l])
+		check(moved.active, "%s %s one-shot plays" % [spec[0], spec[1]])
+		check(maxf(moved.hand_r, moved.hand_l) > spec[2], "%s %s moves the hands" % [spec[0], spec[1]])
+
+
+func test_hold_pose_follows_the_weapon() -> void:
+	var c: Character = _avatar(&"male", 0, Vector3(0, 0, 11))
+	var v: AvatarVisual = c.visual as AvatarVisual
+	v.animation_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var arm: int = v.skeleton.find_bone("upperarm_l")
+	for spec: Array in [[&"smg", "hold_rifle"], [&"pistol", "hold_pistol"], [&"katana", "hold_melee"]]:
+		equip(c, spec[0])
+		_animate([c], seconds(0.5))
+		var clip: Animation = v.animation_player.get_animation(spec[1])
+		var track: int = clip.find_track(NodePath("SK_Male/Skeleton3D:upperarm_l"), Animation.TYPE_ROTATION_3D)
+		check(v.skeleton.get_bone_pose_rotation(arm).angle_to(clip.rotation_track_interpolate(track, 0.0)) < 0.06, "%s is held with %s" % spec)

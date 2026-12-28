@@ -4,6 +4,7 @@ extends RefCounted
 ##   stand (idle <-> directional) -> crouch -> slide -> air  = lower/full body
 ##   hold pose -> fire / swing / reload one-shots  = upper body, bone filtered over the above
 ##   roll (dodge)                                  = full body over both, position set by `seek_roll`
+##   melee_swing once more                         = arms only over that, so that a cut shows in a roll
 ##   alive / death_back / death_forward            = final switch
 
 const LOOPS: Array[String] = ["idle", "run", "run_back", "strafe_left", "strafe_right", "crouch_idle",
@@ -13,6 +14,9 @@ const UPPER: Array[String] = ["hold_rifle", "hold_pistol", "hold_melee", "fire_r
 const LEGS: Array[String] = ["root", "pelvis", "thigh", "calf", "foot", "ball"]
 const HOLDS: Array[String] = ["rifle", "pistol", "melee"]
 const ONE_SHOTS: Array[String] = ["fire_rifle", "fire_pistol", "melee_swing", "reload"]
+## A second `melee_swing` one-shot above the roll. Fired together with the first; with no roll it changes nothing.
+const SWING_OVER_ROLL: String = "melee_swing_arms"
+const TORSO: Array[String] = ["spine", "neck", "head"]
 
 
 ## Shows `share` (0..1) of the roll clip on the next frame.
@@ -65,12 +69,7 @@ static func build(player: AnimationPlayer) -> AnimationTree:
 	_add(graph, "hold", hold, hold_inputs)
 	var below: String = "hold"
 	for n: String in ONE_SHOTS:
-		_add(graph, "clip_" + n, _clip(n))
-		_add(graph, "speed_" + n, AnimationNodeTimeScale.new(), ["clip_" + n])
-		var shot: AnimationNodeOneShot = AnimationNodeOneShot.new()
-		shot.fadein_time = 0.1 if n == "reload" else 0.02
-		shot.fadeout_time = 0.15 if n == "reload" else 0.05
-		_add(graph, n, shot, [below, "speed_" + n])
+		_add_one_shot(graph, n, n, below)
 		below = n
 
 	var upper: AnimationNodeBlend2 = AnimationNodeBlend2.new()
@@ -83,6 +82,12 @@ static func build(player: AnimationPlayer) -> AnimationTree:
 	_add(graph, "clip_roll", _clip("roll"))
 	_add(graph, "seek_roll", AnimationNodeTimeSeek.new(), ["clip_roll"])
 	_add(graph, "roll", AnimationNodeBlend2.new(), ["upper", "seek_roll"])
+	var arms: AnimationNodeOneShot = _add_one_shot(graph, SWING_OVER_ROLL, "melee_swing", "roll")
+	arms.filter_enabled = true
+	for i: int in rifle.get_track_count():
+		var bone: String = rifle.track_get_path(i).get_concatenated_subnames()
+		if not TORSO.any(func(p: String) -> bool: return bone.begins_with(p)):
+			arms.set_filter_path(rifle.track_get_path(i), true)
 
 	var life: AnimationNodeTransition = AnimationNodeTransition.new()
 	life.xfade_time = 0.12
@@ -90,12 +95,14 @@ static func build(player: AnimationPlayer) -> AnimationTree:
 		life.add_input(n)
 	_add(graph, "death_back", _clip("death_back"))
 	_add(graph, "death_forward", _clip("death_forward"))
-	_add(graph, "life", life, ["roll", "death_back", "death_forward"])
+	_add(graph, "life", life, [SWING_OVER_ROLL, "death_back", "death_forward"])
 	graph.connect_node("output", 0, "life")
 
 	var tree: AnimationTree = AnimationTree.new()
 	tree.tree_root = graph
 	tree.root_node = player.root_node
+	# A Blend2 starts at 0, which would leave out the holds and freeze every one-shot on top of them.
+	tree[&"parameters/upper/blend_amount"] = 1.0
 	return tree
 
 
@@ -103,6 +110,17 @@ static func _clip(animation: String) -> AnimationNodeAnimation:
 	var node: AnimationNodeAnimation = AnimationNodeAnimation.new()
 	node.animation = animation
 	return node
+
+
+## A one-shot of `clip` called `name` over the node `below`, with its own `speed_<name>`.
+static func _add_one_shot(graph: AnimationNodeBlendTree, name: String, clip: String, below: String) -> AnimationNodeOneShot:
+	_add(graph, "clip_" + name, _clip(clip))
+	_add(graph, "speed_" + name, AnimationNodeTimeScale.new(), ["clip_" + name])
+	var shot: AnimationNodeOneShot = AnimationNodeOneShot.new()
+	shot.fadein_time = 0.1 if clip == "reload" else 0.02
+	shot.fadeout_time = 0.15 if clip == "reload" else 0.05
+	_add(graph, name, shot, [below, "speed_" + name])
+	return shot
 
 
 static func _add(graph: AnimationNodeBlendTree, name: String, node: AnimationNode, inputs: Array = []) -> void:

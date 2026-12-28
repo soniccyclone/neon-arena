@@ -267,8 +267,10 @@ the shaders convert it. Culling is forced on because the GLBs mark everything do
 **Avatars** (`game/visuals/`). `AvatarVisual` (the `visual_scene` of `character.tscn`) picks the GLB from `avatar_id`.
 `AvatarAnimTree` sets loop flags, strips leg tracks from the upper-body clips and builds this tree:
 idle <-> 4-way directional blend (time-scaled to ground speed) -> crouch idle/walk -> slide -> jump = body;
-hold_rifle / hold_pistol / hold_melee (by weapon) -> fire / swing / reload one-shots = upper body, bone-filtered over the body;
+hold_rifle / hold_pistol / hold_melee (by weapon) -> fire / swing / reload one-shots = upper body, bone-filtered over the body
+(`parameters/upper/blend_amount` must be 1: a Blend2 starts at 0, which hides the holds and freezes the one-shots, though they report `active`);
 roll = full body over both, at the position in the clip that matches the progress of the dodge;
+`melee_swing` a second time, on the arms only (`SWING_OVER_ROLL`) = over the roll, so that a cut shows in it;
 a final alive / death_back / death_forward switch (chosen from where the last hit came from).
 `AimPitchModifier` then bends `spine_02/03` by the look pitch, and `StrideModifier` lengthens steps so that feet keep up with
 the body (the clips are a jog at 2.9 m/s, the game runs at 5.6 and sprints at 9.5). The weapon hangs on
@@ -293,6 +295,7 @@ uniforms, `beacon.gd` exports, sky colours in `sky_dome.gd`, sun and ambient in 
 
 **Screenshots**: `godot --path . res://game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=arena|avatars|fp|all`
 writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--viewer=slide` writes `slide_tp.png` and `slide_fp.png`, `--viewer=roll` `roll_tp.png` and `roll_fp.png`,
+`--viewer=swing --avatar=male|female` `swing_<avatar>_<front|behind|crouch|run|roll>.png` (strips of one katana cut as others see it; one avatar per run),
 `--viewer=aim [--avatar=female] [--weapon=pistol]` `aim_*.png` (in the sights with an enemy at 10, 15 and 30 m, half way up, firing, reloading). `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
 firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo.
 

@@ -70,7 +70,7 @@ func _on_bound() -> void:
 	character.identity_changed.connect(_on_identity_changed)
 	character.weapon_changed.connect(_on_weapon_changed)
 	character.fired.connect(_on_fired)
-	character.melee_swung.connect(func(_w: WeaponInstance) -> void: _one_shot("melee_swing"))
+	character.melee_swung.connect(_on_melee_swung)
 	character.reload_started.connect(_on_reload_started)
 	character.damaged.connect(func(_a: float, _by: Character, from: Vector3, _h: bool) -> void: _hit_from = from)
 	character.died.connect(_on_died)
@@ -235,12 +235,17 @@ func _one_shot(clip: String, speed: float = 1.0) -> void:
 
 
 func _abort_one_shots() -> void:
-	for clip: String in AvatarAnimTree.ONE_SHOTS:
+	for clip: String in AvatarAnimTree.ONE_SHOTS + [AvatarAnimTree.SWING_OVER_ROLL]:
 		animation_tree["parameters/%s/request" % clip] = AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT
 
 
 func _on_fired(weapon: WeaponInstance, _shot: ShotResult) -> void:
 	_one_shot("fire_pistol" if weapon.def.slot == 2 else "fire_rifle")
+
+
+func _on_melee_swung(_weapon: WeaponInstance) -> void:
+	_one_shot("melee_swing")
+	_one_shot(AvatarAnimTree.SWING_OVER_ROLL)
 
 
 func _on_reload_started(weapon: WeaponInstance) -> void:
