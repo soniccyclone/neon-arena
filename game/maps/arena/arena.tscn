@@ -9,6 +9,7 @@
 [ext_resource type="Texture2D" path="res://game/visuals/textures/waves.png" id="7"]
 [ext_resource type="Script" path="res://game/visuals/sky_dome.gd" id="8"]
 [ext_resource type="Resource" path="res://game/weapons/defs/sniper.tres" id="9"]
+[ext_resource type="Resource" path="res://game/weapons/defs/hammer.tres" id="10"]
 
 [sub_resource type="Environment" id="env"]
 background_mode = 1
@@ -38,7 +39,11 @@ size = Vector3(800, 6, 800)
 script = ExtResource("1")
 pickups = {
 &"pickup_01": ExtResource("9"),
-&"pickup_02": ExtResource("9")
+&"pickup_02": ExtResource("9"),
+&"pickup_03": ExtResource("10")
+}
+pickup_respawn_sec = {
+&"pickup_03": 45.0
 }
 
 [node name="Map" parent="." instance=ExtResource("2")]

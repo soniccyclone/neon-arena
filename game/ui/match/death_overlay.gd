@@ -38,8 +38,8 @@ func _on_died(killer: Character, weapon_id: StringName, headshot: bool) -> void:
 		detail = ""
 		_color = HudStyle.DANGER
 		return
-	var weapon: WeaponInstance = killer.weapons.get_weapon(weapon_id)
+	var weapon: WeaponDef = WeaponDef.find(weapon_id)
 	message = "Eliminated by %s" % killer.display_name
-	detail = "%s%s" % [weapon.def.display_name if weapon != null else String(weapon_id),
+	detail = "%s%s" % [weapon.display_name if weapon != null else String(weapon_id),
 			"  -  HEADSHOT" if headshot else ""]
 	_color = Game.team_color(killer.team)

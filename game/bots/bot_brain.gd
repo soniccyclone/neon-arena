@@ -70,6 +70,7 @@ func _enter_tree() -> void:
 	id = character.get_instance_id()
 	character.damaged.connect(_on_damaged)
 	character.respawned.connect(_on_respawned)
+	character.knocked_back.connect(_on_knocked_back)
 	Game.character_unregistered.connect(_on_character_unregistered)
 	Game.match_state_changed.connect(_on_match_state_changed)
 
@@ -79,6 +80,7 @@ func _exit_tree() -> void:
 		return
 	character.damaged.disconnect(_on_damaged)
 	character.respawned.disconnect(_on_respawned)
+	character.knocked_back.disconnect(_on_knocked_back)
 	Game.character_unregistered.disconnect(_on_character_unregistered)
 	Game.match_state_changed.disconnect(_on_match_state_changed)
 	character.intent.clear()
@@ -124,6 +126,8 @@ func _physics_process(delta: float) -> void:
 	character.intent.fire = false
 	character.intent.aim = false
 	behaviour.tick(delta)
+	if target == null:
+		gun.pick_up_blade()
 	aim.tick(delta)
 	_write_movement()
 
@@ -298,6 +302,11 @@ func _on_damaged(_amount: float, attacker: Character, from: Vector3, _headshot: 
 	_last_hurt = now
 	if _active:
 		senses.on_damaged(attacker, from)
+
+
+func _on_knocked_back(_by: Character) -> void:
+	if _active:
+		nav.on_thrown()
 
 
 func _on_respawned() -> void:

@@ -31,7 +31,7 @@ func test_models_and_animations() -> void:
 		var v: AvatarVisual = c.visual as AvatarVisual
 		check(v != null, "character uses AvatarVisual")
 		check(v.model.scene_file_path.ends_with("avatar_%s.glb" % id), "model for %s" % id)
-		check(v.animation_player.get_animation_list().size() == 19, "19 animations")
+		check(v.animation_player.get_animation_list().size() == 21, "21 animations")
 		for n: String in AvatarAnimTree.UPPER:
 			var animation: Animation = v.animation_player.get_animation(n)
 			check(animation.get_track_count() > 0, n + " has tracks")
@@ -286,6 +286,8 @@ func _compare_with_twin(id: StringName, weapon: StringName, state: String, clips
 	for x: float in [0.0, 2.5]:
 		var c: Character = _avatar(id, 0, Vector3(x, 0, 11))
 		(c.visual as AvatarVisual).animation_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		if weapon == &"hammer":
+			c.weapons.take(preload("res://game/weapons/defs/hammer.tres"), 5, 0)
 		equip(c, weapon)
 		c.intent.crouch = state == "crouch"
 		c.intent.move = Vector2(0, 1) if state in ["run", "roll"] else Vector2.ZERO
@@ -335,7 +337,7 @@ func _part_at(c: Character, part: String) -> Vector3:
 func test_katana_cut_shows_on_the_body() -> void:
 	for id: StringName in [&"male", &"female"]:
 		for state: String in ["stand", "run", "crouch", "roll"]:
-			var clips: Array[String] = ["melee_swing", AvatarAnimTree.SWING_OVER_ROLL]
+			var clips: Array[String] = ["melee_swing", "melee_swing" + AvatarAnimTree.OVER_ROLL]
 			var cut: Dictionary = _compare_with_twin(id, &"katana", state, clips, func(c: Character) -> void: c.intent.fire = true, 0.6)
 			print("      %s %s: hand %.2f m, tip %.2f m" % [id, state, cut.hand_r, cut.tip])
 			check(cut.active, "%s %s: swing one-shots play" % [id, state])
@@ -354,6 +356,27 @@ func test_katana_cut_shows_on_the_body() -> void:
 				middle += 1
 			check(path[right].x > 0.6 and path[left].x < -0.6 and right < left, "%s %s: wide cut, %.2f to %.2f" % [id, state, path[right].x, path[left].x])
 			check_near(middle * DT, load("res://game/weapons/defs/katana.tres").melee_hit_delay, 0.035, "%s %s: crosses the front" % [id, state])
+
+
+## The head goes up, then down to the ground in front as the hit lands, and the hold is not that of the katana.
+func test_hammer_smash_shows_on_the_body() -> void:
+	var hammer: WeaponDef = preload("res://game/weapons/defs/hammer.tres")
+	for id: StringName in [&"male", &"female"]:
+		for state: String in ["stand", "run", "roll"]:
+			var clips: Array[String] = ["hammer_swing", "hammer_swing" + AvatarAnimTree.OVER_ROLL]
+			var smash: Dictionary = _compare_with_twin(id, &"hammer", state, clips, func(c: Character) -> void: c.intent.fire_pressed = true, 1.1)
+			print("      %s %s: hand %.2f m, head %.2f m" % [id, state, smash.hand_r, smash.tip])
+			check(smash.active, "%s %s: swing one-shots play" % [id, state])
+			check(smash.hand_r > 0.3 and smash.tip > 1.0, "%s %s: hand moves %.2f m, head %.2f m" % [id, state, smash.hand_r, smash.tip])
+			if state == "roll":
+				continue
+			var path: PackedVector3Array = smash.path
+			var low: int = 0
+			for i: int in path.size():
+				low = i if path[i].y < path[low].y - 0.02 else low
+			check(path[low].y < 0.3 and path[low].z < -0.5, "%s %s: down in front: %s" % [id, state, path[low]])
+			check_near(low * DT, hammer.melee_hit_delay, 0.05, "%s %s: as the hit lands" % [id, state])
+	check(hammer.get_hold_pose() == "hammer" and (load("res://game/weapons/defs/katana.tres") as WeaponDef).get_hold_pose() == "melee", "holds")
 
 
 func test_gun_one_shots_move_the_hands() -> void:
@@ -377,7 +400,9 @@ func test_hold_pose_follows_the_weapon() -> void:
 	var v: AvatarVisual = c.visual as AvatarVisual
 	v.animation_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	var arm: int = v.skeleton.find_bone("upperarm_l")
-	for spec: Array in [[&"smg", "hold_rifle"], [&"pistol", "hold_pistol"], [&"katana", "hold_melee"]]:
+	for spec: Array in [[&"smg", "hold_rifle"], [&"pistol", "hold_pistol"], [&"katana", "hold_melee"], [&"hammer", "hold_hammer"]]:
+		if spec[0] == &"hammer":
+			c.weapons.take(preload("res://game/weapons/defs/hammer.tres"), 5, 0)
 		equip(c, spec[0])
 		_animate([c], seconds(0.5))
 		var clip: Animation = v.animation_player.get_animation(spec[1])

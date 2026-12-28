@@ -18,6 +18,8 @@ var magazine: int = 0
 var reserve: int = 0
 var available: bool = true
 var dropped: bool = false
+## Until a map pickup is back.
+var respawn_sec: float = TUNING.respawn_sec
 ## Seconds until a taken map pickup is back, or until a dropped weapon is gone.
 var time_left: float = 0.0
 ## Goes up each time it appears, so that bots can make up their minds once per appearance.
@@ -27,9 +29,10 @@ var _look: Node3D
 var _age: float = 0.0
 
 
-## A map pickup at `marker`, full, that comes back.
-static func place(marker: Node3D, weapon: WeaponDef) -> WeaponPickup:
+## A map pickup at `marker`, full, that comes back after `back_after` seconds.
+static func place(marker: Node3D, weapon: WeaponDef, back_after: float = TUNING.respawn_sec) -> WeaponPickup:
 	var pickup: WeaponPickup = WeaponPickup.new()
+	pickup.respawn_sec = back_after
 	pickup.def = weapon
 	pickup._fill()
 	marker.add_child(pickup)
@@ -64,9 +67,9 @@ static func drop(from: Character, weapon: WeaponInstance, aside: Vector3 = Vecto
 	return pickup
 
 
-## The guns of someone who just died, side by side.
+## What someone who just died leaves behind (`WeaponHandler.death_drops`), side by side.
 static func drop_all(from: Character) -> void:
-	var weapons: Array[WeaponInstance] = from.weapons.get_death_drops()
+	var weapons: Array[WeaponInstance] = from.weapons.death_drops
 	for i: int in weapons.size():
 		drop(from, weapons[i], from.global_basis.x * TUNING.drop_spacing * (i - (weapons.size() - 1) * 0.5))
 
@@ -77,7 +80,8 @@ static func get_drops() -> Array[WeaponPickup]:
 
 
 ## The weapon that `use` would take: in reach and of another kind than the one in its slot. Of several, the one
-## nearest to the centre of the view. Null if there is none.
+## nearest to the centre of the view, but a plain katana in place of a better melee weapon only if there is nothing else.
+## Null if there is none.
 static func find_usable(c: Character) -> WeaponPickup:
 	var best: WeaponPickup = null
 	var best_angle: float = INF
@@ -85,13 +89,15 @@ static func find_usable(c: Character) -> WeaponPickup:
 		if not pickup.available or not pickup.is_in_reach(c) or c.weapons.get_weapon(pickup.def.id) != null:
 			continue
 		var angle: float = c.get_aim_direction().angle_to(pickup.get_centre() - c.get_eye_position())
+		if pickup.def.slot == WeaponDef.Slot.MELEE and c.weapons.loadout.weapons.has(pickup.def) and c.weapons.get_in_slot(pickup.def.slot) != null:
+			angle += TAU
 		if angle < best_angle:
 			best = pickup
 			best_angle = angle
 	return best
 
 
-## Swaps for the weapon in reach, if any, and leaves the old one where `c` stands.
+## Takes the weapon in reach, if any, and leaves the one it replaces where `c` stands.
 static func use(c: Character) -> bool:
 	var pickup: WeaponPickup = find_usable(c)
 	if pickup == null:
@@ -168,7 +174,7 @@ func _give_ammo(c: Character) -> bool:
 	reserve -= from_reserve
 	magazine -= given - from_reserve
 	if not dropped and time_left <= 0.0:
-		time_left = TUNING.respawn_sec # Full again after this, even if nobody takes the rest.
+		time_left = respawn_sec # Full again after this, even if nobody takes the rest.
 	taken.emit(c)
 	return false
 
@@ -193,7 +199,7 @@ func _on_taken(by: Character) -> void:
 	if dropped:
 		_remove()
 	else:
-		time_left = TUNING.respawn_sec
+		time_left = respawn_sec
 
 
 func _remove() -> void:

@@ -21,7 +21,6 @@ slide_friction = 8.5
 slide_slope_accel = 37.0
 slide_max_speed = 12.0
 slide_steer_deg = 40.0
-slide_stamina_cost = 20.0
 slide_cooldown = 0.6
 slide_min_time = 0.3
 slide_eye_height = 0.95

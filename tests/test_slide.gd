@@ -56,11 +56,11 @@ func test_starts_out_of_a_sprint() -> void:
 	step([c], 1)
 	check(c.sliding and c.crouching and changes == [true], "slides, on the crouched hull")
 	check_near(c.get_hull_height(), c.tuning.crouch_height, 0.001, "hull")
-	check_near(before - c.stamina.value, c.tuning.slide_stamina_cost, 0.01, "costs stamina once")
+	check_near(before - c.stamina.value, 0.0, 0.01, "costs no stamina")
 	check(c.get_horizontal_speed() > c.tuning.sprint_speed - 0.2, "keeps its speed")
 	step([c], seconds(0.25))
 	check_near(c.eye_height, c.tuning.slide_eye_height, 0.001, "eye goes down")
-	check(not c.sprinting and before - c.stamina.value < c.tuning.slide_stamina_cost + 0.01, "no sprint drain on top")
+	check(not c.sprinting and before - c.stamina.value < 0.01, "and no sprint drain during it")
 	_finish(c)
 	check(changes == [true, false], "the end is announced")
 
@@ -108,14 +108,13 @@ func test_starts_only_on_the_ground() -> void:
 	check(not tapped.sliding and not tapped.crouching, "let go before landing: nothing")
 
 
-func test_needs_stamina() -> void:
+func test_does_not_use_stamina() -> void:
 	var c: Character = _sprinter(Vector3(0, 0, 18))
-	c.stamina.value = c.tuning.slide_stamina_cost - 1.0
-	var left: float = c.stamina.value
+	c.stamina.value = 5.0
 	c.intent.crouch = true
 	step([c], 1)
-	check(not c.sliding and c.crouching, "too tired to slide, crouches instead")
-	check(c.stamina.value <= left and c.stamina.value > left - 1.0, "and keeps what is left")
+	check(c.sliding, "slides however little stamina is left")
+	check(c.stamina.value > 4.5, "and it costs none: %.2f" % c.stamina.value)
 
 
 func test_cooldown() -> void:
@@ -217,7 +216,7 @@ func test_jumping_out_keeps_the_speed() -> void:
 	step([c], 32)
 	check(not c.is_on_floor(), "airborne")
 	check_near(c.get_horizontal_speed(), speed, 0.05, "carried through the air")
-	check_near(before - c.stamina.value, c.tuning.stamina_sprint_drain * 0.5, 0.5, "and paid for like a sprint jump")
+	check(c.stamina.value >= before - 0.01, "and costs no stamina in the air")
 
 
 func test_leaving_a_ledge_ends_it() -> void:
@@ -252,13 +251,12 @@ func _travel(c: Character, slides: bool, hops: bool, strafes: bool, duration: fl
 		if slides:
 			# Press crouch as often as a slide could start: out of the sprint, or in the air for the landing.
 			c.intent.crouch = c.sliding or (c.sprinting and i % 2 == 0) or (c.intent.crouch and not grounded)
-		if hops and grounded and (c.sliding or not slides or not c.stamina.can_spend(c.tuning.slide_stamina_cost)):
+		if hops and grounded and (c.sliding or not slides):
 			c.intent.jump = c.get_horizontal_speed() > c.tuning.run_speed + 0.2
 		var was_sliding: bool = c.sliding
 		step([c], 1)
 		slid += int(c.sliding and not was_sliding)
 		top = maxf(top, c.get_horizontal_speed())
-	# Hopping never lets stamina refill, so a full pool is worth three slides there.
 	check(not slides or slid >= 3, "really slides: %d times" % slid)
 	check(c.global_position.y > HIGH.y, "still on the plank")
 	return [top, from.distance_to(c.global_position) / duration]
@@ -432,7 +430,7 @@ func test_c_is_never_eaten_by_sprint() -> void:
 	c.stamina.value = 1.0
 	_key(rig, &"crouch_toggle", true)
 	_play(rig, seconds(0.3))
-	check(not c.sliding and c.crouching, "no breath for a slide: C still crouches")
+	check(c.crouching, "nearly out of breath: C still crouches or slides")
 	_key(rig, &"sprint", false)
 	_play(rig, 5)
 	check(c.crouching, "letting go of sprint changes nothing")

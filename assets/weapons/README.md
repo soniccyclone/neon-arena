@@ -8,12 +8,13 @@ Source: `neon-arena-blender/scenes/weapons.py` (run `blender -b --python scenes/
 | `pistol.glb` | 0.20 x 0.16 x 0.031 | 488 | `muzzle` | (0, 0.058, 0.158) |
 | `katana.glb` | 1.01 x 0.09 x 0.074 | 1250 | `tip` | (0, 0.042, 0.785) |
 | `sniper.glb` | 1.15 x 0.27 x 0.077 | 1296 | `muzzle` | (0, 0.074, 0.875) |
+| `hammer.glb` | 1.16 x 0.38 x 0.22 | 1108 | `tip` | (0, -0.190, 0.620) |
 
 - Origin = centre of the right-hand grip. After import the barrel/blade points along **+Z**, up is +Y
-  (the same facing as the avatars). The katana's cutting edge faces -Y. For a first-person view model
+  (the same facing as the avatars). The katana's cutting edge and the hammer's striking face look along -Y. For a first-person view model
   under a camera (which looks along -Z), rotate the weapon 180° about Y.
 - Node layout: `<scene root>/<weapon mesh>/<empty>`, so find the empty with `find_child("muzzle", true, false)`.
-- Left-hand grip points: smg foregrip (0, -0.004, 0.211), katana hilt (0, 0, -0.145),
+- Left-hand grip points: smg foregrip (0, -0.004, 0.211), katana hilt (0, 0, -0.145), hammer haft (0, 0, -0.280),
   sniper fore-end keel (0, -0.004, 0.211), the same place as on the smg so that `hold_rifle` fits both.
 - Materials: `M_Armor_Weapon`, `M_Grip_Weapon`, `M_Glow_Weapon` (emissive, meant to be recoloured).
 - The smg and sniper magazines are part of the single mesh; they do not come off.
@@ -36,6 +37,21 @@ the table above (barrel +Z); a `WeaponDef` uses weapon space (barrel -Z), so neg
 - The magazine is centred on (0, 0, 0.125) and ends at y = -0.036. The bolt handle is on the right (-X here), the
   side turret on the left. The butt ends at z = -0.274.
 
+## Hammer
+
+A two-handed energy maul: the haft runs along Z, the head lies across it along Y with the same lit emitter on both
+ends. Points in the model's own space (negate X and Z for a `WeaponDef`):
+
+| point | position |
+|---|---|
+| right-hand grip | (0, 0, 0); wrapped from z = -0.065 to 0.075 |
+| left-hand grip | (0, 0, -0.280); wrapped from z = -0.345 to -0.215 |
+| centre of the striking face (`tip`) | (0, -0.190, 0.620) |
+| centre of the head | (0, 0, 0.620) |
+| end of the haft | (0, 0, -0.420) |
+
+- The head is 0.38 along Y (face to face), 0.25 along Z and 0.22 wide.
+
 ## Attaching to an avatar
 
 Add a `BoneAttachment3D` for bone `weapon_r`, put the weapon scene under it, and set its local transform
@@ -44,10 +60,11 @@ Add a `BoneAttachment3D` for bone `weapon_r`, put the weapon scene under it, and
 ```gdscript
 # smg, pistol, sniper: rotation_degrees = (0, 90, 0)
 const ATTACH_GUN := Transform3D(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3.ZERO)
-# katana: rotation_degrees = (-70, 90, 0)
+# katana, hammer: rotation_degrees = (-70, 90, 0)
 const ATTACH_KATANA := Transform3D(Vector3(0, 0, -1), Vector3(-0.939693, 0.342020, 0), Vector3(0.342020, 0.939693, 0), Vector3.ZERO)
 ```
 
 Checked in Godot 4.7.1: with these, the gun's +Z is the character's forward and +Y is up in
-`idle`, `hold_rifle` and `hold_pistol`; the katana points up and forward in `hold_melee`.
+`idle`, `hold_rifle` and `hold_pistol`; the katana points up and forward in `hold_melee`;
+the hammer's head is up outside the right shoulder in `hold_hammer`.
 Do not use identity: the bone's own axes follow the T-pose, not the grip.

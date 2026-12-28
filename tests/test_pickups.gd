@@ -4,6 +4,7 @@ extends TestBase
 
 const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
 const SMG: WeaponDef = preload("res://game/weapons/defs/smg.tres")
+var katana: WeaponDef = preload("res://game/weapons/defs/katana.tres")
 const SPOT: Vector3 = Vector3(0, 0, 8)
 var rules: PickupTuning = WeaponPickup.TUNING
 
@@ -56,6 +57,7 @@ func _primary(c: Character) -> WeaponInstance:
 
 
 func _exit_tree() -> void:
+	katana.death_drop_chance = 0.35
 	rules.auto_switch = true
 
 
@@ -270,20 +272,43 @@ func test_running_dry() -> void:
 	check(c.weapons.current.def.id == &"katana", "past an empty pistol to the katana")
 
 
-func test_death_drops_the_guns() -> void:
+func test_a_katana_drops_only_sometimes() -> void:
+	check(katana.death_drop_chance == 0.35, "about one death in three")
+	for def: WeaponDef in [SMG, SNIPER, load("res://game/weapons/defs/pistol.tres"), load("res://game/weapons/defs/hammer.tres")]:
+		check(def.death_drop_chance == 1.0, "%s: always" % def.id)
+	for chance: float in [0.0, 1.0]:
+		katana.death_drop_chance = chance
+		for i: int in 10:
+			var c: Character = spawn(SPOT)
+			equip(c, &"katana")
+			c.kill()
+			check(_dropped().size() == 2 + int(chance), "chance %.0f: %d lie there" % [chance, _dropped().size()])
+			for pickup: WeaponPickup in _dropped():
+				pickup._remove()
+			c.free()
+	# A swap is no death.
+	katana.death_drop_chance = 0.0
+	var wielder: Character = spawn(SPOT)
+	_pad(SPOT, load("res://game/weapons/defs/hammer.tres"))
+	_use(wielder)
+	check(_dropped().size() == 1 and _dropped()[0].def == katana, "left behind in a swap in any case")
+
+
+func test_death_drops_everything() -> void:
+	katana.death_drop_chance = 1.0
 	var c: Character = spawn(SPOT + Vector3.UP * 1.5)
 	c.weapons.current.magazine = 12
 	c.weapons.current.reserve = 60
 	c.weapons.get_weapon(&"pistol").magazine = 5
 	c.kill()
 	var lying: Array[WeaponPickup] = _dropped()
-	check(lying.map(func(p: WeaponPickup) -> StringName: return p.def.id) == [&"smg", &"pistol"], "both guns, not the katana")
+	check(lying.map(func(p: WeaponPickup) -> StringName: return p.def.id) == [&"smg", &"pistol", &"katana"], "both guns and the katana")
 	check(lying[0].magazine == 12 and lying[0].reserve == 60 and lying[1].magazine == 5, "with their rounds")
 	for pickup: WeaponPickup in lying:
-		check(absf(pickup.global_position.y - SPOT.y) < 0.05 and pickup.global_position.distance_to(SPOT) < 0.5, "on the ground below: %s" % pickup.global_position)
+		check(absf(pickup.global_position.y - SPOT.y) < 0.05 and pickup.global_position.distance_to(SPOT) < 1.0, "on the ground below: %s" % pickup.global_position)
 	check(lying[0].global_position.distance_to(lying[1].global_position) > 0.5, "side by side")
 	_run([c], 5)
-	check(_dropped().size() == 2, "a corpse takes nothing")
+	check(_dropped().size() == 3, "a corpse takes nothing")
 	var enemy: Character = spawn(SPOT, 1)
 	enemy.weapons.current.reserve = 20
 	_run([enemy], 1)
@@ -293,27 +318,30 @@ func test_death_drops_the_guns() -> void:
 
 
 func test_what_does_not_drop() -> void:
+	katana.death_drop_chance = 1.0
 	var c: Character = spawn(SPOT)
 	c.weapons.current.magazine = 0
 	c.weapons.current.reserve = 0
 	c.weapons.get_weapon(&"pistol").magazine = 0
 	c.weapons.get_weapon(&"pistol").reserve = 0
 	c.kill()
-	check(_dropped().is_empty(), "guns without a round")
+	check(_dropped().size() == 1 and _dropped()[0].def.id == &"katana", "guns without a round")
+	_dropped()[0]._remove()
 	c.respawn(Transform3D(Basis.IDENTITY, SPOT))
 	var hammer: WeaponDef = c.weapons.get_weapon(&"katana").def.duplicate() as WeaponDef
 	hammer.id = &"hammer"
 	var old: WeaponInstance = c.weapons.take(hammer, 0, 0)
 	check(old.def.id == &"katana" and c.weapons.weapons.size() == 3, "another melee weapon replaces the katana")
 	c.kill()
-	check(_dropped().size() == 3 and _dropped()[2].def == hammer, "and drops, unlike the katana")
+	check(_dropped().size() == 3 and _dropped()[2].def == hammer, "and drops")
 
 
 func test_drops_go_away() -> void:
+	katana.death_drop_chance = 1.0
 	var c: Character = spawn(SPOT)
 	c.kill()
 	_run([c], seconds(rules.dropped_life_sec) - 2)
-	check(_dropped().size() == 2, "still there just before their time")
+	check(_dropped().size() == 3, "still there just before their time")
 	_run([c], 3)
 	check(_dropped().is_empty(), "gone after %.0f s" % rules.dropped_life_sec)
 	var first: WeaponPickup = _lay(SMG, 1, 0, SPOT)
@@ -445,15 +473,16 @@ func test_only_one_bot_per_team_goes() -> void:
 	check(brains[1]._grab.score() > 0.0, "free again")
 
 
-func test_the_arena_has_both() -> void:
+func test_the_arena_has_all_three() -> void:
 	level.free()
 	level = (load("res://game/maps/arena/arena.tscn") as PackedScene).instantiate() as Node3D
 	add_child(level)
 	var points: Array[Node] = get_tree().get_nodes_in_group(&"pickup_point")
-	check(points.map(func(n: Node) -> String: return String(n.name)) == ["pickup_01", "pickup_02"], "markers: %s" % [points])
-	check(WeaponPickup.all.size() == 2, "two pickups")
+	check(points.map(func(n: Node) -> String: return String(n.name)) == ["pickup_01", "pickup_02", "pickup_03"], "markers: %s" % [points])
+	check(WeaponPickup.all.size() == 3, "three pickups")
 	for pickup: WeaponPickup in WeaponPickup.all:
-		check(pickup.def == SNIPER and not pickup.dropped, "%s is a sniper rifle" % pickup.get_parent().name)
+		var wanted: StringName = &"hammer" if pickup.get_parent().name == "pickup_03" else &"sniper"
+		check(pickup.def.id == wanted and not pickup.dropped, "%s is the %s" % [pickup.get_parent().name, wanted])
 	await BotSim.wait_for_navigation(get_tree())
 	var map: RID = get_world_3d().navigation_map
 	for node: Node in points:

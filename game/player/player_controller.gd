@@ -51,6 +51,7 @@ var _select_last: bool = false
 ## Set when a click confirmed the selector: that click must not also shoot.
 var _swallow_fire: bool = false
 var _roll: float = 0.0
+var _slam: float = 0.0
 var _death_roll: float = 0.0
 var _slide_roll: float = 0.0
 ## Lean of a dodge roll. What another roll or a jump cuts short is eased out from `_dodge_tilt_from`.
@@ -79,6 +80,8 @@ func _ready() -> void:
 	character.respawned.connect(_on_respawned)
 	character.dodge_changed.connect(_on_dodge_changed)
 	character.weapon_picked_up.connect(func(_w: WeaponInstance) -> void: selector.close()) # It may show the old one.
+	character.weapon_discarded.connect(func(_w: WeaponInstance) -> void: selector.close())
+	character.shockwave_released.connect(func(_w: WeaponInstance, _at: Vector3, _v: Array[Character]) -> void: _slam = 1.0)
 	character.damaged.connect(_on_damaged)
 	character.died.connect(_on_died)
 	viewmodel.bind(self)
@@ -250,6 +253,7 @@ func _update_camera(delta: float) -> void:
 		_yaw = lerp_angle(_yaw, character.yaw, 1.0 - exp(-30.0 * delta))
 		_pitch = lerp_angle(_pitch, character.pitch, 1.0 - exp(-30.0 * delta))
 	_roll *= exp(-9.0 * delta)
+	_slam *= exp(-tuning.slam_kick_return * delta)
 	var wanted_roll: float = 0.0 if character.alive else deg_to_rad(tuning.death_roll_deg)
 	_death_roll = lerpf(_death_roll, wanted_roll, 1.0 - exp(-7.0 * delta))
 	var slide_roll: float = deg_to_rad(character.tuning.slide_camera_roll_deg) if character.sliding else 0.0
@@ -260,7 +264,7 @@ func _update_camera(delta: float) -> void:
 	_dodge_tilt_age += delta
 	_dodge_tilt = _get_dodge_tilt()
 	camera.global_transform = Transform3D(
-			Basis.from_euler(Vector3(_pitch + recoil.y + _dodge_tilt.y, _yaw + recoil.x, _roll + _death_roll + _slide_roll + _dodge_tilt.x)),
+			Basis.from_euler(Vector3(_pitch + recoil.y + _dodge_tilt.y - _slam * deg_to_rad(tuning.slam_kick_deg), _yaw + recoil.x, _roll + _death_roll + _slide_roll + _dodge_tilt.x)),
 			feet + Vector3.UP * character.get_interpolated_view_height())
 	if third_person:
 		viewmodel.visible = false # A respawn shows it again.
@@ -319,6 +323,7 @@ func _on_respawned() -> void:
 	_yaw = character.yaw
 	_pitch = 0.0
 	_death_roll = 0.0
+	_slam = 0.0
 	_roll = 0.0
 	_clear_latches()
 	# A trigger held through the respawn must be released first.

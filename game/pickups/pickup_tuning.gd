@@ -4,14 +4,14 @@ extends Resource
 ## (`magazine_size`, `reserve_ammo`, `max_reserve`); which weapon lies where is in the map scene (`Arena.pickups`).
 
 @export_group("Timing (seconds)")
-## From being taken until a map pickup is back.
+## From being taken until a map pickup is back, unless the map sets another time for the spot (`Arena.pickup_respawn_sec`).
 @export var respawn_sec: float = 30.0
 ## How long a dropped weapon stays, whether its owner died or swapped it.
 @export var dropped_life_sec: float = 20.0
 
 ## More dropped weapons than this at a time, and the oldest go.
 @export var max_drops: int = 24
-## Two guns dropped by the same death lie this far apart, metres.
+## Weapons dropped by the same death lie this far apart, metres.
 @export var drop_spacing: float = 0.8
 
 @export_group("Taking")

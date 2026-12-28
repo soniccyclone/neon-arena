@@ -15,6 +15,10 @@ extends Resource
 @export var hurt_roll_deg: float = 1.6
 @export var death_roll_deg: float = 32.0
 
+## Nod of the camera when your own shockwave goes off, degrees down, and how fast it is over (1/s). The aim does not move.
+@export var slam_kick_deg: float = 1.8
+@export var slam_kick_return: float = 11.0
+
 @export_group("Viewmodel")
 @export var viewmodel_fov: float = 54.0
 ## Depth compression that stops the weapon clipping into walls (1 = off).

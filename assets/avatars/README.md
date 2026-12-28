@@ -1,6 +1,6 @@
 # Avatars
 
-`avatar_male.glb`, `avatar_female.glb`: 63-bone skeleton, meshes `SM_<Name>_Body/_Arms/_Head`, 19
+`avatar_male.glb`, `avatar_female.glb`: 63-bone skeleton, meshes `SM_<Name>_Body/_Arms/_Head`, 21
 animations with the same names, lengths and tracked bones on both.
 Source: `neon-arena-blender/scenes/avatars.py` (meshes, skeleton, weights) then `scenes/avatar_anims.py`
 (animations; rewrites both GLBs). Both run headless: `blender -b --python scenes/<script>.py`.
@@ -47,9 +47,15 @@ Source: `neon-arena-blender/scenes/avatars.py` (meshes, skeleton, weights) then 
 | `fire_rifle` | 0.133 | no | upper | starts and ends on `hold_rifle` frame 0 |
 | `fire_pistol` | 0.200 | no | upper | starts and ends on `hold_pistol` frame 0 |
 | `melee_swing` | 0.467 | no | upper | starts and ends on `hold_melee`; wide cut from over the right shoulder (0.07 s) across the front (0.10 s, when the hit lands) to the left hip (0.20-0.27 s) |
+| `hold_hammer` | 2.000 | yes | upper | hammer, two hands: head up outside the right shoulder, left hand low |
+| `hammer_swing` | 0.900 | no | upper | starts and ends on `hold_hammer`; overhead smash: lift until the head hangs behind the helmet (0.23-0.30 s), upright at 0.33 s, on the ground in front at 0.40 s (when the hit lands), stays there until 0.57 s, then back up |
 | `reload` | 1.500 | no | upper | authored on the smg; left hand on the magazine at 0.33 s and 1.13 s |
 | `death_back` | 1.000 | no | full | falls away from its facing direction, ends face up |
 | `death_forward` | 1.000 | no | full | drops to the knees, ends face down |
+
+At the impact of `hammer_swing` the striking face is 0.87 m (male) or 0.83 m (female) in front of the origin and its
+lowest edge within about 5 cm of the floor. That is for standing: the clip cannot move the pelvis, so over a crouch or
+a slide the head goes into the ground.
 
 Ground speeds are for the male; multiply by 0.93 for the female. For faster movement raise the
 playback speed (`speed_scale = velocity / ground speed`); above about 1.7x some foot sliding looks
@@ -64,9 +70,10 @@ better than faster legs.
 
 ```gdscript
 const LOOPS: Array[String] = ["idle", "run", "run_back", "strafe_left", "strafe_right", "crouch_idle",
-	"crouch_walk", "slide", "jump", "hold_rifle", "hold_pistol", "hold_melee"]
+	"crouch_walk", "slide", "jump", "hold_rifle", "hold_pistol", "hold_melee",
+	"hold_hammer"]
 const UPPER: Array[String] = ["hold_rifle", "hold_pistol", "hold_melee", "fire_rifle", "fire_pistol",
-	"melee_swing", "reload"]
+	"melee_swing", "hold_hammer", "hammer_swing", "reload"]
 const LEGS: Array[String] = ["pelvis", "thigh", "calf", "foot", "ball"]
 
 static func prepare(ap: AnimationPlayer) -> void:

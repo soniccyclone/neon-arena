@@ -1,6 +1,7 @@
 class_name BotFight
 extends BotBehaviour
-## Shoot what is in view while strafing around the preferred range, or charge with the katana.
+## Shoot what is in view while strafing around the preferred range, or charge with the katana or the hammer.
+## Backs away from an enemy who has the hammer out.
 
 const PLANT_SEC: float = 0.7
 ## Under fire for this long after a hit.
@@ -39,7 +40,10 @@ func think() -> void:
 	var distance: float = brain.character.global_position.distance_to(target.position)
 	var wanted: float = brain.tuning.preferred_range * brain.personality.range_scale
 	wanted *= 1.35 - 0.7 * brain.personality.aggression
-	if brain.gun.is_sniping():
+	if brain.gun.is_threatened_by_hammer(target):
+		_advance = -1.0
+		_plant_until = 0.0
+	elif brain.gun.is_sniping():
 		_advance = -1.0 if distance < brain.tuning.scope_preferred_range else 0.0
 	elif brain.gun.has_blade_out() or distance > wanted * 1.35:
 		var closes_in: bool = distance < brain.tuning.advance_range or brain.gun.has_blade_out() \

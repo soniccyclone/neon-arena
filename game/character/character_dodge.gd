@@ -47,6 +47,17 @@ func reset() -> void:
 	_exit_speed = 0.0
 
 
+## Ends the roll at once: the body was thrown. It keeps the speed brought in, or `limit` if that is more, not that of the roll.
+func cancel(limit: float) -> void:
+	if active:
+		_body.velocity = _body.dodge_direction * maxf(_entry_speed, limit) + Vector3.UP * _body.velocity.y
+		_body.dodge_cut_short = true
+		progress = 1.0
+		_set_active(false)
+	_since_end = INF
+	_exit_speed = 0.0
+
+
 ## Starts or ends the roll. Once per tick, before the motor moves the body. `jump`: a jump off the ground is
 ## pressed on this very tick. It ends a roll, unless another one starts, which then goes through the air.
 func update(intent: CharacterIntent, jump: bool, delta: float) -> void:

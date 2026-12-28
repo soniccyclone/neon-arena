@@ -40,6 +40,7 @@ func _ready() -> void:
 	await _weapons()
 	await _iron_sights()
 	await _pickup_and_scope()
+	await _hammer()
 	await _scoreboard_and_pause()
 	await _death_and_respawn()
 	await _win_by_kills()
@@ -497,7 +498,7 @@ func _pickup_and_scope() -> void:
 	var camera: Camera3D = app.session.controller.camera
 	var handler: WeaponHandler = c.weapons
 	var pad: WeaponPickup = WeaponPickup.all[0]
-	check(WeaponPickup.all.size() == 2 and pad.available, "two pickups, ready")
+	check(WeaponPickup.all.size() == 3 and pad.available, "three pickups, ready")
 	var spot: Vector3 = pad.global_position
 	var line: Vector3 = _open_line(c, spot, 3.0)
 	c.respawn(Transform3D(Basis.looking_at(-line), spot + line * 3.0 + Vector3.UP * 0.1))
@@ -551,6 +552,69 @@ func _pickup_and_scope() -> void:
 	button(MOUSE_BUTTON_RIGHT, false)
 	await seconds(0.4)
 	check(hud.scope_overlay.get_progress() == 0.0 and absf(camera.fov - UserSettings.fov) < 0.01, "and comes down")
+	c.respawn(OPEN)
+	await frames(4)
+
+
+func _hammer() -> void:
+	print("hammer")
+	var c: Character = me()
+	var hud: Hud = app.session.controller.hud
+	var pad: WeaponPickup = WeaponPickup.all.filter(func(p: WeaponPickup) -> bool: return not p.dropped and p.def.id == &"hammer")[0]
+	var spot: Vector3 = pad.global_position
+	c.respawn(Transform3D(Basis.looking_at(-_open_line(c, spot, 3.0)), spot + Vector3.UP * 0.1))
+	await seconds(0.4)
+	check(hud.use_prompt.text == "SWAP FOR SHOCK HAMMER", "the HUD offers it")
+	await tap(KEY_E)
+	check(c.weapons.get_weapon(&"hammer") != null and c.weapons.get_weapon(&"katana") == null and not pad.available, "E: the katana makes way for it")
+	await tap(KEY_3)
+	await click_at(Vector2(640, 360))
+	await seconds(0.8)
+	check(_held() == &"hammer" and c.weapons.current.magazine == 5, "3 and a click: in hand, five charges")
+	var ahead: Vector3 = _open_line(c, c.global_position, 6.0)
+	var others: Array[Character] = []
+	for other: Character in Game.characters:
+		if other.team != c.team and others.size() < 2:
+			others.append(other)
+	var kills: int = c.kills
+	for i: int in 2:
+		others[i].respawn(Transform3D(Basis.looking_at(-ahead), c.global_position + ahead * (1.7 + 2.2 * i) + Vector3.UP * 0.1))
+		others[i].end_spawn_protection()
+	await _look_at(c, others[0].get_aim_point())
+	var from: float = others[1].global_position.distance_to(c.global_position)
+	await click_at(Vector2(640, 360))
+	await seconds(0.45)
+	check(not others[0].alive and c.kills == kills + 1, "smashed the one in front")
+	await shot("hammer")
+	check(others[1].alive and others[1].health == 66.0, "the shockwave took a third off the other: %.0f" % others[1].health)
+	await seconds(0.5)
+	check(others[1].global_position.distance_to(c.global_position) > from + 1.5, "and threw them %.1f m" % (others[1].global_position.distance_to(c.global_position) - from))
+	check(c.weapons.current.magazine == 4, "one charge used")
+	c.weapons.current.magazine = 1
+	await click_at(Vector2(640, 360))
+	await seconds(1.2)
+	check(_held() == &"smg" and c.weapons.weapons.size() == 2, "the last charge spent: the machine gun comes up, the melee slot is empty")
+	await tap(KEY_3)
+	check(not app.session.controller.selector.is_open, "3 finds nothing")
+	var fallen: Character = _enemy()
+	fallen.respawn(Transform3D(Basis.IDENTITY, c.global_position + ahead * 2.0 + Vector3.UP * 0.1))
+	await frames(4)
+	var katana: WeaponDef = load("res://game/weapons/defs/katana.tres")
+	var chance: float = katana.death_drop_chance
+	katana.death_drop_chance = 1.0
+	fallen.kill()
+	katana.death_drop_chance = chance
+	for drop: WeaponPickup in WeaponPickup.get_drops():
+		if drop.def.id == &"katana" and drop.global_position.distance_to(c.global_position) < 4.0:
+			c.respawn(Transform3D(c.global_basis, drop.global_position + Vector3.UP * 0.1))
+			c.weapons.weapons.erase(c.weapons.get_weapon(&"katana"))
+			break
+	await seconds(0.3)
+	check(hud.use_prompt.text == "TAKE KATANA", "a dead enemy's katana is offered: %s" % hud.use_prompt.text)
+	await tap(KEY_E)
+	check(c.weapons.get_weapon(&"katana") != null, "E takes it")
+	await tap(KEY_1)
+	await click_at(Vector2(640, 360))
 	c.respawn(OPEN)
 	await frames(4)
 
@@ -657,6 +721,7 @@ func _death_and_respawn() -> void:
 func _win_by_kills() -> void:
 	print("kill limit")
 	var c: Character = me()
+	var before: int = c.kills
 	c.respawn(OPEN)
 	Game.config.kill_limit = Game.scores[c.team] + 2
 	_stings.clear()
@@ -679,7 +744,7 @@ func _win_by_kills() -> void:
 			button(MOUSE_BUTTON_LEFT, false)
 			await seconds(0.5)
 	await frames(3)
-	check(c.kills == 3, "two more kills on the board, got %d" % c.kills)
+	check(c.kills == before + 2, "two more kills on the board, got %d" % (c.kills - before))
 	on_screen(&"results")
 	check(_stings == [&"victory"], "one result sting: %s" % [_stings])
 	button(MOUSE_BUTTON_LEFT, false)

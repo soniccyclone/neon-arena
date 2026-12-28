@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hammer.glb" id="9"]
+[ext_resource type="AudioStream" path="res://assets/audio/streams/hammer_swing.tres" id="snd_fire"]
+[ext_resource type="AudioStream" path="res://assets/audio/streams/hammer_hit.tres" id="snd_hit"]
+[ext_resource type="AudioStream" path="res://assets/audio/streams/hammer_slam.tres" id="snd_slam"]
+[ext_resource type="AudioStream" path="res://assets/audio/hammer_empty.wav" id="snd_empty"]
+[ext_resource type="AudioStream" path="res://assets/audio/hammer_draw.wav" id="snd_draw"]
+[ext_resource type="AudioStream" path="res://assets/audio/gun_holster.wav" id="snd_holster"]
+
+[resource]
+script = ExtResource("1")
+model = ExtResource("9")
+muzzle_node = "tip"
+id = &"hammer"
+display_name = "SHOCK HAMMER"
+slot = 3
+slot_order = 1
+kind = 1
+damage = 100.0
+headshot_multiplier = 1.0
+fire_interval = 1.0
+automatic = false
+draw_time = 0.45
+magazine_size = 5
+reserve_ammo = 0
+discard_when_empty = true
+melee_range = 2.2
+melee_arc_deg = 70.0
+melee_hit_delay = 0.178
+melee_lethal = true
+shockwave_radius = 5.0
+shockwave_damage = 34.0
+shockwave_ahead = 0.85
+shockwave_ground_reach = 2.0
+knockback_speed = 11.0
+knockback_lift = 5.5
+knockback_at_edge = 0.5
+shockwave_self_push = Vector2(0, 0)
+can_aim = false
+recoil_recovery = 8.0
+viewmodel_offset = Vector3(0.05, -0.27, -0.52)
+viewmodel_rotation_deg = Vector3(5, -49, -30)
+hold_pose = "hammer"
+swing_clip = "hammer_swing"
+viewmodel_smash = true
+swing_sec = 0.4
+swing_clip_speed = 2.25
+muzzle_offset = Vector3(0, -0.19, -0.62)
+right_hand_rotation_deg = Vector3(18.6, 69, -98)
+right_hand_curl = Vector3(1, 1, 1)
+right_hand_offset = Vector3(0, 0, 0)
+left_hand_curl = Vector3(1, 1, 0.6)
+left_hand_offset = Vector3(0, 0, 0.28)
+left_hand_rotation_deg = Vector3(62, -43, 133)
+icon_polygon = PackedVector2Array(4, 18, 66, 18, 66, 8, 69, 4, 88, 4, 91, 8, 91, 32, 88, 36, 69, 36, 66, 32, 66, 22, 4, 22)
+fire_sound = ExtResource("snd_fire")
+hit_sound = ExtResource("snd_hit")
+shockwave_sound = ExtResource("snd_slam")
+discard_sound = ExtResource("snd_empty")
+draw_sound = ExtResource("snd_draw")
+holster_sound = ExtResource("snd_holster")
+fire_volume_db = -6.0

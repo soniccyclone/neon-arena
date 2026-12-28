@@ -390,12 +390,63 @@ func test_sight_picture_is_centred_and_nothing_is_clipped() -> void:
 		c.free()
 
 
+## The hammer: the middle of the screen is free at rest, and in a whole smash, also in a slide and a roll, nothing is cut open.
+func test_hammer_in_first_person() -> void:
+	var hammer: WeaponDef = preload("res://game/weapons/defs/hammer.tres")
+	for avatar: StringName in [&"male", &"female"]:
+		var c: Character = spawn(Vector3(0, 0, 18))
+		c.avatar_id = avatar
+		var rig: PlayerController = _rig(c)
+		var view: Viewmodel = rig.viewmodel
+		c.weapons.take(hammer, 5, 0)
+		for i: int in 40:
+			_check_view(c, view, avatar + " drawing")
+		for i: int in 20:
+			view._process(0.05)
+		var clear: Array[Vector2] = []
+		for x: float in [-0.3, -0.15, 0.0, 0.15, 0.3]:
+			for y: float in [-0.12, 0.0, 0.2, 0.4]:
+				clear.append(Vector2(x, y))
+		check(_find_cover(view, hammer, clear).is_empty(), "%s: at rest %s" % [avatar, _find_cover(view, hammer, clear)])
+		var model: Node3D = view._models[&"hammer"]
+		var rest: Vector3 = model.transform * Vector3(0, 0, -0.62)
+		for state: String in ["standing", "sliding", "rolling"]:
+			c.weapons.current.magazine = 5
+			c.global_position = Vector3(0, 0, 18)
+			c.intent.move = Vector2(0, 0 if state == "standing" else 1)
+			c.intent.sprint = state == "sliding"
+			for i: int in 30:
+				_check_view(c, view, avatar + " moving")
+			c.intent.crouch = state == "sliding"
+			c.intent.dodge = state == "rolling"
+			c.intent.fire_pressed = true
+			var top: float = -INF
+			var heights: PackedFloat32Array = []
+			for i: int in seconds(hammer.fire_interval):
+				_check_view(c, view, "%s smashing, %s, tick %d" % [avatar, state, i])
+				var head: Vector3 = model.transform * Vector3(0, 0, -0.62)
+				top = maxf(top, head.y)
+				heights.append(head.y)
+				for side: int in 2:
+					var grip: Vector3 = model.transform * (hammer.right_hand_offset if side == 0 else hammer.left_hand_offset)
+					check(view._arms.get_palm(side).distance_to(grip) < 0.001, "%s: hand %d stays on the haft" % [avatar, side])
+			var bottom: float = Array(heights).min()
+			# It sinks a little further after the blow.
+			var bottom_at: int = Array(heights).find_custom(func(y: float) -> bool: return y < bottom + 0.08)
+			check(top > rest.y + 0.25 and bottom < rest.y - 0.15, "%s %s: from %.2f up to %.2f and down to %.2f" % [avatar, state, rest.y, top, bottom])
+			check_near(bottom_at * DT, hammer.melee_hit_delay, 0.04, "%s %s: down when it hits" % [avatar, state])
+			c.intent.crouch = false
+			c.intent.move = Vector2.ZERO
+			step([c], seconds(1.0))
+		c.free()
+
+
 func _check_view(c: Character, view: Viewmodel, what: String) -> void:
 	step([c], 1)
 	view._process(DT)
 	if not view._arms.visible:
 		return # Behind the scope picture.
-	var cut: String = _find_cut(view._models[c.weapons.current.def.id], view)
+	var cut: String = _find_cut(view._models[view._shown.id], view)
 	if cut.is_empty():
 		cut = _find_cut(view._arms, view)
 	check(cut.is_empty(), "%s, aim %.2f: %s" % [what, c.weapons.aim.progress, cut])

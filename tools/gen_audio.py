@@ -285,6 +285,41 @@ def weapons():
         return room(mix(*parts), 0.2, 0.07, 0.6, 6000)
     variants("weapons", "katana_wall", 2, "Katana strikes a wall", clang, -3.0)
 
+    # The peak comes with the hit, 0.40 s after the start: `melee_hit_delay` of hammer.tres.
+    def heave(i):
+        d = 0.52
+        f = 140 + (820 + 90 * i) * bump(d, 0.36, 0.1)
+        return mix((bp(noise(d), f, 1.4) * bump(d, 0.36, 0.085), 2.4, 0),
+                   (bp(noise(d), 260, 1.2) * bump(d, 0.13, 0.08), 0.7, 0),
+                   (osc(np.linspace(70, 210, n_of(d))) * bump(d, 0.32, 0.12), 0.5, 0),
+                   (osc(np.linspace(420, 1500 + 80 * i, n_of(d)), "saw") * bump(d, 0.36, 0.07), 0.06, 0))
+    variants("weapons", "hammer_swing", 2, "Hammer heaved up and brought down", heave, -4.0)
+
+    # Low and long where the guns are sharp: a drop to the bottom, rubble, and an electric ring running outwards.
+    def slam(i):
+        d = 0.8
+        x = mix((sweep(d, 150 + 8 * i, 33, 0.07) * env(d, 0.2, 0.002), 2.2, 0),
+                (lp(noise(d), 900) * env(d, 0.06), 2.0, 0),
+                (hp(noise(d), 2400) * env(d, 0.012), 0.7, 0),
+                (lp(noise(d), 320) * env(d, 0.2, 0.02), 1.4, 0.03),
+                (sweep(d, 1700 + 150 * i, 130, 0.12, "saw") * env(d, 0.12, 0.004), 0.32, 0.01),
+                (bp(noise(d), np.linspace(2600, 500, n_of(d)), 1.6) * bump(d, 0.16, 0.09), 0.5, 0))
+        return room(sat(x, 3.0), 0.5, 0.12, 0.6, 1800)
+    variants("weapons", "hammer_slam", 3, "Hammer shockwave", slam, -0.6)
+    variants("weapons", "hammer_far", 2, "Distant hammer shockwave",
+             lambda i: mix((far_shot(0.8, 0.17), 1.0, 0), (sweep(0.8, 95, 32, 0.12) * env(0.8, 0.24, 0.004), 0.5, 0)), -1.5)
+    variants("weapons", "hammer_hit", 2, "Hammer crushes a body",
+             lambda i: room(sat(mix((sweep(0.4, 190 + 15 * i, 45, 0.04) * env(0.4, 0.09), 2.0, 0),
+                                    (bp(noise(0.4), 850, 0.8) * env(0.4, 0.04), 2.0, 0),
+                                    (bp(noise(0.4), 2300 + 200 * i, 2.5) * env(0.4, 0.02), 1.0, 0.03),
+                                    (sweep(0.4, 2600, 400, 0.05, "square") * env(0.4, 0.05), 0.25, 0)), 2.6), 0.12, 0.07), -1.0)
+    single("weapons", "hammer_empty", "Hammer burns out after its last charge",
+           lambda: mix((charge(0.6, 1300, 90), 0.8, 0), (osc(np.linspace(300, 40, n_of(0.6)), "saw") * bump(0.6, 0.2, 0.14), 0.5, 0),
+                       *[(hp(noise(0.03), 3000) * env(0.03, 0.005), 0.8 - 0.1 * k, 0.06 + 0.07 * k + 0.02 * (k % 2)) for k in range(6)],
+                       (clack(420, 0.03), 1.0, 0.5)), -4.0)
+    single("weapons", "hammer_draw", "Hammer shouldered and charged up",
+           lambda: mix((slide(0.3, 300, 1100), 1.4, 0), (clack(380, 0.03), 1.4, 0.24), (charge(0.45, 80, 420), 0.4, 0.05)), -5.0)
+
     def impact(i):
         d = 0.16
         return mix((hp(noise(d), 1500 + 500 * i) * env(d, 0.01), 1.0, 0),

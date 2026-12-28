@@ -96,7 +96,7 @@ func test_exhausted_runs_until_the_minimum_is_back() -> void:
 	check_near(c.get_horizontal_speed(), c.tuning.sprint_speed, 0.05, "sprints again")
 
 
-func test_jumping_is_free_but_carried_sprint_speed_is_not() -> void:
+func test_jumping_and_speed_in_the_air_are_free() -> void:
 	var c: Character = spawn(Vector3(0, 0, 18))
 	c.intent.move = Vector2(0, 1)
 	step([c], seconds(0.5))
@@ -111,7 +111,14 @@ func test_jumping_is_free_but_carried_sprint_speed_is_not() -> void:
 	var before: float = c.stamina.value
 	step([c], 32)
 	check(not c.is_on_floor() and c.sprinting, "airborne at sprint speed")
-	check_near(before - c.stamina.value, c.tuning.stamina_sprint_drain * 0.5, 0.5, "letting go of sprint in the air")
+	check(c.stamina.value >= before - 0.01, "sprint speed in the air costs nothing")
+	# Hopping on at sprint speed with the key held: never a sprint on the ground, so it refills.
+	c.intent.sprint = true
+	for i: int in seconds(3.0):
+		c.intent.jump = c.is_on_floor()
+		step([c], 1)
+	check(c.get_horizontal_speed() > c.tuning.run_speed + 1.0, "still hopping at %.1f m/s" % c.get_horizontal_speed())
+	check(c.stamina.value > before + 10.0, "and stamina came back meanwhile: %.0f from %.0f" % [c.stamina.value, before])
 
 
 func test_sprinting_up_a_ramp_drains() -> void:

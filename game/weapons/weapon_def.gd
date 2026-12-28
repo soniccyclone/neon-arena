@@ -33,13 +33,18 @@ const SIGHT_GAP: float = 0.0022
 @export var draw_time: float = 0.35
 
 @export_group("Ammo")
-## 0 = uses no ammo.
+## 0 = uses no ammo. A melee weapon with a magazine uses one round (a "charge") per swing, hit or miss.
 @export var magazine_size: int = 30
 @export var reserve_ammo: int = 90
-## Rounds from weapons on the ground fill the reserve up to this. 0 = up to `reserve_ammo`.
+## Rounds from weapons on the ground fill the reserve up to this. 0 = up to `reserve_ammo`. If that is 0 too, the
+## weapon has no reserve and they go into the magazine.
 @export var max_reserve: int = 0
 @export var infinite_reserve: bool = false
 @export var reload_time: float = 1.6
+## Once the last round is spent the weapon vanishes and its slot stays empty.
+@export var discard_when_empty: bool = false
+## How often it falls to the ground when its owner dies, if there is anything left in it. A weapon swapped for another always does.
+@export_range(0.0, 1.0) var death_drop_chance: float = 1.0
 
 @export_group("Spread (cone half-angle, degrees)")
 @export var spread_base: float = 0.5
@@ -98,12 +103,35 @@ const SIGHT_GAP: float = 0.0022
 @export var melee_arc_deg: float = 90.0
 ## Delay between the swing starting and the blade connecting.
 @export var melee_hit_delay: float = 0.09
+## Everyone the swing itself hits dies, whatever their health.
+@export var melee_lethal: bool = false
+
+@export_group("Shockwave")
+## Metres. 0 = none. Released at the moment a swing lands, hit or miss, at a point on the ground in front of the wielder. It
+## hits enemies in the open that the swing itself did not hit.
+@export var shockwave_radius: float = 0.0
+@export var shockwave_damage: float = 0.0
+## From the wielder's feet to that point, and how far below the feet the ground may be. Without ground
+## (high in the air) the shockwave starts level with the feet.
+@export var shockwave_ahead: float = 0.85
+@export var shockwave_ground_reach: float = 2.0
+## Speed of those thrown away from the centre, m/s, horizontal and upwards, for a victim right at the centre.
+@export var knockback_speed: float = 11.0
+@export var knockback_lift: float = 5.5
+## Share of both that is left at the edge of the radius.
+@export_range(0.0, 1.0) var knockback_at_edge: float = 0.5
+## Push on the wielder, m/s: x = backwards, y = up. Zero = none.
+@export var shockwave_self_push: Vector2 = Vector2.ZERO
 
 @export_group("Sounds")
 @export var fire_sound: AudioStream
 @export var hit_sound: AudioStream
 ## Melee only: blade against level geometry.
 @export var wall_sound: AudioStream
+## The shockwave, heard from its centre.
+@export var shockwave_sound: AudioStream
+## The weapon gives out (`discard_when_empty`).
+@export var discard_sound: AudioStream
 @export var dry_sound: AudioStream
 @export var reload_start_sound: AudioStream
 @export var reload_end_sound: AudioStream
@@ -133,6 +161,15 @@ const SIGHT_GAP: float = 0.0022
 ## Muzzle flash and tracer thickness, 1 = like the machine gun.
 @export var flash_scale: float = 1.0
 @export var tracer_scale: float = 1.0
+## Clips of the avatar, seen by others: `hold_<pose>`, and what a melee weapon swings with. Empty = by kind and slot.
+@export_enum("rifle", "pistol", "melee", "hammer") var hold_pose: String = ""
+@export_enum("melee_swing", "hammer_swing") var swing_clip: String = "melee_swing"
+## First person: an overhead smash with both hands on the weapon, over `melee_hit_delay` and `swing_sec`, in place of the
+## one-handed cuts.
+@export var viewmodel_smash: bool = false
+@export var swing_sec: float = 0.36
+## How fast the avatar's swing clip plays for others, so its impact matches `melee_hit_delay`.
+@export var swing_clip_speed: float = 1.0
 ## Seconds that the whole path of a shot stays visible, fading. 0 = a passing tracer only.
 @export var trail_sec: float = 0.0
 @export_subgroup("First-person hands")
@@ -155,6 +192,12 @@ const SIGHT_GAP: float = 0.0022
 @export_subgroup("")
 ## Selector silhouette in a 100 x 40 box.
 @export var icon_polygon: PackedVector2Array = PackedVector2Array()
+
+
+## The weapon with that id, whether anyone carries it or not. Null if there is none (deaths by the world).
+static func find(weapon_id: StringName) -> WeaponDef:
+	var path: String = "res://game/weapons/defs/%s.tres" % weapon_id
+	return load(path) as WeaponDef if ResourceLoader.exists(path) else null
 
 
 ## `model` in a wrapper that points along -Z with the origin at the grip, or box placeholders.
@@ -181,6 +224,19 @@ func get_max_reserve() -> int:
 
 func uses_ammo() -> bool:
 	return magazine_size > 0
+
+
+## Only what is in the magazine, so no reloading.
+func has_reserve() -> bool:
+	return infinite_reserve or get_max_reserve() > 0
+
+
+func get_hold_pose() -> String:
+	if not hold_pose.is_empty():
+		return hold_pose
+	if kind == Kind.MELEE:
+		return "melee"
+	return "pistol" if slot == Slot.SECONDARY else "rifle"
 
 
 func get_damage_at(distance: float) -> float:

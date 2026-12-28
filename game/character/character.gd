@@ -22,6 +22,12 @@ signal dry_fired(weapon: WeaponInstance)
 signal melee_swung(weapon: WeaponInstance)
 ## Once per victim, or once for a wall.
 signal melee_landed(weapon: WeaponInstance, shot: ShotResult)
+## A swing came down and its shockwave threw `victims` (not those that the swing itself hit).
+signal shockwave_released(weapon: WeaponInstance, centre: Vector3, victims: Array[Character])
+## A spent weapon is gone; the default one of its slot is back.
+signal weapon_discarded(weapon: WeaponInstance)
+## Thrown by something. `by` may be null.
+signal knocked_back(by: Character)
 signal reload_started(weapon: WeaponInstance)
 signal reload_finished(weapon: WeaponInstance)
 signal crouch_changed(crouching: bool)
@@ -68,10 +74,15 @@ var eye_height: float = 1.62
 ## Decaying camera offset that hides instant step-ups.
 var view_step_offset: float = 0.0
 var visual: CharacterVisual
+## Who threw this character last, and with what. They get the kill if the world finishes it. Null once that is over.
+var knocked_by: Character = null
+var knocked_with: StringName = &""
 
 var _motor: CharacterMotor
 var _hull: CylinderShape3D = CylinderShape3D.new()
 var _protection_left: float = 0.0
+var _knock_left: float = 0.0
+var _knock_grounded: float = 0.0
 var _previous_view_height: float = 1.62
 var _previous_dodge: float = 1.0
 var _previous_recoil: Vector2 = Vector2.ZERO
@@ -119,6 +130,7 @@ func _physics_process(delta: float) -> void:
 		pitch = clampf(intent.pitch, -PI * 0.494, PI * 0.494)
 		rotation.y = yaw
 		_motor.tick(intent, delta)
+		_tick_knock_credit(delta)
 		if _motor.dodge.progress < _previous_dodge:
 			_previous_dodge = 0.0 # A new roll.
 		elif dodge_cut_short and not dodging:
@@ -152,7 +164,33 @@ func take_damage(amount: float, attacker: Character, weapon_id: StringName, head
 	return amount
 
 
-## Unconditional death (kill zones, team switches). `killer` may be null.
+## Throws the character: off the ground, out of a slide or a dodge roll, with full control in the air afterwards. Speed it
+## already has in that direction is added, speed against it is lost. The attack of `by` with `weapon_id` gets the
+## credit if the world kills the character soon after.
+func apply_knockback(impulse: Vector3, by: Character = null, weapon_id: StringName = &"world") -> void:
+	if not alive:
+		return
+	if by != null and by != self:
+		knocked_by = by
+		knocked_with = weapon_id
+		_knock_left = tuning.knockback_credit_sec
+		_knock_grounded = 0.0
+	_motor.knock_back(impulse)
+	knocked_back.emit(by)
+
+
+## Death by the level (the sea, a pit). Counts for whoever threw the character there.
+func kill_by_world(cause: StringName = &"world") -> void:
+	if not alive:
+		return
+	if is_instance_valid(knocked_by) and knocked_by.team != team:
+		knocked_by.hit_landed.emit(self, health, false, true)
+		kill(knocked_by, knocked_with)
+	else:
+		kill(null, cause)
+
+
+## Unconditional death (team switches). `killer` may be null.
 func kill(killer: Character = null, weapon_id: StringName = &"world") -> void:
 	if alive:
 		health = 0.0
@@ -293,8 +331,24 @@ func set_crouching(value: bool) -> void:
 		crouch_changed.emit(crouching)
 
 
+func _tick_knock_credit(delta: float) -> void:
+	if _knock_left <= 0.0:
+		return
+	_knock_left -= delta
+	_knock_grounded = _knock_grounded + delta if is_on_floor() else 0.0
+	if _knock_left <= 0.0 or _knock_grounded >= tuning.knockback_recover_sec:
+		_clear_knock_credit()
+
+
+func _clear_knock_credit() -> void:
+	knocked_by = null
+	knocked_with = &""
+	_knock_left = 0.0
+
+
 func _reset_state() -> void:
 	alive = true
+	_clear_knock_credit()
 	health = MAX_HEALTH
 	velocity = Vector3.ZERO
 	eye_height = tuning.stand_eye_height
@@ -319,6 +373,7 @@ func _die(killer: Character, weapon_id: StringName, headshot: bool) -> void:
 	_motor.reset()
 	intent.clear()
 	_update_collision_layers()
+	weapons.roll_death_drops()
 	died.emit(killer, weapon_id, headshot)
 	Game.report_kill(killer, self, weapon_id, headshot)
 	WeaponPickup.drop_all(self)

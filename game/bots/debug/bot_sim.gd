@@ -44,9 +44,13 @@ var tracks: Array[Track] = []
 var kills_by_weapon: Dictionary[StringName, int] = {}
 ## Weapons swapped for, times that rounds were taken and how many, and times that a map pickup gave either.
 var pickups: Dictionary[String, int] = {"swaps": 0, "restocks": 0, "rounds": 0, "map": 0}
+## Hammers taken, swings that came down, kills by the swing itself and by the shockwave, victims thrown, and deaths in the sea after that.
+var hammer: Dictionary[String, int] = {"taken": 0, "swings": 0, "wave": 0, "thrown": 0, "sea": 0}
 ## Dropped weapons lying around: summed over the ticks, and the most at once.
 var drops_sum: int = 0
 var drops_peak: int = 0
+## Ticks with as many as `PickupTuning.max_drops` allows.
+var drops_full: int = 0
 var kills: int = 0
 var headshots: int = 0
 var world_deaths: int = 0
@@ -134,7 +138,13 @@ func start(per_team: int, difficulty_0: int = 1, difficulty_1: int = 1) -> void:
 		c.fired.connect(func(_w: WeaponInstance, shot: ShotResult) -> void:
 			track.shots += 1
 			track.hits += int(shot.victim != null))
-		c.weapon_picked_up.connect(func(_w: WeaponInstance) -> void: pickups["swaps"] += 1)
+		c.weapon_picked_up.connect(func(w: WeaponInstance) -> void:
+			pickups["swaps"] += 1
+			hammer["taken"] += int(w.def.shockwave_radius > 0.0))
+		c.shockwave_released.connect(func(_w: WeaponInstance, _at: Vector3, victims: Array[Character]) -> void:
+			hammer["swings"] += 1
+			hammer["thrown"] += victims.size()
+			hammer["wave"] += victims.filter(func(v: Character) -> bool: return not v.alive).size())
 		c.ammo_picked_up.connect(func(_w: WeaponInstance, rounds: int) -> void:
 			pickups["restocks"] += 1
 			pickups["rounds"] += rounds)
@@ -178,6 +188,7 @@ func _physics_process(delta: float) -> void:
 	var drops: int = WeaponPickup.get_drops().size()
 	drops_sum += drops
 	drops_peak = maxi(drops_peak, drops)
+	drops_full += int(drops >= WeaponPickup.TUNING.max_drops)
 	if elapsed >= _next_sample:
 		_next_sample = elapsed + SAMPLE_SEC
 		_sample()
@@ -212,8 +223,11 @@ func get_report() -> String:
 	lines.append("RATE %.1f kills/min, first to %d at %.1f min, kills per lane %s, hit rate %.0f %%, world deaths in the first 10 s: %d" % [
 			kills / elapsed * 60.0, MATCH_KILLS, match_minutes if match_minutes > 0.0 else elapsed / 60.0 * MATCH_KILLS / maxf(1.0, Game.scores.max()),
 			lane_kills, 100.0 * hits / maxi(1, shots), early_world_deaths])
-	lines.append("PICKUPS %d swaps, %d restocks with %d rounds; %d of both from map pickups; drops alive: mean %.1f, peak %d" % [
-			pickups["swaps"], pickups["restocks"], pickups["rounds"], pickups["map"], float(drops_sum) / maxi(1, ticks), drops_peak])
+	lines.append("PICKUPS %d swaps, %d restocks with %d rounds; %d of both from map pickups; drops alive: mean %.1f, peak %d, %.1f %% of the time at the limit" % [
+			pickups["swaps"], pickups["restocks"], pickups["rounds"], pickups["map"], float(drops_sum) / maxi(1, ticks), drops_peak, 100.0 * drops_full / maxi(1, ticks)])
+	var direct: int = kills_by_weapon.get(&"hammer", 0) - hammer["wave"] - hammer["sea"]
+	lines.append("HAMMER %d taken, %d swings, %d kills by the swing, %d thrown by the shockwave, %d of them killed by it, %d by the sea" % [
+			hammer["taken"], hammer["swings"], direct, hammer["thrown"], hammer["wave"], hammer["sea"]])
 	if use_proxy:
 		var h: Track = tracks[0]
 		lines.append("HUMAN %d kills, %d deaths, hit rate %.0f %%" % [h.character.kills, h.character.deaths, 100.0 * h.hits / maxi(1, h.shots)])
@@ -317,5 +331,6 @@ func _on_kill(killer: Character, victim: Character, weapon_id: StringName, heads
 	if not tracks.is_empty() and tracks[0].brain.world != null:
 		lane_kills[tracks[0].brain.world.get_lane_at(victim.global_position)] += 1
 	headshots += int(headshot)
+	hammer["sea"] += int(weapon_id == &"hammer" and victim.global_position.y < 0.0)
 	kills_by_weapon[weapon_id] = kills_by_weapon.get(weapon_id, 0) + 1
 	kill_distances.append(killer.global_position.distance_to(victim.global_position))

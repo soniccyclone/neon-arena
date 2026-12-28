@@ -39,8 +39,6 @@ extends Resource
 @export var slide_max_speed: float = 12.0
 ## The strafe keys bend the path by at most this many degrees per second.
 @export var slide_steer_deg: float = 40.0
-## About the stamina that sprinting for the length of a slide would take.
-@export var slide_stamina_cost: float = 20.0
 ## Seconds from the end of one slide to the earliest start of the next.
 @export var slide_cooldown: float = 0.6
 ## Letting go of crouch ends a slide, but not before this. Makes a tapped key a short slide.
@@ -77,9 +75,17 @@ extends Resource
 @export var jump_height: float = 1.15
 ## A jump pressed this long before landing still counts.
 @export var jump_buffer_sec: float = 0.06
-## Everything but a dodge roll stays below this, also a jump out of a roll.
+## Everything but a dodge roll and the flight of someone thrown stays below this, also a jump out of a roll.
 @export var max_horizontal_speed: float = 14.0
 @export var max_fall_speed: float = 45.0
+
+@export_group("Knockback")
+## A throw never leaves the body faster than this, horizontally, m/s. It may exceed `max_horizontal_speed`; see `CharacterMotor`.
+@export var knockback_max_speed: float = 20.0
+## If the world kills a thrown character within this time, whoever threw them gets the kill ...
+@export var knockback_credit_sec: float = 6.0
+## ... unless they have stood on the ground again for this long.
+@export var knockback_recover_sec: float = 1.5
 
 @export_group("Hull")
 @export var hull_radius: float = 0.38

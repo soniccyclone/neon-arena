@@ -221,12 +221,7 @@ func _show_weapon(def: WeaponDef) -> void:
 	_attachment.add_child(weapon_model)
 	CheapMaterials.apply_lit(weapon_model, Game.team_color(character.team), true)
 	_muzzle = weapon_model.find_child(def.muzzle_node, true, false) as Node3D
-	var hold: String = "rifle"
-	if def.kind == WeaponDef.Kind.MELEE:
-		hold = "melee"
-	elif def.slot == 2:
-		hold = "pistol"
-	animation_tree[&"parameters/hold/transition_request"] = hold
+	animation_tree[&"parameters/hold/transition_request"] = def.get_hold_pose()
 
 
 func _one_shot(clip: String, speed: float = 1.0) -> void:
@@ -235,7 +230,10 @@ func _one_shot(clip: String, speed: float = 1.0) -> void:
 
 
 func _abort_one_shots() -> void:
-	for clip: String in AvatarAnimTree.ONE_SHOTS + [AvatarAnimTree.SWING_OVER_ROLL]:
+	var clips: Array[String] = AvatarAnimTree.ONE_SHOTS.duplicate()
+	for clip: String in AvatarAnimTree.SWINGS:
+		clips.append(clip + AvatarAnimTree.OVER_ROLL)
+	for clip: String in clips:
 		animation_tree["parameters/%s/request" % clip] = AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT
 
 
@@ -243,9 +241,9 @@ func _on_fired(weapon: WeaponInstance, _shot: ShotResult) -> void:
 	_one_shot("fire_pistol" if weapon.def.slot == 2 else "fire_rifle")
 
 
-func _on_melee_swung(_weapon: WeaponInstance) -> void:
-	_one_shot("melee_swing")
-	_one_shot(AvatarAnimTree.SWING_OVER_ROLL)
+func _on_melee_swung(weapon: WeaponInstance) -> void:
+	_one_shot(weapon.def.swing_clip, weapon.def.swing_clip_speed)
+	_one_shot(weapon.def.swing_clip + AvatarAnimTree.OVER_ROLL, weapon.def.swing_clip_speed)
 
 
 func _on_reload_started(weapon: WeaponInstance) -> void:
@@ -275,7 +273,7 @@ func _on_died(_killer: Character, _weapon_id: StringName, _headshot: bool) -> vo
 	model.rotation.y = PI
 	_abort_one_shots()
 	# It lies on the ground now (`WeaponPickup.drop_all`).
-	weapon_model.visible = not character.weapons.get_death_drops().has(character.weapons.current)
+	weapon_model.visible = not character.weapons.death_drops.has(character.weapons.current)
 	animation_tree.active = true
 	animation_tree[&"parameters/life/transition_request"] = "death_forward" if from_behind else "death_back"
 

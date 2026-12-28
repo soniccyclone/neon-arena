@@ -47,6 +47,20 @@ extends Resource
 ## Goes for rounds once a gun has less than this share of what it can hold.
 @export_range(0.0, 1.0) var restock_below: float = 0.4
 
+@export_group("Hammer")
+## May draw it for an enemy this near, and puts it away for one beyond the second distance.
+@export var hammer_range: float = 7.0
+@export var hammer_give_up_range: float = 9.0
+## The same for one who looks elsewhere.
+@export var hammer_ambush_range: float = 12.0
+@export var hammer_rethink_sec: float = 2.0
+## Charging for this long without getting within reach: smash as soon as the shockwave will do, then back to a gun.
+@export var hammer_patience_sec: float = 1.6
+## Counts on the shockwave up to this share of its radius.
+@export_range(0.0, 1.0) var hammer_wave_share: float = 0.7
+## Keeps this far from enemies with one in their hands, times `BotSkill.hammer_caution`.
+@export var hammer_fear_range: float = 7.0
+
 @export_group("Roaming")
 @export var roam_min_distance: float = 10.0
 @export var roam_max_distance: float = 45.0

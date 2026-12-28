@@ -18,6 +18,8 @@ var last: WeaponInstance = null
 ## View punch in radians: x = yaw, y = pitch (up positive). Offsets the real aim, then recovers.
 var recoil: Vector2 = Vector2.ZERO
 var aim: WeaponAim = WeaponAim.new()
+## What the last death left on the ground.
+var death_drops: Array[WeaponInstance] = []
 
 var _time: float = 0.0
 var _next_fire: float = 0.0
@@ -41,6 +43,7 @@ func seed_spread(value: int) -> void:
 ## Fresh, fully loaded weapons and the starting weapon in hand. Called on spawn.
 func reset_loadout() -> void:
 	weapons.clear()
+	death_drops.clear()
 	for def: WeaponDef in loadout.weapons:
 		weapons.append(WeaponInstance.new(def))
 	_sort()
@@ -89,7 +92,7 @@ func take(def: WeaponDef, magazine: int, reserve: int) -> WeaponInstance:
 		last = before
 	elif pickup_tuning.auto_switch and not _is_busy():
 		equip(def.id)
-	elif last == replaced:
+	elif replaced != null and last == replaced:
 		last = taken
 	return replaced
 
@@ -103,13 +106,12 @@ func take_ammo(def: WeaponDef, rounds: int) -> int:
 	return added
 
 
-## What falls to the ground when the character dies: everything with something left in it, except the melee
-## weapon that everyone starts with.
-func get_death_drops() -> Array[WeaponInstance]:
-	return weapons.filter(func(w: WeaponInstance) -> bool:
-		if w.def.slot == WeaponDef.Slot.MELEE and loadout.weapons.has(w.def):
+## Decides what falls to the ground, once per death: everything but guns without a round, each with its own chance.
+func roll_death_drops() -> void:
+	death_drops = weapons.filter(func(w: WeaponInstance) -> bool:
+		if w.def.uses_ammo() and w.get_rounds() == 0:
 			return false
-		return not w.def.uses_ammo() or w.get_rounds() > 0)
+		return w.def.death_drop_chance >= 1.0 or _rng.randf() < w.def.death_drop_chance)
 
 
 ## Firing, aiming or reloading: a found weapon must not push itself into the hands.
@@ -126,10 +128,36 @@ func _leave_dry_weapon() -> void:
 	_ran_dry = false
 	if not current.is_depleted():
 		return # Found rounds for it in the meantime.
-	for w: WeaponInstance in weapons:
-		if w != current and not w.is_depleted():
-			equip(w.def.id)
-			return
+	if current.def.discard_when_empty and _discard(current):
+		return
+	var next: WeaponInstance = _get_other()
+	if next != null and not next.is_depleted():
+		equip(next.def.id)
+
+
+## Throws a spent weapon away. Its slot stays empty; if it was in hand, the first other weapon that can attack comes up. The
+## only weapon someone has stays.
+func _discard(spent: WeaponInstance) -> bool:
+	if weapons.size() < 2 or not weapons.has(spent):
+		return false
+	var before: WeaponInstance = last
+	weapons.erase(spent)
+	character.weapon_discarded.emit(spent)
+	if spent == current:
+		equip(_get_other().def.id)
+		last = before
+	if last == null or last == spent or last == current:
+		last = _get_other()
+	return true
+
+
+## The first weapon by slot that is not in hand and can attack, else the first not in hand. Null if there is none.
+func _get_other() -> WeaponInstance:
+	var others: Array[WeaponInstance] = weapons.filter(func(w: WeaponInstance) -> bool: return w != current)
+	for w: WeaponInstance in others:
+		if not w.is_depleted():
+			return w
+	return null if others.is_empty() else others[0]
 
 
 func _sort() -> void:
@@ -154,6 +182,8 @@ func equip(id: StringName) -> bool:
 	_ready_at = _time + current.def.draw_time
 	_next_fire = _ready_at
 	character.weapon_changed.emit(current, previous)
+	if previous != null and previous.def.discard_when_empty and previous.is_depleted():
+		_discard(previous) # Put away right after its last hit.
 	return true
 
 
@@ -294,8 +324,12 @@ func _shoot() -> void:
 		shot.victim.take_damage(amount, character, def.id, shot.headshot)
 
 
+## The hit costs the charge, whether anyone is there or not. A swing that never gets here costs nothing.
 func _land_swing() -> void:
 	var def: WeaponDef = current.def
+	if def.uses_ammo():
+		current.magazine -= 1
+		_ran_dry = current.is_depleted()
 	var victims: Array[Character] = Hitscan.swing(character, def.melee_range, def.melee_arc_deg)
 	for victim: Character in victims:
 		var shot: ShotResult = ShotResult.new()
@@ -304,12 +338,45 @@ func _land_swing() -> void:
 		shot.normal = (shot.from - shot.end).normalized()
 		shot.victim = victim
 		character.melee_landed.emit(current, shot)
-		victim.take_damage(def.damage, character, def.id, false)
-	if victims.is_empty():
+		victim.take_damage(maxf(def.damage, victim.health) if def.melee_lethal else def.damage, character, def.id, false)
+	if def.shockwave_radius > 0.0:
+		_release_shockwave(def, victims)
+	elif victims.is_empty():
 		var aim: Vector3 = character.get_aim_direction()
 		var wall: ShotResult = Hitscan.shoot(character, character.get_eye_position(), aim, def.melee_range)
 		if wall.hit_world:
 			character.melee_landed.emit(current, wall)
+
+
+## Hurts and throws every enemy near the point where the weapon came down, but for those it hit (`spared`).
+func _release_shockwave(def: WeaponDef, spared: Array[Character]) -> void:
+	var centre: Vector3 = _get_smash_point(def)
+	var thrown: Array[Character] = []
+	for victim: Character in Hitscan.blast(character, centre, def.shockwave_radius):
+		if spared.has(victim) or victim.is_spawn_protected():
+			continue
+		var away: Vector3 = victim.global_position - centre
+		away.y = 0.0
+		var share: float = lerpf(1.0, def.knockback_at_edge, clampf(away.length() / def.shockwave_radius, 0.0, 1.0))
+		away = away.normalized() if away.length() > 0.05 else -character.global_basis.z
+		thrown.append(victim)
+		victim.apply_knockback((away * def.knockback_speed + Vector3.UP * def.knockback_lift) * share, character, def.id)
+		victim.take_damage(def.shockwave_damage, character, def.id, false)
+	if def.shockwave_self_push != Vector2.ZERO:
+		character.apply_knockback(character.global_basis.z * def.shockwave_self_push.x + Vector3.UP * def.shockwave_self_push.y)
+	character.shockwave_released.emit(current, centre, thrown)
+
+
+## On the ground in front of the wielder, short of a wall; level with the feet if the ground is too far down.
+func _get_smash_point(def: WeaponDef) -> Vector3:
+	var middle: Vector3 = character.global_position + Vector3.UP * character.get_hull_height() * 0.5
+	var ahead: Vector3 = -character.global_basis.z
+	var wall: Dictionary = Hitscan.cast_world(character, middle, middle + ahead * def.shockwave_ahead)
+	var reach: float = def.shockwave_ahead if wall.is_empty() else maxf(0.0, middle.distance_to(wall.position) - 0.1)
+	var above: Vector3 = middle + ahead * reach
+	var feet: Vector3 = character.global_position + ahead * reach
+	var ground: Dictionary = Hitscan.cast_world(character, above, feet + Vector3.DOWN * def.shockwave_ground_reach)
+	return ground.position if not ground.is_empty() else feet
 
 
 func _apply_spread(aim: Basis, half_angle_deg: float) -> Vector3:

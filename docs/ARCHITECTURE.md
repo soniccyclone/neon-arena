@@ -64,7 +64,7 @@ about 0.25 loses to friction. Set `yaw` before calling `move_towards`. Dead char
 `respawned`, `health_changed(health)`, `identity_changed`, `hit_landed(victim, amount, headshot, killed)`,
 `weapon_changed(weapon, previous)`, `fired(weapon, shot)`, `dry_fired(weapon)`, `melee_swung(weapon)`,
 `melee_landed(weapon, shot)`, `weapon_picked_up(weapon)`, `ammo_picked_up(weapon, rounds)`, `reload_started(weapon)`, `reload_finished(weapon)`, `crouch_changed(crouching)`, `slide_changed(sliding)`, `dodge_changed(dodging)`,
-`jumped`, `landed(fall_speed)`, `footstep`. `killer` / `attacker` may be null; `weapon` is a `WeaponInstance`.
+`jumped`, `landed(fall_speed)`, `footstep`, `shockwave_released(weapon, centre, victims)`, `weapon_discarded(weapon)`, `knocked_back(by)`. `killer` / `attacker` may be null; `weapon` is a `WeaponInstance`.
 
 **Movement** (`CharacterMotor`): friction with stop speed, acceleration towards wish speed, air
 acceleration with a 0.76 m/s wish cap (air-strafing works), a landing-tick jump skips friction, crouching in
@@ -72,28 +72,41 @@ the air lifts the feet, 0.45 m step up and down, sprint only with forward input.
 margin; do not swap in a capsule, stepping depends on the sharp rim. There is no fall damage.
 
 **Stamina** (`CharacterStamina`, `character.stamina`; the same for player and bots). The motor sets `character.sprinting`
-when the body really moves faster than a run with sprint allowed, and ticks the pool with it: standing, crouching, strafing or
-pushing against a wall with sprint held costs nothing. Jumping is free, but a jump out of a sprint stays `sprinting` (and draining)
-until it lands or slows down. Refill starts `stamina_refill_delay` after the last cost. At zero the pool is
+when the body really moves faster than a run with sprint allowed, and drains the pool while that happens on the ground: standing,
+crouching, strafing or pushing against a wall with sprint held costs nothing. Stamina pays for actions (sprinting on the ground, a
+dodge), never for speed: a jump out of a sprint stays `sprinting` until it lands or slows down, but nothing drains in the air, and
+jumping, walking and running never delay the refill. Refill starts `stamina_refill_delay` after the last cost. At zero the pool is
 `exhausted`: no sprinting or spending until `stamina_recover_min` is back. `respawn` refills it.
 
 - Query: `value`, `get_fraction()`, `exhausted`, `can_spend(amount)`. Signal: `exhausted_changed(exhausted)`.
 - Pay for a move: `if character.stamina.spend(cost): start it`. It returns false and takes nothing if the character
   cannot afford it, restarts the refill delay, and may exhaust. Put the cost in `MovementTuning`.
 
+**Knockback** (`character.apply_knockback(impulse, by, weapon_id)`, usable by any attack or map part; numbers in the Knockback group of `movement.tres`).
+
+- *The throw*: `impulse` is a velocity in m/s. Speed the body already has in that direction adds to it, speed against it is lost, together at most
+  `knockback_max_speed` (20). It takes the body off the ground and ends a slide or a roll; a roll leaves only the speed it was started with.
+  From then on it is normal air movement: strafing, dodging in the air and a jump on the landing tick all work. It costs no stamina.
+- *The speed limit*: until the body touches the ground or dodges, its limit is the speed of the throw where that is above `max_horizontal_speed`, and only
+  ever falls. So a throw is not cut short, and steering gains nothing above the normal limit. On the ground the normal limit is back: a hop out of a throw
+  goes on with 14 m/s at most.
+- *Credit*: `knocked_by` / `knocked_with` remember the attack for `knockback_credit_sec` (6), or until the victim has stood on the ground for
+  `knockback_recover_sec` (1.5). `kill_by_world()`, which `KillZone` calls, gives that attacker the kill, with their weapon in the feed.
+  On the arena nobody can get into the sea: the invisible `Boundary` is 12 m high all around.
+
 **Crouch slide** (`CharacterSlide`, owned by the motor; `character.sliding`; the same for player and bots; numbers in the Slide group
 of `movement.tres`). While it is active the motor calls its `apply()` instead of walking friction and acceleration. The dodge
 roll is a sibling class used the same way.
 
 - *Start*: a fresh crouch press while `sprinting`, on the ground, at `slide_start_speed` or faster, with some movement input, off
-  cooldown, and with stamina to `spend`. Otherwise the press is a plain crouch. Pressed in the air and still held, it starts on landing.
+  cooldown. It costs no stamina. Otherwise the press is a plain crouch. Pressed in the air and still held, it starts on landing.
   Jump pressed on the same tick wins.
 - *During*: crouched hull, lower eye, constant friction, slope pull. Only the strafe keys steer, relative to the direction of
   travel, so looking around never bends the path. Forward and sprint do nothing.
 - *End*: below `slide_end_speed`; or crouch let go, after `slide_min_time` and with headroom; or jumping, dodging or leaving the ground.
   Then the normal crouch rules apply: crouched while crouch is wanted or the ceiling is low, else standing.
 - *Speed*: on level ground a slide only loses speed. A slope adds speed up to `slide_max_speed`; faster speed brought in is kept, not raised.
-  Jumping keeps all of it, and carried speed drains stamina in the air. So bunny-hopping is untouched and slides add nothing to it
+  Jumping keeps all of it, and speed in the air costs no stamina. So bunny-hopping is untouched and slides add nothing to it
   (`test_chained_slides_do_not_build_speed` prints the comparison).
 - *Accuracy*: the spread of sprinting at the same speed, without the crouch bonus.
 - *Bots* never ask for it: they crouch only when standing still, which is a plain crouch even at sprint speed. An intent with
@@ -119,7 +132,7 @@ roll is a sibling class used the same way.
   gain height, and jump does nothing. The roll alone may exceed `max_horizontal_speed`.
 - *End*: the speed is the larger of the speed at its start and the normal maximum of the stance (sprint, run or crouch), along the dodge
   direction. So it keeps a bunny hop going, even round a corner, and, but for the bullet jump, adds nothing lasting (`test_dodge_chains_do_not_build_speed` prints the
-  comparison). Speed above a run costs stamina in the air, as always.
+  comparison). Speed in the air costs no stamina, as always.
 - *Weapons*: guns cannot fire. Melee can: the katana cuts during a roll on the press, a cut under way carries through, and its viewmodel stays up. A reload pauses and goes on afterwards. Switching works, and the draw time runs on.
 - *View*: camera lean and weapon dip follow `get_interpolated_dodge_progress()` and are back at zero when shooting is possible again
   (0.1 s later after a bullet jump). A cancel eases over from the current lean, and in third person the body tumbles on from where it is in the clip.
@@ -143,10 +156,23 @@ An empty magazine reloads by itself.
 | `katana` | 3 | 65 (no headshots) | | 0.45 s | |
 | `pistol` | 2 | 24 | x2.5 | 0.15 s semi | 15 / 60 |
 | `smg` | 1 | 12 | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
-| `sniper` | 1, from the map | 90 | x2 | 1.2 s semi | 4 / 8 |
+| `sniper` | 1, from the map | 90 | x2 | 0.6 s semi | 4 / 8 |
+| `hammer` | 3, from the map | kills; shockwave 34 | | 1.0 s, hits at 0.18 s | 5 / 0 |
+
+**Hammer** (everything is `WeaponDef` data, so another weapon can use any of it). `melee_lethal`: the swing kills everybody in reach and arc.
+`shockwave_radius` above 0: the hit also releases a shockwave `shockwave_ahead` in front, on the ground up to `shockwave_ground_reach` below, otherwise at the
+height of the wielder's feet. `Hitscan.blast()` finds the enemies in radius and line of sight. Those not hit directly take `shockwave_damage`
+and are thrown away from the centre with `knockback_speed` and `knockback_lift`, falling to `knockback_at_edge` at the rim. Teammates are never
+touched, nor the wielder unless `shockwave_self_push` is set.
+One swing per press. The charge leaves the magazine at the hit, whether anyone is there or not; a swing stopped before that (weapon switch, swap,
+death) costs nothing. `discard_when_empty`: when the last swing is over (or at a weapon switch after its hit) the weapon is removed, `weapon_discarded` is
+emitted and the first other weapon by slot that can attack comes up. Its slot stays empty.
+
+**Empty slot**: only the melee slot can become empty. `get_in_slot(3)` is then null, so check it. Its number key does nothing, the wheel passes it, the
+selector shows a dim box with only the number, Q leads to another weapon still carried, and `use` takes a weapon for it without leaving one. A respawn brings the whole loadout back.
 
 **Iron sights** (`WeaponAim`, `character.weapons.aim`: `active`, `progress` 0..1, `weapon`; numbers per weapon in `WeaponDef`, group
-"Iron sights"). `can_aim` is true by default; the katana sets it false.
+"Iron sights"). `can_aim` is true by default; the katana and the hammer set it false.
 
 | | zoom | field of view at 74 | spread | ground speed | up / down |
 |---|---|---|---|---|---|
@@ -188,12 +214,15 @@ weapons (`pickups` in `arena.tscn`) and calls `WeaponPickup.place(marker, def)`.
 `Game.characters` each tick. `WeaponPickup.all` lists the ones in the level, `get_drops()` the dropped ones, oldest first.
 
 - *Rounds*: whoever walks over a weapon they carry gets its rounds into the reserve, up to `WeaponDef.get_max_reserve()` (`max_reserve`, or
-  `reserve_ammo` if that is 0: machine gun 200, pistol 60, rifle 8). What does not fit stays. A weapon with an endless reserve (none at present) takes none. Signal `ammo_picked_up(weapon, rounds)`.
+  `reserve_ammo` if that is 0: machine gun 200, pistol 60, rifle 8). A weapon without any reserve takes them into the magazine (hammer: 5 charges). What does not fit stays. A weapon with an endless reserve (none at present) takes none. Signal `ammo_picked_up(weapon, rounds)`.
 - *Swapping*: only by `intent.use` (E), on its tick, with no buffer: `WeaponPickup.use(character)` takes `find_usable(character)`, the weapon in reach of another kind
-  than the one carried that is nearest to the centre of the view, and leaves the old one at the feet with its rounds. Signal `weapon_picked_up(weapon)`.
-- *Death*: `WeaponPickup.drop_all(character)` lays out `get_death_drops()`: all weapons but a melee weapon of the default loadout.
+  than the one carried that is nearest to the centre of the view, and leaves the old one at the feet with its rounds.
+  A default melee weapon in place of a better one is only offered if nothing else is in reach. Signal `weapon_picked_up(weapon)`.
+- *Death*: `WeaponPickup.drop_all(character)` lays out `weapons.death_drops`, which `roll_death_drops()` decides once per death: every weapon
+  with something left in it, with the chance `WeaponDef.death_drop_chance` (katana 0.35, all others 1). Weapons left in a swap always drop.
 - An empty gun is never dropped, in a swap or by the dead: it vanishes.
-- *Lifetime*: drops go after `dropped_life_sec`, and the oldest goes when there are more than `max_drops`. A pad is full again `respawn_sec` after its weapon was
+- *Lifetime*: drops go after `dropped_life_sec`, and the oldest goes when there are more than `max_drops`. A pad is full again `respawn_sec` (or its own time from
+  `pickup_respawn_sec` in `arena.tscn`: 45 s for the hammer) after its weapon was
   taken, or after the first of its rounds were.
 
 **Add a weapon**: copy a file in `game/weapons/defs/`, give it a new `id`, `slot` and `slot_order`, and
@@ -247,7 +276,7 @@ and `Game.kill_reported`. Hide everything with `controller.hud.visible = false`.
 flashing while exhausted, with a notch at the level where sprinting returns.
 
 `ScopeOverlay` is the first child, below all others. `PickupNotice` (above the ammo) names a weapon just picked up, or the
-rounds gained ("+24"). `UsePrompt` (below the crosshair) shows "E  SWAP FOR ..." while `intent.use` would take something.
+rounds gained ("+24"). `UsePrompt` (below the crosshair) shows "E  SWAP FOR ..." (or "TAKE ..." for an empty slot) while `intent.use` would take something.
 
 Selector: the wheel or 1/2/3 opens it and moves the highlight, the same number steps through a slot, fire confirms (that click
 does not shoot), it closes after `WeaponSelector.timeout_sec` (1.6), Q swaps to the last weapon.
@@ -291,6 +320,7 @@ the shaders convert it. Culling is forced on because the GLBs mark everything do
 
 - `BlobShadow` (child of every `AvatarVisual`): one ray down per frame, a disc on the ground's slope, faded by height.
 - `Fx.make_halo(size, color)`: additive camera-facing glow (`halo.gdshader`), used by the lighthouse lamp in `beacon.gd`.
+- `Fx.shockwave(at, radius, color)`: a flash and a ring that runs out to `radius` (`shockwave.gdshader`), from a pool of four, without lights.
 - `SkyDome`: vertex-coloured dome with one drifting cloud texture. `sea.gdshader`: one wave texture scrolled twice.
   Both meet the fog at the same horizon colour; change `fog_light_color`, `background_color` and `SkyDome.RINGS` together.
 - `tools/gen_visual_textures.py` makes the textures in `game/visuals/textures/`.
@@ -300,10 +330,10 @@ the shaders convert it. Culling is forced on because the GLBs mark everything do
 **Avatars** (`game/visuals/`). `AvatarVisual` (the `visual_scene` of `character.tscn`) picks the GLB from `avatar_id`.
 `AvatarAnimTree` sets loop flags, strips leg tracks from the upper-body clips and builds this tree:
 idle <-> 4-way directional blend (time-scaled to ground speed) -> crouch idle/walk -> slide -> jump = body;
-hold_rifle / hold_pistol / hold_melee (by weapon) -> fire / swing / reload one-shots = upper body, bone-filtered over the body
+hold_rifle / hold_pistol / hold_melee / hold_hammer (by weapon) -> fire / swing / reload one-shots = upper body, bone-filtered over the body
 (`parameters/upper/blend_amount` must be 1: a Blend2 starts at 0, which hides the holds and freezes the one-shots, though they report `active`);
 roll = full body over both, at the position in the clip that matches the progress of the dodge;
-`melee_swing` a second time, on the arms only (`SWING_OVER_ROLL`) = over the roll, so that a cut shows in it;
+`melee_swing` and `hammer_swing` (`SWINGS`) a second time, on the arms only (suffix `OVER_ROLL`) = over the roll, so that a cut shows in it;
 a final alive / death_back / death_forward switch (chosen from where the last hit came from).
 `AimPitchModifier` then bends `spine_02/03` by the look pitch, and `StrideModifier` lengthens steps so that feet keep up with
 the body (the clips are a jog at 2.9 m/s, the game runs at 5.6 and sprints at 9.5). The weapon hangs on
@@ -313,7 +343,7 @@ turns to face the roll, and for one to the rear it turns away and the clip runs 
 
 **Add a weapon model**: a GLB with its origin at the grip, barrel +Z and an empty named `muzzle` (or set `muzzle_node`).
 Set `model` in the `.tres`, then tune `viewmodel_offset` / `viewmodel_rotation_deg`. Third person picks the grip by `kind`
-(melee vs gun) and the hold pose by kind and slot (slot 2 = pistol). Glow parts need a material named `M_Glow*`.
+(melee vs gun) and the hold pose by kind and slot (slot 2 = pistol), unless `hold_pose` / `swing_clip` name others. Glow parts need a material named `M_Glow*`.
 
 **Arena** (`game/maps/arena/arena.tscn`). `arena.gd` turns the GLB empties into `Marker3D`s in `spawn_team0/1`, `cover_point` and `pickup_point`,
 hides the flat sea, converts the materials (`CheapMaterials.apply_world`) and sets the navigation map cell size (0.2 / 0.125, restored on exit). The navmesh syncs a few physics
@@ -330,6 +360,7 @@ uniforms, `beacon.gd` exports, sky colours in `sky_dome.gd`, sun and ambient in 
 writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--viewer=slide` writes `slide_tp.png` and `slide_fp.png`, `--viewer=roll` `roll_tp.png` and `roll_fp.png`,
 `--viewer=swing --avatar=male|female` `swing_<avatar>_<front|behind|crouch|run|roll>.png` (strips of one katana cut as others see it; one avatar per run),
 `--viewer=sniper [--avatar=female]` `sniper_*.png` (hip, raising, scope at 40 m, bolt, reload, third person), `--viewer=pickup` `pickup_*.png` and `death_drops.png`,
+`--viewer=hammer [--part=fp|tp|impact|pad] [--avatar=female]` `hammer_*.png` (idle, a smash as a strip, both avatars, the shockwave, the pad),
 `--viewer=aim [--avatar=female] [--weapon=pistol]` `aim_*.png` (in the sights with an enemy at 10, 15 and 30 m, half way up, firing, reloading). `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
 firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo.
 
@@ -388,7 +419,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
 | `BotRoam` | 1 | default: holds its own half of its lane, now and then pushes into contested ground (`push_chance`) |
 | `BotGrab` | 1.5 | a weapon lies near that is better than its own, or has rounds it needs, and no teammate is on the way: go and take it |
 | `BotHunt` | 2 | an enemy was seen or heard but is out of view: hold the angle, go there, search |
-| `BotFight` | 3 | a noticed enemy is in view: strafe at the preferred range, or charge with the katana |
+| `BotFight` | 3 | a noticed enemy is in view: strafe at the preferred range, or charge with the katana or the hammer; back off from an enemy with a hammer |
 | `BotCover` | 4 | badly hurt or reloading under threat: run to a point that blocks the threat's line of sight |
 
 - Helpers: `BotSenses` (view cone, line of sight, hearing; the only source of enemy knowledge), `BotAim`, `BotGun`,
@@ -402,6 +433,10 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   `dropped_pickup_range` for a dropped one. `BotWorld` claims allow one bot per team.
 - Scoped weapon: used beyond `scope_min_range`, put away under `scope_give_up_range`; the bot backs off inside `scope_preferred_range`. Single
   shots after `scope_settle_sec` of aiming, `scope_pause_sec` apart, with the usual reaction and aim error times `scope_error_scale`.
+- Without a melee weapon bots fight with their guns. Out of a fight they take one that is in reach (`BotGun.pick_up_blade`), but make no detour for a katana.
+- Hammer: drawn with the chance `hammer_use`, for an enemy within `hammer_range` or one within `hammer_ambush_range` who looks elsewhere. The bot runs in and swings when both will be
+  in reach at the hit; after `hammer_patience_sec` the shockwave will do, then the guns are back. Enemies holding one are kept
+  `hammer_fear_range` x `hammer_caution` away. Thrown bots plan a new path once they land. They hear the impact like a gunshot.
 - Stamina: roaming and hunting use `brain.sprint_to_travel()`, which stops at `stamina_reserve` (0.4) and resumes at `stamina_resume`
   (0.9), so there is something left to reach cover or charge. Those two set `brain.sprint` directly and may run dry.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`

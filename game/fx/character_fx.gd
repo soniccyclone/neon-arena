@@ -18,6 +18,8 @@ var muzzle_provider: Callable = Callable()
 func _ready() -> void:
 	_character.fired.connect(_on_fired)
 	_character.melee_landed.connect(func(_w: WeaponInstance, shot: ShotResult) -> void: _show_hit(shot, 1.8))
+	_character.shockwave_released.connect(func(w: WeaponInstance, at: Vector3, _v: Array[Character]) -> void:
+		Fx.shockwave(at, w.def.shockwave_radius, Game.team_color(_character.team)))
 	add_child(CharacterAudio.new())
 
 

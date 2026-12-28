@@ -78,11 +78,11 @@ func test_audio_references_exist() -> void:
 
 
 func test_audio_weapon_defs_are_complete() -> void:
-	for id: String in ["katana", "pistol", "smg", "sniper"]:
+	for id: String in ["katana", "pistol", "smg", "sniper", "hammer"]:
 		var def: WeaponDef = load("res://game/weapons/defs/%s.tres" % id) as WeaponDef
 		var fields: Array[StringName] = [&"fire_sound", &"draw_sound", &"holster_sound"]
 		if def.kind == WeaponDef.Kind.MELEE:
-			fields.append_array([&"hit_sound", &"wall_sound"])
+			fields.append_array([&"hit_sound", &"shockwave_sound", &"discard_sound"] if def.shockwave_radius > 0.0 else [&"hit_sound", &"wall_sound"])
 		else:
 			fields.append_array([&"dry_sound", &"reload_start_sound", &"reload_mid_sound", &"reload_end_sound"])
 		for field: StringName in fields:
@@ -249,6 +249,26 @@ func test_audio_katana() -> void:
 	c.intent.fire = true
 	_run([c], 12)
 	_expect(def.wall_sound, "wall clang")
+
+
+func test_audio_hammer() -> void:
+	var a: Character = spawn(Vector3(0, 0, 12), 0)
+	spawn(Vector3(0, 0, 10.4), 1)
+	var def: WeaponDef = load("res://game/weapons/defs/hammer.tres") as WeaponDef
+	a.weapons.take(def, 1, 0)
+	_run([a], 40)
+	_heard.clear()
+	a.intent.fire_pressed = true
+	_run([a], 8)
+	check(_heard == [def.fire_sound], "only the swing before the hit")
+	_run([a], 18)
+	_expect(def.shockwave_sound, "shockwave")
+	_expect(def.hit_sound, "crushing hit")
+	check(not _heard.has(def.discard_sound), "it lasts to the end of the swing")
+	_run([a], 40)
+	_expect(def.discard_sound, "burning out")
+	check(def.shockwave_sound == SoundBank.HAMMER_SLAM and SoundBank.far_version(def.shockwave_sound) == SoundBank.HAMMER_FAR, "distant version")
+	check(SoundBank.category(def.shockwave_sound) == &"gun", "gun pool")
 
 
 func test_audio_impact_and_near_miss() -> void:

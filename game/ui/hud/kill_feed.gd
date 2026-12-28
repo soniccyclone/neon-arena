@@ -69,13 +69,12 @@ func _draw_row(row: Dictionary, y: float, alpha: float) -> void:
 
 func _on_kill_reported(killer: Character, victim: Character, weapon_id: StringName, headshot: bool) -> void:
 	var suicide: bool = killer == null or killer == victim
-	var weapon: WeaponInstance = killer.weapons.get_weapon(weapon_id) if killer != null else null
 	_rows.append({
 		"killer": "" if suicide else killer.display_name,
 		"killer_team": victim.team if suicide else killer.team,
 		"victim": victim.display_name,
 		"victim_team": victim.team,
-		"def": weapon.def if weapon != null else null,
+		"def": WeaponDef.find(weapon_id) if killer != null else null, # They may no longer carry it.
 		"headshot": headshot,
 		"mine": _hud != null and (killer == _hud.character or victim == _hud.character),
 		"left": LIFE_SEC,

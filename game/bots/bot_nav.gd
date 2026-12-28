@@ -22,6 +22,8 @@ var _sidestep_until: float = 0.0
 var _sidestep: Vector3
 var _separation: Vector3
 var _next_separation: float = 0.0
+## Thrown by a shockwave at this time and not yet back on the ground, or negative.
+var _thrown_at: float = -1.0
 
 
 func _init(brain: BotBrain) -> void:
@@ -47,6 +49,12 @@ func reset() -> void:
 	_strikes = 0
 	_sidestep_until = 0.0
 	_separation = Vector3.ZERO
+	_thrown_at = -1.0
+
+
+## The bot is flying and will land somewhere off its path.
+func on_thrown() -> void:
+	_thrown_at = _brain.now
 
 
 func go_to(point: Vector3, tolerance: float = 0.8) -> void:
@@ -97,6 +105,16 @@ func follow() -> Vector3:
 ## Adds separation and unsticking to the direction the behaviour asked for.
 func adjust(wish: Vector3) -> Vector3:
 	var now: float = _brain.now
+	if _thrown_at >= 0.0:
+		_check_at = now + _brain.tuning.stuck_sec
+		_check_from = _brain.character.global_position
+		if _brain.character.is_on_floor() and now - _thrown_at > 0.1: # The floor check is a tick behind the throw.
+			_thrown_at = -1.0
+			_strikes = 0
+			_sidestep_until = 0.0
+			failed = false
+			if has_goal:
+				agent.target_position = goal # A fresh path from here.
 	if wish == Vector3.ZERO:
 		_check_at = now + _brain.tuning.stuck_sec
 		_check_from = _brain.character.global_position

@@ -2,6 +2,9 @@ class_name Hitscan
 extends RefCounted
 ## Stateless attack queries shared by every weapon.
 
+## A shockwave spreads from this far above its centre, so that kerbs and bumps do not stop it.
+const BLAST_LIFT: float = 0.4
+
 
 ## Ray from `from` along `direction`. Passes through the shooter and living teammates.
 static func shoot(shooter: Character, from: Vector3, direction: Vector3, distance: float) -> ShotResult:
@@ -54,3 +57,26 @@ static func swing(attacker: Character, reach: float, arc_deg: float) -> Array[Ch
 		if attacker.has_line_of_sight(point):
 			hits.append(enemy)
 	return hits
+
+
+## Every living enemy whose body is within `radius` of `centre`, with no level geometry between it and their chest or knees.
+static func blast(attacker: Character, centre: Vector3, radius: float) -> Array[Character]:
+	var hits: Array[Character] = []
+	var from: Vector3 = centre + Vector3.UP * BLAST_LIFT
+	for enemy: Character in Game.get_living_enemies(attacker.team):
+		var feet: Vector3 = enemy.global_position
+		var nearest: Vector3 = Vector3(feet.x, clampf(centre.y, feet.y, feet.y + enemy.get_hull_height()), feet.z)
+		if nearest.distance_to(centre) > radius:
+			continue
+		if is_open(attacker, from, enemy.get_aim_point()) or is_open(attacker, from, feet + Vector3.UP * BLAST_LIFT):
+			hits.append(enemy)
+	return hits
+
+
+## No level geometry between two points.
+static func is_open(anyone: Character, from: Vector3, to: Vector3) -> bool:
+	return cast_world(anyone, from, to).is_empty()
+
+
+static func cast_world(anyone: Character, from: Vector3, to: Vector3) -> Dictionary:
+	return anyone.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD))

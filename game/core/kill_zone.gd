@@ -15,4 +15,4 @@ func _ready() -> void:
 func _on_body_entered(body: Node3D) -> void:
 	var character: Character = body as Character
 	if character != null:
-		character.kill.call_deferred(null, cause)
+		character.kill_by_world.call_deferred(cause)

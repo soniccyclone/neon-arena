@@ -56,8 +56,8 @@ About 38k triangles drawn, 6k in collision. The game hides `Sea` and draws its o
 
 ## Empties
 
-`spawn_t0_01..12`, `spawn_t1_01..12`, `cover_01..130`, `pickup_01..02` (weapon pickups on their pads, on the centre line: the cliff path
-and the top of the lighthouse rock's front ramp), `lighthouse_top`, `map_center` (on the ground in the plaza).
+`spawn_t0_01..12`, `spawn_t1_01..12`, `cover_01..130`, `pickup_01..03` (weapon pickups on their pads, which weapon is set in `arena.tscn`; on the centre line: the cliff path,
+the top of the lighthouse rock's front ramp, and the harbour quay between the cargo stack and the pier, at (0, 1.03, 32)), `lighthouse_top`, `map_center` (on the ground in the plaza).
 They import as plain `Node3D` (`cover_NN` etc.), so the map scene must convert or group them by name.
 
 **Forward is Godot -Z** (`-marker.global_basis.z`, Blender local +Y): spawns face the enemy end.

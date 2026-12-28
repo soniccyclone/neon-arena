@@ -47,6 +47,17 @@ Attack = time to the loudest 5 ms block; decay = time from there to the first bl
 | katana_hit_2.wav | weapons | Katana cuts a body (variant 2/2) | 0.45 | -1.0 | -14.7 | 372 | 0 | 190 | synth |
 | katana_wall_1.wav | weapons | Katana strikes a wall (variant 1/2) | 0.80 | -3.0 | -25.5 | 3136 | 0 | 195 | synth |
 | katana_wall_2.wav | weapons | Katana strikes a wall (variant 2/2) | 0.80 | -3.0 | -27.6 | 3187 | 0 | 175 | synth |
+| hammer_swing_1.wav | weapons | Hammer heaved up and brought down (variant 1/2) | 0.52 | -4.0 | -18.4 | 669 | 385 | 95 | synth |
+| hammer_swing_2.wav | weapons | Hammer heaved up and brought down (variant 2/2) | 0.52 | -4.0 | -19.9 | 742 | 335 | 145 | synth |
+| hammer_slam_1.wav | weapons | Hammer shockwave (variant 1/3) | 1.33 | -0.6 | -13.3 | 125 | 35 | 420 | synth |
+| hammer_slam_2.wav | weapons | Hammer shockwave (variant 2/3) | 1.33 | -0.6 | -13.8 | 129 | 60 | 425 | synth |
+| hammer_slam_3.wav | weapons | Hammer shockwave (variant 3/3) | 1.33 | -0.6 | -13.3 | 131 | 40 | 380 | synth |
+| hammer_far_1.wav | weapons | Distant hammer shockwave (variant 1/2) | 1.39 | -1.5 | -18.6 | 95 | 30 | 220 | synth |
+| hammer_far_2.wav | weapons | Distant hammer shockwave (variant 2/2) | 1.38 | -1.5 | -18.3 | 93 | 25 | 220 | synth |
+| hammer_hit_1.wav | weapons | Hammer crushes a body (variant 1/2) | 0.55 | -1.0 | -14.1 | 154 | 0 | 220 | synth |
+| hammer_hit_2.wav | weapons | Hammer crushes a body (variant 2/2) | 0.55 | -1.0 | -13.4 | 159 | 0 | 240 | synth |
+| hammer_empty.wav | weapons | Hammer burns out after its last charge | 0.60 | -4.0 | -16.1 | 738 | 500 | 95 | synth |
+| hammer_draw.wav | weapons | Hammer shouldered and charged up | 0.50 | -5.0 | -21.8 | 700 | 240 | 245 | synth |
 | impact_1.wav | weapons | Bullet hits a surface (variant 1/3) | 0.18 | -3.0 | -25.0 | 9122 | 0 | 45 | synth |
 | impact_2.wav | weapons | Bullet hits a surface (variant 2/3) | 0.18 | -3.0 | -24.1 | 8602 | 0 | 45 | synth |
 | impact_3.wav | weapons | Bullet hits a surface (variant 3/3) | 0.18 | -3.0 | -24.8 | 7767 | 0 | 45 | synth |

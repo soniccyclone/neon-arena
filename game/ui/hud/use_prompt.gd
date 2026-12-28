@@ -1,6 +1,6 @@
 class_name UsePrompt
 extends Control
-## "E  SWAP FOR SNIPER RIFLE" below the crosshair while `CharacterIntent.use` would take a weapon from the ground.
+## "E  SWAP FOR SNIPER RIFLE", or "E  TAKE KATANA" for an empty slot, below the crosshair while `CharacterIntent.use` would take a weapon from the ground.
 
 ## Middle of the prompt, as a share of the screen height.
 const AT: float = 0.66
@@ -24,7 +24,9 @@ func _process(_delta: float) -> void:
 	if _hud == null:
 		return
 	var usable: WeaponPickup = WeaponPickup.find_usable(_hud.character) if _hud.character.alive else null
-	var wanted: String = "SWAP FOR " + usable.def.display_name if usable != null else ""
+	var wanted: String = ""
+	if usable != null:
+		wanted = ("TAKE " if _hud.character.weapons.get_in_slot(usable.def.slot) == null else "SWAP FOR ") + usable.def.display_name
 	if wanted != text:
 		text = wanted
 		queue_redraw()

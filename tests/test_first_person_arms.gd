@@ -3,11 +3,12 @@ extends TestBase
 
 const LOADOUT: LoadoutDef = preload("res://game/weapons/default_loadout.tres")
 const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
+const HAMMER: WeaponDef = preload("res://game/weapons/defs/hammer.tres")
 const AVATARS: Array[StringName] = [&"male", &"female"]
 const RIGHT: int = FirstPersonArms.RIGHT
 const LEFT: int = FirstPersonArms.LEFT
 
-var weapon_defs: Array[WeaponDef] = LOADOUT.weapons + ([SNIPER] as Array[WeaponDef])
+var weapon_defs: Array[WeaponDef] = LOADOUT.weapons + ([SNIPER, HAMMER] as Array[WeaponDef])
 
 
 func test_ik_keeps_bone_lengths_and_bends_to_the_pole() -> void:
@@ -33,7 +34,7 @@ func test_every_weapon_has_hands_on_its_model() -> void:
 		check(box.has_point(def.right_hand_offset), "%s: right hand is on the weapon" % def.id)
 		check(box.has_point(def.left_hand_offset), "%s: left hand is on the weapon" % def.id)
 		check(not def.left_hand_offset.is_equal_approx(def.right_hand_offset), "%s: hands are apart" % def.id)
-		if def.uses_ammo():
+		if def.has_reserve():
 			check(box.has_point(def.magazine_hand_offset), "%s: reload reaches the magazine" % def.id)
 		model.free()
 
@@ -74,7 +75,7 @@ func test_right_hand_works_the_bolt() -> void:
 func test_left_hand_leaves_and_returns_in_a_reload() -> void:
 	var arms: FirstPersonArms = _arms(&"male")
 	for def: WeaponDef in weapon_defs:
-		if not def.uses_ammo():
+		if not def.has_reserve():
 			continue
 		var weapon: Transform3D = _held(def)
 		var grip: Vector3 = weapon * def.left_hand_offset

@@ -28,8 +28,8 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 | Space / Shift | jump / sprint (forward only, uses stamina) |
 | C | crouch on/off (jumping or a new press of sprint stands you up) |
 | Ctrl | crouch while held (avoid in a browser: Ctrl+W closes the tab) |
-| C or Ctrl while sprinting | slide (uses stamina); A / D steer a little, jump out of it to keep the speed |
-| V | dodge roll along the held direction, backwards without one (uses stamina; guns cannot fire during it, the katana can cut). Also in the air, out of a slide, and in the middle of another roll to change direction, while stamina lasts; you keep the speed you had |
+| C or Ctrl while sprinting | slide (costs no stamina); A / D steer a little, jump out of it to keep the speed |
+| V | dodge roll along the held direction, backwards without one (uses stamina; guns cannot fire during it, the katana and the hammer can swing). Also in the air, out of a slide, and in the middle of another roll to change direction, while stamina lasts; you keep the speed you had |
 | T | debug: third-person camera, to watch your own character's animation (shots still come from the eye) |
 | Space during a dodge roll | bullet jump: ends the roll and takes its speed into the jump. The earlier, the faster |
 | Left mouse | fire, swing, confirm the highlighted weapon |
@@ -49,7 +49,11 @@ The game also pauses when its window loses focus. Sensitivity, field of view, vo
 - Three weapon slots, primary, secondary and melee, with one weapon in each. Everyone starts with machine gun, pistol and katana
 - A sniper rifle floats over a pad at two places on the map. It is a primary weapon: E swaps the machine gun for it. One shot to the
   head or two to the body kill, scoped and standing still it hits exactly where you look, and it has 12 rounds. The pad has a new one 30 s later
-- Whoever dies drops both guns with the rounds left in them, for 20 s. Walk over a gun you carry too to take its rounds
+- A shock hammer floats over the pad on the harbour quay. It is a melee weapon: E swaps the katana for it. The swing lands about 0.18 s after the
+  click and kills whoever is right in front; the shockwave around the impact takes a third of full health off every enemy within 5 m in the open and
+  throws them away. It has 5 charges, one per swing that comes down, hit or miss; switching weapons before the impact saves it.
+  After the last one it burns out and you have no melee weapon until you pick one up or respawn. The pad has a new one 45 s later
+- Whoever dies drops both guns with the rounds left in them, a hammer with its charges, and about one time in three the katana, for 20 s. Walk over a gun you carry too to take its rounds
 - Male and female avatar, cyan and amber teams, 15 bots at three skill levels
 - One map with three lanes: harbour, street and cliff
 
@@ -62,8 +66,10 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 | Bots: aim, reaction, aggression, how often they push | `game/bots/bot_tuning.tres` |
 | Weapons: damage, rate, spread, recoil, ammo, position on screen, iron sights (zoom, spread, walking speed, raise and lower time) | `game/weapons/defs/*.tres` |
 | Weapons on the ground: time until a pad has the next one, how long dropped ones lie there and how many at most, reach, whether it goes straight into the hands, look | `game/pickups/pickup_tuning.tres` |
-| Which weapon floats where | `pickups` on the root of `game/maps/arena/arena.tscn` |
-| Movement: speeds, sprint stamina (pool, drain, refill, lock-out), crouch slide (friction, slopes, cost, cooldown, camera tilt), dodge roll (distance, time, cost), friction, jump, crouch | `game/tuning/movement.tres` |
+| Hammer: reach, damage, shockwave radius and damage, how hard it throws, charges | `game/weapons/defs/hammer.tres` |
+| How often a weapon drops when its owner dies | `death_drop_chance` in `game/weapons/defs/*.tres` (katana 0.35, all others 1) |
+| Which weapon floats where, and how long until the next one | `pickups` and `pickup_respawn_sec` on the root of `game/maps/arena/arena.tscn` |
+| Movement: speeds, sprint stamina (pool, drain, refill, lock-out), crouch slide (friction, slopes, cooldown, camera tilt), dodge roll (distance, time, cost), friction, jump, crouch, top speed when thrown and how long a throw counts for a kill | `game/tuning/movement.tres` |
 | Default sensitivity, field of view, sway, how still the weapon is in the sights | `game/tuning/view.tres` |
 | Match defaults, respawn delay | `game/core/match_config.gd` |
 | Options offered in the setup menu | `CHOICES` in `game/match/app.gd` |
@@ -85,6 +91,8 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
    target, and `sight_post` is the thin post that stays. Look at it with `--viewer=aim` (list in `_aim()`).
    For a telescopic sight set `scope = true` instead: the scope picture replaces the weapon on the screen.
 5. Add the file to `game/weapons/default_loadout.tres`, or, for a weapon to be found on the map, to `pickups` in `arena.tscn`.
+
+For a weapon with a shockwave set the Shockwave group (`shockwave_radius` above 0) and copy the rest from `hammer.tres`.
 
 Pressing the slot number again steps through several weapons in one slot.
 

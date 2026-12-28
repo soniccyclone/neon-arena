@@ -4,18 +4,19 @@ extends RefCounted
 ##   stand (idle <-> directional) -> crouch -> slide -> air  = lower/full body
 ##   hold pose -> fire / swing / reload one-shots  = upper body, bone filtered over the above
 ##   roll (dodge)                                  = full body over both, position set by `seek_roll`
-##   melee_swing once more                         = arms only over that, so that a cut shows in a roll
+##   the swings once more                          = arms only over that, so that a cut shows in a roll
 ##   alive / death_back / death_forward            = final switch
 
 const LOOPS: Array[String] = ["idle", "run", "run_back", "strafe_left", "strafe_right", "crouch_idle",
-	"crouch_walk", "slide", "jump", "hold_rifle", "hold_pistol", "hold_melee"]
+	"crouch_walk", "slide", "jump", "hold_rifle", "hold_pistol", "hold_melee", "hold_hammer"]
 const UPPER: Array[String] = ["hold_rifle", "hold_pistol", "hold_melee", "fire_rifle", "fire_pistol",
-	"melee_swing", "reload"]
+	"melee_swing", "hold_hammer", "hammer_swing", "reload"]
 const LEGS: Array[String] = ["root", "pelvis", "thigh", "calf", "foot", "ball"]
-const HOLDS: Array[String] = ["rifle", "pistol", "melee"]
-const ONE_SHOTS: Array[String] = ["fire_rifle", "fire_pistol", "melee_swing", "reload"]
-## A second `melee_swing` one-shot above the roll. Fired together with the first; with no roll it changes nothing.
-const SWING_OVER_ROLL: String = "melee_swing_arms"
+const HOLDS: Array[String] = ["rifle", "pistol", "melee", "hammer"]
+const ONE_SHOTS: Array[String] = ["fire_rifle", "fire_pistol", "melee_swing", "hammer_swing", "reload"]
+## A second one-shot of each swing above the roll, called `<clip>_arms`. Fired together with the first; with no roll it changes nothing.
+const SWINGS: Array[String] = ["melee_swing", "hammer_swing"]
+const OVER_ROLL: String = "_arms"
 const TORSO: Array[String] = ["spine", "neck", "head"]
 
 
@@ -82,12 +83,15 @@ static func build(player: AnimationPlayer) -> AnimationTree:
 	_add(graph, "clip_roll", _clip("roll"))
 	_add(graph, "seek_roll", AnimationNodeTimeSeek.new(), ["clip_roll"])
 	_add(graph, "roll", AnimationNodeBlend2.new(), ["upper", "seek_roll"])
-	var arms: AnimationNodeOneShot = _add_one_shot(graph, SWING_OVER_ROLL, "melee_swing", "roll")
-	arms.filter_enabled = true
-	for i: int in rifle.get_track_count():
-		var bone: String = rifle.track_get_path(i).get_concatenated_subnames()
-		if not TORSO.any(func(p: String) -> bool: return bone.begins_with(p)):
-			arms.set_filter_path(rifle.track_get_path(i), true)
+	below = "roll"
+	for n: String in SWINGS:
+		var arms: AnimationNodeOneShot = _add_one_shot(graph, n + OVER_ROLL, n, below)
+		below = n + OVER_ROLL
+		arms.filter_enabled = true
+		for i: int in rifle.get_track_count():
+			var bone: String = rifle.track_get_path(i).get_concatenated_subnames()
+			if not TORSO.any(func(p: String) -> bool: return bone.begins_with(p)):
+				arms.set_filter_path(rifle.track_get_path(i), true)
 
 	var life: AnimationNodeTransition = AnimationNodeTransition.new()
 	life.xfade_time = 0.12
@@ -95,7 +99,7 @@ static func build(player: AnimationPlayer) -> AnimationTree:
 		life.add_input(n)
 	_add(graph, "death_back", _clip("death_back"))
 	_add(graph, "death_forward", _clip("death_forward"))
-	_add(graph, "life", life, [SWING_OVER_ROLL, "death_back", "death_forward"])
+	_add(graph, "life", life, [below, "death_back", "death_forward"])
 	graph.connect_node("output", 0, "life")
 
 	var tree: AnimationTree = AnimationTree.new()

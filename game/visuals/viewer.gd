@@ -6,6 +6,8 @@ extends Node3D
 ## `--viewer=aim` saves aim_<weapon>.png (enemy at 15 m, head on the centre), _10m, _30m, _raise (half way up), _fire and _reload; the avatar, unless male, is added to the name.
 ## `--viewer=sniper` saves sniper_<moment>.png: at the hip, firing, bolt, raising the scope, the scope with an enemy at 40 m,
 ## reload, and on the body of both avatars (sniper_tp.png); `--viewer=pickup` the pickup on the lighthouse rock.
+## `--viewer=hammer` saves hammer_fp.png and hammer_fp_swing.png (at rest, and a smash as a strip), hammer_tp.png (both avatars, standing,
+## running, rolling, smashing), hammer_impact.png (the ring with enemies thrown) and hammer_pad.png; `--part=fp|tp|impact|pad` only one of them.
 ## `--weapon=ID` narrow it down, `--shot-dir=PATH` saves elsewhere, `--shot-tag=TEXT` is added to the names.
 
 const CHARACTER: PackedScene = preload("res://game/character/character.tscn")
@@ -19,6 +21,9 @@ const ARENA_SHOTS: Array[Array] = [
 ]
 ## Seconds after the cut begins, for the strips of `--viewer=swing`; the first one is before it.
 const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
+const HAMMER: WeaponDef = preload("res://game/weapons/defs/hammer.tres")
+## Seconds after the press, for the strip of the smash in first person.
+const SMASH_MOMENTS: Array[float] = [0.12, 0.27, 0.35, 0.42, 0.55, 0.75]
 const SWING_MOMENTS: Array[float] = [0.0, 0.03, 0.08, 0.13, 0.19, 0.27, 0.42]
 
 var _camera: Camera3D = Camera3D.new()
@@ -55,6 +60,8 @@ func _ready() -> void:
 		await _aim(StringName(CmdArgs.extra.get("avatar", "male")))
 	if what == "sniper":
 		await _sniper(StringName(CmdArgs.extra.get("avatar", "male")))
+	if what == "hammer":
+		await _hammer(StringName(CmdArgs.extra.get("avatar", "male")), CmdArgs.extra.get("part", ""))
 	if what == "pickup":
 		await _pickup()
 	if what == "arms":
@@ -411,6 +418,116 @@ func _sniper(id: StringName) -> void:
 	await _save_frozen("sniper_tp_fire")
 	await _wait(0.9)
 	await _save_frozen("sniper_tp_reload")
+
+
+func _hammer(id: StringName, part: String) -> void:
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var tag: String = "" if id == &"male" else "_" + id
+	var street: Vector3 = Vector3(-13, 1.1, 9.5)
+	if part in ["", "fp"]:
+		var player: Character = _spawn(id, 0 if id == &"male" else 1, street, -PI * 0.5)
+		var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+		rig.spectate = true
+		player.add_child(rig)
+		player.weapons.take(HAMMER, 5, 0)
+		var enemy: Character = _spawn(&"male", 1 - player.team, street + Vector3(6, 0, 0), PI * 0.5)
+		enemy.health = 1000.0
+		await _wait(1.0)
+		await _save_frozen("hammer_fp" + tag)
+		enemy.respawn(Transform3D(Basis(Vector3.UP, PI * 0.5), street + Vector3(3.6, 0, 0)))
+		await _swing(player)
+		var strip: Image = null
+		var at: float = 0.0
+		for i: int in SMASH_MOMENTS.size():
+			await _wait(SMASH_MOMENTS[i] - at)
+			at = SMASH_MOMENTS[i]
+			strip = await _add_to_grid(strip, i, 3, SMASH_MOMENTS.size())
+		_save_image(strip, "hammer_fp_swing" + tag)
+		player.queue_free()
+		enemy.queue_free()
+		await _wait(0.1)
+	if part in ["", "tp"]:
+		await _hammer_on_the_body(street)
+	if part in ["", "impact"]:
+		await _hammer_impact(street + Vector3(1.0, 0, -4.0))
+	if part in ["", "pad"]:
+		var visitor: Character = _spawn(&"male", 0, Vector3(1.6, 1.1, 34.4), 0.6)
+		var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+		rig.spectate = true
+		visitor.add_child(rig)
+		visitor.intent.look_at_point(visitor.get_eye_position(), Vector3(0, 1.9, 32.0))
+		await _wait(0.6)
+		await _save_frozen("hammer_pad")
+
+
+## Each avatar standing, running, at the moment of impact and in the middle of a roll.
+func _hammer_on_the_body(street: Vector3) -> void:
+	_camera.fov = 45.0
+	var grid: Image = null
+	for row: int in 2:
+		var cast: Array[Character] = []
+		for i: int in 4:
+			var c: Character = _spawn([&"male", &"female"][row], row, street + Vector3([-0.8, 0.8, 1.2, 1.7][i], 0, -1.5 if i != 1 else -2.6), -PI * 0.5 - 0.5)
+			c.weapons.take(HAMMER, 5, 0)
+			cast.append(c)
+		await _wait(0.6)
+		cast[1].intent.move = Vector2(0, 1)
+		cast[2].intent.fire_pressed = true
+		await _wait(0.2)
+		cast[3].intent.fire_pressed = true
+		cast[3].intent.move = Vector2(0, 1)
+		cast[3].intent.dodge = true
+		await _wait(0.21)
+		var middle: Vector3 = street + Vector3(2.4, 0, -0.9)
+		_look(middle + Vector3(0.2, 1.1, 6.6), middle + Vector3(0.0, 0.9, 0))
+		grid = await _add_to_grid(grid, row, 1, 2, 2)
+		for c: Character in cast:
+			c.queue_free()
+		await _wait(0.1)
+	_save_image(grid, "hammer_tp")
+
+
+## Seen from the side: one enemy hit by the swing itself and three in the shockwave, 0.1 and 0.3 s after the impact.
+func _hammer_impact(at: Vector3) -> void:
+	var c: Character = _spawn(&"male", 0, at, -PI * 0.5)
+	c.weapons.take(HAMMER, 5, 0)
+	for off: Vector3 in [Vector3(1.7, 0, 0.1), Vector3(3.2, 0, -1.6), Vector3(-1.4, 0, -1.8), Vector3(4.2, 0, 1.0)]:
+		_spawn(&"female", 1, at + off, PI * 0.5)
+	await _wait(0.7)
+	_camera.fov = 55.0
+	_look(at + Vector3(1.0, 2.6, 8.0), at + Vector3(1.0, 0.5, 0))
+	c.intent.fire_pressed = true
+	await c.shockwave_released
+	var strip: Image = null
+	for i: int in 4:
+		await _wait([0.03, 0.09, 0.13, 0.15][i])
+		strip = await _add_to_grid(strip, i, 2, 4)
+	_save_image(strip, "hammer_impact")
+	for other: Character in Game.characters.duplicate():
+		other.queue_free()
+	await _wait(0.1)
+
+
+## The whole picture, 640 pixels wide times `size`, into place `index` of a grid, with the game clock stopped.
+func _add_to_grid(grid: Image, index: int, columns: int, count: int, size: int = 1) -> Image:
+	Engine.time_scale = 0.0
+	await get_tree().process_frame
+	RenderingServer.force_draw()
+	var picture: Image = get_viewport().get_texture().get_image()
+	var cell: Vector2i = Vector2i(640, 360) * size
+	picture.resize(cell.x, cell.y, Image.INTERPOLATE_BILINEAR)
+	if grid == null:
+		grid = Image.create_empty(cell.x * columns, cell.y * ceili(float(count) / columns), false, picture.get_format())
+	grid.blit_rect(picture, Rect2i(Vector2i.ZERO, cell), cell * Vector2i(index % columns, index / columns))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Engine.time_scale = 1.0
+	return grid
+
+
+func _save_image(image: Image, shot: String) -> void:
+	var path: String = (CmdArgs.extra.get("shot-dir", "docs/shots") as String).path_join(shot + ".png")
+	image.save_png(ProjectSettings.globalize_path("res://").path_join(path) if path.is_relative_path() else path)
 
 
 ## The one at the top of the front ramp, from the eyes of someone who comes up to it.

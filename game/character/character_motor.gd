@@ -20,6 +20,10 @@ var _jump_was_held: bool = false
 var _jump_buffer: float = 0.0
 var _step_distance: float = 0.0
 var _slide: CharacterSlide
+## Thrown since the last tick: it starts in the air, whatever the floor check of the last move says.
+var _launched: bool = false
+## Horizontal speed limit of the flight after a throw, or 0. It only ever falls, so nothing can be gained above the normal limit.
+var _thrown_limit: float = 0.0
 
 
 func _init(body: Character) -> void:
@@ -35,12 +39,32 @@ func reset() -> void:
 	_jump_buffer = 0.0
 	_jump_was_held = false
 	_step_distance = 0.0
+	_launched = false
+	_thrown_limit = 0.0
 	_slide.reset()
 	dodge.reset()
 
 
+## Takes the body off the ground. What it does from there is up to the normal air control, dodges included.
+func knock_back(impulse: Vector3) -> void:
+	_slide.cancel()
+	dodge.cancel(_tuning.run_speed)
+	var flat: Vector3 = Vector3(_body.velocity.x, 0.0, _body.velocity.z)
+	var push: Vector3 = Vector3(impulse.x, 0.0, impulse.z)
+	flat += push - push.normalized() * minf(0.0, flat.dot(push.normalized()))
+	flat = flat.limit_length(_tuning.knockback_max_speed)
+	_body.velocity = flat + Vector3.UP * maxf(_body.velocity.y, impulse.y)
+	_thrown_limit = flat.length()
+	_launched = impulse.y > 0.0
+	_jump_buffer = 0.0
+	_body.sprinting = false
+
+
 func tick(intent: CharacterIntent, delta: float) -> void:
-	var grounded: bool = _body.is_on_floor()
+	var grounded: bool = _body.is_on_floor() and not _launched
+	_launched = false
+	if grounded:
+		_thrown_limit = 0.0
 	_jump_buffer = maxf(0.0, _jump_buffer - delta)
 	var jump_pressed: bool = intent.jump and not _jump_was_held
 	if jump_pressed:
@@ -57,7 +81,7 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 		# It neither costs the speed brought in nor adds any beyond the normal limit, except by a jump out of it.
 		var speed: float = dodge.take_exit_speed(_get_max_speed(intent))
 		_body.velocity = _body.dodge_direction * speed + Vector3.UP * _body.velocity.y
-		# Speed above a run costs stamina in the air, as after a sprint.
+		# At sprint pace: a slide can start out of it.
 		_body.sprinting = true
 	# Jumping skips this tick's friction, so a well-timed landing or a jump out of a slide keeps its speed.
 	if jumping:
@@ -115,12 +139,13 @@ func _may_sprint(intent: CharacterIntent) -> bool:
 	return intent.sprint and intent.move.y > 0.1 and not _body.crouching and not _body.stamina.exhausted
 
 
-## Goes by the speed really reached, so pushing against a wall is free. In the air nothing slows
-## the body, so a jump out of a sprint goes on costing stamina even with the key released.
+## `sprinting` goes by the speed really reached, so pushing against a wall is not a sprint; in the air it
+## stays as it was at take-off (a slide can start on landing). Stamina pays for the act of sprinting on the
+## ground only: never for speed, and never in the air, where it refills as usual.
 func _update_sprint(intent: CharacterIntent, grounded: bool, delta: float) -> void:
 	var fast: bool = _body.get_horizontal_speed() > _tuning.run_speed + SPRINT_MARGIN
 	_body.sprinting = fast and (_may_sprint(intent) if grounded else _body.sprinting)
-	_body.stamina.tick(_body.sprinting, delta)
+	_body.stamina.tick(_body.sprinting and grounded, delta)
 
 
 func _apply_friction(delta: float) -> void:
@@ -144,8 +169,11 @@ func _accelerate(dir: Vector3, target_speed: float, wish_speed: float, accel: fl
 
 func _clamp_velocity() -> void:
 	_body.velocity.y = maxf(_body.velocity.y, -_tuning.max_fall_speed)
-	if not dodge.active:
-		_limit_speed(_tuning.max_horizontal_speed)
+	if dodge.active:
+		_thrown_limit = 0.0
+		return
+	_thrown_limit = minf(_thrown_limit, _body.get_horizontal_speed())
+	_limit_speed(maxf(_tuning.max_horizontal_speed, _thrown_limit))
 
 
 func _limit_speed(limit: float) -> void:

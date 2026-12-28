@@ -55,6 +55,8 @@ func _draw_ammo() -> void:
 	HudStyle.draw_weapon(self, weapon.def, rect.position + Vector2(48, 34), 64, Color(accent, 0.8))
 	HudStyle.text_right(self, rect.position + Vector2(146, 44), str(weapon.magazine), 42, HudStyle.DANGER if low else HudStyle.TEXT)
 	var reserve: String = "∞" if weapon.def.infinite_reserve else str(weapon.reserve)
+	if not weapon.def.has_reserve():
+		reserve = "/ %d" % weapon.def.magazine_size
 	HudStyle.text(self, rect.position + Vector2(160, 44), reserve, 22, HudStyle.DIM)
 	if handler.is_reloading():
 		var width: float = 130.0

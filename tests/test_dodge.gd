@@ -350,7 +350,7 @@ func test_bullet_jump_details() -> void:
 	check_near(-c.velocity.x, rolling, 0.01, "after a cancel")
 	var before: float = c.stamina.value
 	step([c], 10)
-	check_near(before - c.stamina.value, 10 * DT * c.tuning.stamina_sprint_drain, 0.01, "carried speed costs stamina in the air")
+	check_near(before - c.stamina.value, 0.0, 0.01, "carried speed costs no stamina in the air")
 	# Both keys during a roll: a new roll, through the air, that ends as any other.
 	var both: Character = spawn(HIGH + Vector3(0, 0.51, 70))
 	_press(both, Vector2(1, 0))
@@ -705,7 +705,7 @@ func test_a_wall_still_takes_the_speed() -> void:
 	check(c.get_horizontal_speed() < 0.5, "nothing left after a wall: %.2f" % c.get_horizontal_speed())
 
 
-func test_a_jump_out_of_it_pays_for_its_speed() -> void:
+func test_a_jump_out_of_it_costs_nothing_more() -> void:
 	var c: Character = spawn(Vector3(0, 0, 18))
 	c.intent.sprint = true
 	_press(c, Vector2(0, 1))
@@ -716,7 +716,7 @@ func test_a_jump_out_of_it_pays_for_its_speed() -> void:
 	check(not c.is_on_floor() and c.get_horizontal_speed() > c.tuning.run_speed + 0.2, "jumps at %.2f m/s" % c.get_horizontal_speed())
 	var before: float = c.stamina.value
 	step([c], 16)
-	check(c.stamina.value < before - 3.0, "faster than a run costs stamina in the air")
+	check(c.stamina.value >= before - 0.01, "speed in the air costs no stamina")
 
 
 ## Travel over a level floor for `duration`. `dodges` = "" | ground | air | slide says where a dodge is
@@ -803,7 +803,8 @@ func test_dodge_chains_do_not_build_speed() -> void:
 					continue
 				var r: Array = results[base + kind]
 				check(r[2] >= (10 if tireless else 1), "%s really dodges" % (base + kind))
-				check(r[0] <= results[base][0] + 0.05, "%s: top %.2f, without %.2f" % [base + kind, r[0], results[base][0]])
+				# A sideways roll that ends in the air leaves a little room for an air strafe, as any turn in the air does.
+				check(r[0] <= results[base][0] + (0.15 if kind == " + cancel" else 0.05), "%s: top %.2f, without %.2f" % [base + kind, r[0], results[base][0]])
 				# Each roll is a short burst, which is its purpose; that and no more may show in the average.
 				var t: MovementTuning = preload("res://game/tuning/movement.tres")
 				var burst: float = r[2] * maxf(0.0, t.dodge_distance - results[base][1] * t.dodge_time) / 30.0

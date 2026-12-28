@@ -28,6 +28,12 @@ func reset() -> void:
 	_crouch_was_held = false
 
 
+## Ends the slide at once: the body was thrown.
+func cancel() -> void:
+	_set_active(false)
+	_requested = false
+
+
 ## Starts or ends the slide. Once per tick, before the motor moves the body.
 func update(intent: CharacterIntent, grounded: bool, jumping: bool, delta: float) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
@@ -42,14 +48,14 @@ func update(intent: CharacterIntent, grounded: bool, jumping: bool, delta: float
 			_set_active(false)
 		elif jumping or not grounded:
 			_set_active(false)
-			# Carried speed costs stamina in the air, as after a sprint.
+			# Still at sprint pace: a slide can start again on landing.
 			_body.sprinting = true
 		elif _body.get_horizontal_speed() < _tuning.slide_end_speed:
 			_set_active(false)
 		elif not intent.crouch and _time >= _tuning.slide_min_time and _body.can_stand():
 			_set_active(false)
 	elif grounded and not jumping:
-		if _requested and _can_start(intent) and _body.stamina.spend(_tuning.slide_stamina_cost):
+		if _requested and _can_start(intent):
 			_time = 0.0
 			_set_active(true)
 		# A press that did not start a slide is a plain crouch.

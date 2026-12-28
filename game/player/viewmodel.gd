@@ -5,7 +5,6 @@ extends Node3D
 ## weapon uses its own field of view and never clips into walls (see `CheapMaterials.apply_lit`).
 
 const HOLSTER_SEC: float = 0.07
-const SWING_SEC: float = 0.36
 ## Where the weapon shifts to while sliding, metres in view space.
 const SLIDE_OFFSET: Vector3 = Vector3(-0.015, -0.012, 0.02)
 ## And while dodging.
@@ -28,6 +27,18 @@ const SWING_BACK_KEYS: Array[Array] = [
 	[0.14, Vector3(-0.26, 0.0, 0.02), Vector3(-8, 0, 58)],
 	[0.44, Vector3(-0.02, 0.0, -0.14), Vector3(-38, 0, -46)],
 	[0.62, Vector3(0.1, -0.06, -0.06), Vector3(-44, 0, -80)],
+	[1.0, Vector3.ZERO, Vector3.ZERO],
+]
+
+## The smash of a weapon with `viewmodel_smash`, rotations as above (about the grip, view axes, x positive = the head goes up
+## and back). SMASH_HIT is the moment it lands, `melee_hit_delay` after the start.
+const SMASH_HIT: float = 0.444
+const SMASH_KEYS: Array[Array] = [
+	[0.0, Vector3.ZERO, Vector3.ZERO],
+	[0.3, Vector3(0.05, 0.13, 0.04), Vector3(50, 20, 20)],
+	[0.36, Vector3(0.04, 0.14, 0.03), Vector3(48, 28, 26)],
+	[SMASH_HIT, Vector3(-0.02, -0.02, -0.12), Vector3(-42, 46, 20)],
+	[0.6, Vector3(-0.02, -0.04, -0.12), Vector3(-45, 46, 20)],
 	[1.0, Vector3.ZERO, Vector3.ZERO],
 ]
 
@@ -122,7 +133,7 @@ func _process(delta: float) -> void:
 	_sway *= exp(-_tuning.sway_return * delta)
 	_kick *= exp(-_tuning.kick_return * delta)
 	_land_dip *= exp(-9.0 * delta)
-	_swing_time = minf(1.0, _swing_time + delta / SWING_SEC)
+	_swing_time = minf(1.0, _swing_time + delta / _shown.swing_sec)
 	_cycle = minf(1.0, _cycle + delta / maxf(0.01, _shown.fire_interval))
 	# Checked before counting down, so every shot flashes for at least one frame.
 	_flash.visible = _flash_time > 0.0
@@ -192,7 +203,7 @@ func _apply_pose(delta: float) -> void:
 		material.set_shader_parameter(&"aim", aim)
 	_flash.global_position = _muzzles[_shown.id].global_position
 	_flash.scale = Vector3.ONE * _flash_size * lerpf(1.0, _tuning.aim_flash_scale, aim)
-	_arms.pose(_shown, model.transform, _character.weapons.get_reload_progress(), _kick, _swing_time, bolt)
+	_arms.pose(_shown, model.transform, _character.weapons.get_reload_progress(), _kick, 1.0 if _shown.viewmodel_smash else _swing_time, bolt)
 
 
 ## Working the bolt between two shots: x = how far the right hand has gone to it, y = how far it is pulled back.
@@ -219,11 +230,15 @@ func _get_switch_dip() -> float:
 
 func _sample_swing(t: float) -> Array[Vector3]:
 	var keys: Array[Array] = SWING_BACK_KEYS if _swing_mirror else SWING_KEYS
+	if _shown.viewmodel_smash:
+		keys = SMASH_KEYS
 	for i: int in range(1, keys.size()):
 		if t <= float(keys[i][0]):
 			var a: Array = keys[i - 1]
 			var b: Array = keys[i]
-			var w: float = smoothstep(0.0, 1.0, inverse_lerp(float(a[0]), float(b[0]), t))
+			var w: float = inverse_lerp(float(a[0]), float(b[0]), t)
+			# A smash comes down ever faster and stops dead.
+			w = w * w if _shown.viewmodel_smash and b[0] == SMASH_HIT else smoothstep(0.0, 1.0, w)
 			var at: Vector3 = (a[1] as Vector3).lerp(b[1] as Vector3, w)
 			var turn: Vector3 = (a[2] as Vector3).lerp(b[2] as Vector3, w)
 			return [at, turn]

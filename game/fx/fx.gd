@@ -2,6 +2,7 @@ extends Node3D
 ## Autoload `Fx`: pooled, fire-and-forget tracers, impacts, muzzle flashes and sounds.
 ## Everything is procedural; nothing here affects gameplay.
 
+const SHOCKWAVE: Shader = preload("res://game/fx/shockwave.gdshader")
 const HALO: Shader = preload("res://game/fx/halo.gdshader")
 const TRACER_POOL: int = 48
 const TRACER_SPEED: float = 260.0
@@ -12,12 +13,24 @@ const FLASH_POOL: int = 12
 const FLASH_SEC: float = 0.045
 const FLASH_BRIGHTNESS: float = 2.4
 
+const SHOCKWAVE_POOL: int = 4
+## The ring is out at the full radius after the first time, and stays there, fading, until the second.
+const SHOCKWAVE_GROW_SEC: float = 0.26
+const SHOCKWAVE_SEC: float = 0.6
+const SHOCKWAVE_WALL: float = 0.55
+const SHOCKWAVE_FLASH: float = 3.4
+const SHOCKWAVE_FLASH_SEC: float = 0.16
+## Above the ground, which is not quite even.
+const SHOCKWAVE_LIFT: float = 0.1
+
 ## Positional and flat voice pools (game/audio/world_audio.gd).
 var sounds: WorldAudio = WorldAudio.new()
 
 var _tracers: Array[Tracer] = []
 var _flashes: Array[Flash] = []
 var _impacts: Array[GPUParticles3D] = []
+var _shockwaves: Array[Shockwave] = []
+var _next_shockwave: int = 0
 var _next_tracer: int = 0
 var _next_flash: int = 0
 var _next_impact: int = 0
@@ -42,6 +55,16 @@ class Flash:
 	var time_left: float
 
 
+class Shockwave:
+	var root: Node3D
+	## Flat on the ground, as wide as the radius, and a low wall that moves outwards with its front.
+	var ring: ShaderMaterial
+	var wall: MeshInstance3D
+	var wall_material: ShaderMaterial
+	var flash: MeshInstance3D
+	var age: float
+
+
 func _ready() -> void:
 	# Nodes here move per rendered frame, so physics interpolation must stay off.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -51,6 +74,8 @@ func _ready() -> void:
 		_flashes.append(_make_flash())
 	for i: int in IMPACT_POOL:
 		_impacts.append(_make_impact())
+	for i: int in SHOCKWAVE_POOL:
+		_shockwaves.append(_make_shockwave())
 	add_child(sounds)
 
 
@@ -63,6 +88,9 @@ func _process(delta: float) -> void:
 			f.time_left -= delta
 			if f.time_left <= 0.0:
 				f.mesh.visible = false
+	for s: Shockwave in _shockwaves:
+		if s.root.visible:
+			_advance_shockwave(s, delta)
 
 
 ## `width_scale` thickens it. With `trail_sec` the path stays behind it for that long, fading.
@@ -108,6 +136,23 @@ func muzzle_flash(at: Vector3, color: Color, size: float = 1.0) -> void:
 	f.mesh.scale = Vector3.ONE * randf_range(0.8, 1.25) * size
 	f.mesh.visible = true
 	(f.mesh.material_override as StandardMaterial3D).albedo_color = flash_color(color)
+
+
+## A ring running outwards over the ground to `radius`, with a flash in the middle.
+func shockwave(at: Vector3, radius: float, color: Color) -> void:
+	var s: Shockwave = _shockwaves[_next_shockwave]
+	_next_shockwave = (_next_shockwave + 1) % SHOCKWAVE_POOL
+	s.age = 0.0
+	s.root.position = at + Vector3.UP * SHOCKWAVE_LIFT
+	s.root.scale = Vector3(radius, 1.0, radius)
+	s.flash.scale = Vector3.ONE / s.root.scale
+	var hot: Color = color.lerp(Color.WHITE, 0.25)
+	s.ring.set_shader_parameter(&"color", hot)
+	s.wall_material.set_shader_parameter(&"color", hot)
+	(s.flash.material_override as StandardMaterial3D).albedo_color = flash_color(color)
+	s.root.visible = true
+	_advance_shockwave(s, 0.0)
+	impact(at, Vector3.UP, hot, 3.0)
 
 
 func play_at(stream: AudioStream, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.05) -> void:
@@ -190,6 +235,71 @@ func _advance_trail(t: Tracer, delta: float) -> void:
 	t.mesh.global_position = t.from + t.direction * head * 0.5
 	t.mesh.scale = Vector3(t.width, t.width, head)
 	t.material.albedo_color = Color(t.color, left * left)
+
+
+func _advance_shockwave(s: Shockwave, delta: float) -> void:
+	s.age += delta
+	if s.age >= SHOCKWAVE_SEC:
+		s.root.visible = false
+		return
+	var out: float = clampf(s.age / SHOCKWAVE_GROW_SEC, 0.0, 1.0)
+	var front: float = maxf(0.05, 1.0 - (1.0 - out) * (1.0 - out))
+	var left: float = 1.0 - smoothstep(SHOCKWAVE_GROW_SEC * 0.8, SHOCKWAVE_SEC, s.age)
+	s.ring.set_shader_parameter(&"front", front)
+	s.ring.set_shader_parameter(&"strength", left)
+	s.wall.scale = Vector3(front, 1.0, front)
+	s.wall_material.set_shader_parameter(&"front", front)
+	s.wall_material.set_shader_parameter(&"strength", left * left)
+	var flash: float = 1.0 - s.age / SHOCKWAVE_FLASH_SEC
+	s.flash.visible = flash > 0.0
+	var size: float = SHOCKWAVE_FLASH * (1.0 - flash * flash * 0.5)
+	s.flash.scale = Vector3(size, size, size) / s.root.scale
+	(s.flash.material_override as StandardMaterial3D).albedo_color.a = maxf(0.0, flash)
+
+
+func _make_shockwave() -> Shockwave:
+	var s: Shockwave = Shockwave.new()
+	s.root = Node3D.new()
+	s.root.visible = false
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	var plane: PlaneMesh = PlaneMesh.new()
+	plane.size = Vector2(2, 2)
+	ring.mesh = plane
+	s.ring = _make_shockwave_material(false)
+	ring.material_override = s.ring
+	s.wall = MeshInstance3D.new()
+	var tube: CylinderMesh = CylinderMesh.new()
+	tube.top_radius = 1.0
+	tube.bottom_radius = 1.0
+	tube.height = SHOCKWAVE_WALL
+	tube.radial_segments = 40
+	tube.rings = 0
+	tube.cap_top = false
+	tube.cap_bottom = false
+	s.wall.mesh = tube
+	s.wall.position.y = SHOCKWAVE_WALL * 0.5 - SHOCKWAVE_LIFT
+	s.wall_material = _make_shockwave_material(true)
+	s.wall.material_override = s.wall_material
+	s.flash = MeshInstance3D.new()
+	var quad: QuadMesh = QuadMesh.new()
+	s.flash.mesh = quad
+	var material: StandardMaterial3D = make_glow_material(Color.WHITE)
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.billboard_keep_scale = true
+	s.flash.material_override = material
+	s.flash.position.y = 0.4
+	for mesh: MeshInstance3D in [ring, s.wall, s.flash]:
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.root.add_child(mesh)
+	add_child(s.root)
+	return s
+
+
+func _make_shockwave_material(upright: bool) -> ShaderMaterial:
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = SHOCKWAVE
+	material.set_shader_parameter(&"upright", upright)
+	return material
 
 
 func _make_tracer() -> Tracer:

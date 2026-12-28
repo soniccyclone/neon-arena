@@ -188,6 +188,7 @@ func _listen(c: Character) -> void:
 		return
 	_noise[id] = Ear.new()
 	c.fired.connect(_on_fired.bind(id))
+	c.shockwave_released.connect(func(_w: WeaponInstance, _at: Vector3, _v: Array[Character]) -> void: _noise[id].shots += 1)
 	c.respawned.connect(_on_respawned.bind(id))
 
 

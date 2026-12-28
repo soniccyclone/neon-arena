@@ -15,6 +15,8 @@ const GROUPS: Dictionary[String, StringName] = {
 
 ## Which weapon lies at which `pickup_NN` empty of the map. A spot without an entry stays empty.
 @export var pickups: Dictionary[StringName, WeaponDef] = {}
+## Seconds until the weapon at a spot is back, where that is not the usual time (`PickupTuning.respawn_sec`).
+@export var pickup_respawn_sec: Dictionary[StringName, float] = {}
 
 var _old_cell: Vector2 = Vector2.ZERO
 
@@ -46,7 +48,8 @@ func _ready() -> void:
 				_add_marker(markers, empty, GROUPS[prefix])
 	for node: Node in markers.get_children():
 		if node.is_in_group(&"pickup_point") and pickups.get(node.name) != null:
-			WeaponPickup.place(node as Node3D, pickups[node.name])
+			WeaponPickup.place(node as Node3D, pickups[node.name],
+					pickup_respawn_sec.get(node.name, WeaponPickup.TUNING.respawn_sec))
 	# The animated sea replaces the flat one.
 	(glb.get_node("Sea") as Node3D).visible = false
 	CheapMaterials.apply_world(glb)

@@ -78,7 +78,9 @@ func _find() -> WeaponPickup:
 func _is_better(pickup: WeaponPickup) -> bool:
 	var weapons: WeaponHandler = brain.character.weapons
 	var held: WeaponInstance = weapons.get_in_slot(pickup.def.slot)
-	if held == null or held.is_depleted():
+	if held == null: # A plain katana is not worth a detour (see `BotGun.pick_up_blade`).
+		return pickup.def.slot != WeaponDef.Slot.MELEE or not weapons.loadout.weapons.has(pickup.def)
+	if held.is_depleted():
 		return true
 	if held.def.id == pickup.def.id:
 		return held.def.uses_ammo() and not held.def.infinite_reserve \
@@ -89,6 +91,7 @@ func _is_better(pickup: WeaponPickup) -> bool:
 func _is_interested(pickup: WeaponPickup) -> bool:
 	var id: int = pickup.get_instance_id()
 	if not _verdicts.has(id) or _verdicts[id].x != pickup.appearance:
-		var wants: bool = pickup.dropped or brain.character.weapons.get_in_slot(pickup.def.slot).is_depleted() or brain.rng.randf() < brain.skill.pickup_interest
+		var held: WeaponInstance = brain.character.weapons.get_in_slot(pickup.def.slot)
+		var wants: bool = pickup.dropped or (held != null and held.is_depleted()) or brain.rng.randf() < brain.skill.pickup_interest
 		_verdicts[id] = Vector2i(pickup.appearance, int(wants))
 	return _verdicts[id].y == 1

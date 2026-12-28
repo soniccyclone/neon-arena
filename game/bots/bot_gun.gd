@@ -12,6 +12,10 @@ var _burst_until: float = 0.0
 var _pause_until: float = 0.0
 var _next_pulse: float = 0.0
 var _rolled_swap: bool = false
+## The hammer: when to decide again whether to draw it, the last decision, and since when it is out.
+var _next_hammer: float = 0.0
+var _hammer_wanted: bool = false
+var _hammer_since: float = 0.0
 
 
 func _init(brain: BotBrain) -> void:
@@ -24,10 +28,18 @@ func reset() -> void:
 	_pause_until = 0.0
 	_next_pulse = 0.0
 	_rolled_swap = false
+	_next_hammer = 0.0
+	_hammer_wanted = false
 
 
 func has_blade_out() -> bool:
 	return _held_slot() == BLADE
+
+
+## Someone within reach of whose hammer this bot does not want to be.
+func is_threatened_by_hammer(target: BotContact) -> bool:
+	return not has_blade_out() and _has_hammer(target.who.weapons.current) and _brain.character.global_position.distance_to(target.position) \
+			< _brain.tuning.hammer_fear_range * _brain.skill.hammer_caution
 
 
 ## Holding a weapon with a telescopic sight.
@@ -55,6 +67,15 @@ func tend() -> void:
 		_brain.character.intent.reload = true
 
 
+## Without a melee weapon: takes one that happens to be in reach. Call every tick in peace.
+func pick_up_blade() -> void:
+	if _brain.character.weapons.get_in_slot(BLADE) != null:
+		return
+	var found: WeaponPickup = WeaponPickup.find_usable(_brain.character)
+	if found != null and found.def.slot == BLADE:
+		_brain.character.intent.use = true
+
+
 ## Shoot at (or slash) the brain's target. Call every tick of a fight.
 func engage(target: BotContact) -> void:
 	var distance: float = _brain.character.global_position.distance_to(target.position)
@@ -63,6 +84,9 @@ func engage(target: BotContact) -> void:
 		_choose(target, distance)
 	var intent: CharacterIntent = _brain.character.intent
 	var held: WeaponInstance = _brain.character.weapons.current
+	if _has_hammer(held):
+		intent.fire_pressed = _brain.character.weapons.is_ready_to_fire() and _is_time_to_smash(held.def, target)
+		return
 	if held.def.kind == WeaponDef.Kind.MELEE:
 		intent.fire = distance < held.def.melee_range + 0.5
 		return
@@ -78,6 +102,23 @@ func engage(target: BotContact) -> void:
 	elif _brain.now >= _next_pulse and _brain.aim.is_on_target():
 		intent.fire = true
 		_next_pulse = _brain.now + _brain.skill.pistol_interval * _brain.rng.randf_range(0.85, 1.3)
+
+
+## Whether a swing begun now will land on the target: where both will be then, as well as the bot can tell. If it cannot get
+## that near, the shockwave has to do.
+func _is_time_to_smash(def: WeaponDef, target: BotContact) -> bool:
+	var me: Character = _brain.character
+	var to: Vector3 = target.position + target.who.velocity * def.melee_hit_delay * _brain.skill.tracking \
+			- me.global_position - me.velocity * def.melee_hit_delay
+	if absf(to.y) > 1.5 or not target.visible:
+		return false
+	to.y = 0.0
+	var facing: Vector3 = -me.global_basis.z
+	var aligned: bool = to.length() < 0.6 or facing.angle_to(to) < deg_to_rad(def.melee_arc_deg) * 0.5
+	if aligned and to.length() < def.melee_range:
+		return true
+	return _brain.now - _hammer_since > _brain.tuning.hammer_patience_sec \
+			and (to - facing * def.shockwave_ahead).length() < def.shockwave_radius * _brain.tuning.hammer_wave_share
 
 
 ## Single shots from the scope, each after a moment of aiming. The scope narrows the spread for bots as for
@@ -110,7 +151,14 @@ func _fire_bursts(intent: CharacterIntent, distance: float) -> void:
 func _choose(target: BotContact, distance: float) -> void:
 	var handler: WeaponHandler = _brain.character.weapons
 	var held: int = _held_slot()
-	if handler.get_in_slot(BLADE) != null and _wants_blade(target, distance, held == BLADE):
+	var melee: WeaponInstance = handler.get_in_slot(BLADE)
+	if _has_hammer(melee):
+		if _wants_hammer(target, distance, held == BLADE):
+			if held != BLADE:
+				_hammer_since = _brain.now
+			_draw(BLADE)
+			return
+	elif melee != null and _wants_blade(target, distance, held == BLADE):
 		_draw(BLADE)
 		return
 	var primary: WeaponInstance = handler.get_in_slot(PRIMARY)
@@ -134,6 +182,32 @@ func _choose(target: BotContact, distance: float) -> void:
 			_draw(SIDEARM)
 
 
+func _has_hammer(weapon: WeaponInstance) -> bool:
+	return weapon != null and weapon.def.shockwave_radius > 0.0
+
+
+## Only for enemies who are close already, or not far off and looking elsewhere. A swing under way is seen through; once the enemy has been thrown out of range, or
+## after the last-resort smash, it is the turn of the guns again.
+func _wants_hammer(target: BotContact, distance: float, already: bool) -> bool:
+	var handler: WeaponHandler = _brain.character.weapons
+	var tuning: BotTuning = _brain.tuning
+	if already and not handler.is_ready_to_fire() and _brain.now - _hammer_since > handler.current.def.draw_time:
+		return true
+	var reach: float = tuning.hammer_give_up_range if already else tuning.hammer_range
+	if _is_distracted(target.who):
+		reach = tuning.hammer_ambush_range
+	if distance > reach or absf(target.position.y - _brain.character.global_position.y) > 1.5:
+		return false
+	if already:
+		return _brain.now - _hammer_since < tuning.hammer_patience_sec * 2.0
+	if is_helpless() and _held_slot() == SIDEARM:
+		return true
+	if _brain.now >= _next_hammer:
+		_next_hammer = _brain.now + tuning.hammer_rethink_sec
+		_hammer_wanted = _brain.rng.randf() < _brain.skill.hammer_use
+	return _hammer_wanted
+
+
 func _wants_blade(target: BotContact, distance: float, already: bool) -> bool:
 	if already:
 		return distance < _brain.tuning.katana_give_up_range
@@ -141,14 +215,18 @@ func _wants_blade(target: BotContact, distance: float, already: bool) -> bool:
 	if is_helpless() and _held_slot() == SIDEARM:
 		return distance < reach * 1.6 # Both guns are empty.
 	var who: Character = target.who
-	var to_me: Vector3 = _brain.character.global_position - who.global_position
-	var distracted: bool = (-who.global_basis.z).angle_to(to_me) > 1.1
+	var distracted: bool = _is_distracted(who)
 	if distance > reach * (1.0 + 0.7 * _brain.personality.blade if distracted else 1.0):
 		return false
 	var enemy_has_blade: bool = who.weapons.current.def.kind == WeaponDef.Kind.MELEE
 	if enemy_has_blade and not is_helpless():
 		return false # Backing off with a gun beats trading cuts.
 	return distracted or is_helpless() or _brain.personality.blade > 0.8
+
+
+## Looking elsewhere.
+func _is_distracted(who: Character) -> bool:
+	return (-who.global_basis.z).angle_to(_brain.character.global_position - who.global_position) > 1.1
 
 
 func _held_slot() -> int:
