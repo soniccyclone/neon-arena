@@ -66,6 +66,8 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 		_body.velocity.y = _tuning.get_jump_velocity()
 		_body.jumped.emit()
 
+	# False on the ticks of a landing and a jump, so the sights stay up through a bunny hop with sprint held.
+	_body.wants_sprint = grounded and not dodge.active and not _slide.active and _may_sprint(intent)
 	var input: Vector2 = intent.move.limit_length(1.0)
 	var wish: Vector3 = Basis(Vector3.UP, intent.yaw) * Vector3(input.x, 0.0, -input.y)
 	var wish_speed: float = wish.length() * _get_max_speed(intent)
@@ -78,6 +80,9 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	elif grounded:
 		_body.velocity.y = 0.0
 		_apply_friction(delta)
+		if not _body.wants_sprint:
+			# Iron sights limit walking only: never the air, a slide, a roll or speed carried along.
+			wish_speed = wish.length() * _body.weapons.get_aimed_speed(_get_max_speed(intent))
 		_accelerate(wish_dir, wish_speed, wish_speed, _tuning.ground_accelerate, delta)
 	else:
 		_body.velocity.y -= _tuning.gravity * delta * 0.5

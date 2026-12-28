@@ -51,8 +51,11 @@ var _lowered_age: float = INF
 var _swing_time: float = 1.0
 var _swing_mirror: bool = true
 var _flash_time: float = 0.0
+var _flash_size: float = 1.0
 var _flash: MeshInstance3D
 var _arms: FirstPersonArms
+## Materials that open up the sights of a weapon, by weapon.
+var _sights: Dictionary[StringName, Array] = {}
 
 
 func bind(controller: PlayerController) -> void:
@@ -126,14 +129,21 @@ func _apply_pose(delta: float) -> void:
 	_bob_phase = fposmod(_bob_phase + speed * _tuning.bob_frequency * delta, TAU * 2.0)
 	var bob: Vector2 = Vector2(cos(_bob_phase * 0.5 + PI * 0.5), -absf(sin(_bob_phase * 0.5))) * _tuning.bob_amount * _bob_weight
 
-	var at: Vector3 = _shown.viewmodel_offset
-	at += Vector3(bob.x + _sway.x * -0.6, bob.y + _sway.y * -0.6 - _land_dip, _kick * _shown.viewmodel_kick)
+	# In the iron sights the weapon keeps still, or they would not show where the shots go.
+	var aim: float = _character.get_interpolated_aim() if _shown == _character.weapons.aim.weapon else 0.0
+	var steady: float = lerpf(1.0, _tuning.aim_motion_scale, aim)
+	var sway: Vector2 = _sway * steady
+	bob *= steady
+	var sights: Transform3D = _shown.get_sight_pose()
+	var at: Vector3 = _shown.viewmodel_offset.lerp(sights.origin, aim)
+	at += Vector3(bob.x + sway.x * -0.6, bob.y + sway.y * -0.6 - _land_dip * steady, _kick * _shown.viewmodel_kick)
 	at.y -= _get_switch_dip() * _tuning.draw_dip
-	var turn: Vector3 = _shown.viewmodel_rotation_deg
-	turn += Vector3(_kick * _shown.viewmodel_kick_deg - rad_to_deg(_sway.y), rad_to_deg(_sway.x), 0.0)
+	var turn: Vector3 = _shown.viewmodel_rotation_deg.lerp(sights.basis.get_euler() * (180.0 / PI), aim)
+	var flip: float = _kick * _shown.viewmodel_kick_deg * lerpf(1.0, _tuning.aim_kick_scale, aim)
+	turn += Vector3(flip - rad_to_deg(sway.y), rad_to_deg(sway.x), 0.0)
 	turn.x -= _get_switch_dip() * 30.0
-	at += SLIDE_OFFSET * _slide_weight
-	turn.z += _character.tuning.slide_weapon_roll_deg * _slide_weight
+	at += SLIDE_OFFSET * _slide_weight * (1.0 - aim)
+	turn.z += _character.tuning.slide_weapon_roll_deg * _slide_weight * (1.0 - aim)
 	# Down in the first part of a roll, and back up by its end.
 	var roll: float = _character.get_interpolated_dodge_progress()
 	_lowered_age += delta
@@ -153,7 +163,13 @@ func _apply_pose(delta: float) -> void:
 		swing = Basis.from_euler(pose[1] * (PI / 180.0))
 	var model: Node3D = _models[_shown.id]
 	model.transform = Transform3D(swing * Basis.from_euler(turn * (PI / 180.0)), at)
+	# Muzzle flip and sway never lift the front post over the target.
+	var post: Vector3 = model.transform * _shown.sight_front
+	model.position.y -= maxf(0.0, post.y - WeaponDef.SIGHT_GAP * post.z) * aim
+	for material: ShaderMaterial in _sights[_shown.id]:
+		material.set_shader_parameter(&"aim", aim)
 	_flash.global_position = _muzzles[_shown.id].global_position
+	_flash.scale = Vector3.ONE * _flash_size * lerpf(1.0, _tuning.aim_flash_scale, aim)
 	_arms.pose(_shown, model.transform, _character.weapons.get_reload_progress(), _kick, _swing_time)
 
 
@@ -205,6 +221,7 @@ func _create_model(def: WeaponDef) -> void:
 	var model: Node3D = def.instantiate_model()
 	add_child(model)
 	prepare_model(model)
+	_sights[def.id] = CheapMaterials.apply_sights(model, def, Game.team_color(_character.team), _tuning)
 	var muzzle: Node3D = model.find_child(def.muzzle_node, true, false) as Node3D
 	if muzzle == null:
 		muzzle = Node3D.new()
@@ -225,7 +242,7 @@ func _on_fired(_weapon: WeaponInstance, _shot: ShotResult) -> void:
 	_kick = minf(1.6, _kick + 1.0)
 	_flash_time = 0.035
 	_flash.rotation.z = randf() * TAU
-	_flash.scale = Vector3.ONE * randf_range(0.7, 1.15)
+	_flash_size = randf_range(0.7, 1.15)
 
 
 func _on_melee_swung(_weapon: WeaponInstance) -> void:

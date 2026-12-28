@@ -11,6 +11,7 @@ extends RefCounted
 const BAKED: Shader = preload("res://game/visuals/baked.gdshader")
 const LIT: Shader = preload("res://game/visuals/lit.gdshader")
 const LIT_VIEWMODEL: Shader = preload("res://game/visuals/lit_viewmodel.gdshader")
+const LIT_VIEWMODEL_SIGHTS: Shader = preload("res://game/visuals/lit_viewmodel_sights.gdshader")
 const GLOW_PREFIX: String = "M_Glow"
 ## Neon is the team colour pushed this far towards white, so that it reads as a light.
 const GLOW_WHITEN: float = 0.18
@@ -65,6 +66,34 @@ static func apply_lit(root: Node, team: Color, figure: bool = false, view: ViewT
 				else:
 					_cache[key] = _lit(source, team, figure, view)
 			mesh.set_surface_override_material(i, _cache[key])
+
+
+## Makes the sights of a first-person weapon usable: `sight_opening` is cut out around `sight_post`, whose tip lights
+## up, as the `aim` parameter of the returned materials goes to 1. At 0 the weapon looks as `apply_lit` leaves it.
+static func apply_sights(root: Node3D, def: WeaponDef, team: Color, view: ViewTuning) -> Array[ShaderMaterial]:
+	var materials: Array[ShaderMaterial] = []
+	if not def.can_aim or def.sight_opening == Vector2.ZERO:
+		return materials
+	var pose: Transform3D = def.get_sight_pose()
+	var post: AABB = pose * def.sight_post
+	for mesh: MeshInstance3D in _meshes(root):
+		var to_sights: Transform3D = pose * root.global_transform.affine_inverse() * mesh.global_transform
+		for i: int in mesh.mesh.get_surface_count():
+			var source: BaseMaterial3D = mesh.mesh.surface_get_material(i) as BaseMaterial3D
+			if source == null:
+				continue
+			var material: ShaderMaterial = _lit(source, team, false, view)
+			material.shader = LIT_VIEWMODEL_SIGHTS
+			material.set_shader_parameter(&"neon", source.resource_name.begins_with(GLOW_PREFIX))
+			material.set_shader_parameter(&"neon_color", glow_color(team))
+			material.set_shader_parameter(&"to_sights", to_sights)
+			material.set_shader_parameter(&"opening", def.sight_opening)
+			material.set_shader_parameter(&"post_min", post.position)
+			material.set_shader_parameter(&"post_max", post.end)
+			material.set_shader_parameter(&"bead", def.sight_bead)
+			mesh.set_surface_override_material(i, material)
+			materials.append(material)
+	return materials
 
 
 static func glow_color(team: Color) -> Color:

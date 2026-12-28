@@ -30,6 +30,9 @@ var _jump_latch: bool = false
 var _fire_latch: bool = false
 var _reload_latch: bool = false
 var _dodge_latch: bool = false
+## The aim button was pressed since the last tick, and, with the "toggle aim" option, what it switched on.
+var _aim_latch: bool = false
+var _aim_toggled: bool = false
 ## Crouch switched on with the toggle key (C). Holding Ctrl crouches as well; in a browser Ctrl+W
 ## closes the tab, so the toggle is the safe way to crouch there.
 var _crouch_toggled: bool = false
@@ -86,6 +89,7 @@ func set_input_enabled(enabled: bool) -> void:
 	input_enabled = enabled
 	if not enabled:
 		_crouch_toggled = false
+		_aim_toggled = false
 		_clear_latches()
 		if selector != null:
 			selector.close()
@@ -120,6 +124,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_swallow_fire = false
 			_fire_latch = true
+	elif event.is_action_pressed(&"aim"):
+		_aim_latch = true
 	elif event.is_action_pressed(&"jump"):
 		_jump_latch = true
 		_crouch_toggled = false  # jumping stands you up
@@ -144,11 +150,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				Fx.play_flat(SELECTOR_MOVE_SOUND, -8.0, &"UI")
 
 
-## Applies raw mouse counts to the view.
+## Applies raw mouse counts to the view. In the iron sights the turn is divided by the magnification, so
+## that the picture moves across the screen at the same rate as at the hip.
 func look(counts: Vector2) -> void:
 	if not character.alive:
 		return
-	var scale: float = deg_to_rad(tuning.mouse_sensitivity * tuning.degrees_per_count)
+	var scale: float = deg_to_rad(tuning.mouse_sensitivity * tuning.degrees_per_count) / character.get_interpolated_zoom()
 	_yaw = wrapf(_yaw - counts.x * scale, -PI, PI)
 	var vertical: float = -counts.y if not tuning.invert_y else counts.y
 	_pitch = clampf(_pitch + vertical * scale, -PI * 0.494, PI * 0.494)
@@ -192,11 +199,23 @@ func _physics_process(delta: float) -> void:
 		_swallow_fire = false
 	intent.fire = fire_held and not _swallow_fire
 	intent.fire_pressed = _fire_latch
+	intent.aim = _wants_aim()
 	intent.reload = _reload_latch
 	intent.dodge = _dodge_latch
 	intent.select_weapon = _select_id
 	intent.select_last = _select_last
 	_clear_latches()
+
+
+func _wants_aim() -> bool:
+	if not UserSettings.aim_toggle:
+		_aim_toggled = false
+		return Input.is_action_pressed(&"aim") or _aim_latch
+	if not character.weapons.aim.active:
+		_aim_toggled = false # A sprint, roll, reload or switch lowered the sights: that ends the toggle.
+	if _aim_latch:
+		_aim_toggled = not _aim_toggled
+	return _aim_toggled
 
 
 func _process(delta: float) -> void:
@@ -214,7 +233,7 @@ func _update_camera(delta: float) -> void:
 	_slide_roll = lerpf(_slide_roll, slide_roll, 1.0 - exp(-9.0 * delta))
 	var recoil: Vector2 = character.get_interpolated_recoil()
 	var feet: Vector3 = character.get_global_transform_interpolated().origin
-	camera.fov = tuning.camera_fov
+	camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(tuning.camera_fov) * 0.5) / character.get_interpolated_zoom()))
 	_dodge_tilt_age += delta
 	_dodge_tilt = _get_dodge_tilt()
 	camera.global_transform = Transform3D(
@@ -247,12 +266,14 @@ func _clear_latches() -> void:
 	_fire_latch = false
 	_reload_latch = false
 	_dodge_latch = false
+	_aim_latch = false
 	_select_id = &""
 	_select_last = false
 
 
 func _on_respawned() -> void:
 	_crouch_toggled = false
+	_aim_toggled = false
 	_was_sprinting = false
 	_slide_roll = 0.0
 	_dodge_tilt_from = Vector2.ZERO
@@ -271,4 +292,5 @@ func _on_damaged(amount: float, _attacker: Character, _from: Vector3, _headshot:
 
 func _on_died(_killer: Character, _weapon_id: StringName, _headshot: bool) -> void:
 	selector.close()
+	_aim_toggled = false
 	_clear_latches()

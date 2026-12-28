@@ -32,6 +32,7 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 | V | dodge roll along the held direction, backwards without one (uses stamina; no shooting during it). Also in the air, out of a slide, and in the middle of another roll to change direction, while stamina lasts; you keep the speed you had |
 | Space during a dodge roll | bullet jump: ends the roll and takes its speed into the jump. The earlier, the faster |
 | Left mouse | fire, swing, confirm the highlighted weapon |
+| Right mouse (hold) | iron sights for the machine gun and the pistol: zoom, tighter spread, slower walking and mouse. Also in the air, crouched and in a slide; a sprint, dodge roll, reload or weapon switch lowers them, and they come back while the button is held. Settings > Toggle aim makes it a click on, click off |
 | R | reload |
 | Mouse wheel, 1 2 3 | open the weapon bar at the top and move through it |
 | Q | last weapon |
@@ -54,9 +55,9 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 | what | file |
 |---|---|
 | Bots: aim, reaction, aggression, how often they push | `game/bots/bot_tuning.tres` |
-| Weapons: damage, rate, spread, recoil, ammo, position on screen | `game/weapons/defs/*.tres` |
+| Weapons: damage, rate, spread, recoil, ammo, position on screen, iron sights (zoom, spread, walking speed, raise and lower time) | `game/weapons/defs/*.tres` |
 | Movement: speeds, sprint stamina (pool, drain, refill, lock-out), crouch slide (friction, slopes, cost, cooldown, camera tilt), dodge roll (distance, time, cost), friction, jump, crouch | `game/tuning/movement.tres` |
-| Default sensitivity, field of view, sway | `game/tuning/view.tres` |
+| Default sensitivity, field of view, sway, how still the weapon is in the sights | `game/tuning/view.tres` |
 | Match defaults, respawn delay | `game/core/match_config.gd` |
 | Options offered in the setup menu | `CHOICES` in `game/match/app.gd` |
 
@@ -72,7 +73,10 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
    fields next to them fine-tune the grip. To look at it:
    `godot --path . res://game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=arms`
    (add a new weapon's id to the list in `_arms()` in `viewer.gd`).
-4. Add the file to `game/weapons/default_loadout.tres`.
+4. Line up the iron sights, or set `can_aim = false`: `sight_rear` and `sight_front` (the top edge of the front post) are the two
+   points to look along, `sight_eye_distance` is how close the eye is. `sight_opening` cuts the model open around that line so that it hides no
+   target, and `sight_post` is the thin post that stays. Look at it with `--viewer=aim` (list in `_aim()`).
+5. Add the file to `game/weapons/default_loadout.tres`.
 
 Pressing the slot number again steps through several weapons in one slot.
 

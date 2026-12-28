@@ -6,7 +6,7 @@ signal changed()
 
 const SECTION: String = "settings"
 const KEYS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"fov", &"master_volume",
-		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height"]
+		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height", &"aim_toggle"]
 ## Buses a volume slider drives.
 const BUSES: Dictionary[StringName, Array] = {
 	&"master_volume": [&"Master"], &"sfx_volume": [&"SFX", &"UI"], &"music_volume": [&"Music"]}
@@ -15,6 +15,8 @@ var _view: ViewTuning = preload("res://game/tuning/view.tres")
 var path: String = "user://settings.cfg"
 var mouse_sensitivity: float = _view.mouse_sensitivity
 var invert_y: bool = _view.invert_y
+## The aim button switches the iron sights on and off, instead of holding them up.
+var aim_toggle: bool = false
 ## Vertical field of view, degrees.
 var fov: float = _view.camera_fov
 ## Linear 0..1, relative to the levels in default_bus_layout.tres.

@@ -4,6 +4,10 @@ extends Resource
 
 enum Kind { HITSCAN, MELEE }
 
+## Clear space between the centre of the screen and the front post below it, as a share of the distance from
+## the eye: 1.6 pixels in a picture 720 high.
+const SIGHT_GAP: float = 0.0022
+
 @export var id: StringName = &""
 @export var display_name: String = ""
 ## Selector slot, 1-based. Several weapons may share a slot; `slot_order` sorts them.
@@ -43,6 +47,34 @@ enum Kind { HITSCAN, MELEE }
 @export var spread_moving: float = 0.6
 @export var spread_airborne: float = 2.0
 @export var spread_crouch_scale: float = 0.65
+
+@export_group("Iron sights")
+## false: the aim button does nothing (melee).
+@export var can_aim: bool = true
+## Seconds to raise and to lower the sights.
+@export var aim_in_time: float = 0.14
+@export var aim_out_time: float = 0.1
+## Magnification: things look this much larger, and the mouse turns this much slower to match.
+@export_range(1.0, 4.0) var aim_zoom: float = 1.3
+## Times the whole spread cone.
+@export_range(0.0, 1.0) var aim_spread_scale: float = 0.45
+## Top speed on the ground, as a share of the run speed. A crouch walk is slower than this anyway.
+@export_range(0.0, 1.0) var aim_speed_scale: float = 0.8
+@export_subgroup("Sight picture")
+## Weapon space (barrel -Z, up +Y, origin at the right-hand grip). The line from the rear sight to the top edge
+## of the front post becomes the line of sight, lowered by SIGHT_GAP so that the post ends just below the aim.
+@export var sight_rear: Vector3 = Vector3(0, 0.06, 0)
+@export var sight_front: Vector3 = Vector3(0, 0.06, -0.2)
+## Eye to `sight_rear`, metres. Anything of the weapon behind the eye must be out of the picture.
+@export var sight_eye_distance: float = 0.3
+## In the sights the model is cut away around the line of sight, so that solid sights hide no target:
+## this far to both sides (x) and down (y), as a share of the distance from the eye, and all the way up. Zero = no cut.
+@export var sight_opening: Vector2 = Vector2.ZERO
+## Weapon space. What the cut leaves standing: the front post, as wide as this box.
+@export var sight_post: AABB = AABB()
+## Metres of the post, from its top down, that glow in the sights.
+@export var sight_bead: float = 0.0015
+@export_subgroup("")
 
 @export_group("Recoil (degrees)")
 @export var recoil_pitch: float = 0.5
@@ -112,6 +144,13 @@ func instantiate_model() -> Node3D:
 	instance.rotation_degrees = model_rotation_deg
 	wrapper.add_child(instance)
 	return wrapper
+
+
+## Where the weapon is held in view space to look through its sights.
+func get_sight_pose() -> Transform3D:
+	var turn: Basis = Basis(Quaternion((sight_front - sight_rear).normalized(), Vector3.FORWARD))
+	var gap: float = SIGHT_GAP * (sight_eye_distance + sight_front.distance_to(sight_rear))
+	return Transform3D(turn, Vector3(0, -gap, -sight_eye_distance) - turn * sight_rear)
 
 
 func uses_ammo() -> bool:

@@ -26,3 +26,7 @@ extends Resource
 @export var bob_frequency: float = 1.45
 @export var draw_dip: float = 0.32
 @export var kick_return: float = 16.0
+## Shares of sway, bob, landing dip and muzzle flip, and of the muzzle flash, left in the iron sights.
+@export_range(0.0, 1.0) var aim_motion_scale: float = 0.15
+@export_range(0.0, 1.0) var aim_kick_scale: float = 0.4
+@export_range(0.0, 1.0) var aim_flash_scale: float = 0.25

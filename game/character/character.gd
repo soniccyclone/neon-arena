@@ -47,6 +47,8 @@ var pitch: float = 0.0
 var crouching: bool = false
 ## Moving at sprint, not merely asking to. Stays true through a jump that carries sprint speed.
 var sprinting: bool = false
+## On the ground, asking to sprint and able to, whatever the speed yet. Lowers the iron sights.
+var wants_sprint: bool = false
 ## In a crouch slide. `crouching` is true as well.
 var sliding: bool = false
 ## In a dodge roll. `crouching` is true as well.
@@ -69,6 +71,7 @@ var _protection_left: float = 0.0
 var _previous_view_height: float = 1.62
 var _previous_dodge: float = 1.0
 var _previous_recoil: Vector2 = Vector2.ZERO
+var _previous_aim: float = 0.0
 
 @onready var weapons: WeaponHandler = $WeaponHandler
 @onready var head_hitbox: Hitbox = $HeadHitbox
@@ -104,6 +107,7 @@ func _exit_tree() -> void:
 func _physics_process(delta: float) -> void:
 	_previous_view_height = get_view_height()
 	_previous_recoil = weapons.recoil
+	_previous_aim = weapons.aim.progress
 	_previous_dodge = _motor.dodge.progress
 	_protection_left = maxf(0.0, _protection_left - delta)
 	if alive:
@@ -118,6 +122,7 @@ func _physics_process(delta: float) -> void:
 		weapons.tick(intent, delta)
 	else:
 		_motor.tick_dead(delta)
+		weapons.lower_sights(delta)
 	_update_eye(delta)
 	intent.clear_one_shots()
 
@@ -240,6 +245,16 @@ func get_interpolated_recoil() -> Vector2:
 	return _previous_recoil.lerp(weapons.recoil, Engine.get_physics_interpolation_fraction())
 
 
+## 0 = at the hip, 1 = in the iron sights.
+func get_interpolated_aim() -> float:
+	return lerpf(_previous_aim, weapons.aim.progress, Engine.get_physics_interpolation_fraction())
+
+
+## Magnification of the view through the iron sights, 1 at the hip.
+func get_interpolated_zoom() -> float:
+	return lerpf(1.0, weapons.aim.weapon.aim_zoom, get_interpolated_aim()) if weapons.aim.weapon != null else 1.0
+
+
 ## 0..1 through a dodge roll, for its camera and body motion; 1 when there is none.
 func get_interpolated_dodge_progress() -> float:
 	return lerpf(_previous_dodge, _motor.dodge.progress, Engine.get_physics_interpolation_fraction())
@@ -281,11 +296,13 @@ func _reset_state() -> void:
 	_previous_view_height = eye_height
 	set_crouching(false)
 	sprinting = false
+	wants_sprint = false
 	stamina.reset()
 	_motor.reset()
 	_update_collision_layers()
 	weapons.reset_loadout()
 	_previous_recoil = Vector2.ZERO
+	_previous_aim = 0.0
 	_previous_dodge = 1.0
 	health_changed.emit(health)
 

@@ -1,6 +1,6 @@
 class_name Crosshair
 extends Control
-## Crosshair whose gap equals the real spread cone, plus the hit marker.
+## Crosshair whose gap equals the real spread cone, plus the hit marker. The weapon's own sights replace it.
 
 const MARKER_SEC: float = 0.28
 const HIT_SOUND: AudioStream = preload("res://assets/audio/hit_marker.wav")
@@ -22,7 +22,7 @@ func bind(hud: Hud) -> void:
 func _process(delta: float) -> void:
 	if _hud == null:
 		return
-	var fov: float = _hud.controller.tuning.camera_fov
+	var fov: float = _hud.controller.camera.fov
 	var spread: float = _hud.character.weapons.get_spread_deg()
 	var wanted: float = tan(deg_to_rad(spread)) / tan(deg_to_rad(fov) * 0.5) * size.y * 0.5
 	_gap = lerpf(_gap, maxf(3.0, wanted), 1.0 - exp(-30.0 * delta))
@@ -34,9 +34,10 @@ func _draw() -> void:
 	if _hud == null or not _hud.character.alive:
 		return
 	var c: Vector2 = size * 0.5
-	var color: Color = Color(_hud.get_accent().lerp(Color.WHITE, 0.55), 0.95)
-	_dot(c, 1.5, color)
-	if _hud.character.weapons.current.def.kind != WeaponDef.Kind.MELEE:
+	var color: Color = Color(_hud.get_accent().lerp(Color.WHITE, 0.55), 0.95 * (1.0 - _hud.character.get_interpolated_aim()))
+	if color.a > 0.0:
+		_dot(c, 1.5, color)
+	if color.a > 0.0 and _hud.character.weapons.current.def.kind != WeaponDef.Kind.MELEE:
 		for dir: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			_tick(c + dir * _gap, c + dir * (_gap + 8.0), color, 2.0)
 	if _marker_left > 0.0:
@@ -55,7 +56,7 @@ func _tick(from: Vector2, to: Vector2, color: Color, width: float) -> void:
 
 
 func _dot(at: Vector2, radius: float, color: Color) -> void:
-	draw_circle(at, radius + 1.0, Color(0, 0, 0, 0.55))
+	draw_circle(at, radius + 1.0, Color(0, 0, 0, color.a * 0.55))
 	draw_circle(at, radius, color)
 
 

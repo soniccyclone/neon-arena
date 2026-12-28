@@ -16,6 +16,7 @@ var current: WeaponInstance = null
 var last: WeaponInstance = null
 ## View punch in radians: x = yaw, y = pitch (up positive). Offsets the real aim, then recovers.
 var recoil: Vector2 = Vector2.ZERO
+var aim: WeaponAim = WeaponAim.new()
 
 var _time: float = 0.0
 var _next_fire: float = 0.0
@@ -43,6 +44,7 @@ func reset_loadout() -> void:
 	current = null
 	last = null
 	recoil = Vector2.ZERO
+	aim.reset()
 	equip(loadout.starting_weapon if get_weapon(loadout.starting_weapon) != null else weapons[0].def.id)
 
 
@@ -103,7 +105,7 @@ func start_reload() -> bool:
 	return true
 
 
-## Current cone half-angle in degrees, including movement and sustained fire. Drives the crosshair.
+## Current cone half-angle in degrees, including movement, sustained fire and iron sights. Drives the crosshair.
 ## A slide spreads like sprinting at the same speed: no crouch bonus, no extra penalty.
 func get_spread_deg() -> float:
 	if current == null or current.def.kind == WeaponDef.Kind.MELEE:
@@ -116,7 +118,19 @@ func get_spread_deg() -> float:
 		spread += def.spread_airborne
 	elif character.crouching and not character.sliding and not character.dodging:
 		spread *= def.spread_crouch_scale
-	return spread
+	return spread * lerpf(1.0, def.aim_spread_scale, aim.get_progress(def))
+
+
+## Top speed on the ground with the sights as far up as they are, given the normal one.
+func get_aimed_speed(limit: float) -> float:
+	if aim.weapon == null:
+		return limit
+	return lerpf(limit, minf(limit, character.tuning.run_speed * aim.weapon.aim_speed_scale), aim.progress)
+
+
+## For the dead, whose weapons do not tick.
+func lower_sights(delta: float) -> void:
+	aim.update(false, current.def, delta)
 
 
 func tick(intent: CharacterIntent, delta: float) -> void:
@@ -143,6 +157,7 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 		_land_swing()
 	if intent.reload:
 		start_reload()
+	aim.update(intent.aim and not character.wants_sprint and not character.dodging and not is_reloading(), current.def, delta)
 	_tick_trigger(intent, delta)
 
 

@@ -26,6 +26,7 @@ reserve_ammo = 0
 melee_range = 1.9
 melee_arc_deg = 95.0
 melee_hit_delay = 0.09
+can_aim = false
 recoil_recovery = 8.0
 viewmodel_offset = Vector3(0.25, -0.2, -0.62)
 viewmodel_rotation_deg = Vector3(38.3, 44.5, -50.3)

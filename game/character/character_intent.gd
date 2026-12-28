@@ -17,6 +17,8 @@ var crouch: bool = false
 var sprint: bool = false
 ## Trigger held. Semi-auto weapons fire on the false -> true edge, so bots must release it.
 var fire: bool = false
+## Iron sights, for weapons that have them.
+var aim: bool = false
 
 # --- One-shot ---
 ## Optional explicit trigger press, for clicks shorter than one tick.
@@ -51,6 +53,7 @@ func clear() -> void:
 	crouch = false
 	sprint = false
 	fire = false
+	aim = false
 	clear_one_shots()
 
 

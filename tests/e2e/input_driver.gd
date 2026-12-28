@@ -32,7 +32,8 @@ func button(index: MouseButton, down: bool, at: Vector2 = get_viewport().get_vis
 	var event: InputEventMouseButton = InputEventMouseButton.new()
 	event.button_index = index
 	event.pressed = down
-	event.button_mask = MOUSE_BUTTON_MASK_LEFT if down and index == MOUSE_BUTTON_LEFT else 0
+	if down and index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if index == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT
 	event.position = get_tree().root.get_final_transform() * at
 	event.global_position = event.position
 	Input.parse_input_event(event)

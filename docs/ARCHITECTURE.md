@@ -12,7 +12,7 @@ game/tuning/              movement.tres, view.tres and their scripts (all docume
 game/character/           character.tscn/.gd, character_motor.gd (movement), character_stamina.gd, character_slide.gd, character_intent.gd,
                           hitbox.gd, character_visual.gd (base class), placeholder_visual.*
 game/weapons/             weapon_def.gd, defs/*.tres, loadout_def.gd, default_loadout.tres,
-                          weapon_instance.gd (ammo), weapon_handler.gd (runtime), hitscan.gd, shot_result.gd
+                          weapon_instance.gd (ammo), weapon_handler.gd (runtime), weapon_aim.gd (iron sights), hitscan.gd, shot_result.gd
 game/player/              player_rig.tscn = player_controller.gd + camera + viewmodel.gd + HUD,
                           first_person_arms.gd + two_bone_ik.gd (the player's arms), weapon_selector.gd (state machine), placeholder_weapons.gd
 game/ui/hud/              hud.tscn and one script per widget, hud_style.gd (colours, panel, text)
@@ -47,7 +47,7 @@ Set `team`, `avatar_id` (`&"male"` / `&"female"`) and `display_name` before `add
 **Intent.** A controller is any node (normally a child of the Character) with
 `process_physics_priority = -10` that writes `character.intent` in `_physics_process`:
 
-- held: `move: Vector2` (x right, y forward, relative to yaw), `yaw`, `pitch` (radians), `jump`, `crouch`, `sprint`, `fire`
+- held: `move: Vector2` (x right, y forward, relative to yaw), `yaw`, `pitch` (radians), `jump`, `crouch`, `sprint`, `fire`, `aim`
 - one-shot, cleared every tick: `fire_pressed`, `reload`, `dodge`, `select_weapon: StringName`, `select_last`
 - helpers: `look_at_point(from, to)`, `move_towards(world_direction, amount)`, `clear()`
 
@@ -57,7 +57,7 @@ about 0.25 loses to friction. Set `yaw` before calling `move_towards`. Dead char
 **Methods**: `respawn`, `kill(killer, weapon_id)`, `take_damage(amount, attacker, weapon_id, headshot) -> dealt`,
 `get_eye_position`, `get_aim_direction` (includes recoil), `get_aim_point` (chest), `get_head_position`,
 `has_line_of_sight(point)` (world only), `get_hull_height`, `can_stand`, `get_horizontal_speed`, `is_spawn_protected`.
-**State**: `health`, `alive`, `yaw`, `pitch`, `crouching`, `sprinting`, `sliding`, `dodging`, `dodge_direction`, `dodge_cut_short`, `stamina`, `kills`, `deaths`, `velocity`, `weapons`, `visual`.
+**State**: `health`, `alive`, `yaw`, `pitch`, `crouching`, `sprinting`, `wants_sprint`, `sliding`, `dodging`, `dodge_direction`, `dodge_cut_short`, `stamina`, `kills`, `deaths`, `velocity`, `weapons`, `visual`.
 
 **Signals**: `damaged(amount, attacker, from_position, headshot)`, `died(killer, weapon_id, headshot)`,
 `respawned`, `health_changed(health)`, `identity_changed`, `hit_landed(victim, amount, headshot, killed)`,
@@ -143,6 +143,30 @@ An empty magazine reloads by itself.
 | `pistol` | 2 | 24 | x2.5 | 0.15 s semi | 15 / infinite |
 | `smg` | 1 | 12 | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
 
+**Iron sights** (`WeaponAim`, `character.weapons.aim`: `active`, `progress` 0..1, `weapon`; numbers per weapon in `WeaponDef`, group
+"Iron sights"). `can_aim` is true by default; the katana sets it false.
+
+| | zoom | field of view at 74 | spread | ground speed | up / down |
+|---|---|---|---|---|---|
+| `smg` | 1.35 | 58.3 | x0.45 | x0.75 of a run | 0.15 / 0.10 s |
+| `pistol` | 1.25 | 62.2 | x0.40 | x0.85 of a run | 0.12 / 0.08 s |
+
+- *Start*: `intent.aim` acts on its tick: no delay, no buffer. Everything blends linearly with `progress`, and shooting is allowed throughout.
+- *Lowered by*: `wants_sprint` (on the ground, asking to sprint and able to), a dodge roll, a reload, a weapon switch, death. While `intent.aim`
+  is held they come back by themselves. Not by jumping, crouching or sliding. After a switch the old sights go down before the new ones come up.
+- *Speed*: `get_aimed_speed()` limits walking on the ground only. Air, slides, rolls, exit speeds and sprinting never see it, and a crouch walk is
+  no slower. `wants_sprint` is false on the ticks of a landing and a jump, so a bunny hop with sprint held keeps the sights up.
+- *View*: zoom is a magnification, so it works with any field of view setting: tan(fov / 2) and the mouse sensitivity are both divided by it, which keeps the
+  picture moving across the screen at the same rate. The crosshair fades out, the hit marker stays. Sway, bob and muzzle flip shrink by `view.tres` `aim_*`.
+- *Sight picture*: the centre of the screen is where shots go, at the hip and aimed, and the target sits on top of the front post.
+  `WeaponDef.get_sight_pose()` lays the line from `sight_rear` to `sight_front` (the top edge of the post) along the view axis and `SIGHT_GAP` below it, 1.6 pixels at
+  720p. `lit_viewmodel_sights.gdshader` cuts everything within `sight_opening` of the line of sight out of the model, open at the top, but for
+  `sight_post`: a post 2.4 mm wide, less than half a head at 15 m, whose top `sight_bead` glows. At the hip the model is unchanged. Muzzle flip and
+  sway tilt the weapon but never lift the post (`Viewmodel._apply_pose`). The stock of the machine gun ends up behind the eye, below the picture.
+  `test_aim.gd` checks that nothing covers the centre or the target, and that the near plane cuts nothing inside the picture.
+- *Toggle*: `UserSettings.aim_toggle`, handled in `PlayerController`; whatever lowers the sights also ends the toggle.
+- *Bots* never set `intent.aim` and shoot with the spread of the hip. Other players see no difference in the pose.
+
 **Add a weapon**: copy a file in `game/weapons/defs/`, give it a new `id`, `slot` and `slot_order`, and
 add it to `default_loadout.tres`. Several weapons per slot work. For a slot number above 3, also add an input
 action, extend `PlayerController.SLOT_ACTIONS` and raise `SelectorView.SLOT_COUNT`.
@@ -225,6 +249,7 @@ post-processing or MSAA. All materials are swapped at runtime by `CheapMaterials
 | `apply_world(root)` | the map | `baked.gdshader`: texture x `COLOR_0`. A surface without `COLOR_0` gets `lit.gdshader` instead |
 | `apply_lit(root, team, true)` | avatars and the weapons they hold | `lit.gdshader`: sun and ambient per vertex, armour painted in the team colour, team rim that covers the figure by 35 m |
 | `apply_lit(root, team, false, view_tuning)` | first-person arms and weapons | `lit_viewmodel.gdshader`: the same with its own field of view and depth |
+| `apply_sights(model, def, team, view_tuning)` | first-person weapons with a `sight_opening` | `lit_viewmodel_sights.gdshader`: the same with the sights cut open while aiming |
 
 `M_Glow*` becomes unlit team colour, other emissive materials unlit in their own colour or texture. Paint and gloss per
 material name are in `CheapMaterials.FINISH`. Sun and ambient are constants in `lit.gdshaderinc`; the sun direction must match
@@ -267,7 +292,8 @@ origin until `respawn()` moves it.
 uniforms, `beacon.gd` exports, sky colours in `sky_dome.gd`, sun and ambient in `lit.gdshaderinc`, finishes in `cheap_materials.gd`.
 
 **Screenshots**: `godot --path . res://game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=arena|avatars|fp|all`
-writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--viewer=slide` writes `slide_tp.png` and `slide_fp.png`, `--viewer=roll` `roll_tp.png` and `roll_fp.png`. `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
+writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--viewer=slide` writes `slide_tp.png` and `slide_fp.png`, `--viewer=roll` `roll_tp.png` and `roll_fp.png`,
+`--viewer=aim [--avatar=female] [--weapon=pistol]` `aim_*.png` (in the sights with an enemy at 10, 15 and 30 m, half way up, firing, reloading). `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
 firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo.
 
 ## Match flow and menus

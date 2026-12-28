@@ -1,8 +1,9 @@
 extends Node3D
 ## Visual check: stages shots in the arena, saves docs/shots/vis_*.png and quits.
 ##   godot --path . game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=all
-## `--viewer` = arena | avatars | fp | all, shadows (blob shadows: flat, slope, in the air), slide (a crouch slide from both views), roll (a dodge roll from both views), or arms: the first-person arms with every weapon at every
+## `--viewer` = arena | avatars | fp | all, shadows (blob shadows: flat, slope, in the air), slide (a crouch slide from both views), roll (a dodge roll from both views), aim (iron sights), or arms: the first-person arms with every weapon at every
 ## moment, saved as arms_<avatar>_<weapon>_<moment>.png. For arms, `--avatar=male|female` and
+## `--viewer=aim` saves aim_<weapon>.png (enemy at 15 m, head on the centre), _10m, _30m, _raise (half way up), _fire and _reload; the avatar, unless male, is added to the name.
 ## `--weapon=ID` narrow it down, `--shot-dir=PATH` saves elsewhere, `--shot-tag=TEXT` is added to the names.
 
 const CHARACTER: PackedScene = preload("res://game/character/character.tscn")
@@ -41,6 +42,8 @@ func _ready() -> void:
 		await _slide()
 	if what == "roll":
 		await _roll()
+	if what == "aim":
+		await _aim(StringName(CmdArgs.extra.get("avatar", "male")))
 	if what == "arms":
 		for id: StringName in [&"male", &"female"]:
 			if CmdArgs.extra.get("avatar", id) == id:
@@ -230,6 +233,55 @@ func _first_person() -> void:
 	for i: int in 8:
 		await _wait(0.07)
 		await _save("swing_%d" % i)
+
+
+## Through the iron sights of every gun, at an enemy down the street.
+func _aim(id: StringName) -> void:
+	var player: Character = _spawn(id, 0 if id == &"male" else 1, Vector3(-13, 1.1, 9.5), -PI * 0.5)
+	var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+	rig.spectate = true
+	player.add_child(rig)
+	var enemy: Character = _spawn(&"male", 1 - player.team, Vector3(3, 1.1, 9.5), PI * 0.5)
+	for weapon: StringName in [&"smg", &"pistol"]:
+		if CmdArgs.extra.get("weapon", weapon) != weapon:
+			continue
+		var shot: String = "aim_%s%s" % [weapon, "" if id == &"male" else "_" + id]
+		player.intent.select_weapon = weapon
+		await _wait(0.7)
+		await _face(player, enemy, 15.0)
+		player.intent.aim = true
+		while player.weapons.aim.progress < 0.5:
+			await get_tree().process_frame
+		await _save_frozen(shot + "_raise")
+		await _wait(0.4)
+		await _save_frozen(shot)
+		for metres: float in [10.0, 30.0]:
+			await _face(player, enemy, metres)
+			await _save_frozen("%s_%dm" % [shot, int(metres)])
+		await _face(player, enemy, 15.0)
+		await _swing(player)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await _save_frozen(shot + "_fire")
+		await _wait(0.3)
+		enemy.health = Character.MAX_HEALTH
+		player.intent.reload = true
+		while player.weapons.get_reload_progress() < 0.5:
+			await get_tree().process_frame
+		await _save_frozen(shot + "_reload")
+		await player.reload_finished
+		player.intent.aim = false
+		await _wait(0.3)
+	player.queue_free()
+	await _wait(0.1)
+
+
+## Puts the enemy that far down the street and the middle of its head on the centre of the screen.
+func _face(player: Character, enemy: Character, metres: float) -> void:
+	enemy.respawn(Transform3D(Basis(Vector3.UP, PI * 0.5), player.global_position + Vector3(metres, 0.1, 0)))
+	await _wait(0.25)
+	player.intent.look_at_point(player.get_eye_position(), enemy.get_head_position())
+	await _wait(0.1)
 
 
 ## Idle, firing, reloading, swinging and switching, seen by a player using avatar `id`.

@@ -30,9 +30,11 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
 - Weapon selection works like HL2 deathmatch: a selector row at the top of the screen showing the
   slots; mouse wheel or number keys move the highlight and open the selector, primary fire
   confirms, it auto-closes after a short timeout. Q swaps to the last weapon.
+- Iron sights on every gun, not on melee: zoom, tighter spread, slower walking. They start on the tick of the
+  press and never cost speed in the air. Sprinting wins over aiming. Bots do not use them.
 - No grenades.
 
-Controls: WASD move, mouse look, Space jump, C toggles crouch (Ctrl holds it), Shift sprint, either crouch key while sprinting slides, V dodge-rolls along the held direction (backwards without one; also in the air, out of a slide, and cancelling another roll; jump during a roll on the ground = bullet jump with the speed of the roll), LMB fire, R reload,
+Controls: WASD move, mouse look, Space jump, C toggles crouch (Ctrl holds it), Shift sprint, either crouch key while sprinting slides, V dodge-rolls along the held direction (backwards without one; also in the air, out of a slide, and cancelling another roll; jump during a roll on the ground = bullet jump with the speed of the roll), LMB fire, RMB hold for iron sights (guns only; optional toggle in the settings), R reload,
 1/2/3 + wheel selector, Q last weapon, Tab scoreboard (hold), Esc pause.
 
 ## Teams and characters
