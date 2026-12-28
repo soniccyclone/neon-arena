@@ -21,12 +21,12 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | 1 | claude-opus-5-6 | subagents | 774 | 4,266,074 | 61,533,208 | 924,604 | $52.13 |
-| 1 | claude-fable-5-2 | main | 870 | 827,264 | 62,645,984 | 337,845 | $39.29 |
+| 1 | claude-fable-5-2 | main | 902 | 844,552 | 65,021,432 | 346,073 | $40.37 |
 | 1 | claude-sonnet-5-6 | subagents | 148 | 615,524 | 7,988,153 | 213,571 | $4.47 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 54 | 127,572 | 1,477,255 | 19,899 | $3.13 |
-| **All** | | | **1,886** | **5,993,767** | **133,732,085** | **1,535,050** | **$99.07** |
+| **All** | | | **1,918** | **6,011,055** | **136,107,533** | **1,543,278** | **$100.15** |
 
 ## Session 1 · 2026-12-26
 
@@ -4937,11 +4937,76 @@ Want me to commit this, regenerate the ledger, push the game repo and republish 
 
 </details>
 
+---
+
+### Prompt 77
+
+> Oh I guess we need a debug mode to watch how it animates in 3rd person? I didn't see any bots doing it so I don't know how it looks still.
+> 
+> (sent while the assistant was working)
+
+<details><summary>4 tool calls</summary>
+
+- `Bash` Look at the camera, spectate mode and body visibility code for a third-person debug view
+- `Bash` Read the player controller's camera code
+- `Bash` Add a T key that toggles a debug third-person camera on the player
+- `Bash` Add a command-line switch, a README row and a test for the third-person view, then run the suite
+
+</details>
+
+**Claude:**
+
+The katana change is published; I'm now adding a T key for a debug third-person camera and fixing one check in its new test.
+
+<details><summary>8 tool calls</summary>
+
+- `Bash` Loosen the camera position check and re-run the suite; find the screenshot hook
+- `Bash` Run a short windowed bot-driven match in third person and save a frame
+- `Read` /tmp/claude-session/scratchpad/tp.png
+- `Bash` Check how extra command-line switches are parsed and whether the viewmodel sets its own visibility
+- `Bash` Make the third-person switch survive start-up and respawns; look for other code that moves the camera
+- `Bash` Run the short windowed third-person check again and save a frame
+- `Read` /tmp/claude-session/scratchpad/tp.png
+- `Bash` Re-run the suite and playthrough after the third-person view changes
+
+</details>
+
+**Claude:**
+
+Two things: the katana change is live, and there is now a T key that puts the camera behind your own character so you can watch the third-person animation. The T key is built and tested but not committed.
+
+**Katana during a roll:** committed as `da259e0`, pushed with the regenerated ledger, and the web build republished. The boot test showed no console errors at about 60 fps.
+
+**Third-person debug view (T):**
+- Pressing T moves the camera about 3.4 m behind and slightly above your character, draws the full body, and hides the first-person arms and weapon. T again goes back.
+- The camera stops short of walls instead of clipping through them.
+- Everything else works as normal, so you can roll, slide, swing and aim while watching. Shots still come from your character's eye, so the crosshair is only roughly where bullets go.
+- It is a debug view: there is no settings entry.
+
+I checked it with one short bot-driven run and looked at the frame: the character is centred ahead of the camera, running, with no arms or gun stuck to the screen. The suite passes at 201 of 201 (one new test for this view) and the playthrough at 197 of 197.
+
+I did not watch a roll, a mid-roll katana swing or a bullet jump through it; that is what the key is for.
+
+Want me to commit the T key, regenerate the ledger, push the game repo and republish the web build?
+
+---
+
+### Prompt 78
+
+> Ohhhh dang there's just NO animation for sword swing AT ALL. Log a ticket for that then handle updating the ledger, committing everything, and updating the web build. I'm done for the day.
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Check which third-person animations exist and whether a melee one is wired up
+- `Bash` File the sword swing ticket, commit the debug view, regenerate the ledger, push, republish and boot-test the web build
+
+</details>
+
 ## Session 2 · 2026-12-27
 
 ---
 
-### Prompt 77
+### Prompt 79
 
 > In docs/RETROSPECTIVE.md in the neon-arena repo, the "Compared with other models"
 > section rests on search-result summaries that were never opened. Please verify it
@@ -5128,7 +5193,7 @@ Want me to apply this wording to docs/RETROSPECTIVE.md in the neon-arena repo, w
 
 ---
 
-### Prompt 78
+### Prompt 80
 
 > I want you to finish opening the web pages first and open the OpenAI one you said you hadn't opened yet!
 
@@ -5332,7 +5397,7 @@ Shall I apply this wording and the two Sources changes to docs/RETROSPECTIVE.md 
 
 ---
 
-### Prompt 79
+### Prompt 81
 
 > give me the link and I'll download it for you
 
@@ -5350,7 +5415,7 @@ If the scores are missing from the saved HTML because the page draws them with s
 
 ---
 
-### Prompt 80
+### Prompt 82
 
 > It's in my Downloads folder
 
@@ -5420,7 +5485,7 @@ Shall I apply the full revised section and Sources changes to docs/RETROSPECTIVE
 
 ---
 
-### Prompt 81
+### Prompt 83
 
 > yes, apply it and commit
 
@@ -5441,7 +5506,7 @@ I committed directly on `master`, matching the repo's existing history. The ledg
 
 ---
 
-### Prompt 82
+### Prompt 84
 
 > regenerate the ledger and push
 
