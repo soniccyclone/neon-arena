@@ -52,12 +52,15 @@ def started(path):
 
 
 def parent(path):
-    """Id of the session this transcript was forked or resumed from, or None."""
+    """Id of the session this transcript was forked or resumed from, or None. A transcript also
+    names itself here once it has been compacted; that is not a parent."""
     found = None
+    own = os.path.basename(path)[:-len(".jsonl")]
     for line in open(path):
         if '"derived-from"' in line:
             for other in json.loads(line).get("sessions", []):
-                found = other.get("id")
+                if other.get("id") != own:
+                    found = other.get("id")
     return found
 
 
