@@ -2,9 +2,9 @@ class_name BotGun
 extends RefCounted
 ## Weapon choice, trigger discipline and reloading.
 
-const PRIMARY: StringName = &"smg"
-const SIDEARM: StringName = &"pistol"
-const BLADE: StringName = &"katana"
+const PRIMARY: int = WeaponDef.Slot.PRIMARY
+const SIDEARM: int = WeaponDef.Slot.SECONDARY
+const BLADE: int = WeaponDef.Slot.MELEE
 
 var _brain: BotBrain
 var _next_choice: float = 0.0
@@ -27,7 +27,12 @@ func reset() -> void:
 
 
 func has_blade_out() -> bool:
-	return _held_id() == BLADE
+	return _held_slot() == BLADE
+
+
+## Holding a weapon with a telescopic sight.
+func is_sniping() -> bool:
+	return _brain.character.weapons.current.def.scope
 
 
 ## Waiting for a magazine, so a bad time to be seen.
@@ -42,10 +47,10 @@ func tend() -> void:
 		return
 	_next_choice = _brain.now + 0.3
 	var handler: WeaponHandler = _brain.character.weapons
-	var primary: WeaponInstance = handler.get_weapon(PRIMARY)
-	var wanted: StringName = SIDEARM if primary == null or primary.is_depleted() else PRIMARY
-	if _held_id() != wanted:
-		_brain.character.intent.select_weapon = wanted
+	var primary: WeaponInstance = handler.get_in_slot(PRIMARY)
+	var wanted: int = SIDEARM if primary == null or primary.is_depleted() else PRIMARY
+	if _held_slot() != wanted:
+		_draw(wanted)
 	elif handler.current.magazine < handler.current.def.magazine_size * 0.65:
 		_brain.character.intent.reload = true
 
@@ -61,15 +66,30 @@ func engage(target: BotContact) -> void:
 	if held.def.kind == WeaponDef.Kind.MELEE:
 		intent.fire = distance < held.def.melee_range + 0.5
 		return
+	intent.aim = held.def.scope
 	# Keep the trigger down for a moment after losing sight, like people do.
 	var sees: bool = _brain.now - target.last_seen < 0.25
 	if not sees or not target.noticed or held.is_empty():
 		return
-	if held.def.automatic:
+	if held.def.scope:
+		_snipe(intent, held)
+	elif held.def.automatic:
 		_fire_bursts(intent, distance)
 	elif _brain.now >= _next_pulse and _brain.aim.is_on_target():
 		intent.fire = true
 		_next_pulse = _brain.now + _brain.skill.pistol_interval * _brain.rng.randf_range(0.85, 1.3)
+
+
+## Single shots from the scope, each after a moment of aiming. The scope narrows the spread for bots as for
+## anyone; what makes them miss is the error of their aim.
+func _snipe(intent: CharacterIntent, held: WeaponInstance) -> void:
+	var skill: BotSkill = _brain.skill
+	if _brain.now < _next_pulse or _brain.character.weapons.aim.get_progress(held.def) < 1.0 \
+			or not _brain.character.weapons.is_ready_to_fire() \
+			or _brain.aim.get_time_on_target() < skill.scope_settle_sec or not _brain.aim.is_on_target(true):
+		return
+	intent.fire = true
+	_next_pulse = _brain.now + held.def.fire_interval + skill.scope_pause_sec * _brain.rng.randf_range(0.6, 1.5)
 
 
 func _fire_bursts(intent: CharacterIntent, distance: float) -> void:
@@ -89,34 +109,36 @@ func _fire_bursts(intent: CharacterIntent, distance: float) -> void:
 
 func _choose(target: BotContact, distance: float) -> void:
 	var handler: WeaponHandler = _brain.character.weapons
-	var intent: CharacterIntent = _brain.character.intent
-	var held: StringName = _held_id()
-	if handler.get_weapon(BLADE) != null and _wants_blade(target, distance, held == BLADE):
-		if held != BLADE:
-			intent.select_weapon = BLADE
+	var held: int = _held_slot()
+	if handler.get_in_slot(BLADE) != null and _wants_blade(target, distance, held == BLADE):
+		_draw(BLADE)
 		return
-	var primary: WeaponInstance = handler.get_weapon(PRIMARY)
-	var sidearm: WeaponInstance = handler.get_weapon(SIDEARM)
+	var primary: WeaponInstance = handler.get_in_slot(PRIMARY)
+	var sidearm: WeaponInstance = handler.get_in_slot(SIDEARM)
+	if primary != null and primary.def.scope and not primary.is_depleted():
+		# A scope is for a distance; up close the pistol is better. It stays out while it reloads.
+		var nearest: float = _brain.tuning.scope_give_up_range if held == PRIMARY else _brain.tuning.scope_min_range
+		_draw(PRIMARY if distance > nearest else SIDEARM)
+		return
 	if primary != null and not primary.is_empty():
 		_rolled_swap = false
-		if held != PRIMARY:
-			intent.select_weapon = PRIMARY
+		_draw(PRIMARY)
 		return
 	if sidearm == null or held == SIDEARM:
 		return
-	if primary == null or primary.is_depleted() or held == BLADE:
-		intent.select_weapon = SIDEARM
+	if primary == null or primary.is_depleted() or held != PRIMARY:
+		_draw(SIDEARM)
 	elif not _rolled_swap and distance < _brain.tuning.far_range:
 		_rolled_swap = true # One decision per empty magazine.
 		if not sidearm.is_empty() and _brain.rng.randf() < _brain.skill.pistol_swap_chance:
-			intent.select_weapon = SIDEARM
+			_draw(SIDEARM)
 
 
 func _wants_blade(target: BotContact, distance: float, already: bool) -> bool:
 	if already:
 		return distance < _brain.tuning.katana_give_up_range
 	var reach: float = _brain.tuning.katana_range
-	if is_helpless() and _held_id() == SIDEARM:
+	if is_helpless() and _held_slot() == SIDEARM:
 		return distance < reach * 1.6 # Both guns are empty.
 	var who: Character = target.who
 	var to_me: Vector3 = _brain.character.global_position - who.global_position
@@ -129,5 +151,12 @@ func _wants_blade(target: BotContact, distance: float, already: bool) -> bool:
 	return distracted or is_helpless() or _brain.personality.blade > 0.8
 
 
-func _held_id() -> StringName:
-	return _brain.character.weapons.current.def.id
+func _held_slot() -> int:
+	return _brain.character.weapons.current.def.slot
+
+
+## Asks for the weapon of that slot, unless it is in hand already.
+func _draw(slot: int) -> void:
+	var weapon: WeaponInstance = _brain.character.weapons.get_in_slot(slot)
+	if weapon != null and weapon != _brain.character.weapons.current:
+		_brain.character.intent.select_weapon = weapon.def.id

@@ -2,6 +2,9 @@ class_name CharacterFx
 extends Node
 ## Turns a Character's signals into tracers and sparks (sounds: CharacterAudio). Child of every Character.
 
+## Your own trail starts right under the eye. Seen through a scope it is this much thinner, to be a line and not a
+## wedge over the target.
+const SCOPED_TRAIL_WIDTH: float = 0.15
 const WORLD_SPARK_COLOR: Color = Color(1.0, 0.85, 0.55)
 
 ## Set by PlayerController: own sounds become non-positional.
@@ -29,10 +32,13 @@ func get_muzzle_position() -> Vector3:
 func _on_fired(weapon: WeaponInstance, shot: ShotResult) -> void:
 	var color: Color = Game.team_color(_character.team)
 	var muzzle: Vector3 = get_muzzle_position()
-	Fx.tracer(muzzle, shot.end, color)
+	var width: float = weapon.def.tracer_scale
+	if is_local and weapon.def.scope and _character.weapons.aim.progress >= ScopeOverlay.COVERED:
+		width *= SCOPED_TRAIL_WIDTH
+	Fx.tracer(muzzle, shot.end, color, width, weapon.def.trail_sec)
 	# The viewmodel draws its own flash.
 	if not is_local:
-		Fx.muzzle_flash(muzzle, color)
+		Fx.muzzle_flash(muzzle, color, weapon.def.flash_scale)
 	_show_hit(shot, 1.0)
 
 

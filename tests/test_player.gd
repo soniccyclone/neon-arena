@@ -154,7 +154,7 @@ func test_input_map_matches_the_controls() -> void:
 	var keys: Dictionary[Key, StringName] = {
 		KEY_W: &"move_forward", KEY_S: &"move_back", KEY_A: &"move_left", KEY_D: &"move_right",
 		KEY_SPACE: &"jump", KEY_CTRL: &"crouch", KEY_C: &"crouch_toggle", KEY_SHIFT: &"sprint", KEY_R: &"reload", KEY_Q: &"last_weapon",
-		KEY_1: &"slot_1", KEY_2: &"slot_2", KEY_3: &"slot_3", KEY_TAB: &"scoreboard", KEY_ESCAPE: &"pause"}
+		KEY_1: &"slot_1", KEY_2: &"slot_2", KEY_3: &"slot_3", KEY_E: &"use", KEY_TAB: &"scoreboard", KEY_ESCAPE: &"pause"}
 	for code: Key in keys:
 		check(_key(code, true).is_action_pressed(keys[code]), "%s bound" % keys[code])
 		check(_key(code, true, true, true).is_action_pressed(keys[code]), "%s works while crouched and sprinting" % keys[code])

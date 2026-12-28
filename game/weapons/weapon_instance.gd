@@ -17,6 +17,20 @@ func refill() -> void:
 	reserve = def.reserve_ammo
 
 
+## Rounds in the magazine and the reserve.
+func get_rounds() -> int:
+	return magazine + reserve
+
+
+## Puts as many of `rounds` into the reserve as fit and returns how many did.
+func add_ammo(rounds: int) -> int:
+	if not def.uses_ammo() or def.infinite_reserve:
+		return 0
+	var added: int = clampi(def.get_max_reserve() - reserve, 0, rounds)
+	reserve += added
+	return added
+
+
 func can_reload() -> bool:
 	return def.uses_ammo() and magazine < def.magazine_size and (def.infinite_reserve or reserve > 0)
 

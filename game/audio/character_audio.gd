@@ -17,6 +17,8 @@ static var _last_whiz_ms: int = -1000
 var _character: Character
 var _fx: CharacterFx
 var _mid_played: bool = true
+## Seconds until the bolt is heard, or negative.
+var _cycle_in: float = -1.0
 var _last_zap_ms: int = -1000
 var _heartbeat_left: float = 0.0
 var _crouch_distance: float = 0.0
@@ -31,6 +33,8 @@ func _ready() -> void:
 	_character.melee_swung.connect(func(w: WeaponInstance) -> void: _play(w.def.fire_sound, w.def.fire_volume_db))
 	_character.melee_landed.connect(_on_melee_landed)
 	_character.weapon_changed.connect(_on_weapon_changed)
+	_character.weapon_picked_up.connect(func(_w: WeaponInstance) -> void: _play(SoundBank.PICKUP, -5.0))
+	_character.ammo_picked_up.connect(func(_w: WeaponInstance, _n: int) -> void: _play(SoundBank.PICKUP, -7.0))
 	_character.reload_started.connect(_on_reload_started)
 	_character.reload_finished.connect(func(w: WeaponInstance) -> void: _play(w.def.reload_end_sound, -6.0))
 	_character.jumped.connect(func() -> void: _play(SoundBank.JUMP, -16.0 if _fx.is_local else -8.0))
@@ -47,12 +51,14 @@ func _physics_process(delta: float) -> void:
 	if _character == null or not _character.alive:
 		return
 	_tick_reload()
+	_tick_cycle(delta)
 	_tick_crouch_steps()
 	_tick_heartbeat(delta)
 
 
 func _on_fired(weapon: WeaponInstance, shot: ShotResult) -> void:
 	_play(weapon.def.fire_sound, weapon.def.fire_volume_db, _fx.get_muzzle_position)
+	_cycle_in = weapon.def.cycle_at * weapon.def.fire_interval if weapon.def.cycle_sound != null else -1.0
 	if shot.hit_world:
 		Fx.play_at(SoundBank.IMPACT, shot.end, -10.0, 0.1)
 	_maybe_whiz(shot)
@@ -82,6 +88,7 @@ func _on_melee_landed(weapon: WeaponInstance, shot: ShotResult) -> void:
 
 func _on_weapon_changed(weapon: WeaponInstance, previous: WeaponInstance) -> void:
 	_mid_played = true
+	_cycle_in = -1.0
 	# No previous weapon means a fresh loadout on spawn, not a draw.
 	if previous == null:
 		return
@@ -100,6 +107,14 @@ func _tick_reload() -> void:
 	if _character.weapons.get_reload_progress() >= RELOAD_MID:
 		_mid_played = true
 		_play(_character.weapons.current.def.reload_mid_sound, -6.0)
+
+
+func _tick_cycle(delta: float) -> void:
+	if _cycle_in < 0.0:
+		return
+	_cycle_in -= delta
+	if _cycle_in < 0.0:
+		_play(_character.weapons.current.def.cycle_sound, -8.0)
 
 
 func _on_footstep() -> void:

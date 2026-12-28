@@ -31,6 +31,8 @@ var claims: Dictionary[int, int] = {}
 ## Points that turned out to be unreachable.
 var bad_points: Dictionary[int, bool] = {}
 
+## Which bot is on its way to a pickup, one per team: see `_pickup_key`.
+var _pickup_claims: Dictionary[int, int] = {}
 var _noise: Dictionary[int, Ear] = {}
 var _lane_votes: Dictionary[int, Vector2i] = {}
 var _sightings: Array[Array] = [[], []]
@@ -117,6 +119,25 @@ func is_free(point: int, bot: int) -> bool:
 	return not bad_points.has(point) and claims.get(point, bot) == bot
 
 
+func claim_pickup(pickup: WeaponPickup, team: int, bot: int) -> void:
+	release_pickups(bot)
+	_pickup_claims[_pickup_key(pickup, team)] = bot
+
+
+func release_pickups(bot: int) -> void:
+	var key: Variant = _pickup_claims.find_key(bot)
+	if key != null:
+		_pickup_claims.erase(key)
+
+
+func is_pickup_free(pickup: WeaponPickup, team: int, bot: int) -> bool:
+	return _pickup_claims.get(_pickup_key(pickup, team), bot) == bot
+
+
+func _pickup_key(pickup: WeaponPickup, team: int) -> int:
+	return pickup.get_instance_id() * Game.TEAM_COUNT + team
+
+
 ## The lane with the fewest teammates; ties are broken at random.
 func join_lane(bot: int, team: int, rng: RandomNumberGenerator) -> int:
 	_lane_votes.erase(bot)
@@ -135,6 +156,7 @@ func join_lane(bot: int, team: int, rng: RandomNumberGenerator) -> int:
 
 func leave(bot: int) -> void:
 	release(bot)
+	release_pickups(bot)
 	_lane_votes.erase(bot)
 
 

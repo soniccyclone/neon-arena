@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/sniper.glb" id="9"]
+[ext_resource type="AudioStream" path="res://assets/audio/streams/sniper_fire.tres" id="snd_fire"]
+[ext_resource type="AudioStream" path="res://assets/audio/dry_fire.wav" id="snd_dry"]
+[ext_resource type="AudioStream" path="res://assets/audio/sniper_reload_out.wav" id="snd_reload_start"]
+[ext_resource type="AudioStream" path="res://assets/audio/sniper_reload_in.wav" id="snd_reload_mid"]
+[ext_resource type="AudioStream" path="res://assets/audio/sniper_reload_finish.wav" id="snd_reload_end"]
+[ext_resource type="AudioStream" path="res://assets/audio/sniper_bolt.wav" id="snd_bolt"]
+[ext_resource type="AudioStream" path="res://assets/audio/sniper_draw.wav" id="snd_draw"]
+[ext_resource type="AudioStream" path="res://assets/audio/gun_holster.wav" id="snd_holster"]
+
+[resource]
+script = ExtResource("1")
+model = ExtResource("9")
+id = &"sniper"
+display_name = "SNIPER RIFLE"
+slot = 1
+kind = 0
+damage = 90.0
+headshot_multiplier = 2.0
+max_range = 300.0
+falloff_min = 1.0
+fire_interval = 1.2
+automatic = false
+draw_time = 0.5
+magazine_size = 4
+reserve_ammo = 8
+reload_time = 2.2
+spread_base = 4.0
+spread_per_shot = 0.0
+spread_max = 0.0
+spread_recovery = 8.0
+spread_moving = 2.0
+spread_airborne = 2.5
+spread_crouch_scale = 0.65
+aim_in_time = 0.22
+aim_out_time = 0.12
+aim_zoom = 4.0
+aim_spread_scale = 0.0
+aim_spread_moving = 0.7
+aim_spread_airborne = 0.6
+scope = true
+aim_speed_scale = 0.5
+sight_rear = Vector3(0, 0.164, 0.05)
+sight_front = Vector3(0, 0.164, -0.21)
+sight_eye_distance = 0.07
+recoil_pitch = 2.6
+recoil_yaw = 0.35
+recoil_max = 5.0
+recoil_recovery = 6.0
+viewmodel_offset = Vector3(0.19, -0.235, -0.52)
+viewmodel_rotation_deg = Vector3(0.5, 3, 0)
+muzzle_offset = Vector3(0, 0.074, -0.875)
+viewmodel_kick = 0.09
+viewmodel_kick_deg = 4.5
+flash_scale = 1.7
+tracer_scale = 2.0
+trail_sec = 0.7
+left_hand_offset = Vector3(0, -0.004, -0.211)
+left_hand_rotation_deg = Vector3(0, -38, 0)
+magazine_hand_offset = Vector3(0, -0.02, -0.125)
+magazine_hand_rotation_deg = Vector3(0, -38, 0)
+bolt_hand_offset = Vector3(0.05, 0.075, -0.005)
+bolt_hand_rotation_deg = Vector3(-10, 25, 20)
+icon_polygon = PackedVector2Array(2, 17, 16, 17, 20, 18, 26, 16, 29, 16, 29, 12, 21, 12, 21, 5, 27, 5, 29, 6, 40, 6, 44, 4, 49, 4, 49, 13, 44, 13, 41, 12, 41, 16, 47, 17, 72, 18, 72, 19.5, 98, 19.5, 98, 22, 72, 22, 60, 23, 55, 29, 50, 29, 47, 23, 43, 23, 43, 29, 37, 29, 36, 23, 28, 23, 26, 32, 21, 32, 23, 23, 16, 24, 6, 29, 2, 29)
+fire_sound = ExtResource("snd_fire")
+dry_sound = ExtResource("snd_dry")
+reload_start_sound = ExtResource("snd_reload_start")
+reload_mid_sound = ExtResource("snd_reload_mid")
+reload_end_sound = ExtResource("snd_reload_end")
+cycle_sound = ExtResource("snd_bolt")
+draw_sound = ExtResource("snd_draw")
+holster_sound = ExtResource("snd_holster")
+fire_volume_db = -2.0

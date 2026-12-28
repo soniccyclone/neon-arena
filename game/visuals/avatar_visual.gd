@@ -274,6 +274,8 @@ func _on_died(_killer: Character, _weapon_id: StringName, _headshot: bool) -> vo
 	_aim.pitch = 0.0
 	model.rotation.y = PI
 	_abort_one_shots()
+	# It lies on the ground now (`WeaponPickup.drop_all`).
+	weapon_model.visible = not character.weapons.get_death_drops().has(character.weapons.current)
 	animation_tree.active = true
 	animation_tree[&"parameters/life/transition_request"] = "death_forward" if from_behind else "death_back"
 

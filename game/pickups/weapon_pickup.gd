@@ -1,0 +1,226 @@
+class_name WeaponPickup
+extends Node3D
+## A weapon lying on the map. Walking over it takes its rounds for the same weapon; `Character.intent.use` takes the
+## weapon itself in exchange for the one in its slot. Either a map pickup, which comes back some time after it was
+## taken, or one dropped in a swap or by someone who died, which is there once and for a limited time.
+## The origin is on the floor.
+
+## The weapon or some of its rounds.
+signal taken(by: Character)
+
+const TUNING: PickupTuning = preload("res://game/pickups/pickup_tuning.tres")
+
+## Every pickup in the tree, also those waiting to come back.
+static var all: Array[WeaponPickup] = []
+
+var def: WeaponDef
+var magazine: int = 0
+var reserve: int = 0
+var available: bool = true
+var dropped: bool = false
+## Seconds until a taken map pickup is back, or until a dropped weapon is gone.
+var time_left: float = 0.0
+## Goes up each time it appears, so that bots can make up their minds once per appearance.
+var appearance: int = 0
+
+var _look: Node3D
+var _age: float = 0.0
+
+
+## A map pickup at `marker`, full, that comes back.
+static func place(marker: Node3D, weapon: WeaponDef) -> WeaponPickup:
+	var pickup: WeaponPickup = WeaponPickup.new()
+	pickup.def = weapon
+	pickup._fill()
+	marker.add_child(pickup)
+	return pickup
+
+
+## `weapon` with the rounds left in it on the ground below `from`, moved `aside` if there is room. Returns null
+## if it is empty or there is no ground.
+static func drop(from: Character, weapon: WeaponInstance, aside: Vector3 = Vector3.ZERO) -> WeaponPickup:
+	if weapon == null or (weapon.def.uses_ammo() and weapon.get_rounds() == 0):
+		return null
+	var space: PhysicsDirectSpaceState3D = from.get_world_3d().direct_space_state
+	var start: Vector3 = from.global_position + Vector3.UP * 0.5
+	if aside != Vector3.ZERO and space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + aside * 1.5, Layers.WORLD)).is_empty():
+		start += aside
+	var ground: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + Vector3.DOWN * 40.0, Layers.WORLD))
+	if ground.is_empty():
+		return null
+	var drops: Array[WeaponPickup] = get_drops()
+	for i: int in drops.size() - TUNING.max_drops + 1:
+		drops[i]._remove()
+	var pickup: WeaponPickup = WeaponPickup.new()
+	pickup.def = weapon.def
+	pickup.magazine = weapon.magazine
+	pickup.reserve = weapon.reserve
+	pickup.dropped = true
+	pickup.time_left = TUNING.dropped_life_sec
+	# Next to the characters: whoever removes them removes this too.
+	from.get_parent().add_child(pickup)
+	pickup.global_position = ground.position
+	pickup.reset_physics_interpolation()
+	return pickup
+
+
+## The guns of someone who just died, side by side.
+static func drop_all(from: Character) -> void:
+	var weapons: Array[WeaponInstance] = from.weapons.get_death_drops()
+	for i: int in weapons.size():
+		drop(from, weapons[i], from.global_basis.x * TUNING.drop_spacing * (i - (weapons.size() - 1) * 0.5))
+
+
+## Dropped weapons lying around now, oldest first.
+static func get_drops() -> Array[WeaponPickup]:
+	return all.filter(func(p: WeaponPickup) -> bool: return p.dropped and p.available)
+
+
+## The weapon that `use` would take: in reach and of another kind than the one in its slot. Of several, the one
+## nearest to the centre of the view. Null if there is none.
+static func find_usable(c: Character) -> WeaponPickup:
+	var best: WeaponPickup = null
+	var best_angle: float = INF
+	for pickup: WeaponPickup in all:
+		if not pickup.available or not pickup.is_in_reach(c) or c.weapons.get_weapon(pickup.def.id) != null:
+			continue
+		var angle: float = c.get_aim_direction().angle_to(pickup.get_centre() - c.get_eye_position())
+		if angle < best_angle:
+			best = pickup
+			best_angle = angle
+	return best
+
+
+## Swaps for the weapon in reach, if any, and leaves the old one where `c` stands.
+static func use(c: Character) -> bool:
+	var pickup: WeaponPickup = find_usable(c)
+	if pickup == null:
+		return false
+	var old: WeaponInstance = c.weapons.take(pickup.def, pickup.magazine, pickup.reserve)
+	pickup._on_taken(c)
+	drop(c, old)
+	return true
+
+
+func _enter_tree() -> void:
+	all.append(self)
+
+
+func _exit_tree() -> void:
+	all.erase(self)
+
+
+func _ready() -> void:
+	_build_look()
+
+
+func _physics_process(delta: float) -> void:
+	tick(delta)
+
+
+func tick(delta: float) -> void:
+	if time_left > 0.0:
+		time_left -= delta
+		if time_left <= 0.0:
+			if dropped:
+				_remove()
+				return
+			_appear()
+	if not available:
+		return
+	for c: Character in Game.characters:
+		if c.alive and is_in_reach(c) and _give_ammo(c):
+			return
+
+
+func get_rounds() -> int:
+	return magazine + reserve
+
+
+## The middle of the floating model.
+func get_centre() -> Vector3:
+	return global_position + Vector3.UP * (TUNING.dropped_hover_height if dropped else TUNING.hover_height)
+
+
+func is_in_reach(c: Character) -> bool:
+	var to: Vector3 = c.global_position - global_position
+	return absf(to.y) < TUNING.reach_height and Vector2(to.x, to.z).length() < TUNING.reach
+
+
+func _process(delta: float) -> void:
+	if not _look.visible:
+		return
+	_age += delta
+	var height: float = TUNING.dropped_hover_height if dropped else TUNING.hover_height
+	_look.position.y = height + sin(_age * 2.0) * TUNING.bob_height
+	_look.rotation.y = _age * deg_to_rad(TUNING.turn_deg_per_sec)
+
+
+## Rounds for someone who carries this weapon. What does not fit stays. True once nothing is left.
+func _give_ammo(c: Character) -> bool:
+	var given: int = c.weapons.take_ammo(def, get_rounds())
+	if given == 0:
+		return false
+	if given == get_rounds():
+		_on_taken(c)
+		return true
+	var from_reserve: int = mini(given, reserve)
+	reserve -= from_reserve
+	magazine -= given - from_reserve
+	if not dropped and time_left <= 0.0:
+		time_left = TUNING.respawn_sec # Full again after this, even if nobody takes the rest.
+	taken.emit(c)
+	return false
+
+
+func _fill() -> void:
+	magazine = def.magazine_size
+	reserve = def.reserve_ammo
+
+
+func _appear() -> void:
+	_fill()
+	available = true
+	appearance += 1
+	_look.visible = true
+	Fx.play_at(SoundBank.PICKUP_RESPAWN, global_position + Vector3.UP, -4.0)
+
+
+func _on_taken(by: Character) -> void:
+	available = false
+	_look.visible = false
+	taken.emit(by)
+	if dropped:
+		_remove()
+	else:
+		time_left = TUNING.respawn_sec
+
+
+func _remove() -> void:
+	available = false
+	queue_free()
+
+
+## The weapon itself, turning about its middle in a soft glow. No lights, nothing solid.
+func _build_look() -> void:
+	_look = Node3D.new()
+	_look.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_look)
+	var model: Node3D = def.instantiate_model()
+	_look.add_child(model)
+	CheapMaterials.apply_lit(model, TUNING.color)
+	var box: AABB = AABB()
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		var part: AABB = _look.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	model.basis = Basis(Vector3.RIGHT, deg_to_rad(12.0)).scaled(Vector3.ONE * TUNING.model_scale)
+	model.position = model.basis * -box.get_center()
+	var halo: MeshInstance3D = Fx.make_halo(TUNING.dropped_halo_size if dropped else TUNING.halo_size,
+			Color(TUNING.color, TUNING.dropped_halo_strength if dropped else TUNING.halo_strength))
+	(halo.material_override as ShaderMaterial).set_shader_parameter(&"pull_metres", 0.0)
+	_look.add_child(halo)
+	if dropped:
+		for node: Node in _look.find_children("*", "GeometryInstance3D", true, false):
+			(node as GeometryInstance3D).visibility_range_end = TUNING.dropped_visible_range
+	_look.visible = available

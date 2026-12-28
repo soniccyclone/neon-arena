@@ -1,0 +1,484 @@
+extends TestBase
+## Weapons on the ground: swapping for them, taking their rounds, what lies there after a swap and a death and for
+## how long, running dry, and bots that fetch and use them.
+
+const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
+const SMG: WeaponDef = preload("res://game/weapons/defs/smg.tres")
+const SPOT: Vector3 = Vector3(0, 0, 8)
+var rules: PickupTuning = WeaponPickup.TUNING
+
+
+func _pad(at: Vector3 = SPOT, def: WeaponDef = SNIPER) -> WeaponPickup:
+	var marker: Marker3D = Marker3D.new()
+	add_child(marker)
+	marker.global_position = at
+	var pickup: WeaponPickup = WeaponPickup.place(marker, def)
+	pickup.set_physics_process(false)
+	return pickup
+
+
+## Characters and pickups together, as on physics frames.
+func _run(characters: Array[Character], ticks: int) -> void:
+	for i: int in ticks:
+		step(characters, 1)
+		for pickup: WeaponPickup in WeaponPickup.all.duplicate():
+			if not pickup.is_queued_for_deletion():
+				pickup.tick(DT)
+
+
+func _ids(c: Character) -> Array:
+	return c.weapons.weapons.map(func(w: WeaponInstance) -> StringName: return w.def.id)
+
+
+func _dropped() -> Array[WeaponPickup]:
+	return WeaponPickup.get_drops()
+
+
+## A dropped weapon at `at`.
+func _lay(def: WeaponDef, magazine: int, reserve: int, at: Vector3) -> WeaponPickup:
+	var from: Character = spawn(at)
+	var weapon: WeaponInstance = WeaponInstance.new(def)
+	weapon.magazine = magazine
+	weapon.reserve = reserve
+	var pickup: WeaponPickup = WeaponPickup.drop(from, weapon)
+	pickup.set_physics_process(false)
+	from.free()
+	return pickup
+
+
+func _use(c: Character) -> void:
+	c.intent.use = true
+	_run([c], 1)
+
+
+func _primary(c: Character) -> WeaponInstance:
+	return c.weapons.get_in_slot(WeaponDef.Slot.PRIMARY)
+
+
+func _exit_tree() -> void:
+	rules.auto_switch = true
+
+
+func test_swapping_takes_a_press_of_use() -> void:
+	var pad: WeaponPickup = _pad()
+	var c: Character = spawn(Vector3(0, 0, 12))
+	c.weapons.current.magazine = 7
+	c.weapons.current.reserve = 31
+	_use(c)
+	check(pad.available and _primary(c).def == SMG, "not from 4 m away")
+	c.global_position = SPOT
+	_run([c], 20)
+	check(pad.available and _primary(c).def == SMG, "nor by walking over it, and the press before is forgotten")
+	c.intent.use = true
+	step([c], 1)
+	check(_primary(c).def == SNIPER and c.weapons.current == _primary(c), "on the tick of the press, into the hands")
+	check(c.weapons.current.magazine == 4 and c.weapons.current.reserve == 8, "full")
+	check(_ids(c) == [&"sniper", &"pistol", &"katana"], "in place of the machine gun: %s" % [_ids(c)])
+	check(not pad.available and not pad._look.visible, "gone from the pad")
+	var lying: Array[WeaponPickup] = _dropped()
+	check(lying.size() == 1 and lying[0].def == SMG and lying[0].magazine == 7 and lying[0].reserve == 31, "the machine gun lies there with its rounds")
+	check(lying[0].global_position.distance_to(SPOT) < 0.05, "at the feet")
+	_run([c], 10)
+	check(_dropped().size() == 1 and _primary(c).def == SNIPER, "and stays there")
+	c.weapons.current.magazine = 2
+	_use(c)
+	check(_primary(c).def == SMG and _primary(c).magazine == 7 and _primary(c).reserve == 31, "and can be taken back as it was")
+	check(_dropped().size() == 1 and _dropped()[0].def == SNIPER and _dropped()[0].get_rounds() == 10, "for the rifle as it is")
+
+
+func test_the_one_looked_at_is_taken() -> void:
+	var other: WeaponDef = SNIPER.duplicate() as WeaponDef
+	other.id = &"other"
+	var left: WeaponPickup = _lay(SNIPER, 4, 8, SPOT + Vector3(-0.6, 0, -0.6))
+	var right: WeaponPickup = _lay(other, 4, 8, SPOT + Vector3(0.6, 0, -0.6))
+	var c: Character = spawn(SPOT)
+	aim(c, right.get_centre())
+	step([c], 1)
+	check(WeaponPickup.find_usable(c) == right, "right")
+	aim(c, left.get_centre())
+	step([c], 1)
+	check(WeaponPickup.find_usable(c) == left, "left")
+	c.intent.use = true
+	step([c], 1)
+	check(_primary(c).def == SNIPER and right.available, "takes that one only")
+
+
+func test_comes_back_after_its_time() -> void:
+	var pad: WeaponPickup = _pad()
+	var c: Character = spawn(SPOT)
+	_use(c)
+	check(not pad.available, "taken")
+	c.global_position = Vector3(0, 0, 16)
+	_run([c], seconds(rules.respawn_sec) - 2)
+	check(not pad.available, "not yet back")
+	_run([c], 3)
+	check(pad.available and pad._look.visible and pad.get_rounds() == 12, "back and full after %.0f s" % rules.respawn_sec)
+
+
+func test_hands_that_are_busy_keep_their_weapon() -> void:
+	for busy: String in ["firing", "just fired", "aiming", "reloading"]:
+		var pad: WeaponPickup = _pad()
+		var c: Character = spawn(SPOT)
+		equip(c, &"pistol")
+		_run([c], 40)
+		match busy:
+			"firing": c.intent.fire = true
+			"aiming": c.intent.aim = true
+			"just fired": c.intent.fire_pressed = true
+			"reloading":
+				c.weapons.current.magazine = 3
+				c.intent.reload = true
+		_run([c], 3)
+		_use(c)
+		check(_primary(c).def == SNIPER and c.weapons.current.def.id == &"pistol", "%s: takes it and keeps the pistol" % busy)
+		check(c.weapons.last == _primary(c), "%s: Q leads to the new one" % busy)
+		c.free()
+		pad.get_parent().free()
+	rules.auto_switch = false
+	_pad()
+	var other: Character = spawn(SPOT)
+	equip(other, &"katana")
+	_use(other)
+	check(_primary(other).def == SNIPER and other.weapons.current.def.id == &"katana", "never with the rule switched off")
+	rules.auto_switch = true
+	var third: Character = spawn(Vector3(6, 0, 8))
+	_pad(Vector3(6, 0, 8))
+	third.intent.fire = true
+	_run([third], 5)
+	_use(third)
+	check(third.weapons.current.def == SNIPER, "but the replaced weapon cannot stay in the hands")
+
+
+func test_q_after_a_swap() -> void:
+	_pad()
+	var c: Character = spawn(SPOT)
+	equip(c, &"pistol")
+	equip(c, &"smg")
+	_use(c)
+	c.intent.select_last = true
+	step([c], 1)
+	check(c.weapons.current.def.id == &"pistol", "still the pistol")
+	c.intent.select_last = true
+	step([c], 1)
+	check(c.weapons.current.def == SNIPER, "and back")
+
+
+func test_rounds_are_taken_by_walking_over_them() -> void:
+	var c: Character = spawn(Vector3(0, 0, 11))
+	var got: Array[int] = []
+	c.ammo_picked_up.connect(func(_w: WeaponInstance, n: int) -> void: got.append(n))
+	var held: WeaponInstance = c.weapons.current
+	held.magazine = 5
+	held.reserve = 100
+	_lay(SMG, 10, 14, SPOT)
+	c.intent.move = Vector2(0, 1)
+	_run([c], seconds(0.7))
+	check(got == [24] and held.reserve == 124 and held.magazine == 5, "24 rounds into the reserve: %s" % [got])
+	check(_dropped().is_empty(), "nothing left of it")
+	c.intent.move = Vector2.ZERO
+	c.global_position = SPOT
+	held.reserve = 190
+	var rest: WeaponPickup = _lay(SMG, 10, 14, SPOT)
+	_run([c], 1)
+	check(held.reserve == SMG.get_max_reserve() and rest.available and rest.reserve == 4 and rest.magazine == 10, "10 fit, 14 stay")
+	_run([c], 5)
+	check(got == [24, 10] and rest.get_rounds() == 14, "left alone by someone with a full reserve")
+	held.reserve = 195
+	_run([c], 1)
+	check(rest.reserve == 0 and rest.magazine == 9, "then from its magazine")
+	held.reserve = 0
+	equip(c, &"pistol")
+	_run([c], 1)
+	check(held.reserve == 9 and not rest.available, "also with another weapon in hand")
+	var pistol: WeaponPickup = _lay(load("res://game/weapons/defs/pistol.tres") as WeaponDef, 9, 0, SPOT)
+	_run([c], 5)
+	check(pistol.available, "nothing to gain from a pistol: its reserve never ends")
+
+
+func test_rounds_from_a_pad() -> void:
+	var pad: WeaponPickup = _pad()
+	var c: Character = spawn(SPOT)
+	c.weapons.take(SNIPER, 1, 5)
+	_run([c], 1)
+	check(_primary(c).reserve == 8 and pad.available and pad.get_rounds() == 9, "3 of its rounds, the rest stays")
+	c.global_position = Vector3(0, 0, 16)
+	_run([c], seconds(rules.respawn_sec) + 1)
+	check(pad.available and pad.get_rounds() == 12, "full again after %.0f s" % rules.respawn_sec)
+
+
+func test_prompt_and_notice() -> void:
+	var c: Character = spawn(Vector3(0, 0, 12))
+	var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+	c.add_child(rig)
+	rig.set_physics_process(false)
+	var prompt: UsePrompt = rig.hud.use_prompt
+	var notice: PickupNotice = rig.hud.pickup_notice
+	_pad()
+	prompt._process(DT)
+	check(prompt.text.is_empty(), "nothing in reach")
+	c.global_position = SPOT
+	prompt._process(DT)
+	check(prompt.text == "SWAP FOR SNIPER RIFLE" and prompt._key == "E", "%s  %s" % [prompt._key, prompt.text])
+	var key: InputEventKey = InputEventKey.new()
+	key.physical_keycode = KEY_E
+	key.pressed = true
+	rig.selector.press_slot(1)
+	rig._unhandled_input(key)
+	rig._physics_process(DT)
+	step([c], 1)
+	check(c.weapons.current.def == SNIPER, "E takes it on the next tick")
+	check(not rig.selector.is_open, "and closes a selector that still shows the old one")
+	check(notice.is_showing() and notice.text == "SNIPER RIFLE", "the HUD tells")
+	prompt._process(DT)
+	check(prompt.text == "SWAP FOR MACHINE GUN", "back again? %s" % prompt.text)
+	c.weapons.current.reserve = 2
+	_lay(SNIPER, 1, 2, SPOT)
+	_run([c], 1)
+	check(notice.text == "+3", "rounds: %s" % notice.text)
+	rig.selector.press_slot(1)
+	check(rig.selector.highlighted.def == SNIPER, "1 is the rifle now")
+	c.kill()
+	prompt._process(DT)
+	check(prompt.text.is_empty(), "not for the dead")
+
+
+func test_running_dry() -> void:
+	var c: Character = spawn(Vector3(0, 0, 12))
+	c.weapons.take(SNIPER, 1, 0)
+	step([c], seconds(SNIPER.draw_time) + 1)
+	c.intent.fire_pressed = true
+	step([c], 1)
+	check(c.weapons.current.def == SNIPER and c.weapons.current.is_depleted(), "still up while the last shot rings")
+	step([c], seconds(SNIPER.fire_interval) + 1)
+	check(c.weapons.current.def.id == &"pistol" and _primary(c).def == SNIPER, "then the pistol; the rifle stays in its slot")
+	equip(c, &"sniper")
+	step([c], 100)
+	check(c.weapons.current.def == SNIPER, "can be drawn empty")
+	_lay(SNIPER, 2, 1, c.global_position)
+	_run([c], 1)
+	check(_primary(c).reserve == 3, "restocked")
+	step([c], seconds(SNIPER.reload_time) + 3)
+	check(c.weapons.current.magazine == 3, "and reloads by itself")
+	# The pistol runs dry too.
+	var pistol: WeaponInstance = c.weapons.get_weapon(&"pistol")
+	pistol.magazine = 0
+	pistol.reserve = 0
+	c.weapons.current.magazine = 1
+	c.weapons.current.reserve = 0
+	c.intent.fire_pressed = true
+	step([c], seconds(SNIPER.fire_interval) + 2)
+	check(c.weapons.current.def.id == &"katana", "past an empty pistol to the katana")
+
+
+func test_death_drops_the_guns() -> void:
+	var c: Character = spawn(SPOT + Vector3.UP * 1.5)
+	c.weapons.current.magazine = 12
+	c.weapons.current.reserve = 60
+	c.weapons.get_weapon(&"pistol").magazine = 5
+	c.kill()
+	var lying: Array[WeaponPickup] = _dropped()
+	check(lying.map(func(p: WeaponPickup) -> StringName: return p.def.id) == [&"smg", &"pistol"], "both guns, not the katana")
+	check(lying[0].magazine == 12 and lying[0].reserve == 60 and lying[1].magazine == 5, "with their rounds")
+	for pickup: WeaponPickup in lying:
+		check(absf(pickup.global_position.y - SPOT.y) < 0.05 and pickup.global_position.distance_to(SPOT) < 0.5, "on the ground below: %s" % pickup.global_position)
+	check(lying[0].global_position.distance_to(lying[1].global_position) > 0.5, "side by side")
+	_run([c], 5)
+	check(_dropped().size() == 2, "a corpse takes nothing")
+	var enemy: Character = spawn(SPOT, 1)
+	enemy.weapons.current.reserve = 20
+	_run([enemy], 1)
+	check(enemy.weapons.current.reserve == 92, "the other team can have them")
+	c.respawn(Transform3D(Basis.IDENTITY, Vector3(0, 0, 16)))
+	check(_ids(c) == [&"smg", &"pistol", &"katana"] and c.weapons.current.magazine == 40 and c.weapons.current.reserve == 200, "a new life starts with the default weapons, full")
+
+
+func test_what_does_not_drop() -> void:
+	var c: Character = spawn(SPOT)
+	c.weapons.current.magazine = 0
+	c.weapons.current.reserve = 0
+	c.weapons.get_weapon(&"pistol").magazine = 0
+	c.weapons.get_weapon(&"pistol").reserve = 0
+	c.kill()
+	check(_dropped().is_empty(), "guns without a round")
+	c.respawn(Transform3D(Basis.IDENTITY, SPOT))
+	var hammer: WeaponDef = c.weapons.get_weapon(&"katana").def.duplicate() as WeaponDef
+	hammer.id = &"hammer"
+	var old: WeaponInstance = c.weapons.take(hammer, 0, 0)
+	check(old.def.id == &"katana" and c.weapons.weapons.size() == 3, "another melee weapon replaces the katana")
+	c.kill()
+	check(_dropped().size() == 3 and _dropped()[2].def == hammer, "and drops, unlike the katana")
+
+
+func test_drops_go_away() -> void:
+	var c: Character = spawn(SPOT)
+	c.kill()
+	_run([c], seconds(rules.dropped_life_sec) - 2)
+	check(_dropped().size() == 2, "still there just before their time")
+	_run([c], 3)
+	check(_dropped().is_empty(), "gone after %.0f s" % rules.dropped_life_sec)
+	var first: WeaponPickup = _lay(SMG, 1, 0, SPOT)
+	var second: WeaponPickup = _lay(SMG, 2, 0, SPOT)
+	for i: int in rules.max_drops - 2:
+		_lay(SMG, 3, 0, SPOT)
+	check(_dropped().size() == rules.max_drops and first.available, "as many as allowed")
+	_lay(SMG, 4, 0, SPOT)
+	check(_dropped().size() == rules.max_drops and not first.available and second.available, "one more, and the oldest goes")
+
+
+func test_player_gets_a_kill_with_it() -> void:
+	_pad()
+	var c: Character = spawn(Vector3(0, 0, 11))
+	var enemy: Character = spawn(Vector3(0, 0, -2), 1)
+	var with: Array[StringName] = []
+	enemy.died.connect(func(_k: Character, id: StringName, _h: bool) -> void: with.append(id))
+	c.intent.move = Vector2(0, 1)
+	_run([c], seconds(0.5))
+	c.intent.move = Vector2.ZERO
+	_use(c)
+	c.intent.aim = true
+	_run([c], seconds(SNIPER.draw_time + 0.3))
+	aim(c, enemy.get_head_position())
+	c.intent.fire_pressed = true
+	_run([c], 1)
+	check(with == [&"sniper"] and c.kills == 1, "one shot from the scope: %s" % [with])
+
+
+## A bot with a pickup nearby and an enemy down the range, on real frames.
+func test_bot_fetches_it_and_gets_a_kill() -> void:
+	await BotSim.wait_for_navigation(get_tree())
+	Engine.time_scale = 8.0
+	Engine.physics_ticks_per_second = 512
+	Engine.max_physics_steps_per_frame = 32
+	var pad: WeaponPickup = _pad(Vector3(-16, 0, 14))
+	pad.set_physics_process(true)
+	var bot: Character = spawn(Vector3(-16, 0, 6), 0)
+	bot.set_physics_process(true)
+	var brain: BotBrain = BotBrain.new()
+	brain.difficulty = MatchConfig.Difficulty.HARD
+	brain.seed_value = 3
+	bot.add_child(brain)
+	Game.config.time_limit_sec = 0.0
+	Game.start_match()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	brain._grab._verdicts[pad.get_instance_id()] = Vector2i(0, 1) # This one does care.
+	var grabbed: bool = false
+	for i: int in seconds(8.0):
+		await get_tree().physics_frame
+		grabbed = grabbed or brain.get_state_name() == "grab"
+		if not pad.available:
+			break
+	check(grabbed and _primary(bot).def == SNIPER, "goes and swaps for it")
+	check(_dropped().size() == 1 and _dropped()[0].def == SMG, "leaves the machine gun")
+	bot.respawn(Transform3D(Basis.IDENTITY, Vector3(16, 0, 18)))
+	bot.weapons.take(SNIPER, 4, 8)
+	var with: Array[StringName] = []
+	var scoped: bool = true
+	bot.fired.connect(func(w: WeaponInstance, _s: ShotResult) -> void: scoped = scoped and (w.def != SNIPER or bot.weapons.aim.progress == 1.0))
+	var enemy: Character = spawn(Vector3(16, 0, -4), 1)
+	enemy.died.connect(func(_k: Character, id: StringName, _h: bool) -> void: with.append(id))
+	for i: int in seconds(20.0):
+		await get_tree().physics_frame
+		if not enemy.alive:
+			break
+	check(with == [&"sniper"], "kills from a distance with it: %s" % [with])
+	check(scoped, "only through the scope")
+	enemy.respawn(Transform3D(Basis.IDENTITY, bot.global_position + bot.global_basis * Vector3(0, 0, -5)))
+	enemy.health = 10000.0
+	var switched: bool = false
+	for i: int in seconds(3.0):
+		await get_tree().physics_frame
+		switched = switched or bot.weapons.current.def != SNIPER
+	check(switched, "puts it away up close")
+	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = 64
+	Engine.max_physics_steps_per_frame = 8
+
+
+func test_what_bots_go_for() -> void:
+	await BotSim.wait_for_navigation(get_tree())
+	Game.start_match()
+	var bot: Character = spawn(Vector3(-16, 0, 6))
+	var brain: BotBrain = BotBrain.new()
+	bot.add_child(brain)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	brain.set_physics_process(false)
+	var smg: WeaponPickup = _lay(SMG, 40, 100, Vector3(-16, 0, 9))
+	check(not brain._grab._is_better(smg), "no detour with enough rounds")
+	bot.weapons.current.reserve = 20
+	check(brain._grab._is_better(smg) and brain._grab.score() > 0.0, "low on rounds: goes there")
+	bot.weapons.take(SNIPER, 4, 0)
+	check(not brain._grab._is_better(smg), "a rifle with rounds is not given up for a machine gun")
+	bot.weapons.current.magazine = 0
+	check(brain._grab._is_better(smg) and brain._grab.score() > 0.0, "an empty one is")
+	brain._grab.think()
+	brain.set_physics_process(true)
+	bot.set_physics_process(true)
+	for i: int in seconds(4.0):
+		await get_tree().physics_frame
+		if _primary(bot).def == SMG:
+			break
+	check(_primary(bot).def == SMG and _primary(bot).get_rounds() == 140, "and swapped")
+
+
+func test_only_one_bot_per_team_goes() -> void:
+	await BotSim.wait_for_navigation(get_tree())
+	var pad: WeaponPickup = _pad(Vector3(-16, 0, 14))
+	var brains: Array[BotBrain] = []
+	Game.start_match()
+	for i: int in 3:
+		var bot: Character = spawn(Vector3(-16 + i * 2, 0, 6), 0 if i < 2 else 1)
+		var brain: BotBrain = BotBrain.new()
+		bot.add_child(brain)
+		brains.append(brain)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for brain: BotBrain in brains:
+		brain.set_physics_process(false)
+		brain._grab._verdicts[pad.get_instance_id()] = Vector2i(0, 1)
+	check(brains[0]._grab.score() > 0.0, "the first goes")
+	brains[0]._grab.think()
+	check(brains[1]._grab.score() == 0.0, "a teammate leaves it to them")
+	check(brains[0]._grab.score() > 0.0 and brains[2]._grab.score() > 0.0, "the other team may contest it")
+	brains[0]._grab.exit()
+	check(brains[1]._grab.score() > 0.0, "free again")
+
+
+func test_the_arena_has_both() -> void:
+	level.free()
+	level = (load("res://game/maps/arena/arena.tscn") as PackedScene).instantiate() as Node3D
+	add_child(level)
+	var points: Array[Node] = get_tree().get_nodes_in_group(&"pickup_point")
+	check(points.map(func(n: Node) -> String: return String(n.name)) == ["pickup_01", "pickup_02"], "markers: %s" % [points])
+	check(WeaponPickup.all.size() == 2, "two pickups")
+	for pickup: WeaponPickup in WeaponPickup.all:
+		check(pickup.def == SNIPER and not pickup.dropped, "%s is a sniper rifle" % pickup.get_parent().name)
+	await BotSim.wait_for_navigation(get_tree())
+	var map: RID = get_world_3d().navigation_map
+	for node: Node in points:
+		var at: Vector3 = (node as Node3D).global_position
+		var ray: Dictionary = get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(at + Vector3.UP, at + Vector3.DOWN, Layers.WORLD))
+		check(not ray.is_empty() and (ray.position as Vector3).distance_to(at) < 0.1, "%s is on the floor" % node.name)
+		var lengths: Array[float] = []
+		for team: int in 2:
+			var from: Vector3 = (get_tree().get_nodes_in_group("spawn_team%d" % team)[0] as Node3D).global_position
+			var path: PackedVector3Array = NavigationServer3D.map_get_path(map, from, at, true)
+			check(not path.is_empty() and path[-1].distance_to(at) < 0.7, "%s can be reached by team %d" % [node.name, team])
+			var length: float = 0.0
+			for i: int in path.size() - 1:
+				length += path[i].distance_to(path[i + 1])
+			lengths.append(length)
+		check(absf(lengths[0] - lengths[1]) < 4.0, "%s is as far for both teams: %s" % [node.name, lengths])
+
+
+func test_pistol_rounds_are_finite_and_restocked() -> void:
+	var c: Character = spawn(SPOT)
+	var pistol: WeaponInstance = c.weapons.get_weapon(&"pistol")
+	check(not pistol.def.infinite_reserve and pistol.reserve == 60, "60 in reserve, got %d" % pistol.reserve)
+	pistol.reserve = 10
+	var drop: WeaponPickup = _lay(pistol.def, 15, 60, SPOT)
+	_run([c], 2)
+	check(pistol.reserve == 60, "walking over a dropped pistol fills the reserve, got %d" % pistol.reserve)
+	check(drop.available, "what did not fit stays on the ground")

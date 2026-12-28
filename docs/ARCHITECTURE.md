@@ -13,6 +13,7 @@ game/character/           character.tscn/.gd, character_motor.gd (movement), cha
                           hitbox.gd, character_visual.gd (base class), placeholder_visual.*
 game/weapons/             weapon_def.gd, defs/*.tres, loadout_def.gd, default_loadout.tres,
                           weapon_instance.gd (ammo), weapon_handler.gd (runtime), weapon_aim.gd (iron sights), hitscan.gd, shot_result.gd
+game/pickups/             weapon_pickup.gd, pickup_tuning.gd/.tres (weapons lying on the map)
 game/player/              player_rig.tscn = player_controller.gd + camera + viewmodel.gd + HUD,
                           first_person_arms.gd + two_bone_ik.gd (the player's arms), weapon_selector.gd (state machine), placeholder_weapons.gd
 game/ui/hud/              hud.tscn and one script per widget, hud_style.gd (colours, panel, text)
@@ -48,7 +49,7 @@ Set `team`, `avatar_id` (`&"male"` / `&"female"`) and `display_name` before `add
 `process_physics_priority = -10` that writes `character.intent` in `_physics_process`:
 
 - held: `move: Vector2` (x right, y forward, relative to yaw), `yaw`, `pitch` (radians), `jump`, `crouch`, `sprint`, `fire`, `aim`
-- one-shot, cleared every tick: `fire_pressed`, `reload`, `dodge`, `select_weapon: StringName`, `select_last`
+- one-shot, cleared every tick: `fire_pressed`, `reload`, `dodge`, `use`, `select_weapon: StringName`, `select_last`
 - helpers: `look_at_point(from, to)`, `move_towards(world_direction, amount)`, `clear()`
 
 Jump and semi-auto fire trigger on the press, so release them between uses. A `move` length under
@@ -62,7 +63,7 @@ about 0.25 loses to friction. Set `yaw` before calling `move_towards`. Dead char
 **Signals**: `damaged(amount, attacker, from_position, headshot)`, `died(killer, weapon_id, headshot)`,
 `respawned`, `health_changed(health)`, `identity_changed`, `hit_landed(victim, amount, headshot, killed)`,
 `weapon_changed(weapon, previous)`, `fired(weapon, shot)`, `dry_fired(weapon)`, `melee_swung(weapon)`,
-`melee_landed(weapon, shot)`, `reload_started(weapon)`, `reload_finished(weapon)`, `crouch_changed(crouching)`, `slide_changed(sliding)`, `dodge_changed(dodging)`,
+`melee_landed(weapon, shot)`, `weapon_picked_up(weapon)`, `ammo_picked_up(weapon, rounds)`, `reload_started(weapon)`, `reload_finished(weapon)`, `crouch_changed(crouching)`, `slide_changed(sliding)`, `dodge_changed(dodging)`,
 `jumped`, `landed(fall_speed)`, `footstep`. `killer` / `attacker` may be null; `weapon` is a `WeaponInstance`.
 
 **Movement** (`CharacterMotor`): friction with stop speed, acceleration towards wish speed, air
@@ -140,8 +141,9 @@ An empty magazine reloads by itself.
 | id | slot | damage | head | interval | magazine / reserve |
 |---|---|---|---|---|---|
 | `katana` | 3 | 65 (no headshots) | | 0.45 s | |
-| `pistol` | 2 | 24 | x2.5 | 0.15 s semi | 15 / infinite |
+| `pistol` | 2 | 24 | x2.5 | 0.15 s semi | 15 / 60 |
 | `smg` | 1 | 12 | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
+| `sniper` | 1, from the map | 90 | x2 | 1.2 s semi | 4 / 8 |
 
 **Iron sights** (`WeaponAim`, `character.weapons.aim`: `active`, `progress` 0..1, `weapon`; numbers per weapon in `WeaponDef`, group
 "Iron sights"). `can_aim` is true by default; the katana sets it false.
@@ -150,6 +152,7 @@ An empty magazine reloads by itself.
 |---|---|---|---|---|---|
 | `smg` | 1.35 | 58.3 | x0.45 | x0.75 of a run | 0.15 / 0.10 s |
 | `pistol` | 1.25 | 62.2 | x0.40 | x0.85 of a run | 0.12 / 0.08 s |
+| `sniper` | 4 | 21.3 | 0, see Scope | x0.50 of a run | 0.22 / 0.12 s |
 
 - *Start*: `intent.aim` acts on its tick: no delay, no buffer. Everything blends linearly with `progress`, and shooting is allowed throughout.
 - *Lowered by*: `wants_sprint` (on the ground, asking to sprint and able to), a dodge roll, a reload, a weapon switch, death. While `intent.aim`
@@ -165,7 +168,33 @@ An empty magazine reloads by itself.
   sway tilt the weapon but never lift the post (`Viewmodel._apply_pose`). The stock of the machine gun ends up behind the eye, below the picture.
   `test_aim.gd` checks that nothing covers the centre or the target, and that the near plane cuts nothing inside the picture.
 - *Toggle*: `UserSettings.aim_toggle`, handled in `PlayerController`; whatever lowers the sights also ends the toggle.
-- *Bots* never set `intent.aim` and shoot with the spread of the hip. Other players see no difference in the pose.
+- *Bots* set `intent.aim` only for a weapon with a `scope`; the other guns they shoot with the spread of the hip. Other players see no difference in the pose.
+
+**Scope** (`WeaponDef.scope`): the same aim system with a picture on the HUD instead of sights. `ScopeOverlay` closes to a dark ring while the
+rifle comes up, the rifle and arms are hidden once it covers them, and it opens like an iris as `progress` reaches 1. It draws one ring mesh and
+a few lines, no second camera. The reticle leaves the centre free; its four accent ticks stand at the edge of the current spread and never closer than
+`TICK_GAP`. Aimed spread is `spread x aim_spread_scale` (0 for the rifle) plus `aim_spread_moving` by speed plus `aim_spread_airborne`:
+0 standing, about 0.35 degrees walking, 0.6 in the air, against 4 at the hip. After a shot the bolt cycles (`cycle_sound`, `cycle_at`, `bolt_hand_*`)
+within `fire_interval`; the scope stays up.
+
+**Slots** (`WeaponDef.Slot`: PRIMARY 1, SECONDARY 2, MELEE 3). `get_in_slot(slot)` is the one weapon there. `take(def, magazine, reserve)` puts another one
+in its place and returns the old one; it goes into the hands if they held the old one, or unless they are busy (fire or aim held, a shot in the
+last `busy_after_shot_sec`, a reload) or `auto_switch` is off. A loadout may still list several weapons for a slot; `take` then replaces the one in hand,
+else the first. When the last round of a weapon is fired and its `fire_interval` is over, the first other weapon by slot that can attack comes up. The
+empty one stays in its slot and can be drawn and restocked.
+
+**Weapons on the ground** (`WeaponPickup`, `game/pickups/`; numbers in `pickup_tuning.tres`). Any `WeaponDef` can be one. `arena.gd` maps marker names to
+weapons (`pickups` in `arena.tscn`) and calls `WeaponPickup.place(marker, def)`. There is no physics area: every pickup compares distances with
+`Game.characters` each tick. `WeaponPickup.all` lists the ones in the level, `get_drops()` the dropped ones, oldest first.
+
+- *Rounds*: whoever walks over a weapon they carry gets its rounds into the reserve, up to `WeaponDef.get_max_reserve()` (`max_reserve`, or
+  `reserve_ammo` if that is 0: machine gun 200, pistol 60, rifle 8). What does not fit stays. A weapon with an endless reserve (none at present) takes none. Signal `ammo_picked_up(weapon, rounds)`.
+- *Swapping*: only by `intent.use` (E), on its tick, with no buffer: `WeaponPickup.use(character)` takes `find_usable(character)`, the weapon in reach of another kind
+  than the one carried that is nearest to the centre of the view, and leaves the old one at the feet with its rounds. Signal `weapon_picked_up(weapon)`.
+- *Death*: `WeaponPickup.drop_all(character)` lays out `get_death_drops()`: all weapons but a melee weapon of the default loadout.
+- An empty gun is never dropped, in a swap or by the dead: it vanishes.
+- *Lifetime*: drops go after `dropped_life_sec`, and the oldest goes when there are more than `max_drops`. A pad is full again `respawn_sec` after its weapon was
+  taken, or after the first of its rounds were.
 
 **Add a weapon**: copy a file in `game/weapons/defs/`, give it a new `id`, `slot` and `slot_order`, and
 add it to `default_loadout.tres`. Several weapons per slot work. For a slot number above 3, also add an input
@@ -207,6 +236,7 @@ back; during a cut it lets go of the hilt. Grips are numbers in `WeaponDef`, gro
 | `*_hand_rotation_deg` | zero = fist around an upright grip: fingers forward, thumb up; -38 about Y turns the left hand onto a foregrip |
 | `*_hand_curl` | x index, y other fingers, z thumb; 0 straight, 1 fist |
 | `magazine_hand_offset`, `magazine_hand_rotation_deg` | where the left hand goes in a reload |
+| `bolt_hand_offset`, `bolt_hand_rotation_deg`, `bolt_hand_curl` | where the right hand goes after a shot, for weapons with a `cycle_sound` |
 
 Shoulders, elbow directions and the reload path are constants at the top of `first_person_arms.gd`. The mesh has a
 `custom_aabb` around the camera: without it the Compatibility renderer (web build) culled the arms.
@@ -215,6 +245,9 @@ HUD widgets are full-screen Controls bound by `Hud.bind(controller)`. They read 
 and `Game.kill_reported`. Hide everything with `controller.hud.visible = false`. New widgets: use `HudStyle`.
 `StaminaBar` (bottom centre, between health and ammo) polls `character.stamina`: hidden when full, fades out over 0.5 s, and red and
 flashing while exhausted, with a notch at the level where sprinting returns.
+
+`ScopeOverlay` is the first child, below all others. `PickupNotice` (above the ammo) names a weapon just picked up, or the
+rounds gained ("+24"). `UsePrompt` (below the crosshair) shows "E  SWAP FOR ..." while `intent.use` would take something.
 
 Selector: the wheel or 1/2/3 opens it and moves the highlight, the same number steps through a slot, fire confirms (that click
 does not shoot), it closes after `WeaponSelector.timeout_sec` (1.6), Q swaps to the last weapon.
@@ -282,7 +315,7 @@ turns to face the roll, and for one to the rear it turns away and the clip runs 
 Set `model` in the `.tres`, then tune `viewmodel_offset` / `viewmodel_rotation_deg`. Third person picks the grip by `kind`
 (melee vs gun) and the hold pose by kind and slot (slot 2 = pistol). Glow parts need a material named `M_Glow*`.
 
-**Arena** (`game/maps/arena/arena.tscn`). `arena.gd` turns the GLB empties into `Marker3D`s in `spawn_team0/1` and `cover_point`,
+**Arena** (`game/maps/arena/arena.tscn`). `arena.gd` turns the GLB empties into `Marker3D`s in `spawn_team0/1`, `cover_point` and `pickup_point`,
 hides the flat sea, converts the materials (`CheapMaterials.apply_world`) and sets the navigation map cell size (0.2 / 0.125, restored on exit). The navmesh syncs a few physics
 frames after loading. After changing the GLB or movement hull, run `godot --headless --path . -s tools/bake_arena_nav.gd`.
 
@@ -296,6 +329,7 @@ uniforms, `beacon.gd` exports, sky colours in `sky_dome.gd`, sun and ambient in 
 **Screenshots**: `godot --path . res://game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=arena|avatars|fp|all`
 writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--viewer=slide` writes `slide_tp.png` and `slide_fp.png`, `--viewer=roll` `roll_tp.png` and `roll_fp.png`,
 `--viewer=swing --avatar=male|female` `swing_<avatar>_<front|behind|crouch|run|roll>.png` (strips of one katana cut as others see it; one avatar per run),
+`--viewer=sniper [--avatar=female]` `sniper_*.png` (hip, raising, scope at 40 m, bolt, reload, third person), `--viewer=pickup` `pickup_*.png` and `death_drops.png`,
 `--viewer=aim [--avatar=female] [--weapon=pistol]` `aim_*.png` (in the sights with an enemy at 10, 15 and 30 m, half way up, firing, reloading). `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
 firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo.
 
@@ -352,6 +386,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
 | behaviour | score | when |
 |---|---|---|
 | `BotRoam` | 1 | default: holds its own half of its lane, now and then pushes into contested ground (`push_chance`) |
+| `BotGrab` | 1.5 | a weapon lies near that is better than its own, or has rounds it needs, and no teammate is on the way: go and take it |
 | `BotHunt` | 2 | an enemy was seen or heard but is out of view: hold the angle, go there, search |
 | `BotFight` | 3 | a noticed enemy is in view: strafe at the preferred range, or charge with the katana |
 | `BotCover` | 4 | badly hurt or reloading under threat: run to a point that blocks the threat's line of sight |
@@ -361,6 +396,12 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   into three lanes between the team spawns, claims, sightings. Maps with fewer than 16 cover points get random navmesh points.
 - Numbers: `game/bots/bot_tuning.tres` (easy / normal / hard, plus shared values), documented in `bot_skill.gd` and
   `bot_tuning.gd`. `BotPersonality` varies each bot, seeded from its display name or `seed_value`.
+- Weapons on the ground: bots take rounds by walking over them, and go out of their way only below `restock_below`. They swap, by `intent.use`, a
+  default weapon for one that is not in the loadout, or an empty one for any with rounds; never a rifle with rounds for a machine gun.
+  Each time a pad fills up a bot decides once whether it cares (`pickup_interest`), then goes from within `pickup_range`, or
+  `dropped_pickup_range` for a dropped one. `BotWorld` claims allow one bot per team.
+- Scoped weapon: used beyond `scope_min_range`, put away under `scope_give_up_range`; the bot backs off inside `scope_preferred_range`. Single
+  shots after `scope_settle_sec` of aiming, `scope_pause_sec` apart, with the usual reaction and aim error times `scope_error_scale`.
 - Stamina: roaming and hunting use `brain.sprint_to_travel()`, which stops at `stamina_reserve` (0.4) and resumes at `stamina_resume`
   (0.9), so there is something left to reach cover or charge. Those two set `brain.sprint` directly and may run dry.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`

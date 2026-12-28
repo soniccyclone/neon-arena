@@ -78,7 +78,7 @@ func test_audio_references_exist() -> void:
 
 
 func test_audio_weapon_defs_are_complete() -> void:
-	for id: String in ["katana", "pistol", "smg"]:
+	for id: String in ["katana", "pistol", "smg", "sniper"]:
 		var def: WeaponDef = load("res://game/weapons/defs/%s.tres" % id) as WeaponDef
 		var fields: Array[StringName] = [&"fire_sound", &"draw_sound", &"holster_sound"]
 		if def.kind == WeaponDef.Kind.MELEE:
@@ -206,6 +206,27 @@ func test_audio_guns_and_reload() -> void:
 		_heard.clear()
 		a.dry_fired.emit(a.weapons.current)
 		_expect(def.dry_sound, "%s dry fire" % id)
+
+
+func test_audio_sniper_and_pickups() -> void:
+	var a: Character = spawn(Vector3(0, 0, 12), 0)
+	_local(a)
+	var def: WeaponDef = load("res://game/weapons/defs/sniper.tres") as WeaponDef
+	a.weapons.take(def, 4, 8)
+	_expect(SoundBank.PICKUP, "pickup")
+	_run([a], 40)
+	_heard.clear()
+	a.intent.fire_pressed = true
+	_run([a], 2)
+	_expect(def.fire_sound, "shot")
+	check(not _heard.has(def.cycle_sound), "the bolt comes later")
+	_run([a], seconds(def.fire_interval))
+	check(_heard.count(def.cycle_sound) == 1, "one bolt cycle")
+	check(def.fire_sound == SoundBank.SNIPER_FIRE and SoundBank.far_version(def.fire_sound) == SoundBank.SNIPER_FAR, "distant version")
+	check(SoundBank.category(def.fire_sound) == &"gun", "gun pool")
+	var pickup: WeaponPickup = WeaponPickup.place(self, def)
+	pickup._appear()
+	_expect(SoundBank.PICKUP_RESPAWN, "pickup back")
 
 
 func test_audio_katana() -> void:

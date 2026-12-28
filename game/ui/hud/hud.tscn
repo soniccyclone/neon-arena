@@ -8,10 +8,23 @@
 [ext_resource type="Script" path="res://game/ui/hud/selector_view.gd" id="5"]
 [ext_resource type="Script" path="res://game/ui/hud/death_notice.gd" id="6"]
 [ext_resource type="Script" path="res://game/ui/hud/stamina_bar.gd" id="7"]
+[ext_resource type="Script" path="res://game/ui/hud/scope_overlay.gd" id="8"]
+[ext_resource type="Script" path="res://game/ui/hud/pickup_notice.gd" id="9"]
+[ext_resource type="Script" path="res://game/ui/hud/use_prompt.gd" id="10"]
 
 [node name="Hud" type="CanvasLayer"]
 layer = 5
 script = ExtResource("0")
+
+[node name="ScopeOverlay" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("8")
 
 [node name="DamageIndicator" type="Control" parent="."]
 layout_mode = 3
@@ -52,6 +65,26 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("7")
+
+[node name="PickupNotice" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("9")
+
+[node name="UsePrompt" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("10")
 
 [node name="KillFeed" type="Control" parent="."]
 layout_mode = 3

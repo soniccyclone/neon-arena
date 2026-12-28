@@ -5,6 +5,9 @@ extends CanvasLayer
 var controller: PlayerController
 var character: Character
 
+@onready var scope_overlay: ScopeOverlay = $ScopeOverlay
+@onready var pickup_notice: PickupNotice = $PickupNotice
+@onready var use_prompt: UsePrompt = $UsePrompt
 @onready var crosshair: Crosshair = $Crosshair
 @onready var damage_indicator: DamageIndicator = $DamageIndicator
 @onready var vitals: Vitals = $Vitals
@@ -17,6 +20,9 @@ var character: Character
 func bind(player_controller: PlayerController) -> void:
 	controller = player_controller
 	character = controller.character
+	scope_overlay.bind(self)
+	pickup_notice.bind(self)
+	use_prompt.bind(self)
 	crosshair.bind(self)
 	damage_indicator.bind(self)
 	vitals.bind(self)

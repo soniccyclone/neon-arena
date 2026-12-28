@@ -29,6 +29,8 @@ var dodge: bool = false
 ## Weapon id to switch to, or empty.
 var select_weapon: StringName = &""
 var select_last: bool = false
+## Take the weapon on the ground that is in reach, in exchange for the one in its slot.
+var use: bool = false
 
 
 ## Points yaw and pitch from `from` (normally the eye) towards `to`.
@@ -63,3 +65,4 @@ func clear_one_shots() -> void:
 	dodge = false
 	select_weapon = &""
 	select_last = false
+	use = false

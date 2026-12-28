@@ -50,12 +50,17 @@ func look_along(direction: Vector3) -> void:
 		look_at(_brain.character.get_eye_position() + direction.normalized() * 12.0)
 
 
-## True when the crosshair is about where the bot believes the target is.
-func is_on_target() -> bool:
+## True when the crosshair is about where the bot believes the target is. `precise`: for single aimed shots.
+func is_on_target(precise: bool = false) -> bool:
 	if _contact == null:
 		return false
-	var allowed: float = maxf(atan2(0.4, _distance), 0.026)
+	var allowed: float = atan2(0.25, _distance) if precise else maxf(atan2(0.4, _distance), 0.026)
 	return absf(_remaining.x) < allowed and absf(_remaining.y) < allowed * 1.6
+
+
+## Seconds the current target has been in view while being aimed at.
+func get_time_on_target() -> float:
+	return _on_target_time if _contact != null else 0.0
 
 
 func tick(delta: float) -> void:
@@ -115,4 +120,6 @@ func _get_error_size() -> float:
 	var degrees: float = skill.aim_error_deg * _brain.personality.error_scale * settle
 	degrees *= 1.0 + _distance * skill.error_per_metre
 	degrees += minf(rad_to_deg(_target_rate.length()) * skill.error_per_angular_speed, 4.0)
+	if _brain.gun.is_sniping():
+		degrees *= skill.scope_error_scale
 	return deg_to_rad(degrees)

@@ -8,6 +8,7 @@ extends Node
 const PRESS_BUFFER_SEC: float = 0.12
 
 @export var loadout: LoadoutDef = preload("res://game/weapons/default_loadout.tres")
+@export var pickup_tuning: PickupTuning = preload("res://game/pickups/pickup_tuning.tres")
 
 var character: Character
 ## Sorted by slot, then slot_order.
@@ -26,6 +27,9 @@ var _melee_hit_at: float = -1.0
 var _press_until: float = -1.0
 var _was_firing: bool = false
 var _shot_spread: float = 0.0
+var _last_attack: float = -100.0
+## The weapon in hand has fired its last round.
+var _ran_dry: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -39,8 +43,7 @@ func reset_loadout() -> void:
 	weapons.clear()
 	for def: WeaponDef in loadout.weapons:
 		weapons.append(WeaponInstance.new(def))
-	weapons.sort_custom(func(a: WeaponInstance, b: WeaponInstance) -> bool:
-		return a.def.slot * 100 + a.def.slot_order < b.def.slot * 100 + b.def.slot_order)
+	_sort()
 	current = null
 	last = null
 	recoil = Vector2.ZERO
@@ -59,6 +62,81 @@ func get_slot(slot: int) -> Array[WeaponInstance]:
 	return weapons.filter(func(w: WeaponInstance) -> bool: return w.def.slot == slot)
 
 
+## The one weapon of a slot: the one in hand if it belongs there, else the first. Null if the slot is empty.
+func get_in_slot(slot: int) -> WeaponInstance:
+	if current != null and current.def.slot == slot:
+		return current
+	for w: WeaponInstance in weapons:
+		if w.def.slot == slot:
+			return w
+	return null
+
+
+## Puts a weapon that was lying on the map into its slot and returns the one it replaces, or null. It goes into
+## the hands if they held the replaced one, or if they are free.
+func take(def: WeaponDef, magazine: int, reserve: int) -> WeaponInstance:
+	var taken: WeaponInstance = WeaponInstance.new(def)
+	taken.magazine = magazine
+	taken.reserve = reserve
+	var replaced: WeaponInstance = get_in_slot(def.slot)
+	var before: WeaponInstance = last
+	weapons.erase(replaced)
+	weapons.append(taken)
+	_sort()
+	character.weapon_picked_up.emit(taken)
+	if replaced == current:
+		equip(def.id)
+		last = before
+	elif pickup_tuning.auto_switch and not _is_busy():
+		equip(def.id)
+	elif last == replaced:
+		last = taken
+	return replaced
+
+
+## Adds rounds from the ground to the weapon of that kind, if carried. Returns how many fitted.
+func take_ammo(def: WeaponDef, rounds: int) -> int:
+	var held: WeaponInstance = get_weapon(def.id)
+	var added: int = held.add_ammo(rounds) if held != null else 0
+	if added > 0:
+		character.ammo_picked_up.emit(held, added)
+	return added
+
+
+## What falls to the ground when the character dies: everything with something left in it, except the melee
+## weapon that everyone starts with.
+func get_death_drops() -> Array[WeaponInstance]:
+	return weapons.filter(func(w: WeaponInstance) -> bool:
+		if w.def.slot == WeaponDef.Slot.MELEE and loadout.weapons.has(w.def):
+			return false
+		return not w.def.uses_ammo() or w.get_rounds() > 0)
+
+
+## Firing, aiming or reloading: a found weapon must not push itself into the hands.
+func _is_busy() -> bool:
+	return character.intent.fire or character.intent.aim or aim.active or is_reloading() \
+			or _time - _last_attack < pickup_tuning.busy_after_shot_sec
+
+
+## Once the last shot of a weapon that has just run dry is over: the first other one that can attack, by slot.
+## Only then, so an empty weapon can still be picked in the selector.
+func _leave_dry_weapon() -> void:
+	if not _ran_dry or _time < _next_fire:
+		return
+	_ran_dry = false
+	if not current.is_depleted():
+		return # Found rounds for it in the meantime.
+	for w: WeaponInstance in weapons:
+		if w != current and not w.is_depleted():
+			equip(w.def.id)
+			return
+
+
+func _sort() -> void:
+	weapons.sort_custom(func(a: WeaponInstance, b: WeaponInstance) -> bool:
+		return a.def.slot * 100 + a.def.slot_order < b.def.slot * 100 + b.def.slot_order)
+
+
 ## Switches immediately (the draw time still applies). Returns false if not carried or already held.
 func equip(id: StringName) -> bool:
 	var next: WeaponInstance = get_weapon(id)
@@ -72,6 +150,7 @@ func equip(id: StringName) -> bool:
 	_melee_hit_at = -1.0
 	_press_until = -1.0
 	_shot_spread = 0.0
+	_ran_dry = false
 	_ready_at = _time + current.def.draw_time
 	_next_fire = _ready_at
 	character.weapon_changed.emit(current, previous)
@@ -117,13 +196,16 @@ func get_spread_deg() -> float:
 		return 0.0
 	var def: WeaponDef = current.def
 	var speed: float = character.get_horizontal_speed()
-	var spread: float = def.spread_base + _shot_spread
-	spread += def.spread_moving * clampf(speed / character.tuning.run_speed, 0.0, 1.5)
+	var pace: float = clampf(speed / character.tuning.run_speed, 0.0, 1.5)
+	var spread: float = def.spread_base + _shot_spread + def.spread_moving * pace
+	var aimed: float = def.aim_spread_moving * pace
 	if not character.is_on_floor():
 		spread += def.spread_airborne
+		aimed += def.aim_spread_airborne
 	elif character.crouching and not character.sliding and not character.dodging:
 		spread *= def.spread_crouch_scale
-	return spread * lerpf(1.0, def.aim_spread_scale, aim.get_progress(def))
+		aimed *= def.spread_crouch_scale
+	return lerpf(spread, spread * def.aim_spread_scale + aimed, aim.get_progress(def))
 
 
 ## Top speed on the ground with the sights as far up as they are, given the normal one.
@@ -151,6 +233,7 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	if character.dodging and is_reloading():
 		# Hands are busy: a reload waits and goes on after the roll. A melee cut carries on through it.
 		_reload_done += delta
+	_leave_dry_weapon()
 	if is_reloading() and _time >= _reload_done:
 		_reload_done = -1.0
 		current.reload()
@@ -184,6 +267,7 @@ func _tick_trigger(intent: CharacterIntent, delta: float) -> void:
 	# While firing continuously, schedule from the ideal time so the average rate is exact.
 	var continuous: bool = _next_fire > _time - delta
 	_next_fire = (_next_fire if continuous else _time) + current.def.fire_interval
+	_last_attack = _time
 	character.end_spawn_protection()
 	if current.def.kind == WeaponDef.Kind.MELEE:
 		_melee_hit_at = _time + current.def.melee_hit_delay
@@ -196,6 +280,7 @@ func _shoot() -> void:
 	var def: WeaponDef = current.def
 	if def.uses_ammo():
 		current.magazine -= 1
+		_ran_dry = current.is_depleted()
 	var direction: Vector3 = _apply_spread(character.get_aim_basis(), get_spread_deg())
 	var shot: ShotResult = Hitscan.shoot(character, character.get_eye_position(), direction, def.max_range)
 	_shot_spread = minf(def.spread_max, _shot_spread + def.spread_per_shot)

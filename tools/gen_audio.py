@@ -208,6 +208,29 @@ def weapons():
              lambda i: shot(0.26, 0.016, 0.046, 310, 4200, 3.4, 0.2), -0.8)
     variants("weapons", "smg_far", 2, "Distant machine gun", lambda i: far_shot(0.3, 0.05), -4.0)
     variants("weapons", "pistol_far", 2, "Distant pistol", lambda i: far_shot(0.4, 0.075), -3.0)
+    # A sharper crack, a longer body and a rolling tail. Heavier than anything else on the map.
+    variants("weapons", "sniper_fire", 3, "Sniper rifle shot",
+             lambda i: room(mix((shot(0.5, 0.02, 0.09, 230, 5200, 4.2, 0.5), 1.0, 0),
+                                (sweep(0.5, 120, 34, 0.06) * env(0.5, 0.13, 0.002), 0.7, 0),
+                                (lp(noise(0.5), 420) * env(0.5, 0.16, 0.02), 0.9, 0.05)), 0.5, 0.12, 0.62, 2200), -0.6)
+    variants("weapons", "sniper_far", 2, "Distant sniper rifle", lambda i: far_shot(0.7, 0.14), -1.5)
+    single("weapons", "sniper_bolt", "Sniper bolt opened, pulled back and closed",
+           lambda: mix((clack(1250, 0.012), 0.8, 0), (slide(0.13, 1200, 2600), 1.2, 0.05), (clack(820, 0.016), 0.9, 0.17),
+                       (slide(0.12, 2600, 1100), 1.1, 0.25), (clack(980, 0.02, 0.15), 1.3, 0.37)), -4.0)
+    single("weapons", "sniper_reload_out", "Sniper magazine released",
+           lambda: mix((clack(700, 0.016), 1.1, 0), (slide(0.2, 1800, 500), 1.6, 0.05), (charge(0.24, 700, 200), 0.12, 0.02)), -4.0)
+    single("weapons", "sniper_reload_in", "Sniper magazine seated",
+           lambda: mix((slide(0.15, 500, 1500), 1.2, 0), (clack(400, 0.028), 1.6, 0.14), (clack(1200), 0.5, 0.155)), -3.0)
+    single("weapons", "sniper_reload_finish", "Sniper bolt closed and charged",
+           lambda: mix((slide(0.12, 2600, 1100), 1.1, 0), (clack(900, 0.022, 0.2), 1.3, 0.12), (charge(0.3, 180, 1100), 0.24, 0.06)), -3.0)
+    single("weapons", "sniper_draw", "Sniper rifle drawn",
+           lambda: mix((slide(0.26, 400, 1500), 1.4, 0), (clack(560, 0.022), 1.1, 0.23), (charge(0.3, 140, 700), 0.22, 0.05)), -5.0)
+    single("weapons", "pickup", "Weapon or its ammunition picked up from the map",
+           lambda: mix((clack(620, 0.02), 1.0, 0), (slide(0.12, 700, 2300), 0.9, 0.03), (clack(1400, 0.014), 0.7, 0.13),
+                       (bell(587.33, 0.3, 0.07), 0.5, 0.05), (bell(880, 0.4, 0.1), 0.6, 0.14)), -4.0)
+    single("weapons", "pickup_respawn", "A map pickup is back",
+           lambda: room(mix((charge(0.45, 180, 760), 0.8, 0), (bell(440, 0.4, 0.12), 0.7, 0.28), (bell(659.25, 0.6, 0.16), 0.9, 0.36)),
+                        0.3, 0.12), -4.0)
     single("weapons", "dry_fire", "Empty-magazine click",
            lambda: mix((clack(1900, 0.006), 1, 0), (clack(900, 0.008), 0.5, 0.045)), -5.0)
     single("weapons", "smg_reload_out", "SMG magazine released",

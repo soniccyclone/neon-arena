@@ -39,7 +39,9 @@ func think() -> void:
 	var distance: float = brain.character.global_position.distance_to(target.position)
 	var wanted: float = brain.tuning.preferred_range * brain.personality.range_scale
 	wanted *= 1.35 - 0.7 * brain.personality.aggression
-	if brain.gun.has_blade_out() or distance > wanted * 1.35:
+	if brain.gun.is_sniping():
+		_advance = -1.0 if distance < brain.tuning.scope_preferred_range else 0.0
+	elif brain.gun.has_blade_out() or distance > wanted * 1.35:
 		var closes_in: bool = distance < brain.tuning.advance_range or brain.gun.has_blade_out() \
 				or brain.personality.aggression > 0.75
 		_advance = 1.0 if closes_in else 0.0
@@ -95,6 +97,8 @@ func _change_side(distance: float) -> void:
 	_next_side = brain.now + brain.rng.randf_range(0.45, 1.3)
 	var stands: float = (1.0 - brain.skill.dodge) * 0.7
 	if distance > brain.tuning.far_range:
+		stands += 0.3
+	if brain.gun.is_sniping():
 		stands += 0.3
 	if brain.rng.randf() < stands and not brain.was_hurt_recently(0.8):
 		_plant_until = brain.now + PLANT_SEC * brain.rng.randf_range(0.6, 1.4)

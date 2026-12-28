@@ -33,8 +33,9 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 | T | debug: third-person camera, to watch your own character's animation (shots still come from the eye) |
 | Space during a dodge roll | bullet jump: ends the roll and takes its speed into the jump. The earlier, the faster |
 | Left mouse | fire, swing, confirm the highlighted weapon |
-| Right mouse (hold) | iron sights for the machine gun and the pistol: zoom, tighter spread, slower walking and mouse. Also in the air, crouched and in a slide; a sprint, dodge roll, reload or weapon switch lowers them, and they come back while the button is held. Settings > Toggle aim makes it a click on, click off |
+| Right mouse (hold) | iron sights for the machine gun and the pistol, a 4x scope for the sniper rifle: zoom, tighter spread, slower walking and mouse. Also in the air, crouched and in a slide; a sprint, dodge roll, reload or weapon switch lowers them, and they come back while the button is held. Settings > Toggle aim makes it a click on, click off |
 | R | reload |
+| E | swap your weapon for the one on the ground in reach (primary for primary, and so on); yours stays there |
 | Mouse wheel, 1 2 3 | open the weapon bar at the top and move through it |
 | Q | last weapon |
 | Tab (hold) | scoreboard |
@@ -45,7 +46,10 @@ The game also pauses when its window loses focus. Sensitivity, field of view, vo
 
 ## What is in it
 
-- Three weapon slots with one weapon each: machine gun (1), pistol (2), katana (3)
+- Three weapon slots, primary, secondary and melee, with one weapon in each. Everyone starts with machine gun, pistol and katana
+- A sniper rifle floats over a pad at two places on the map. It is a primary weapon: E swaps the machine gun for it. One shot to the
+  head or two to the body kill, scoped and standing still it hits exactly where you look, and it has 12 rounds. The pad has a new one 30 s later
+- Whoever dies drops both guns with the rounds left in them, for 20 s. Walk over a gun you carry too to take its rounds
 - Male and female avatar, cyan and amber teams, 15 bots at three skill levels
 - One map with three lanes: harbour, street and cliff
 
@@ -57,6 +61,8 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 |---|---|
 | Bots: aim, reaction, aggression, how often they push | `game/bots/bot_tuning.tres` |
 | Weapons: damage, rate, spread, recoil, ammo, position on screen, iron sights (zoom, spread, walking speed, raise and lower time) | `game/weapons/defs/*.tres` |
+| Weapons on the ground: time until a pad has the next one, how long dropped ones lie there and how many at most, reach, whether it goes straight into the hands, look | `game/pickups/pickup_tuning.tres` |
+| Which weapon floats where | `pickups` on the root of `game/maps/arena/arena.tscn` |
 | Movement: speeds, sprint stamina (pool, drain, refill, lock-out), crouch slide (friction, slopes, cost, cooldown, camera tilt), dodge roll (distance, time, cost), friction, jump, crouch | `game/tuning/movement.tres` |
 | Default sensitivity, field of view, sway, how still the weapon is in the sights | `game/tuning/view.tres` |
 | Match defaults, respawn delay | `game/core/match_config.gd` |
@@ -66,7 +72,7 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 
 ### Add a weapon to a slot
 
-1. Copy a file in `game/weapons/defs/`. Set a new `id`, the `slot` (1 to 3) and the `slot_order` within it.
+1. Copy a file in `game/weapons/defs/`. Set a new `id`, the `slot` (1 primary, 2 secondary, 3 melee) and the `slot_order` within it.
 2. Point `model` at a GLB with its grip at the origin, the barrel along +Z and an empty called `muzzle`.
    Then adjust `viewmodel_offset`.
 3. Place the first-person hands: `left_hand_offset` is the point the left palm holds, in metres from the
@@ -77,7 +83,8 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 4. Line up the iron sights, or set `can_aim = false`: `sight_rear` and `sight_front` (the top edge of the front post) are the two
    points to look along, `sight_eye_distance` is how close the eye is. `sight_opening` cuts the model open around that line so that it hides no
    target, and `sight_post` is the thin post that stays. Look at it with `--viewer=aim` (list in `_aim()`).
-5. Add the file to `game/weapons/default_loadout.tres`.
+   For a telescopic sight set `scope = true` instead: the scope picture replaces the weapon on the screen.
+5. Add the file to `game/weapons/default_loadout.tres`, or, for a weapon to be found on the map, to `pickups` in `arena.tscn`.
 
 Pressing the slot number again steps through several weapons in one slot.
 

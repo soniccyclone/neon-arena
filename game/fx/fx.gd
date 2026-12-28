@@ -30,6 +30,11 @@ class Tracer:
 	var direction: Vector3
 	var length: float
 	var travelled: float
+	var width: float
+	var color: Color
+	## Seconds the whole path stays visible, and how many are left. 0 = only a short piece flies along it.
+	var trail_sec: float
+	var trail_left: float
 
 
 class Flash:
@@ -60,7 +65,8 @@ func _process(delta: float) -> void:
 				f.mesh.visible = false
 
 
-func tracer(from: Vector3, to: Vector3, color: Color) -> void:
+## `width_scale` thickens it. With `trail_sec` the path stays behind it for that long, fading.
+func tracer(from: Vector3, to: Vector3, color: Color, width_scale: float = 1.0, trail_sec: float = 0.0) -> void:
 	var length: float = from.distance_to(to)
 	if length < 1.0:
 		return
@@ -70,7 +76,11 @@ func tracer(from: Vector3, to: Vector3, color: Color) -> void:
 	t.length = length
 	t.direction = (to - from) / length
 	t.travelled = 0.0
-	t.material.albedo_color = color.lerp(Color.WHITE, 0.35)
+	t.width = TRACER_WIDTH * width_scale
+	t.color = color.lerp(Color.WHITE, 0.35)
+	t.trail_sec = trail_sec
+	t.trail_left = trail_sec
+	t.material.albedo_color = t.color
 	var up: Vector3 = Vector3.UP if absf(t.direction.y) < 0.99 else Vector3.RIGHT
 	t.mesh.basis = Basis.looking_at(t.direction, up)
 	t.mesh.visible = true
@@ -90,12 +100,12 @@ func impact(at: Vector3, normal: Vector3, color: Color, scale_factor: float = 1.
 	p.restart()
 
 
-func muzzle_flash(at: Vector3, color: Color) -> void:
+func muzzle_flash(at: Vector3, color: Color, size: float = 1.0) -> void:
 	var f: Flash = _flashes[_next_flash]
 	_next_flash = (_next_flash + 1) % FLASH_POOL
 	f.time_left = FLASH_SEC
 	f.mesh.global_position = at
-	f.mesh.scale = Vector3.ONE * randf_range(0.8, 1.25)
+	f.mesh.scale = Vector3.ONE * randf_range(0.8, 1.25) * size
 	f.mesh.visible = true
 	(f.mesh.material_override as StandardMaterial3D).albedo_color = flash_color(color)
 
@@ -159,12 +169,27 @@ static func make_additive_material() -> StandardMaterial3D:
 
 func _advance_tracer(t: Tracer, delta: float) -> void:
 	t.travelled += TRACER_SPEED * delta
+	if t.trail_sec > 0.0:
+		_advance_trail(t, delta)
+		return
 	var head: float = minf(t.travelled + TRACER_LENGTH, t.length)
 	if t.travelled >= t.length:
 		t.mesh.visible = false
 		return
 	t.mesh.global_position = t.from + t.direction * (t.travelled + head) * 0.5
-	t.mesh.scale = Vector3(TRACER_WIDTH, TRACER_WIDTH, head - t.travelled)
+	t.mesh.scale = Vector3(t.width, t.width, head - t.travelled)
+
+
+func _advance_trail(t: Tracer, delta: float) -> void:
+	t.trail_left -= delta
+	if t.trail_left <= 0.0:
+		t.mesh.visible = false
+		return
+	var head: float = minf(t.travelled + TRACER_LENGTH, t.length)
+	var left: float = t.trail_left / t.trail_sec
+	t.mesh.global_position = t.from + t.direction * head * 0.5
+	t.mesh.scale = Vector3(t.width, t.width, head)
+	t.material.albedo_color = Color(t.color, left * left)
 
 
 func _make_tracer() -> Tracer:

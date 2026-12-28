@@ -42,6 +42,18 @@ extends Resource
 ## Chance to draw the pistol instead of reloading when the magazine runs dry in a close fight.
 @export_range(0.0, 1.0) var pistol_swap_chance: float = 0.5
 
+@export_group("Sniper rifle and pickups")
+## Times the aim error, through a telescopic sight.
+@export var scope_error_scale: float = 0.55
+## Seconds of aiming at a target in view before the first shot.
+@export var scope_settle_sec: float = 0.8
+## Added to the time between shots.
+@export var scope_pause_sec: float = 0.6
+## Goes for a weapon on the map from this far, when there is nobody to fight.
+@export var pickup_range: float = 22.0
+## Chance of caring for it, drawn once each time it appears.
+@export_range(0.0, 1.0) var pickup_interest: float = 0.6
+
 @export_group("Tactics")
 ## 0 = holds back, 1 = always pushes.
 @export_range(0.0, 1.0) var aggression: float = 0.5

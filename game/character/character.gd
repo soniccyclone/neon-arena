@@ -13,6 +13,10 @@ signal identity_changed()
 ## This character hurt someone (hit markers).
 signal hit_landed(victim: Character, amount: float, headshot: bool, killed: bool)
 signal weapon_changed(weapon: WeaponInstance, previous: WeaponInstance)
+## Took a weapon from the ground, in place of the one in its slot.
+signal weapon_picked_up(weapon: WeaponInstance)
+## Took rounds from the ground for a weapon already carried.
+signal ammo_picked_up(weapon: WeaponInstance, rounds: int)
 signal fired(weapon: WeaponInstance, shot: ShotResult)
 signal dry_fired(weapon: WeaponInstance)
 signal melee_swung(weapon: WeaponInstance)
@@ -119,6 +123,8 @@ func _physics_process(delta: float) -> void:
 			_previous_dodge = 0.0 # A new roll.
 		elif dodge_cut_short and not dodging:
 			_previous_dodge = 1.0 # The rest is skipped, not hurried through.
+		if intent.use:
+			WeaponPickup.use(self)
 		weapons.tick(intent, delta)
 	else:
 		_motor.tick_dead(delta)
@@ -315,6 +321,7 @@ func _die(killer: Character, weapon_id: StringName, headshot: bool) -> void:
 	_update_collision_layers()
 	died.emit(killer, weapon_id, headshot)
 	Game.report_kill(killer, self, weapon_id, headshot)
+	WeaponPickup.drop_all(self)
 
 
 func _update_collision_layers() -> void:

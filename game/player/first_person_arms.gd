@@ -42,6 +42,8 @@ const RELOAD_DROP: Vector3 = Vector3(-0.1, -0.3, 0.12)
 ## Around the camera, so the arms are never culled. The Compatibility renderer (web) can keep culling
 ## by the T-pose bounds, which are out of view, and then draws no arms at all.
 const BOUNDS: AABB = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))
+## Weapon space: how far the hand draws the bolt back.
+const BOLT_PULL: Vector3 = Vector3(0, 0, 0.07)
 const RELOAD_CURL: Vector3 = Vector3(0.6, 0.6, 0.5)
 
 var skeleton: Skeleton3D
@@ -99,14 +101,19 @@ func build(id: StringName, prepare: Callable) -> void:
 
 
 ## `weapon`: the weapon's transform in this node's space. `reload`: 0..1. `kick`: recoil, 1 per shot.
-## `swing`: 0..1 during a cut, 1 = none.
-func pose(def: WeaponDef, weapon: Transform3D, reload: float, kick: float, swing: float) -> void:
+## `swing`: 0..1 during a cut, 1 = none. `bolt`: right hand 0 = on the grip, 1 = on the bolt, and the bolt drawn back, 0..1.
+func pose(def: WeaponDef, weapon: Transform3D, reload: float, kick: float, swing: float, bolt: Vector2 = Vector2.ZERO) -> void:
 	if def != _def:
 		_def = def
 		_curl_hand(RIGHT, def.right_hand_curl)
 		_curl_hand(LEFT, def.left_hand_curl)
 	_curl_finger(RIGHT, 0, def.right_hand_curl.x + TRIGGER_PULL * kick)
-	_pose_arm(RIGHT, _get_palm(RIGHT, weapon, def.right_hand_offset, def.right_hand_rotation_deg))
+	var right: Transform3D = _get_palm(RIGHT, weapon, def.right_hand_offset, def.right_hand_rotation_deg)
+	if bolt.x > 0.0:
+		right = right.interpolate_with(_get_palm(RIGHT, weapon, def.bolt_hand_offset + BOLT_PULL * bolt.y, def.bolt_hand_rotation_deg), bolt.x)
+		_curl_hand(RIGHT, def.right_hand_curl.lerp(def.bolt_hand_curl, bolt.x))
+		_def = null
+	_pose_arm(RIGHT, right)
 	var left: Transform3D = _get_palm(LEFT, weapon, def.left_hand_offset, def.left_hand_rotation_deg)
 	if reload > 0.0:
 		var key: Vector2 = _sample_reload(reload)

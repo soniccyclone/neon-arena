@@ -45,6 +45,7 @@ var crouch: bool = false
 var _behaviours: Array[BotBehaviour] = []
 var _cover: BotCover
 var _roam: BotRoam
+var _grab: BotGrab
 var _next_think: float = 0.0
 var _jump_until: float = 0.0
 ## World direction of a roll to make this tick, or zero.
@@ -121,6 +122,7 @@ func _physics_process(delta: float) -> void:
 	sprint = false
 	crouch = false
 	character.intent.fire = false
+	character.intent.aim = false
 	behaviour.tick(delta)
 	aim.tick(delta)
 	_write_movement()
@@ -156,6 +158,11 @@ func sprint_to_travel() -> void:
 	elif left >= tuning.stamina_resume:
 		_saving_stamina = false
 	sprint = not _saving_stamina
+
+
+## A scope in the hands shows enemies farther away.
+func get_sight_range() -> float:
+	return skill.sight_range * (tuning.scope_sight_scale if gun.is_sniping() else 1.0)
 
 
 func was_hurt_recently(seconds: float) -> bool:
@@ -206,7 +213,8 @@ func _set_up() -> void:
 	nav = BotNav.new(self)
 	_roam = BotRoam.new(self)
 	_cover = BotCover.new(self)
-	_behaviours = [_roam, BotHunt.new(self), BotFight.new(self), _cover]
+	_grab = BotGrab.new(self)
+	_behaviours = [_roam, _grab, BotHunt.new(self), BotFight.new(self), _cover]
 	if debug:
 		_label = Label3D.new()
 		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -225,6 +233,7 @@ func _activate() -> void:
 	gun.reset()
 	nav.reset()
 	_cover.reset()
+	_grab.reset()
 	lane = world.join_lane(id, character.team, rng)
 	# Random phases keep the expensive work of many bots on different ticks.
 	senses.delay(rng.randf() * tuning.sense_interval)

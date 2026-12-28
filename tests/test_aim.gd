@@ -354,7 +354,9 @@ func test_sight_picture_is_centred_and_nothing_is_clipped() -> void:
 		c.avatar_id = avatar
 		var rig: PlayerController = _rig(c)
 		var view: Viewmodel = rig.viewmodel
-		for id: StringName in GUNS:
+		for id: StringName in GUNS + ([&"sniper"] as Array[StringName]):
+			if id == &"sniper":
+				c.weapons.take(preload("res://game/weapons/defs/sniper.tres"), 4, 8)
 			equip(c, id)
 			for i: int in 3:
 				view._process(0.1)
@@ -375,6 +377,12 @@ func test_sight_picture_is_centred_and_nothing_is_clipped() -> void:
 			step([c], seconds(def.reload_time * 0.8))
 			for i: int in 30:
 				_check_view(c, view, what + " out of the reload")
+			if def.cycle_sound != null:
+				c.intent.aim = false
+				step([c], 20)
+				c.intent.fire_pressed = true
+				for i: int in seconds(def.fire_interval):
+					_check_view(c, view, what + " working the bolt")
 			c.intent.aim = false
 			step([c], 20)
 			view._models[id].position = Vector3(0, 0, -NEAR)
@@ -385,6 +393,8 @@ func test_sight_picture_is_centred_and_nothing_is_clipped() -> void:
 func _check_view(c: Character, view: Viewmodel, what: String) -> void:
 	step([c], 1)
 	view._process(DT)
+	if not view._arms.visible:
+		return # Behind the scope picture.
 	var cut: String = _find_cut(view._models[c.weapons.current.def.id], view)
 	if cut.is_empty():
 		cut = _find_cut(view._arms, view)

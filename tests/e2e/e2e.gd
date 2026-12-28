@@ -39,6 +39,7 @@ func _ready() -> void:
 	await _movement()
 	await _weapons()
 	await _iron_sights()
+	await _pickup_and_scope()
 	await _scoreboard_and_pause()
 	await _death_and_respawn()
 	await _win_by_kills()
@@ -488,6 +489,97 @@ func _iron_sights() -> void:
 	UserSettings.set_value(&"aim_toggle", false)
 
 
+## Swaps for the rifle on a pad with E, and back and forth with the machine gun that is left there, and shoots an enemy through the scope.
+func _pickup_and_scope() -> void:
+	print("pickup and scope")
+	var c: Character = me()
+	var hud: Hud = app.session.controller.hud
+	var camera: Camera3D = app.session.controller.camera
+	var handler: WeaponHandler = c.weapons
+	var pad: WeaponPickup = WeaponPickup.all[0]
+	check(WeaponPickup.all.size() == 2 and pad.available, "two pickups, ready")
+	var spot: Vector3 = pad.global_position
+	var line: Vector3 = _open_line(c, spot, 3.0)
+	c.respawn(Transform3D(Basis.looking_at(-line), spot + line * 3.0 + Vector3.UP * 0.1))
+	await seconds(0.3)
+	check(hud.use_prompt.text.is_empty(), "no prompt from 3 m away")
+	key(KEY_W, true)
+	for i: int in 60:
+		await get_tree().physics_frame
+		if pad.is_in_reach(c):
+			break
+	key(KEY_W, false)
+	await seconds(0.5)
+	check(_held() == &"smg" and pad.available, "walking onto it changes nothing")
+	check(hud.use_prompt.text == "SWAP FOR SNIPER RIFLE", "but the HUD offers it")
+	await shot("pickup")
+	var rounds: int = handler.current.get_rounds()
+	await tap(KEY_E)
+	check(_held() == &"sniper" and not pad.available and handler.weapons.size() == 3, "E: rifle in hand")
+	check(hud.pickup_notice.is_showing(), "the HUD says so")
+	var lying: Array[WeaponPickup] = WeaponPickup.get_drops()
+	check(lying.size() == 1 and lying[0].def.id == &"smg" and lying[0].get_rounds() == rounds, "the machine gun is on the ground")
+	await tap(KEY_E)
+	check(_held() == &"smg" and handler.current.get_rounds() == rounds, "E again: the machine gun is back")
+	await tap(KEY_E)
+	check(_held() == &"sniper", "and the rifle once more")
+	await tap(KEY_2)
+	await click_at(Vector2(640, 360))
+	await seconds(0.4)
+	check(_held() == &"pistol", "to the pistol")
+	await tap(KEY_1)
+	await click_at(Vector2(640, 360))
+	await seconds(0.8)
+	check(_held() == &"sniper" and c.weapons.current.magazine == 4, "1 and a click bring it back, unfired")
+	button(MOUSE_BUTTON_RIGHT, true)
+	await seconds(0.4)
+	check(hud.scope_overlay.get_progress() == 1.0 and camera.fov < UserSettings.fov / 3.0, "scoped in, %.1f degrees" % camera.fov)
+	check(c.weapons.get_spread_deg() == 0.0, "no spread standing still")
+	var ahead: Vector3 = _open_line(c, c.global_position, 25.0)
+	var victim: Character = _enemy()
+	victim.respawn(Transform3D(Basis.looking_at(-ahead), c.global_position + ahead * 25.0 + Vector3.UP * 0.1))
+	victim.end_spawn_protection()
+	await seconds(0.3)
+	await _look_at(c, victim.get_head_position())
+	await shot("scope")
+	button(MOUSE_BUTTON_LEFT, true)
+	await frames()
+	button(MOUSE_BUTTON_LEFT, false)
+	await frames()
+	check(not victim.alive and c.kills == 1, "one shot to the head at 25 m")
+	check(c.weapons.aim.progress == 1.0 and c.weapons.current.magazine == 3, "the scope stays up")
+	button(MOUSE_BUTTON_RIGHT, false)
+	await seconds(0.4)
+	check(hud.scope_overlay.get_progress() == 0.0 and absf(camera.fov - UserSettings.fov) < 0.01, "and comes down")
+	c.respawn(OPEN)
+	await frames(4)
+
+
+## A level direction from `from` with nothing in the way for `length` metres and floor at the end of it.
+func _open_line(c: Character, from: Vector3, length: float) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = c.get_world_3d().direct_space_state
+	for i: int in 180:
+		var line: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 180.0)
+		var end: Vector3 = from + line * length
+		var clear: bool = true
+		for height: float in [0.3, 1.0, 1.6]:
+			for side: float in [-0.5, 0.5]:
+				var off: Vector3 = Vector3.UP * height + line.cross(Vector3.UP) * side
+				clear = clear and space.intersect_ray(PhysicsRayQueryParameters3D.create(from + off, end + off, Layers.WORLD)).is_empty()
+		if clear and not space.intersect_ray(PhysicsRayQueryParameters3D.create(end + Vector3.UP, end + Vector3.DOWN * 0.2, Layers.WORLD)).is_empty():
+			return line
+	check(false, "an open line of %.0f m from %s" % [length, from])
+	return Vector3.FORWARD
+
+
+## Turns the player with mouse counts until the crosshair is on `point`.
+func _look_at(c: Character, point: Vector3) -> void:
+	var to: Vector3 = point - c.get_eye_position()
+	var per_count: float = deg_to_rad(UserSettings.mouse_sensitivity * 0.022) / (c.weapons.current.def.aim_zoom if c.weapons.aim.progress == 1.0 else 1.0)
+	await look(Vector2(wrapf(c.yaw - atan2(-to.x, -to.z), -PI, PI),
+			c.pitch - atan2(to.y, Vector2(to.x, to.z).length())) / per_count)
+
+
 func _scoreboard_and_pause() -> void:
 	print("scoreboard and pause")
 	var board: Scoreboard = app.session.find_children("*", "Scoreboard", true, false)[0] as Scoreboard
@@ -573,10 +665,7 @@ func _win_by_kills() -> void:
 		var ahead: Vector3 = -c.global_basis.z
 		victim.respawn(Transform3D(Basis.IDENTITY, c.global_position + ahead * 5.0))
 		await frames(4)
-		var to: Vector3 = victim.get_aim_point() - c.get_eye_position()
-		var per_count: float = deg_to_rad(UserSettings.mouse_sensitivity * 0.022)
-		await look(Vector2(wrapf(c.yaw - atan2(-to.x, -to.z), -PI, PI),
-				c.pitch - atan2(to.y, Vector2(to.x, to.z).length())) / per_count)
+		await _look_at(c, victim.get_aim_point())
 		var began: float = Game.time_elapsed
 		button(MOUSE_BUTTON_LEFT, true)
 		for j: int in 200:
@@ -590,7 +679,7 @@ func _win_by_kills() -> void:
 			button(MOUSE_BUTTON_LEFT, false)
 			await seconds(0.5)
 	await frames(3)
-	check(c.kills == 2, "two kills on the board, got %d" % c.kills)
+	check(c.kills == 3, "two more kills on the board, got %d" % c.kills)
 	on_screen(&"results")
 	check(_stings == [&"victory"], "one result sting: %s" % [_stings])
 	button(MOUSE_BUTTON_LEFT, false)

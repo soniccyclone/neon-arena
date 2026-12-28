@@ -16,6 +16,18 @@ Attack = time to the loudest 5 ms block; decay = time from there to the first bl
 | smg_far_2.wav | weapons | Distant machine gun (variant 2/2) | 0.86 | -4.0 | -23.4 | 136 | 0 | 145 | synth |
 | pistol_far_1.wav | weapons | Distant pistol (variant 1/2) | 0.98 | -3.0 | -21.8 | 125 | 0 | 170 | synth |
 | pistol_far_2.wav | weapons | Distant pistol (variant 2/2) | 0.96 | -3.0 | -22.0 | 129 | 0 | 210 | synth |
+| sniper_fire_1.wav | weapons | Sniper rifle shot (variant 1/3) | 1.51 | -0.6 | -17.9 | 477 | 10 | 265 | synth |
+| sniper_fire_2.wav | weapons | Sniper rifle shot (variant 2/3) | 1.51 | -0.6 | -21.0 | 872 | 10 | 255 | synth |
+| sniper_fire_3.wav | weapons | Sniper rifle shot (variant 3/3) | 1.51 | -0.6 | -18.0 | 472 | 15 | 260 | synth |
+| sniper_far_1.wav | weapons | Distant sniper rifle (variant 1/2) | 1.27 | -1.5 | -19.2 | 111 | 5 | 250 | synth |
+| sniper_far_2.wav | weapons | Distant sniper rifle (variant 2/2) | 1.27 | -1.5 | -17.9 | 112 | 0 | 265 | synth |
+| sniper_bolt.wav | weapons | Sniper bolt opened, pulled back and closed | 0.46 | -4.0 | -23.2 | 1742 | 370 | 60 | synth |
+| sniper_reload_out.wav | weapons | Sniper magazine released | 0.26 | -4.0 | -20.9 | 1427 | 0 | 40 | synth |
+| sniper_reload_in.wav | weapons | Sniper magazine seated | 0.25 | -3.0 | -20.7 | 1191 | 140 | 65 | synth |
+| sniper_reload_finish.wav | weapons | Sniper bolt closed and charged | 0.36 | -3.0 | -21.6 | 1396 | 120 | 215 | synth |
+| sniper_draw.wav | weapons | Sniper rifle drawn | 0.35 | -5.0 | -22.8 | 1083 | 230 | 95 | synth |
+| pickup.wav | weapons | Weapon or its ammunition picked up from the map | 0.54 | -4.0 | -19.1 | 977 | 0 | 325 | synth |
+| pickup_respawn.wav | weapons | A map pickup is back | 1.26 | -4.0 | -20.5 | 633 | 365 | 275 | synth |
 | dry_fire.wav | weapons | Empty-magazine click | 0.13 | -5.0 | -23.3 | 1569 | 0 | 20 | synth |
 | smg_reload_out.wav | weapons | SMG magazine released | 0.22 | -4.0 | -21.1 | 1748 | 0 | 30 | synth |
 | smg_reload_in.wav | weapons | SMG cell seated | 0.21 | -3.0 | -21.6 | 1348 | 110 | 55 | synth |

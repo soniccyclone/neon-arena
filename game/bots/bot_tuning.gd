@@ -34,6 +34,19 @@ extends Resource
 @export var cover_search_radius: float = 20.0
 @export var cover_cooldown_sec: float = 8.0
 
+@export_group("Sniper rifle and pickups")
+## Draws the rifle for enemies beyond the first distance and puts it away for those within the second.
+@export var scope_min_range: float = 14.0
+@export var scope_give_up_range: float = 8.0
+## Backs off from enemies nearer than this while holding it.
+@export var scope_preferred_range: float = 20.0
+## Times `sight_range` while holding it.
+@export var scope_sight_scale: float = 1.1
+## Dropped weapons are only fetched from this near.
+@export var dropped_pickup_range: float = 5.0
+## Goes for rounds once a gun has less than this share of what it can hold.
+@export_range(0.0, 1.0) var restock_below: float = 0.4
+
 @export_group("Roaming")
 @export var roam_min_distance: float = 10.0
 @export var roam_max_distance: float = 45.0

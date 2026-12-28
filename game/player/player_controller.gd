@@ -35,6 +35,7 @@ var _jump_latch: bool = false
 var _fire_latch: bool = false
 var _reload_latch: bool = false
 var _dodge_latch: bool = false
+var _use_latch: bool = false
 ## The aim button was pressed since the last tick, and, with the "toggle aim" option, what it switched on.
 var _aim_latch: bool = false
 var _aim_toggled: bool = false
@@ -77,6 +78,7 @@ func _ready() -> void:
 		character.visual.set_first_person(true)
 	character.respawned.connect(_on_respawned)
 	character.dodge_changed.connect(_on_dodge_changed)
+	character.weapon_picked_up.connect(func(_w: WeaponInstance) -> void: selector.close()) # It may show the old one.
 	character.damaged.connect(_on_damaged)
 	character.died.connect(_on_died)
 	viewmodel.bind(self)
@@ -154,6 +156,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_dodge_latch = true
 	elif event.is_action_pressed(&"reload"):
 		_reload_latch = true
+	elif event.is_action_pressed(&"use"):
+		_use_latch = true
 	elif event.is_action_pressed(&"last_weapon"):
 		selector.close()
 		_select_last = true
@@ -220,6 +224,7 @@ func _physics_process(delta: float) -> void:
 	intent.aim = _wants_aim()
 	intent.reload = _reload_latch
 	intent.dodge = _dodge_latch
+	intent.use = _use_latch
 	intent.select_weapon = _select_id
 	intent.select_last = _select_last
 	_clear_latches()
@@ -299,6 +304,7 @@ func _clear_latches() -> void:
 	_fire_latch = false
 	_reload_latch = false
 	_dodge_latch = false
+	_use_latch = false
 	_aim_latch = false
 	_select_id = &""
 	_select_last = false

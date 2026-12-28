@@ -122,10 +122,11 @@ func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye:
 	var chest: Vector3 = c.get_aim_point()
 	var to: Vector3 = chest - eye
 	var distance: float = to.length()
+	var sight_range: float = _brain.get_sight_range()
 	var was_visible: bool = contact != null and contact.visible
 	var half: float = deg_to_rad(_brain.skill.fov_deg) * 0.5 + (PERIPHERAL_GRACE if was_visible else 0.0)
 	var angle: float = facing.angle_to(to)
-	var seen: bool = distance < _brain.skill.sight_range and (angle < half or distance < TOUCH_RANGE)
+	var seen: bool = distance < sight_range and (angle < half or distance < TOUCH_RANGE)
 	var head_only: bool = false
 	if seen and is_blocked(eye, chest):
 		head_only = true
@@ -143,7 +144,7 @@ func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye:
 	if not was_visible:
 		# Things at the edge of view or far away take longer to register.
 		var wait: float = _brain.skill.reaction_sec * _brain.personality.reaction_scale
-		wait *= _brain.rng.randf_range(0.85, 1.2) + 0.5 * angle / half + 0.4 * distance / _brain.skill.sight_range
+		wait *= _brain.rng.randf_range(0.85, 1.2) + 0.5 * angle / half + 0.4 * distance / sight_range
 		if now - contact.last_known < 3.0:
 			wait *= 0.6 # Already alert to this one.
 		contact.noticed = false

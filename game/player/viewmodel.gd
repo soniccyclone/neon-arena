@@ -11,6 +11,8 @@ const SLIDE_OFFSET: Vector3 = Vector3(-0.015, -0.012, 0.02)
 ## And while dodging.
 const DODGE_OFFSET: Vector3 = Vector3(0.1, -0.13, 0.04)
 const DODGE_PITCH_DEG: float = -14.0
+## Tilt of the weapon while its bolt is worked, degrees.
+const BOLT_TURN_DEG: Vector3 = Vector3(3.0, 0.0, 9.0)
 ## Katana swing keys: time 0..1, position offset (m), rotation (deg) about the grip in view space:
 ## x tips the blade forward (negative), z sweeps it across the screen (positive = to the left).
 ## Two cuts alternate, right to left and back.
@@ -28,6 +30,10 @@ const SWING_BACK_KEYS: Array[Array] = [
 	[0.62, Vector3(0.1, -0.06, -0.06), Vector3(-44, 0, -80)],
 	[1.0, Vector3.ZERO, Vector3.ZERO],
 ]
+
+## Where tracers start in view space behind the scope picture: just outside it, to the lower right, so that the
+## trail runs into the centre from the side and not up along the target.
+const SCOPED_MUZZLE: Vector3 = Vector3(0.12, -0.13, -0.8)
 
 var _controller: PlayerController
 var _character: Character
@@ -50,6 +56,8 @@ var _lowered_from: float = 0.0
 var _lowered_age: float = INF
 var _swing_time: float = 1.0
 var _swing_mirror: bool = true
+## Since the last shot, 0..1 of the time to the next one.
+var _cycle: float = 1.0
 var _flash_time: float = 0.0
 var _flash_size: float = 1.0
 var _flash: MeshInstance3D
@@ -93,6 +101,8 @@ func add_look_delta(radians: Vector2) -> void:
 ## World point that lines up on screen with the drawn muzzle, for tracers.
 func get_muzzle_position() -> Vector3:
 	var camera: Camera3D = _controller.camera
+	if not _models[_shown.id].visible:
+		return camera.global_transform * SCOPED_MUZZLE
 	var local: Vector3 = camera.global_transform.affine_inverse() * _muzzles[_shown.id].global_position
 	var ratio: float = tan(deg_to_rad(camera.fov) * 0.5) / tan(deg_to_rad(_tuning.viewmodel_fov) * 0.5)
 	return camera.global_transform * Vector3(local.x * ratio, local.y * ratio, local.z)
@@ -113,6 +123,7 @@ func _process(delta: float) -> void:
 	_kick *= exp(-_tuning.kick_return * delta)
 	_land_dip *= exp(-9.0 * delta)
 	_swing_time = minf(1.0, _swing_time + delta / SWING_SEC)
+	_cycle = minf(1.0, _cycle + delta / maxf(0.01, _shown.fire_interval))
 	# Checked before counting down, so every shot flashes for at least one frame.
 	_flash.visible = _flash_time > 0.0
 	_flash_time -= delta
@@ -131,10 +142,17 @@ func _apply_pose(delta: float) -> void:
 
 	# In the iron sights the weapon keeps still, or they would not show where the shots go.
 	var aim: float = _character.get_interpolated_aim() if _shown == _character.weapons.aim.weapon else 0.0
+	var hidden: bool = _shown.scope and aim >= ScopeOverlay.COVERED
+	_models[_shown.id].visible = not hidden
+	_arms.visible = not hidden
+	if hidden:
+		_flash.visible = false
 	var steady: float = lerpf(1.0, _tuning.aim_motion_scale, aim)
 	var sway: Vector2 = _sway * steady
 	bob *= steady
 	var sights: Transform3D = _shown.get_sight_pose()
+	if _shown.scope:
+		aim = smoothstep(0.0, ScopeOverlay.COVERED, aim) # At the eye by the time the scope picture takes over.
 	var at: Vector3 = _shown.viewmodel_offset.lerp(sights.origin, aim)
 	at += Vector3(bob.x + sway.x * -0.6, bob.y + sway.y * -0.6 - _land_dip * steady, _kick * _shown.viewmodel_kick)
 	at.y -= _get_switch_dip() * _tuning.draw_dip
@@ -158,6 +176,8 @@ func _apply_pose(delta: float) -> void:
 	var reload: float = sin(PI * _character.weapons.get_reload_progress())
 	at += Vector3(-0.03, -0.09, 0.03) * reload
 	turn += Vector3(22.0, 8.0, -28.0) * reload
+	var bolt: Vector2 = _get_bolt()
+	turn += BOLT_TURN_DEG * bolt.x * (1.0 - aim)
 	var swing: Basis = Basis.IDENTITY
 	if _swing_time < 1.0:
 		var pose: Array[Vector3] = _sample_swing(_swing_time)
@@ -172,7 +192,16 @@ func _apply_pose(delta: float) -> void:
 		material.set_shader_parameter(&"aim", aim)
 	_flash.global_position = _muzzles[_shown.id].global_position
 	_flash.scale = Vector3.ONE * _flash_size * lerpf(1.0, _tuning.aim_flash_scale, aim)
-	_arms.pose(_shown, model.transform, _character.weapons.get_reload_progress(), _kick, _swing_time)
+	_arms.pose(_shown, model.transform, _character.weapons.get_reload_progress(), _kick, _swing_time, bolt)
+
+
+## Working the bolt between two shots: x = how far the right hand has gone to it, y = how far it is pulled back.
+func _get_bolt() -> Vector2:
+	if _shown.cycle_sound == null or _cycle >= 1.0 or _character.weapons.current.is_empty():
+		return Vector2.ZERO
+	var from: float = _shown.cycle_at
+	var reach: float = smoothstep(from - 0.15, from, _cycle) - smoothstep(from + 0.34, from + 0.52, _cycle)
+	return Vector2(reach, smoothstep(from, from + 0.14, _cycle) - smoothstep(from + 0.2, from + 0.34, _cycle))
 
 
 func _on_dodge_changed(_dodging: bool) -> void:
@@ -237,14 +266,16 @@ func _on_weapon_changed(weapon: WeaponInstance, _previous: WeaponInstance) -> vo
 	_pending = weapon.def
 	_switch_time = 0.0
 	_swing_time = 1.0
+	_cycle = 1.0
 	_kick = 0.0
 
 
-func _on_fired(_weapon: WeaponInstance, _shot: ShotResult) -> void:
+func _on_fired(weapon: WeaponInstance, _shot: ShotResult) -> void:
+	_cycle = 0.0
 	_kick = minf(1.6, _kick + 1.0)
 	_flash_time = 0.035
 	_flash.rotation.z = randf() * TAU
-	_flash_size = randf_range(0.7, 1.15)
+	_flash_size = randf_range(0.7, 1.15) * weapon.def.flash_scale
 
 
 func _on_melee_swung(_weapon: WeaponInstance) -> void:

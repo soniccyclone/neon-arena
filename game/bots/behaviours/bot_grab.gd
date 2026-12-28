@@ -1,0 +1,94 @@
+class_name BotGrab
+extends BotBehaviour
+## Nobody to fight: fetch a weapon that lies nearby, to swap for it or for its rounds. One bot per team goes for
+## each, and whether a bot cares for a map pickup at all is drawn once each time it appears (`BotSkill.pickup_interest`).
+## Rounds that lie on a bot's way it takes without this, like anyone who walks over them.
+
+var _goal: WeaponPickup = null
+## Pickup -> the appearance it was judged at, and the verdict.
+var _verdicts: Dictionary[int, Vector2i] = {}
+
+
+func get_label() -> String:
+	return "grab"
+
+
+func reset() -> void:
+	_goal = null
+	_verdicts.clear()
+
+
+func score() -> float:
+	if brain.target != null or brain.was_hurt_recently(2.0):
+		return 0.0
+	_goal = _find()
+	return 1.5 if _goal != null else 0.0
+
+
+func exit() -> void:
+	brain.world.release_pickups(brain.id)
+
+
+func think() -> void:
+	brain.gun.tend()
+	if _goal == null:
+		return
+	brain.world.claim_pickup(_goal, brain.character.team, brain.id)
+	brain.nav.go_to(_goal.global_position, 0.3)
+	if brain.nav.failed:
+		_verdicts[_goal.get_instance_id()] = Vector2i(_goal.appearance, 0)
+
+
+func tick(_delta: float) -> void:
+	var there: bool = is_instance_valid(_goal) and _goal.available # It may have gone since the last decision.
+	if there and _goal.is_in_reach(brain.character) and WeaponPickup.find_usable(brain.character) == _goal:
+		brain.character.intent.use = true
+	brain.move = brain.nav.follow()
+	if there and brain.nav.distance_left() < 1.5:
+		brain.aim.look_at(_goal.get_centre()) # Of several weapons, `use` takes the one looked at.
+		return
+	if brain.move == Vector3.ZERO:
+		return
+	if brain.nav.distance_left() > 5.0:
+		brain.sprint_to_travel()
+	brain.aim.look_along(brain.move)
+
+
+func _find() -> WeaponPickup:
+	var me: Character = brain.character
+	var best: WeaponPickup = null
+	var best_distance: float = INF
+	for pickup: WeaponPickup in WeaponPickup.all:
+		if not pickup.available or not _is_better(pickup):
+			continue
+		var distance: float = me.global_position.distance_to(pickup.global_position)
+		var limit: float = brain.tuning.dropped_pickup_range if pickup.dropped else brain.skill.pickup_range
+		if pickup == _goal:
+			limit *= 1.4 # The way there may lead round a corner.
+		if distance > limit or distance > best_distance:
+			continue
+		if brain.world.is_pickup_free(pickup, me.team, brain.id) and _is_interested(pickup):
+			best = pickup
+			best_distance = distance
+	return best
+
+
+## Rounds for a gun that runs low, any gun for one without rounds, and something special for a gun that
+## everyone starts with. Never the other way round.
+func _is_better(pickup: WeaponPickup) -> bool:
+	var weapons: WeaponHandler = brain.character.weapons
+	var held: WeaponInstance = weapons.get_in_slot(pickup.def.slot)
+	if held == null or held.is_depleted():
+		return true
+	if held.def.id == pickup.def.id:
+		return held.def.uses_ammo() and not held.def.infinite_reserve \
+				and held.get_rounds() < brain.tuning.restock_below * (held.def.magazine_size + held.def.get_max_reserve())
+	return weapons.loadout.weapons.has(held.def) and not weapons.loadout.weapons.has(pickup.def)
+
+
+func _is_interested(pickup: WeaponPickup) -> bool:
+	var id: int = pickup.get_instance_id()
+	if not _verdicts.has(id) or _verdicts[id].x != pickup.appearance:
+		var wants: bool = pickup.dropped or brain.character.weapons.get_in_slot(pickup.def.slot).is_depleted() or brain.rng.randf() < brain.skill.pickup_interest
+		_verdicts[id] = Vector2i(pickup.appearance, int(wants))
+	return _verdicts[id].y == 1

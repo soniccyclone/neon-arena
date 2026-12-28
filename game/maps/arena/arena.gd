@@ -10,7 +10,11 @@ const NAV_CELL_HEIGHT: float = 0.125
 const SPAWN_LIFT: float = 0.08
 const GROUPS: Dictionary[String, StringName] = {
 	"spawn_t0_": &"spawn_team0", "spawn_t1_": &"spawn_team1", "cover_": &"cover_point",
+	"pickup_": &"pickup_point",
 }
+
+## Which weapon lies at which `pickup_NN` empty of the map. A spot without an entry stays empty.
+@export var pickups: Dictionary[StringName, WeaponDef] = {}
 
 var _old_cell: Vector2 = Vector2.ZERO
 
@@ -40,6 +44,9 @@ func _ready() -> void:
 		for prefix: String in GROUPS:
 			if String(empty.name).begins_with(prefix):
 				_add_marker(markers, empty, GROUPS[prefix])
+	for node: Node in markers.get_children():
+		if node.is_in_group(&"pickup_point") and pickups.get(node.name) != null:
+			WeaponPickup.place(node as Node3D, pickups[node.name])
 	# The animated sea replaces the flat one.
 	(glb.get_node("Sea") as Node3D).visible = false
 	CheapMaterials.apply_world(glb)
@@ -50,6 +57,6 @@ func _add_marker(parent: Node3D, empty: Node3D, group: StringName) -> void:
 	marker.name = empty.name
 	parent.add_child(marker)
 	marker.global_transform = empty.global_transform.orthonormalized()
-	if group != &"cover_point":
+	if group in [&"spawn_team0", &"spawn_team1"]:
 		marker.global_position.y += SPAWN_LIFT
 	marker.add_to_group(group)

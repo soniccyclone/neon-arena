@@ -42,6 +42,11 @@ class Track:
 
 var tracks: Array[Track] = []
 var kills_by_weapon: Dictionary[StringName, int] = {}
+## Weapons swapped for, times that rounds were taken and how many, and times that a map pickup gave either.
+var pickups: Dictionary[String, int] = {"swaps": 0, "restocks": 0, "rounds": 0, "map": 0}
+## Dropped weapons lying around: summed over the ticks, and the most at once.
+var drops_sum: int = 0
+var drops_peak: int = 0
 var kills: int = 0
 var headshots: int = 0
 var world_deaths: int = 0
@@ -115,6 +120,8 @@ func start(per_team: int, difficulty_0: int = 1, difficulty_1: int = 1) -> void:
 		seed(base_seed)
 		SpawnSelector.rng.seed = base_seed
 	Game.kill_reported.connect(_on_kill)
+	for pickup: WeaponPickup in WeaponPickup.all:
+		pickup.taken.connect(func(_by: Character) -> void: pickups["map"] += 1)
 	for i: int in per_team * 2:
 		var track: Track = Track.new()
 		var c: Character = CHARACTER.instantiate() as Character
@@ -127,6 +134,10 @@ func start(per_team: int, difficulty_0: int = 1, difficulty_1: int = 1) -> void:
 		c.fired.connect(func(_w: WeaponInstance, shot: ShotResult) -> void:
 			track.shots += 1
 			track.hits += int(shot.victim != null))
+		c.weapon_picked_up.connect(func(_w: WeaponInstance) -> void: pickups["swaps"] += 1)
+		c.ammo_picked_up.connect(func(_w: WeaponInstance, rounds: int) -> void:
+			pickups["restocks"] += 1
+			pickups["rounds"] += rounds)
 		track.character = c
 		track.brain = BotBrain.new()
 		track.brain.difficulty = (difficulty_0 if c.team == 0 else difficulty_1) as MatchConfig.Difficulty
@@ -164,6 +175,9 @@ func _physics_process(delta: float) -> void:
 	brain_usec += spent
 	if elapsed > 1.0: # The first ticks build the shared point list.
 		worst_tick_usec = maxi(worst_tick_usec, spent)
+	var drops: int = WeaponPickup.get_drops().size()
+	drops_sum += drops
+	drops_peak = maxi(drops_peak, drops)
 	if elapsed >= _next_sample:
 		_next_sample = elapsed + SAMPLE_SEC
 		_sample()
@@ -198,6 +212,8 @@ func get_report() -> String:
 	lines.append("RATE %.1f kills/min, first to %d at %.1f min, kills per lane %s, hit rate %.0f %%, world deaths in the first 10 s: %d" % [
 			kills / elapsed * 60.0, MATCH_KILLS, match_minutes if match_minutes > 0.0 else elapsed / 60.0 * MATCH_KILLS / maxf(1.0, Game.scores.max()),
 			lane_kills, 100.0 * hits / maxi(1, shots), early_world_deaths])
+	lines.append("PICKUPS %d swaps, %d restocks with %d rounds; %d of both from map pickups; drops alive: mean %.1f, peak %d" % [
+			pickups["swaps"], pickups["restocks"], pickups["rounds"], pickups["map"], float(drops_sum) / maxi(1, ticks), drops_peak])
 	if use_proxy:
 		var h: Track = tracks[0]
 		lines.append("HUMAN %d kills, %d deaths, hit rate %.0f %%" % [h.character.kills, h.character.deaths, 100.0 * h.hits / maxi(1, h.shots)])

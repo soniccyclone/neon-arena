@@ -22,20 +22,22 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
   on small ledges, no head-bob sickness, no input smoothing, raw mouse look.
 - Crisp hitscan guns with tracers, impact puffs, punchy recoil that recovers, hit markers, damage
   direction indicator, headshot multiplier, kill feed, low time-to-kill but not instant.
-- Weapon slots, exactly three for now, one weapon each (more will be added later, so keep the
-  slot/weapon data model open-ended — several weapons per slot must be possible):
-  - slot 1: machine gun (full-auto SMG/rifle, spread grows while firing)
-  - slot 2: pistol (semi-auto, accurate)
-  - slot 3: katana (melee, fast swing, high damage, short range)
+- Weapon slots, exactly three, with one weapon in each. A weapon from the ground replaces the one in its slot, which is left there:
+  - slot 1, primary: machine gun (full-auto SMG/rifle, spread grows while firing), or the sniper rifle from the map
+    (hitscan, one shot to the head, two to the body, 4x scope, inaccurate from the hip, few rounds)
+  - slot 2, secondary: pistol (semi-auto, accurate)
+  - slot 3, melee: katana (fast swing, high damage, short range)
+- The dead drop their guns with the rounds left (not the katana everyone has). Walking over a gun you carry takes its rounds;
+  swapping takes a press of E. Dropped guns vanish after a while.
 - Weapon selection works like HL2 deathmatch: a selector row at the top of the screen showing the
   slots; mouse wheel or number keys move the highlight and open the selector, primary fire
   confirms, it auto-closes after a short timeout. Q swaps to the last weapon.
 - Iron sights on every gun, not on melee: zoom, tighter spread, slower walking. They start on the tick of the
-  press and never cost speed in the air. Sprinting wins over aiming. Bots do not use them.
+  press and never cost speed in the air. Sprinting wins over aiming. Bots only use the sniper scope.
 - No grenades.
 
 Controls: WASD move, mouse look, Space jump, C toggles crouch (Ctrl holds it), Shift sprint, either crouch key while sprinting slides, V dodge-rolls along the held direction (backwards without one; also in the air, out of a slide, and cancelling another roll; jump during a roll on the ground = bullet jump with the speed of the roll), LMB fire, RMB hold for iron sights (guns only; optional toggle in the settings), R reload,
-1/2/3 + wheel selector, Q last weapon, Tab scoreboard (hold), Esc pause.
+1/2/3 + wheel selector, E swaps for the weapon on the ground, Q last weapon, Tab scoreboard (hold), Esc pause.
 
 ## Teams and characters
 
@@ -51,7 +53,7 @@ team colour, so team is readable at a glance regardless of model. No friendly fi
   `SM_<Name>_Body`, `SM_<Name>_Arms`, `SM_<Name>_Head`. Materials `M_Suit`, `M_Armor`, `M_Visor`,
   `M_Glow_*`. Rest pose is a T-pose, character faces -Y in Blender (so -Z... check on import).
   Animations are baked into the GLB by the animation agent; see `assets/avatars/README.md`.
-- `assets/weapons/*.glb` — katana, pistol, smg; see `assets/weapons/README.md`.
+- `assets/weapons/*.glb` — katana, pistol, smg, sniper; see `assets/weapons/README.md`.
 - `assets/maps/arena.glb` — the lighthouse arena; see `assets/maps/README.md`.
 
 ## Map conventions (Blender → Godot)
@@ -62,10 +64,11 @@ Empties mark gameplay points, named:
 
 - `spawn_t0_01` … (at least 10 per team), `spawn_t1_01` … — on the ground, +Y up, facing into the map
 - `cover_01` … — good cover positions for bots (40+)
+- `pickup_01`, `pickup_02` — weapon pickups, on the pad
 - `lighthouse_top`, `map_center` — reference points
 
 In Godot the map scene exposes them as Marker3D nodes in groups `spawn_team0`, `spawn_team1`,
-`cover_point`, and contains one baked `NavigationRegion3D`. 1 Blender unit = 1 m. Player is about
+`cover_point`, `pickup_point`, and contains one baked `NavigationRegion3D`. 1 Blender unit = 1 m. Player is about
 1.8 m tall, 0.4 m radius; doorways ≥ 1.4 m wide, ≥ 2.4 m tall; steps ≤ 0.3 m or ramps ≤ 35°.
 
 ## Engineering rules

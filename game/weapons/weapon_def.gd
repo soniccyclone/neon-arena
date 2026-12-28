@@ -3,6 +3,8 @@ extends Resource
 ## Data for one weapon. Add a weapon: new .tres in `defs/`, then list it in a LoadoutDef.
 
 enum Kind { HITSCAN, MELEE }
+## A character carries one weapon in each; taking another one for the same slot replaces it.
+enum Slot { PRIMARY = 1, SECONDARY = 2, MELEE = 3 }
 
 ## Clear space between the centre of the screen and the front post below it, as a share of the distance from
 ## the eye: 1.6 pixels in a picture 720 high.
@@ -10,8 +12,8 @@ const SIGHT_GAP: float = 0.0022
 
 @export var id: StringName = &""
 @export var display_name: String = ""
-## Selector slot, 1-based. Several weapons may share a slot; `slot_order` sorts them.
-@export_range(1, 9) var slot: int = 1
+## 1 = primary, 2 = secondary, 3 = melee. Also the number key. `slot_order` sorts a loadout with several in one slot.
+@export var slot: Slot = Slot.PRIMARY
 @export var slot_order: int = 0
 @export var kind: Kind = Kind.HITSCAN
 
@@ -34,6 +36,8 @@ const SIGHT_GAP: float = 0.0022
 ## 0 = uses no ammo.
 @export var magazine_size: int = 30
 @export var reserve_ammo: int = 90
+## Rounds from weapons on the ground fill the reserve up to this. 0 = up to `reserve_ammo`.
+@export var max_reserve: int = 0
 @export var infinite_reserve: bool = false
 @export var reload_time: float = 1.6
 
@@ -55,11 +59,17 @@ const SIGHT_GAP: float = 0.0022
 @export var aim_in_time: float = 0.14
 @export var aim_out_time: float = 0.1
 ## Magnification: things look this much larger, and the mouse turns this much slower to match.
-@export_range(1.0, 4.0) var aim_zoom: float = 1.3
+@export_range(1.0, 8.0) var aim_zoom: float = 1.3
 ## Times the whole spread cone.
 @export_range(0.0, 1.0) var aim_spread_scale: float = 0.45
+## Added to the cone in the sights and not scaled: at full run speed (by actual speed), and in the air.
+@export var aim_spread_moving: float = 0.0
+@export var aim_spread_airborne: float = 0.0
 ## Top speed on the ground, as a share of the run speed. A crouch walk is slower than this anyway.
 @export_range(0.0, 1.0) var aim_speed_scale: float = 0.8
+## A telescopic sight: once up, the HUD draws a scope picture (`ScopeOverlay`) in place of the weapon.
+## `sight_rear` and `sight_front` are then the two ends of the tube.
+@export var scope: bool = false
 @export_subgroup("Sight picture")
 ## Weapon space (barrel -Z, up +Y, origin at the right-hand grip). The line from the rear sight to the top edge
 ## of the front post becomes the line of sight, lowered by SIGHT_GAP so that the post ends just below the aim.
@@ -99,6 +109,9 @@ const SIGHT_GAP: float = 0.0022
 @export var reload_end_sound: AudioStream
 ## Magazine seated, partway through the reload.
 @export var reload_mid_sound: AudioStream
+## Working the bolt, `cycle_at` of the way from one shot to the next. Empty = no bolt.
+@export var cycle_sound: AudioStream
+@export_range(0.0, 1.0) var cycle_at: float = 0.3
 @export var draw_sound: AudioStream
 @export var holster_sound: AudioStream
 @export var fire_volume_db: float = 0.0
@@ -117,6 +130,11 @@ const SIGHT_GAP: float = 0.0022
 ## Backwards travel (m) and upward tilt (deg) of the viewmodel per shot.
 @export var viewmodel_kick: float = 0.05
 @export var viewmodel_kick_deg: float = 3.0
+## Muzzle flash and tracer thickness, 1 = like the machine gun.
+@export var flash_scale: float = 1.0
+@export var tracer_scale: float = 1.0
+## Seconds that the whole path of a shot stays visible, fading. 0 = a passing tracer only.
+@export var trail_sec: float = 0.0
 @export_subgroup("First-person hands")
 ## Palm centres in weapon space: barrel or blade along -Z, up +Y, origin at the right-hand grip.
 ## A rotation of zero is a fist around an upright grip: fingers forward, thumb up, palm on the side.
@@ -130,6 +148,10 @@ const SIGHT_GAP: float = 0.0022
 ## Where the left hand grabs the magazine during a reload.
 @export var magazine_hand_offset: Vector3 = Vector3(0, -0.12, -0.1)
 @export var magazine_hand_rotation_deg: Vector3 = Vector3(0, -38, 0)
+## Where the right palm goes to work the bolt, for weapons with a `cycle_sound`.
+@export var bolt_hand_offset: Vector3 = Vector3.ZERO
+@export var bolt_hand_rotation_deg: Vector3 = Vector3.ZERO
+@export var bolt_hand_curl: Vector3 = Vector3(0.9, 1.0, 0.8)
 @export_subgroup("")
 ## Selector silhouette in a 100 x 40 box.
 @export var icon_polygon: PackedVector2Array = PackedVector2Array()
@@ -151,6 +173,10 @@ func get_sight_pose() -> Transform3D:
 	var turn: Basis = Basis(Quaternion((sight_front - sight_rear).normalized(), Vector3.FORWARD))
 	var gap: float = SIGHT_GAP * (sight_eye_distance + sight_front.distance_to(sight_rear))
 	return Transform3D(turn, Vector3(0, -gap, -sight_eye_distance) - turn * sight_rear)
+
+
+func get_max_reserve() -> int:
+	return max_reserve if max_reserve > 0 else reserve_ammo
 
 
 func uses_ammo() -> bool:

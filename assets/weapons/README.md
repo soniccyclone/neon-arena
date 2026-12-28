@@ -7,22 +7,42 @@ Source: `neon-arena-blender/scenes/weapons.py` (run `blender -b --python scenes/
 | `smg.glb` | 0.55 x 0.28 x 0.044 | 1044 | `muzzle` | (0, 0.078, 0.330) |
 | `pistol.glb` | 0.20 x 0.16 x 0.031 | 488 | `muzzle` | (0, 0.058, 0.158) |
 | `katana.glb` | 1.01 x 0.09 x 0.074 | 1250 | `tip` | (0, 0.042, 0.785) |
+| `sniper.glb` | 1.15 x 0.27 x 0.077 | 1296 | `muzzle` | (0, 0.074, 0.875) |
 
 - Origin = centre of the right-hand grip. After import the barrel/blade points along **+Z**, up is +Y
   (the same facing as the avatars). The katana's cutting edge faces -Y. For a first-person view model
   under a camera (which looks along -Z), rotate the weapon 180° about Y.
 - Node layout: `<scene root>/<weapon mesh>/<empty>`, so find the empty with `find_child("muzzle", true, false)`.
-- Left-hand grip points: smg foregrip (0, -0.004, 0.211), katana hilt (0, 0, -0.145).
+- Left-hand grip points: smg foregrip (0, -0.004, 0.211), katana hilt (0, 0, -0.145),
+  sniper fore-end keel (0, -0.004, 0.211), the same place as on the smg so that `hold_rifle` fits both.
 - Materials: `M_Armor_Weapon`, `M_Grip_Weapon`, `M_Glow_Weapon` (emissive, meant to be recoloured).
-- The smg magazine is part of the single mesh; it does not come off.
+- The smg and sniper magazines are part of the single mesh; they do not come off.
+
+## Sniper scope
+
+The scope is a real open tube (no lenses) along Z, straight above the bore. Points in the model's own space, like
+the table above (barrel +Z); a `WeaponDef` uses weapon space (barrel -Z), so negate X and Z there.
+
+| point | position | inner radius |
+|---|---|---|
+| eyepiece centre (rear opening) | (0, 0.164, -0.050) | 0.0215 |
+| narrowest part of the tube | (0, 0.164, 0.130) | 0.020 |
+| objective centre (front opening) | (0, 0.164, 0.210) | 0.0305 |
+
+- The outside is 0.0275 in radius at the eyepiece and 0.034 at the objective. The tube has 12 sides, so the clear
+  radius is 3 % less than listed.
+- With the eye on the axis 0.07 behind the eyepiece the hole shows about 4.5 degrees to each side, and no part of
+  the rifle is in it: the muzzle brake stays just below. Further back the hole is smaller.
+- The magazine is centred on (0, 0, 0.125) and ends at y = -0.036. The bolt handle is on the right (-X here), the
+  side turret on the left. The butt ends at z = -0.274.
 
 ## Attaching to an avatar
 
 Add a `BoneAttachment3D` for bone `weapon_r`, put the weapon scene under it, and set its local transform
-(position is zero for all three, same for both avatars):
+(position is zero for all of them, same for both avatars):
 
 ```gdscript
-# smg, pistol: rotation_degrees = (0, 90, 0)
+# smg, pistol, sniper: rotation_degrees = (0, 90, 0)
 const ATTACH_GUN := Transform3D(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3.ZERO)
 # katana: rotation_degrees = (-70, 90, 0)
 const ATTACH_KATANA := Transform3D(Vector3(0, 0, -1), Vector3(-0.939693, 0.342020, 0), Vector3(0.342020, 0.939693, 0), Vector3.ZERO)

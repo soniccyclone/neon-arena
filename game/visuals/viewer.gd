@@ -4,6 +4,8 @@ extends Node3D
 ## `--viewer` = arena | avatars | fp | all, shadows (blob shadows: flat, slope, in the air), slide (a crouch slide from both views), roll (a dodge roll from both views), aim (iron sights), swing (katana cuts on the body, as strips), or arms: the first-person arms with every weapon at every
 ## moment, saved as arms_<avatar>_<weapon>_<moment>.png. For arms, `--avatar=male|female` and
 ## `--viewer=aim` saves aim_<weapon>.png (enemy at 15 m, head on the centre), _10m, _30m, _raise (half way up), _fire and _reload; the avatar, unless male, is added to the name.
+## `--viewer=sniper` saves sniper_<moment>.png: at the hip, firing, bolt, raising the scope, the scope with an enemy at 40 m,
+## reload, and on the body of both avatars (sniper_tp.png); `--viewer=pickup` the pickup on the lighthouse rock.
 ## `--weapon=ID` narrow it down, `--shot-dir=PATH` saves elsewhere, `--shot-tag=TEXT` is added to the names.
 
 const CHARACTER: PackedScene = preload("res://game/character/character.tscn")
@@ -16,6 +18,7 @@ const ARENA_SHOTS: Array[Array] = [
 	["harbour", Vector3(-16, 3.5, 27), Vector3(16, 2, 29)],
 ]
 ## Seconds after the cut begins, for the strips of `--viewer=swing`; the first one is before it.
+const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
 const SWING_MOMENTS: Array[float] = [0.0, 0.03, 0.08, 0.13, 0.19, 0.27, 0.42]
 
 var _camera: Camera3D = Camera3D.new()
@@ -50,6 +53,10 @@ func _ready() -> void:
 				await _swings(id)
 	if what == "aim":
 		await _aim(StringName(CmdArgs.extra.get("avatar", "male")))
+	if what == "sniper":
+		await _sniper(StringName(CmdArgs.extra.get("avatar", "male")))
+	if what == "pickup":
+		await _pickup()
 	if what == "arms":
 		for id: StringName in [&"male", &"female"]:
 			if CmdArgs.extra.get("avatar", id) == id:
@@ -340,6 +347,100 @@ func _aim(id: StringName) -> void:
 		await _wait(0.3)
 	player.queue_free()
 	await _wait(0.1)
+
+
+## The rifle found on the map, in first person with one avatar and in third person with both.
+func _sniper(id: StringName) -> void:
+	var tag: String = "" if id == &"male" else "_" + id
+	var player: Character = _spawn(id, 0 if id == &"male" else 1, Vector3(-20, 1.1, 4.3), -PI * 0.5)
+	var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+	rig.spectate = true
+	player.add_child(rig)
+	var enemy: Character = _spawn(&"male", 1 - player.team, Vector3(20, 1.1, 4.3), PI * 0.5)
+	player.weapons.take(SNIPER, SNIPER.magazine_size, SNIPER.reserve_ammo)
+	await _wait(1.0)
+	await _face(player, enemy, 40.0)
+	await _save_frozen("sniper_hip" + tag)
+	player.intent.aim = true
+	for moment: float in [0.3, 0.5, 0.58, 0.7, 0.85]:
+		while player.weapons.aim.progress < moment:
+			await get_tree().process_frame
+		await _save_frozen("sniper_raise_%d%s" % [roundi(moment * 100.0), tag])
+	await _wait(0.4)
+	await _save_frozen("sniper_scope" + tag)
+	player.intent.fire = true
+	for i: int in 3:
+		await _wait([0.03, 0.1, 0.25][i])
+		await _save_frozen("sniper_trail_%d%s" % [i, tag])
+	player.intent.fire = false
+	player.weapons.current.magazine = 4
+	await _face(player, enemy, 40.0)
+	player.intent.move = Vector2(1, 0)
+	await _wait(0.3)
+	await _save_frozen("sniper_scope_moving" + tag)
+	player.intent.move = Vector2.ZERO
+	player.intent.aim = false
+	await _wait(0.5)
+	player.intent.pitch = 0.05
+	await _swing(player)
+	for moment: float in [0.02, 0.36, 0.2, 0.3]:
+		await _wait(moment)
+		await _save_frozen("sniper_fire_%d%s" % [roundi(moment * 100.0), tag])
+	await _wait(0.6)
+	player.intent.reload = true
+	for progress: float in [0.2, 0.5, 0.62, 0.8]:
+		while player.weapons.get_reload_progress() < progress:
+			await get_tree().process_frame
+		await _save_frozen("sniper_reload%s%s" % ["" if progress == 0.62 else "_%d" % int(progress * 100.0), tag])
+	player.queue_free()
+	enemy.queue_free()
+	if id != &"male":
+		return
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_camera.fov = 45.0
+	var cast: Array[Character] = [_spawn(&"male", 0, Vector3(-13, 1.1, 8.3), -PI * 0.5), _spawn(&"female", 1, Vector3(-11.3, 1.1, 9.6), -PI * 0.5)]
+	for c: Character in cast:
+		c.weapons.take(SNIPER, 3, 8)
+	await _wait(0.8)
+	_look(Vector3(-10.3, 2.6, 12.6), Vector3(-11.9, 2.05, 9.0))
+	await get_tree().process_frame
+	await _save_frozen("sniper_tp")
+	cast[0].intent.fire = true
+	cast[1].intent.reload = true
+	await _wait(0.06)
+	await _save_frozen("sniper_tp_fire")
+	await _wait(0.9)
+	await _save_frozen("sniper_tp_reload")
+
+
+## The one at the top of the front ramp, from the eyes of someone who comes up to it.
+func _pickup() -> void:
+	var player: Character = _spawn(&"male", 0, Vector3(2.4, 2.9, -2.6), 0.0)
+	var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+	rig.spectate = true
+	player.add_child(rig)
+	player.intent.look_at_point(player.get_eye_position(), Vector3(0, 3.55, -3.1))
+	await _wait(3.4)
+	await _save_frozen("pickup_pad")
+	player.intent.move = Vector2(0, 1)
+	await _wait(0.33)
+	player.intent.move = Vector2.ZERO
+	await _wait(0.5)
+	await _save_frozen("pickup_prompt")
+	player.intent.use = true
+	await _wait(0.6)
+	player.intent.move = Vector2(0, -1)
+	await _wait(0.35)
+	player.intent.move = Vector2.ZERO
+	player.intent.look_at_point(player.get_eye_position(), Vector3(0, 3.2, -3.1))
+	await _wait(0.6)
+	await _save_frozen("pickup_taken")
+	var victim: Character = _spawn(&"female", 1, Vector3(-1.5, 2.9, -4.5), 0.0)
+	await _wait(0.3)
+	victim.kill()
+	player.intent.look_at_point(player.get_eye_position(), victim.global_position)
+	await _wait(1.6)
+	await _save_frozen("death_drops")
 
 
 ## Puts the enemy that far down the street and the middle of its head on the centre of the screen.

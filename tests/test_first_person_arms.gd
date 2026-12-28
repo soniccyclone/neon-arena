@@ -2,9 +2,12 @@ extends TestBase
 ## First-person arms: two-bone IK, grip data of every weapon, and hands that stay on the weapon.
 
 const LOADOUT: LoadoutDef = preload("res://game/weapons/default_loadout.tres")
+const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
 const AVATARS: Array[StringName] = [&"male", &"female"]
 const RIGHT: int = FirstPersonArms.RIGHT
 const LEFT: int = FirstPersonArms.LEFT
+
+var weapon_defs: Array[WeaponDef] = LOADOUT.weapons + ([SNIPER] as Array[WeaponDef])
 
 
 func test_ik_keeps_bone_lengths_and_bends_to_the_pole() -> void:
@@ -19,7 +22,7 @@ func test_ik_keeps_bone_lengths_and_bends_to_the_pole() -> void:
 
 
 func test_every_weapon_has_hands_on_its_model() -> void:
-	for def: WeaponDef in LOADOUT.weapons:
+	for def: WeaponDef in weapon_defs:
 		var model: Node3D = def.instantiate_model()
 		add_child(model)
 		var box: AABB = AABB()
@@ -38,7 +41,7 @@ func test_every_weapon_has_hands_on_its_model() -> void:
 func test_hands_follow_the_weapon_and_shoulders_stay_out_of_view() -> void:
 	for id: StringName in AVATARS:
 		var arms: FirstPersonArms = _arms(id)
-		for def: WeaponDef in LOADOUT.weapons:
+		for def: WeaponDef in weapon_defs:
 			var what: String = "%s %s" % [id, def.id]
 			for shift: Vector3 in [Vector3.ZERO, Vector3(0.03, -0.05, 0.05), Vector3(0, -0.32, 0)]:
 				var weapon: Transform3D = _held(def)
@@ -56,9 +59,21 @@ func test_hands_follow_the_weapon_and_shoulders_stay_out_of_view() -> void:
 		arms.free()
 
 
+func test_right_hand_works_the_bolt() -> void:
+	for id: StringName in AVATARS:
+		var arms: FirstPersonArms = _arms(id)
+		var weapon: Transform3D = _held(SNIPER)
+		arms.pose(SNIPER, weapon, 0.0, 0.0, 1.0, Vector2(1, 0))
+		check(arms.get_palm(RIGHT).distance_to(weapon * SNIPER.bolt_hand_offset) < 0.001, "%s: on the bolt" % id)
+		check(arms.get_palm(LEFT).distance_to(weapon * SNIPER.left_hand_offset) < 0.001, "%s: the left hand holds the rifle" % id)
+		arms.pose(SNIPER, weapon, 0.0, 0.0, 1.0)
+		check(arms.get_palm(RIGHT).distance_to(weapon * SNIPER.right_hand_offset) < 0.001, "%s: and back on the grip" % id)
+		arms.free()
+
+
 func test_left_hand_leaves_and_returns_in_a_reload() -> void:
 	var arms: FirstPersonArms = _arms(&"male")
-	for def: WeaponDef in LOADOUT.weapons:
+	for def: WeaponDef in weapon_defs:
 		if not def.uses_ammo():
 			continue
 		var weapon: Transform3D = _held(def)
