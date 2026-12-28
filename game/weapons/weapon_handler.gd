@@ -86,8 +86,13 @@ func is_reloading() -> bool:
 	return _reload_done >= 0.0
 
 
+## Guns cannot fire in a dodge roll. Melee can: rolling up to someone and cutting at once is the point.
+func _roll_blocks_attack() -> bool:
+	return character.dodging and (current == null or current.def.kind != WeaponDef.Kind.MELEE)
+
+
 func is_ready_to_fire() -> bool:
-	return current != null and not character.dodging and not is_reloading() and _time >= _next_fire and not current.is_empty()
+	return current != null and not _roll_blocks_attack() and not is_reloading() and _time >= _next_fire and not current.is_empty()
 
 
 ## 0..1 while reloading, else 0.
@@ -143,11 +148,9 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 		equip_last()
 	elif not intent.select_weapon.is_empty():
 		equip(intent.select_weapon)
-	if character.dodging:
-		# Hands are busy: a reload waits and goes on after the roll, a cut under way is lost.
-		_melee_hit_at = -1.0
-		if is_reloading():
-			_reload_done += delta
+	if character.dodging and is_reloading():
+		# Hands are busy: a reload waits and goes on after the roll. A melee cut carries on through it.
+		_reload_done += delta
 	if is_reloading() and _time >= _reload_done:
 		_reload_done = -1.0
 		current.reload()
@@ -168,7 +171,7 @@ func _tick_trigger(intent: CharacterIntent, delta: float) -> void:
 		_press_until = _time + PRESS_BUFFER_SEC
 	var buffered: bool = _time <= _press_until
 	var wants_fire: bool = buffered or (intent.fire and current.def.automatic)
-	if character.dodging or is_reloading() or _time < _next_fire:
+	if _roll_blocks_attack() or is_reloading() or _time < _next_fire:
 		return
 	if current.is_empty():
 		if pressed and not current.can_reload():

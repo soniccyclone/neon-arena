@@ -585,19 +585,35 @@ func test_no_firing() -> void:
 	c.melee_swung.connect(func(_w: WeaponInstance) -> void: swings[0] += 1)
 	c.intent.fire = true
 	_press(c, Vector2(0, -1))
-	step([c], 10)
-	check(c.dodging and swings[0] == 0, "no cut either")
+	step([c], 2)
+	check(c.dodging and swings[0] == 1, "but the katana cuts during a roll, on the press")
 
 
-func test_a_cut_under_way_is_lost() -> void:
+func test_rolling_up_to_someone_and_cutting_lands_at_once() -> void:
+	var c: Character = spawn(Vector3(0, 0, 14))
+	var victim: Character = spawn(Vector3(0, 0, 8.6), 1)
+	equip(c, &"katana")
+	step([c], seconds(1.2))
+	_press(c, Vector2(0, 1))
+	while c.dodging and c.global_position.z - victim.global_position.z > 1.6:
+		step([c], 1)
+	check(c.dodging, "still rolling when in reach")
+	c.intent.fire = true
+	step([c], int(ceil(c.weapons.current.def.melee_hit_delay * Engine.physics_ticks_per_second)) + 2)
+	check(victim.health < Character.MAX_HEALTH, "the cut lands without waiting for the roll to end")
+
+
+func test_a_cut_under_way_carries_through_a_roll() -> void:
 	var c: Character = spawn(Vector3(0, 0, 10))
 	var victim: Character = spawn(Vector3(0, 0, 8.6), 1)
 	equip(c, &"katana")
+	step([c], seconds(1.2))
 	c.intent.fire = true
 	step([c], 2)
-	_press(c, Vector2(0, -1))
+	c.intent.fire = false
+	_press(c, Vector2(1, 0))
 	step([c], seconds(0.3))
-	check(victim.health == Character.MAX_HEALTH, "does not land")
+	check(victim.health < Character.MAX_HEALTH, "still lands")
 
 
 func test_reload_waits() -> void:

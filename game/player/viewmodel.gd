@@ -151,8 +151,10 @@ func _apply_pose(delta: float) -> void:
 		_lowered = lerpf(_lowered_from, 1.0, smoothstep(0.0, 0.25, roll)) * (1.0 - smoothstep(0.65, 1.0, roll))
 	else:
 		_lowered = _lowered_from * (1.0 - smoothstep(0.0, PlayerController.JUMP_EASE_SEC, _lowered_age))
-	at += DODGE_OFFSET * _lowered
-	turn += Vector3(DODGE_PITCH_DEG, 0.0, _character.tuning.dodge_weapon_roll_deg) * _lowered
+	# A melee weapon stays up: it can cut during a roll.
+	var down: float = 0.0 if _shown.kind == WeaponDef.Kind.MELEE else _lowered
+	at += DODGE_OFFSET * down
+	turn += Vector3(DODGE_PITCH_DEG, 0.0, _character.tuning.dodge_weapon_roll_deg) * down
 	var reload: float = sin(PI * _character.weapons.get_reload_progress())
 	at += Vector3(-0.03, -0.09, 0.03) * reload
 	turn += Vector3(22.0, 8.0, -28.0) * reload

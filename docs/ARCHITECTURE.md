@@ -119,7 +119,7 @@ roll is a sibling class used the same way.
 - *End*: the speed is the larger of the speed at its start and the normal maximum of the stance (sprint, run or crouch), along the dodge
   direction. So it keeps a bunny hop going, even round a corner, and, but for the bullet jump, adds nothing lasting (`test_dodge_chains_do_not_build_speed` prints the
   comparison). Speed above a run costs stamina in the air, as always.
-- *Weapons*: no firing or cutting, and a cut under way is lost. A reload pauses and goes on afterwards. Switching works, and the draw time runs on.
+- *Weapons*: guns cannot fire. Melee can: the katana cuts during a roll on the press, a cut under way carries through, and its viewmodel stays up. A reload pauses and goes on afterwards. Switching works, and the draw time runs on.
 - *View*: camera lean and weapon dip follow `get_interpolated_dodge_progress()` and are back at zero when shooting is possible again
   (0.1 s later after a bullet jump). A cancel eases over from the current lean, and in third person the body tumbles on from where it is in the clip.
 - *Bots*: `brain.roll(direction)` refuses walls and ledges. `BotFight` calls it sideways while being hit, at `dodge_rolls_per_sec` (0 on easy), never chained, and never jumps out of one.

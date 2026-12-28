@@ -29,7 +29,7 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 | C | crouch on/off (jumping or a new press of sprint stands you up) |
 | Ctrl | crouch while held (avoid in a browser: Ctrl+W closes the tab) |
 | C or Ctrl while sprinting | slide (uses stamina); A / D steer a little, jump out of it to keep the speed |
-| V | dodge roll along the held direction, backwards without one (uses stamina; no shooting during it). Also in the air, out of a slide, and in the middle of another roll to change direction, while stamina lasts; you keep the speed you had |
+| V | dodge roll along the held direction, backwards without one (uses stamina; guns cannot fire during it, the katana can cut). Also in the air, out of a slide, and in the middle of another roll to change direction, while stamina lasts; you keep the speed you had |
 | Space during a dodge roll | bullet jump: ends the roll and takes its speed into the jump. The earlier, the faster |
 | Left mouse | fire, swing, confirm the highlighted weapon |
 | Right mouse (hold) | iron sights for the machine gun and the pistol: zoom, tighter spread, slower walking and mouse. Also in the air, crouched and in a slide; a sprint, dodge roll, reload or weapon switch lowers them, and they come back while the button is held. Settings > Toggle aim makes it a click on, click off |
