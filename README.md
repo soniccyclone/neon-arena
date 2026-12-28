@@ -135,11 +135,19 @@ The second command plays the whole game through simulated keyboard and mouse inp
   Its licence is in `demo/LICENSE.md`; the rest of the demo has been removed.
 - PT Sans: SIL Open Font License, `assets/fonts/OFL.txt`.
 
-## Web build
+## Builds and releases
 
 The browser version is a Godot web export (Compatibility renderer, single-threaded) served from the
-`gh-pages` branch. With Godot's web export templates installed, `tools/deploy_web.sh` rebuilds and
-republishes it.
+`gh-pages` branch. Downloads for Windows, Linux and macOS are attached to the GitHub releases.
+
+Both are made by the `Release` workflow (`.github/workflows/release.yml`), which only runs when
+started by hand: the "Run workflow" button on the Actions page, or `gh workflow run release.yml`.
+It runs the tests, publishes the browser build and creates a release with the three downloads;
+its options switch each part off (`-f web=false`, `-f downloads=false`) or name the release
+(`-f tag=v0.2`). The macOS build is not signed with an Apple developer account.
+
+With Godot's web export templates installed, `tools/deploy_web.sh` still republishes the browser
+build from a local checkout.
 
 ## Licence
 

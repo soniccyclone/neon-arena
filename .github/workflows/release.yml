@@ -1,0 +1,141 @@
+# Builds the game and publishes it. Started by hand: the "Run workflow" button on the Actions page,
+# or `gh workflow run release.yml` (add e.g. `-f tag=v0.2 -f web=false`).
+#   web:       the browser build, pushed to the gh-pages branch (GitHub Pages)
+#   downloads: Windows, Linux and macOS builds, attached to a new GitHub release
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      web:
+        description: Publish the browser build to GitHub Pages
+        type: boolean
+        default: true
+      downloads:
+        description: Create a release with Windows, Linux and macOS downloads
+        type: boolean
+        default: true
+      tag:
+        description: Release tag, e.g. v0.2 (empty = today's date and the run number)
+        type: string
+        default: ""
+      tests:
+        description: Run the test suite first and stop if it fails
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.7.1
+  GODOT_BASE: https://github.com/godotengine/godot/releases/download
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and its export templates
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot and its export templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot ~/.local/share/godot/export_templates
+          cd ~/godot
+          curl -fsSL -o godot.zip "$GODOT_BASE/$GODOT_VERSION-stable/Godot_v$GODOT_VERSION-stable_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "$GODOT_BASE/$GODOT_VERSION-stable/Godot_v$GODOT_VERSION-stable_export_templates.tpz"
+          unzip -q godot.zip && mv "Godot_v$GODOT_VERSION-stable_linux.x86_64" godot
+          unzip -q templates.tpz
+          mv templates ~/.local/share/godot/export_templates/$GODOT_VERSION.stable
+          rm godot.zip templates.tpz
+
+      - name: Import the project
+        run: |
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+          # The first import of a fresh checkout can stop early; the second finishes it.
+          ~/godot/godot --headless --path . --import || true
+          ~/godot/godot --headless --path . --import
+
+      - name: Run the tests
+        if: inputs.tests
+        run: |
+          godot --headless --path . -s tests/run_tests.gd | tee tests.log
+          grep -E "^[0-9]+ passed, 0 failed" tests.log
+
+      - name: Pick the tag
+        id: tag
+        run: |
+          tag="${{ inputs.tag }}"
+          [ -n "$tag" ] || tag="v$(date -u +%Y.%m.%d)-${{ github.run_number }}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Build the browser version
+        if: inputs.web
+        run: |
+          mkdir -p build/web
+          godot --headless --path . --export-release Web build/web/index.html
+          test -s build/web/index.wasm
+          touch build/web/.nojekyll
+
+      - name: Publish the browser version to GitHub Pages
+        if: inputs.web
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          src=$(git rev-parse --short HEAD)
+          cd build/web
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Web build of $src"
+          git push -q -f "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}.git" gh-pages
+          rm -rf .git
+
+      - name: Build the downloads
+        if: inputs.downloads
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          mkdir -p build/linux build/windows build/macos dist
+          godot --headless --path . --export-release Linux build/linux/neon-arena.x86_64
+          godot --headless --path . --export-release Windows build/windows/neon-arena.exe
+          godot --headless --path . --export-release macOS build/macos/neon-arena-macos.zip
+          test -s build/linux/neon-arena.x86_64
+          test -s build/windows/neon-arena.exe
+          test -s build/macos/neon-arena-macos.zip
+          chmod +x build/linux/neon-arena.x86_64
+          cp LICENSE build/linux/ && cp LICENSE build/windows/
+          (cd build/linux && zip -q -r "../../dist/neon-arena-$tag-linux.zip" .)
+          (cd build/windows && zip -q -r "../../dist/neon-arena-$tag-windows.zip" .)
+          cp build/macos/neon-arena-macos.zip "dist/neon-arena-$tag-macos.zip"
+          ls -la dist
+
+      - name: Create the release
+        if: inputs.downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          cat > notes.md <<NOTES
+          Downloads for Windows, Linux and macOS, built from $(git rev-parse --short HEAD). Play in the browser: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+
+          - **Windows:** unzip and run \`neon-arena.exe\`. Windows may warn about an unknown publisher: choose "More info", then "Run anyway".
+          - **Linux:** unzip and run \`neon-arena.x86_64\`.
+          - **macOS:** unzip and open the app. It is not signed with an Apple developer account, so the first time right-click it and choose Open, or run \`xattr -cr "Neon Arena.app"\` in a terminal.
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "Neon Arena $tag" --notes-file notes.md --generate-notes
