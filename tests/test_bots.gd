@@ -347,31 +347,37 @@ func test_arena_match_8v8() -> void:
 
 
 ## Hurt over and over in a fight, with full stamina: how often each skill rolls, and where it ends up.
+## One bot rolls 5 to 19 times in 40 s, so the skills are compared over several bots; the easy one must never do it.
 func test_rolls_sideways_under_fire_by_skill() -> void:
 	Game.start_match()
-	var rolls: Dictionary[int, int] = {}
+	var rolls: Array[int] = [0, 0, 0]
 	for difficulty: int in 3:
-		var bot: Character = _spawn_live(Vector3(0, 0, 8), 0)
-		var enemy: Character = _spawn_live(Vector3(0, 0, -4), 1, 180.0)
-		_add_brain(bot, difficulty)
-		var count: Array[int] = [0]
-		bot.dodge_changed.connect(func(now: bool) -> void:
-			if now:
-				count[0] += 1
-				var to: Vector3 = (enemy.global_position - bot.global_position).normalized()
-				check(absf(bot.dodge_direction.dot(to)) < 0.35, "sideways to the enemy"))
-		for i: int in seconds(40.0):
-			bot.health = Character.MAX_HEALTH
-			enemy.health = Character.MAX_HEALTH
-			if i % 32 == 0:
-				bot.stamina.reset()
-				bot.take_damage(1.0, enemy, &"smg")
-			await get_tree().physics_frame
-		rolls[difficulty] = count[0]
-		bot.free()
-		enemy.free()
-	print("      rolls in 40 s under constant fire: easy %d, normal %d, hard %d" % [rolls[0], rolls[1], rolls[2]])
-	check(rolls[0] == 0 and rolls[1] > 0 and rolls[2] > rolls[1], "never on easy, more on hard: %s" % rolls)
+		for bot_seed: int in range(1, 2 if difficulty == 0 else 7):
+			rolls[difficulty] += await _count_rolls(difficulty, bot_seed * 13)
+	print("      rolls in 40 s under constant fire: easy %d by one bot, normal %d and hard %d by six" % [rolls[0], rolls[1], rolls[2]])
+	check(rolls[0] == 0 and rolls[1] > 0 and rolls[2] > rolls[1], "never on easy, more on hard: %s" % [rolls])
+
+
+func _count_rolls(difficulty: int, bot_seed: int) -> int:
+	var bot: Character = _spawn_live(Vector3(0, 0, 8), 0)
+	var enemy: Character = _spawn_live(Vector3(0, 0, -4), 1, 180.0)
+	_add_brain(bot, difficulty, bot_seed)
+	var count: Array[int] = [0]
+	bot.dodge_changed.connect(func(now: bool) -> void:
+		if now:
+			count[0] += 1
+			var to: Vector3 = (enemy.global_position - bot.global_position).normalized()
+			check(absf(bot.dodge_direction.dot(to)) < 0.35, "sideways to the enemy"))
+	for i: int in seconds(40.0):
+		bot.health = Character.MAX_HEALTH
+		enemy.health = Character.MAX_HEALTH
+		if i % 32 == 0:
+			bot.stamina.reset()
+			bot.take_damage(1.0, enemy, &"smg")
+		await get_tree().physics_frame
+	bot.free()
+	enemy.free()
+	return count[0]
 
 
 func test_does_not_jump_out_of_a_roll() -> void:

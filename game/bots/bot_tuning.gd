@@ -22,6 +22,14 @@ extends Resource
 @export var stuck_distance: float = 0.45
 @export var look_turn_rate_deg: float = 260.0
 
+@export_group("Jumping over cover")
+## Bots jump at anything up to `MovementTuning.jump_height` minus this: 1.45 m with a jump of 1.5 m.
+@export var vault_margin: float = 0.05
+## Only if the way round is this much longer, metres.
+@export var vault_min_saving: float = 0.6
+## Looks this far ahead, to the point behind the obstacle where the path is met again.
+@export var vault_range: float = 12.0
+
 @export_group("Fighting")
 @export var near_range: float = 9.0
 @export var far_range: float = 24.0

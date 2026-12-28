@@ -38,6 +38,7 @@ push_chance = 0.05
 dodge = 0.35
 dodge_jumps_per_sec = 0.02
 dodge_rolls_per_sec = 0.0
+vault_use = 0.15
 retreat_health = 30.0
 
 [sub_resource type="Resource" id="normal"]
@@ -75,6 +76,7 @@ push_chance = 0.06
 dodge = 0.6
 dodge_jumps_per_sec = 0.08
 dodge_rolls_per_sec = 0.4
+vault_use = 0.6
 retreat_health = 40.0
 
 [sub_resource type="Resource" id="hard"]
@@ -112,6 +114,7 @@ push_chance = 0.03
 dodge = 0.85
 dodge_jumps_per_sec = 0.15
 dodge_rolls_per_sec = 1.0
+vault_use = 1.0
 retreat_health = 45.0
 
 [resource]

@@ -82,13 +82,15 @@ func tick(_delta: float) -> void:
 		var away: Vector3 = brain.flat_direction_to(target.position) * -1.0
 		if brain.nav.is_walkable(away, 0.9):
 			direction += away
-	brain.move = direction.normalized()
+	brain.move = direction.normalized() if not brain.nav.vault.active else brain.nav.follow()
 
 
 func _charge(target: BotContact) -> void:
 	var distance: float = brain.character.global_position.distance_to(target.position)
 	var ahead: Vector3 = brain.flat_direction_to(target.position)
-	if distance < 5.0 and absf(target.position.y - brain.character.global_position.y) < 0.6:
+	var knee: Vector3 = Vector3.UP * 0.6
+	if distance < 5.0 and absf(target.position.y - brain.character.global_position.y) < 0.6 \
+			and not brain.senses.is_blocked(brain.character.global_position + knee, target.position + knee):
 		# Close enough to run straight at them; stop before running into them.
 		brain.move = ahead if distance > 1.1 else _get_side_direction()
 	else:

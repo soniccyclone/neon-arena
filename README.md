@@ -26,6 +26,7 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 |---|---|
 | W A S D, mouse | move, look |
 | Space / Shift | jump / sprint (forward only, uses stamina) |
+| Space at low cover | a jump clears it (crates, barrels, stone walls), at any speed; crouch in the air (Ctrl) to pull up your feet and reach about half a metre higher |
 | C | crouch on/off (jumping or a new press of sprint stands you up) |
 | Ctrl | crouch while held (avoid in a browser: Ctrl+W closes the tab) |
 | C or Ctrl while sprinting | slide (costs no stamina); A / D steer a little, jump out of it to keep the speed |
@@ -63,7 +64,7 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 
 | what | file |
 |---|---|
-| Bots: aim, reaction, aggression, how often they push | `game/bots/bot_tuning.tres` |
+| Bots: aim, reaction, aggression, how often they push and jump over cover | `game/bots/bot_tuning.tres` |
 | Weapons: damage, rate, spread, recoil, ammo, position on screen, iron sights (zoom, spread, walking speed, raise and lower time) | `game/weapons/defs/*.tres` |
 | Weapons on the ground: time until a pad has the next one, how long dropped ones lie there and how many at most, reach, whether it goes straight into the hands, look | `game/pickups/pickup_tuning.tres` |
 | Hammer: reach, damage, shockwave radius and damage, how hard it throws, charges | `game/weapons/defs/hammer.tres` |

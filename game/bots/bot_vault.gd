@@ -1,0 +1,302 @@
+class_name BotVault
+extends RefCounted
+## Jumping over low cover instead of walking round it. The navmesh knows nothing about jumps, so this looks for
+## shortcuts on top of the path: where the straight line to a later stretch of it crosses something low enough,
+## the bot runs along the line, jumps, and plans a new path once it is across. Works from the collision geometry only.
+## `BotNav` owns it: `look()` finds a jump, `steer()` carries it out.
+
+## Distance between the places at which the line is measured. Less than the width of the hull, so nothing slips through.
+const STEP: float = 0.35
+## Lines tried in full per look, best first.
+const MAX_SURVEYS: int = 2
+const LOOK_SEC: float = 0.2
+## After a decision against a jump, or one that failed, before the next look.
+const REST_SEC: float = 3.0
+## Longest time for a whole jump, run-up included.
+const LIMIT_SEC: float = 3.5
+## The jump is timed to reach the height of the obstacle this long before the hull does.
+const LEAD_SEC: float = 0.04
+## Slower than this along the line, or farther off its direction, the bot does not take off.
+const MIN_SPEED: float = 2.5
+const MIN_ALIGNMENT: float = 0.95
+## Nor nearer to the obstacle than this share of the distance it takes to rise.
+const TOO_LATE: float = 0.85
+## The obstacle may be met this much sooner than on the exact line, metres. Anything before that is another one.
+const SLACK: float = 0.6
+## Never lands farther below its take-off than this.
+const MAX_DROP: float = 1.0
+
+## On the way to a jump or in the middle of one.
+var active: bool = false
+var jumped: bool = false
+## Jumps that got across, and those that did not (tests, statistics).
+var done_count: int = 0
+var miss_count: int = 0
+
+var _brain: BotBrain
+var _next_look: float = 0.0
+var _started: float = 0.0
+var _jumped_at: float = 0.0
+var _hull: CylinderShape3D = CylinderShape3D.new()
+var _sweep: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+var _ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+
+# --- The line: distances are measured along it from `_from` ---
+var _from: Vector3
+var _direction: Vector3
+## Where the hull touches the obstacle, and where it has left it behind.
+var _near: float = 0.0
+var _end: float = 0.0
+## Ground at the take-off, and the highest point of the obstacle.
+var _base: float = 0.0
+var _peak: float = 0.0
+
+
+func _init(brain: BotBrain) -> void:
+	_brain = brain
+	var tuning: MovementTuning = brain.character.tuning
+	_hull.radius = tuning.hull_radius
+	_hull.height = tuning.stand_height
+	_hull.margin = 0.0
+	_sweep.shape = _hull
+	_sweep.collision_mask = Layers.WORLD
+	_ray.collision_mask = Layers.WORLD
+
+
+func reset() -> void:
+	active = false
+	jumped = false
+	_next_look = 0.0
+
+
+## Gives up a jump. In the air there is nothing to give up.
+func cancel() -> void:
+	if not jumped:
+		active = false
+
+
+func abort() -> void:
+	active = false
+	jumped = false
+
+
+## The highest obstacle a bot jumps at, above its feet.
+func get_height() -> float:
+	return _brain.character.tuning.jump_height - _brain.tuning.vault_margin
+
+
+## Looks for a jump along the path to come. `corners` starts with the next corner. True if there is one to take now.
+func look(corners: PackedVector3Array) -> bool:
+	var me: Character = _brain.character
+	if _brain.skill.vault_use <= 0.0 or _brain.now < _next_look:
+		return false
+	_next_look = _brain.now + LOOK_SEC
+	if corners.size() < 2 or not me.is_on_floor() or me.dodging or me.sliding or me.crouching:
+		return false
+	var landings: PackedVector2Array = [] # (metres saved, index)
+	var points: PackedVector3Array = []
+	var walked: float = 0.0
+	var at: Vector3 = me.global_position
+	for corner: Vector3 in corners:
+		var length: float = at.distance_to(corner)
+		var pieces: int = maxi(1, ceili(length / 1.5))
+		for i: int in range(1, pieces + 1):
+			var point: Vector3 = at.lerp(corner, float(i) / pieces)
+			var straight: float = _flat(me.global_position, point)
+			var saved: float = walked + length * i / pieces - straight
+			if straight < _brain.tuning.vault_range and saved >= _brain.tuning.vault_min_saving and _is_low(point):
+				landings.append(Vector2(saved, points.size()))
+				points.append(point)
+		walked += length
+		at = corner
+		if walked > _brain.tuning.vault_range * 2.0:
+			break
+	landings.sort()
+	for i: int in mini(MAX_SURVEYS, landings.size()):
+		if not _survey(points[int(landings[-1 - i].y)]):
+			continue
+		if _brain.rng.randf() >= _brain.skill.vault_use:
+			_next_look = _brain.now + REST_SEC
+			return false
+		active = true
+		jumped = false
+		_started = _brain.now
+		return true
+	return false
+
+
+## The direction to move in, while `active`. Jumps when it is time and notices when it is over.
+func steer() -> Vector3:
+	var me: Character = _brain.character
+	var along: float = (me.global_position - _from).dot(_direction)
+	_brain.crouch = false
+	if jumped:
+		if _brain.now - _jumped_at > 0.1 and me.is_on_floor(): # The floor check is a tick behind the jump.
+			if along >= _end:
+				done_count += 1
+				abort()
+			elif me.global_position.y < _base + me.tuning.step_height:
+				_fail()
+	else:
+		var way: Vector3 = Vector3(me.velocity.x, 0.0, me.velocity.z)
+		if along > _near or me.dodging or not me.is_on_floor():
+			_rest()
+		elif _near - along < way.length() * _get_rise_sec() + SLACK and way.length() > MIN_SPEED \
+				and way.normalized().dot(_direction) > MIN_ALIGNMENT:
+			# From where the bot really is and the way it really goes, which is never quite the line.
+			var gap: float = _cast(me.global_position + Vector3.UP * me.tuning.step_height, way * _get_rise_sec())
+			if gap < TOO_LATE:
+				_rest()
+			elif gap < 1.0:
+				_brain.jump()
+				jumped = true
+				_jumped_at = _brain.now
+	if active and _brain.now - _started > LIMIT_SEC:
+		_fail()
+	return steer_ahead()
+
+
+## Along the line, and back to it.
+func steer_ahead() -> Vector3:
+	var me: Vector3 = _brain.character.global_position
+	var along: float = (me - _from).dot(_direction)
+	return _brain.flat_direction_to(_from + _direction * (maxf(_end, along) + 2.0))
+
+
+func _fail() -> void:
+	miss_count += 1
+	_rest()
+
+
+func _rest() -> void:
+	abort()
+	_next_look = _brain.now + REST_SEC
+
+
+## Seconds from the take-off until the feet are above the obstacle.
+func _get_rise_sec() -> float:
+	var tuning: MovementTuning = _brain.character.tuning
+	var up: float = tuning.get_jump_velocity()
+	return (up - sqrt(maxf(0.0, up * up - 2.0 * tuning.gravity * (_peak - _base)))) / tuning.gravity + LEAD_SEC
+
+
+## Cheap first check with two rays: something in the way at knee height, nothing at the height of a jump.
+func _is_low(point: Vector3) -> bool:
+	var feet: Vector3 = _brain.character.global_position
+	var knee: Vector3 = Vector3.UP * (_brain.character.tuning.step_height + 0.15)
+	var over: Vector3 = Vector3.UP * (get_height() + 0.2)
+	return _is_blocked(feet + knee, point + knee) and not _is_blocked(feet + over, point + over)
+
+
+## Measures the ground under the whole line with the hull: walkable up to one obstacle that a jump clears, with
+## headroom, and ground that belongs to the navmesh behind it, also as far as the jump may carry.
+func _survey(point: Vector3) -> bool:
+	var me: Character = _brain.character
+	var step: float = me.tuning.step_height
+	var length: float = _flat(me.global_position, point)
+	_from = me.global_position
+	_direction = _brain.flat_direction_to(point)
+	_near = -1.0
+	_end = -1.0
+	var ground: float = _from.y
+	var grounds: PackedFloat32Array = [ground]
+	var arrives_at: float = -INF
+	var limit: float = length
+	var at: float = 0.0
+	while at < limit:
+		at = length if at < length and at + STEP > length else at + STEP # `point` itself is always measured.
+		var place: Vector3 = _from + _direction * at
+		var y: float = _measure(place, (_base if _near >= 0.0 else ground) + get_height())
+		if is_nan(y):
+			if _end >= 0.0 and at > length:
+				break # Something high behind the landing only stops the flight.
+			return false
+		if _near < 0.0:
+			if y == -INF or ground - y > step:
+				return false
+			if y - ground > step:
+				_near = _find_face(at, ground)
+				_peak = y
+				# Up a slope the take-off is lower than the foot of the obstacle.
+				_base = ground
+				for i: int in mini(grounds.size(), ceili(me.tuning.run_speed * _get_rise_sec() / STEP) + 1):
+					_base = minf(_base, grounds[-1 - i])
+				if _peak - _base > get_height():
+					return false
+				var reach: float = _near - _get_rise_sec() * me.tuning.run_speed
+				if reach < 0.3:
+					return false # No room for a run-up.
+				limit = maxf(length, _near + _get_flight(me.tuning.sprint_speed))
+		elif y < _base - MAX_DROP:
+			return false
+		elif _end < 0.0:
+			_peak = maxf(_peak, y)
+			if _peak - _base > get_height():
+				return false
+			if y - _base <= step:
+				_end = at
+				if not _is_on_mesh(Vector3(place.x, y, place.z)):
+					return false
+		elif at <= length and y - ground > step:
+			return false # A second obstacle.
+		ground = y
+		grounds.append(y)
+		if at <= length:
+			arrives_at = y
+	if _near < 0.0:
+		return false
+	if _end < 0.0: # It ends on top.
+		if not _is_on_mesh(Vector3(point.x, arrives_at, point.z)):
+			return false
+		_end = _near + me.tuning.hull_radius
+	if absf(arrives_at - point.y) > 0.6:
+		return false
+	# Large blocks are hollow to the measurements above, but not to a hull that flies into them.
+	return _cast(Vector3(_from.x, _base + get_height(), _from.z) + _direction * maxf(0.0, _near - 0.3), _direction * (_end - _near + 0.3)) >= 1.0
+
+
+## Height of the ground under the hull at `place`, coming down from `top`. NAN: no room there. -INF: no ground.
+func _measure(place: Vector3, top: float) -> float:
+	_sweep.transform = Transform3D(Basis.IDENTITY, Vector3(place.x, top + _hull.height * 0.5, place.z))
+	_sweep.motion = Vector3.ZERO
+	if not _brain.character.get_world_3d().direct_space_state.intersect_shape(_sweep, 1).is_empty():
+		return NAN # A cast ignores what it starts in.
+	var down: float = get_height() + MAX_DROP + 0.5
+	var free: float = _cast(Vector3(place.x, top, place.z), Vector3.DOWN * down)
+	return -INF if free >= 1.0 else top - free * down
+
+
+## Where exactly the hull runs into the obstacle that was measured at `at`.
+func _find_face(at: float, ground: float) -> float:
+	var start: float = maxf(0.0, at - 2.0 * STEP)
+	var from: Vector3 = _from + _direction * start
+	from.y = ground + _brain.character.tuning.step_height
+	return start + _cast(from, _direction * STEP * 2.0) * STEP * 2.0
+
+
+## Share of `motion` the hull can travel with its feet starting at `feet`.
+func _cast(feet: Vector3, motion: Vector3) -> float:
+	_sweep.transform = Transform3D(Basis.IDENTITY, feet + Vector3.UP * _hull.height * 0.5)
+	_sweep.motion = motion
+	return _brain.character.get_world_3d().direct_space_state.cast_motion(_sweep)[0]
+
+
+## How far past the front of the obstacle a jump at `speed` comes down.
+func _get_flight(speed: float) -> float:
+	var tuning: MovementTuning = _brain.character.tuning
+	return speed * (2.0 * tuning.get_jump_velocity() / tuning.gravity - _get_rise_sec())
+
+
+func _is_on_mesh(place: Vector3) -> bool:
+	var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(_brain.nav.agent.get_navigation_map(), place)
+	return absf(on_mesh.y - place.y) < 0.5 and _flat(on_mesh, place) < 0.5
+
+
+func _is_blocked(from: Vector3, to: Vector3) -> bool:
+	_ray.from = from
+	_ray.to = to
+	return not _brain.character.get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
+
+
+func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(b.x - a.x, b.z - a.z).length()

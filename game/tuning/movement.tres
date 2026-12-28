@@ -36,4 +36,4 @@ dodge_weapon_roll_deg = 24.0
 air_accelerate = 10.0
 air_wish_speed_cap = 0.76
 gravity = 20.3
-jump_height = 1.15
+jump_height = 1.5

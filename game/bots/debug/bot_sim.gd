@@ -228,6 +228,11 @@ func get_report() -> String:
 	var direct: int = kills_by_weapon.get(&"hammer", 0) - hammer["wave"] - hammer["sea"]
 	lines.append("HAMMER %d taken, %d swings, %d kills by the swing, %d thrown by the shockwave, %d of them killed by it, %d by the sea" % [
 			hammer["taken"], hammer["swings"], direct, hammer["thrown"], hammer["wave"], hammer["sea"]])
+	var jumps: Vector2i = Vector2i.ZERO
+	for t: Track in tracks:
+		if t.brain.nav != null:
+			jumps += Vector2i(t.brain.nav.vault.done_count, t.brain.nav.vault.miss_count)
+	lines.append("VAULT %d jumps over cover, %d failed" % [jumps.x, jumps.y])
 	if use_proxy:
 		var h: Track = tracks[0]
 		lines.append("HUMAN %d kills, %d deaths, hit rate %.0f %%" % [h.character.kills, h.character.deaths, 100.0 * h.hits / maxi(1, h.shots)])

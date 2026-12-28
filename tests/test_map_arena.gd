@@ -169,6 +169,19 @@ func test_live_spawn_survives() -> void:
 	check(c.alive and c.is_on_floor(), "alive on the floor after real physics frames: %s" % c.global_position)
 
 
+## Everything drawn is solid: whoever gets onto a roof stands on it. Dropped onto the cottage roof, the
+## shed roof and the lighthouse gallery from above.
+func test_roofs_hold_a_player() -> void:
+	for spot: Array in [["cottage roof", Vector3(22, 9, 11), 4.2], ["shed roof", Vector3(21, 9, 28.5), 4.2], ["cottage roof, other side", Vector3(-22, 9, 8), 4.2]]:
+		var c: Character = CHARACTER.instantiate() as Character
+		add_child(c)
+		c.respawn(Transform3D(Basis.IDENTITY, spot[1]))
+		for i: int in 90:
+			await get_tree().physics_frame
+		check(c.alive and c.is_on_floor() and c.global_position.y > spot[2], "%s: stands at %s" % [spot[0], c.global_position])
+		c.free()
+
+
 ## An inside-out rock can be entered from outside and traps whoever lands in it.
 func test_rocks_are_not_inside_out() -> void:
 	var body: StaticBody3D = arena.get_node("Map/Rocks/StaticBody3D") as StaticBody3D

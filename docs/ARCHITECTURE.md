@@ -70,6 +70,9 @@ about 0.25 loses to friction. Set `yaw` before calling `move_towards`. Dead char
 acceleration with a 0.76 m/s wish cap (air-strafing works), a landing-tick jump skips friction, crouching in
 the air lifts the feet, 0.45 m step up and down, sprint only with forward input. The hull is a cylinder with zero
 margin; do not swap in a capsule, stepping depends on the sharp rim. There is no fall damage.
+A jump is 1.5 m high (`jump_height`) and lasts 0.77 s on level ground. So a plain jump gets over or onto anything up to 1.5 m, which includes the
+low cover of the arena (1.35 to 1.5 m), and a crouch-jump, which pulls the feet up by another 0.55 m, up to 2.05 m. That is on purpose, also at
+bunny-hopping speed: clearing cover costs no speed (`test_vault.gd`).
 
 **Stamina** (`CharacterStamina`, `character.stamina`; the same for player and bots). The motor sets `character.sprinting`
 when the body really moves faster than a run with sprint allowed, and drains the pool while that happens on the ground: standing,
@@ -439,11 +442,17 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   `hammer_fear_range` x `hammer_caution` away. Thrown bots plan a new path once they land. They hear the impact like a gunshot.
 - Stamina: roaming and hunting use `brain.sprint_to_travel()`, which stops at `stamina_reserve` (0.4) and resumes at `stamina_resume`
   (0.9), so there is something left to reach cover or charge. Those two set `brain.sprint` directly and may run dry.
+- Jumping over cover (`BotVault`, owned by `BotNav`): the navmesh leads round cover and knows no jumps. While a bot follows a path, five times a second
+  it compares the path ahead with the straight line to points on it, up to `vault_range` (12 m) away. If the line saves `vault_min_saving` (0.6 m) and crosses one
+  obstacle no higher than `jump_height` - `vault_margin` (1.45 m), the bot runs along the line, jumps and plans a new path behind it. All of it is
+  measured with the hull against the world layer, so it needs nothing from the map: there must be a run-up, headroom, navmesh behind the obstacle and
+  ground as far as a sprint jump carries, at most 1 m lower. `BotSkill.vault_use` is the chance of taking such a jump (easy 0.15, normal 0.6, hard 1).
+  Only bots on the way somewhere do it, never those that hold a position. They do not crouch-jump.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.
 - Balance: `godot --headless --path . --fixed-fps 64 res://game/bots/debug/bot_sim.tscn -- --minutes=3 [--per-team=8]
-  [--difficulty=0|1|2] [--team1=0|1|2] [--map=res://...]` plays a bots-only match and prints kills, brain cost, time spent sprinting and exhausted, idle and stuck spots.
+  [--difficulty=0|1|2] [--team1=0|1|2] [--map=res://...]` plays a bots-only match and prints kills, brain cost, time spent sprinting and exhausted, jumps over cover, idle and stuck spots.
   `--seed=N` makes a run repeatable, `--proxy` lets the first bot play like an average person, and
   `--set=normal.push_chance:0.09,chase_range:15` tries tuning values without editing files.
 - Pace is set mainly by `push_chance`, `hold_depth_*`, `chase_range` and `advance_range`, and by `respawn_delay_sec` in `MatchConfig`.

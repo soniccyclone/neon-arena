@@ -6,6 +6,7 @@ extends RefCounted
 const SIDESTEP_SEC: float = 0.45
 
 var agent: NavigationAgent3D
+var vault: BotVault
 var goal: Vector3
 var has_goal: bool = false
 ## The goal turned out to be unreachable or the bot could not get there.
@@ -22,6 +23,8 @@ var _sidestep_until: float = 0.0
 var _sidestep: Vector3
 var _separation: Vector3
 var _next_separation: float = 0.0
+## Tick in which the behaviour last asked for the way.
+var _followed_at: float = -1.0
 ## Thrown by a shockwave at this time and not yet back on the ground, or negative.
 var _thrown_at: float = -1.0
 
@@ -37,6 +40,7 @@ func _init(brain: BotBrain) -> void:
 	agent.avoidance_enabled = false
 	agent.debug_enabled = BotBrain.debug
 	brain.character.add_child(agent)
+	vault = BotVault.new(brain)
 
 
 func dispose() -> void:
@@ -50,17 +54,21 @@ func reset() -> void:
 	_sidestep_until = 0.0
 	_separation = Vector3.ZERO
 	_thrown_at = -1.0
+	vault.reset()
 
 
 ## The bot is flying and will land somewhere off its path.
 func on_thrown() -> void:
 	_thrown_at = _brain.now
+	vault.abort()
 
 
 func go_to(point: Vector3, tolerance: float = 0.8) -> void:
 	_tolerance = tolerance
 	if has_goal and goal.distance_squared_to(point) < 0.25:
 		return
+	if has_goal and goal.distance_squared_to(point) > 9.0:
+		vault.cancel() # An enemy on the move is still behind the same cover; this is somewhere else.
 	goal = point
 	has_goal = true
 	failed = false
@@ -71,6 +79,7 @@ func go_to(point: Vector3, tolerance: float = 0.8) -> void:
 func stop() -> void:
 	has_goal = false
 	failed = false
+	vault.cancel()
 
 
 func has_arrived() -> bool:
@@ -86,10 +95,13 @@ func distance_left() -> float:
 	return _brain.character.global_position.distance_to(goal) if has_goal else 0.0
 
 
-## Flat direction towards the next path corner, or zero.
+## Flat direction towards the next path corner, or zero. Takes the jump over low cover where that is shorter.
 func follow() -> Vector3:
 	if not has_goal or failed or has_arrived():
 		return Vector3.ZERO
+	_followed_at = _brain.now
+	if vault.active:
+		return vault.steer_ahead()
 	var me: Vector3 = _brain.character.global_position
 	var next: Vector3 = agent.get_next_path_position()
 	if agent.is_navigation_finished():
@@ -97,6 +109,9 @@ func follow() -> Vector3:
 		if not has_arrived():
 			failed = true
 		return Vector3.ZERO
+	if _thrown_at < 0.0 and _brain.now >= _sidestep_until \
+			and vault.look(agent.get_current_navigation_path().slice(agent.get_current_navigation_path_index())):
+		return vault.steer_ahead()
 	var to: Vector3 = next - me
 	to.y = 0.0
 	return to.normalized()
@@ -115,6 +130,15 @@ func adjust(wish: Vector3) -> Vector3:
 			failed = false
 			if has_goal:
 				agent.target_position = goal # A fresh path from here.
+	if vault.active and not vault.jumped and _followed_at != now:
+		vault.cancel() # The behaviour wants something else.
+	if vault.active:
+		_check_at = now + _brain.tuning.stuck_sec
+		_check_from = _brain.character.global_position
+		var ahead: Vector3 = vault.steer()
+		if not vault.active and has_goal:
+			agent.target_position = goal # A fresh path from here.
+		return ahead
 	if wish == Vector3.ZERO:
 		_check_at = now + _brain.tuning.stuck_sec
 		_check_from = _brain.character.global_position

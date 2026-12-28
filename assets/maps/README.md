@@ -34,12 +34,13 @@ same surfaces. Change the look freely; changing a primitive means rebaking the n
 
 | Object | Collision |
 |---|---|
-| `Ground`, `Ramps`, `Cliffs`, `Walls`, `Buildings`, `Lighthouse`, `Props`, `Rocks`, `Boats` | child trimesh body `<Name>Body` (`Rocks/StaticBody3D` for the rocks: a test uses that path) |
+| `Ground`, `Ramps`, `Cliffs`, `Walls`, `Buildings`, `Lighthouse`, `Props`, `Rocks`, `Boats`, `Roofs`, `Landmark` | child trimesh body `<Name>Body` (`Rocks/StaticBody3D` for the rocks: a test uses that path) |
 | `Boundary-colonly` | invisible 12 m walls around island and pier; the sea is unreachable |
 | `Pier-colonly` | pier deck slab |
-| `Decor`, `Roofs`, `Landmark`, `IslandSides`, `Scenery`, `Sea`, `PickupPads` | none (trim, roofs/ceilings, lantern, shoreline, water, thin plates under the pickups) |
+| `Decor` | `DecorBody` for the pieces big enough to stand on or bump into (boat keels, wall crenels, flags, pier posts); thin trim (frames, base bands, banners) and the short posts along the ramps have none, so nothing on a ramp gets in the way |
+| `IslandSides`, `Scenery`, `Sea`, `PickupPads` | none (shoreline and water outside the boundary, thin plates under the pickups) |
 
-About 38k triangles drawn, 6k in collision. The game hides `Sea` and draws its own.
+About 38k triangles drawn, 8.5k in collision. The game hides `Sea` and draws its own.
 
 ## Look
 
@@ -74,5 +75,5 @@ cell 0.2/0.1): every spawn and cover point is reachable from `spawn_t0_01`.
   prop tops; don't pick raw random navmesh points as destinations without a path check.
 - Enemy spawn yards can be partly seen through the exits from a few angles near the baffles and from the
   cliff path (about 4 % of sampled positions). Spawn-to-enemy-spawn lines of sight: none.
-- Roofs and ceilings have no collision (unreachable; shots pass through them).
+- Everything drawn that a player can reach is solid, roofs and the lighthouse top included: whoever climbs there can stand there, and shots stop.
 - Longest sightlines reach about 89 m (median of visible pairs 25 m).

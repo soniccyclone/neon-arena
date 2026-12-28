@@ -71,5 +71,7 @@ extends Resource
 @export var dodge_jumps_per_sec: float = 0.08
 ## Chance per second of a sideways dodge roll while being hit. Needs the stamina and a clear way.
 @export var dodge_rolls_per_sec: float = 0.4
+## Chance of taking a jump over low cover that is shorter than the way round, drawn once per occasion.
+@export_range(0.0, 1.0) var vault_use: float = 0.6
 ## Looks for cover below this health.
 @export var retreat_health: float = 40.0
