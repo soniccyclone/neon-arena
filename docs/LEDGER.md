@@ -21,12 +21,12 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | 1 | claude-opus-5-6 | subagents | 774 | 4,266,074 | 61,533,208 | 924,604 | $52.13 |
-| 1 | claude-fable-5-2 | main | 846 | 814,069 | 61,111,022 | 331,830 | $38.53 |
+| 1 | claude-fable-5-2 | main | 870 | 827,264 | 62,645,984 | 337,845 | $39.29 |
 | 1 | claude-sonnet-5-6 | subagents | 148 | 615,524 | 7,988,153 | 213,571 | $4.47 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 54 | 127,572 | 1,477,255 | 19,899 | $3.13 |
-| **All** | | | **1,862** | **5,980,572** | **132,197,123** | **1,529,035** | **$98.31** |
+| **All** | | | **1,886** | **5,993,767** | **133,732,085** | **1,535,050** | **$99.07** |
 
 ## Session 1 · 2026-12-26
 
@@ -4866,11 +4866,82 @@ Want me to commit this, regenerate the ledger, push the game repo, close issue #
 
 </details>
 
-## Session 2 · 2026-12-27
+**Claude:**
+
+Iron sights are committed, pushed and live, and #3 is closed.
+
+- **Game repo:** `165dd97` "Add iron sights to the SMG and pistol" plus `db5f41b` with the regenerated ledger, pushed to `master`. No personal details in the new ledger part.
+- **Web build:** republished from `db5f41b` at https://soniccyclone.github.io/neon-arena/. I ran the headless Firefox boot test twice because of the agent's noisy frame-rate runs: both held about 60 fps with no console errors, so I see no slowdown from the sights shader. The test's player never aims, so the aimed view in a browser is still untested.
+- **Issue #3:** closed automatically by the commit.
+- **Cost so far:** the ledger's table now reads about $98 at API list prices (an estimate, not a bill).
+
+Still yours to judge by playing: aiming feel with a real mouse, the hollowed-out pistol slide, the post against a head at long range, and how strong jump-aiming is.
+
+Open tickets: #4 pickups and sniper, #5 shockwave hammer, #9 multiplayer and #10 performance (parked).
 
 ---
 
 ### Prompt 75
+
+> Also the delay after rolling into melee feels bad. Can we decrease it? I want to enable what halo reach had where you could roll straight up to someone and immediately melee them with the beam sword.
+
+<details><summary>4 tool calls</summary>
+
+- `Bash` Find what blocks attacks during and after a roll, and the katana's timings
+- `Bash` Read the fire path around the dodge checks and the tests on it
+- `Bash` Read how the viewmodel lowers during a roll and the tests that forbid attacking
+- `Bash` Let melee swing during a roll, keep the katana raised, update the tests and run the suite
+
+</details>
+
+**Claude:**
+
+Melee now works during a roll; one of my two new tests fails, so I'm checking whether it's the test setup or the feature.
+
+<details><summary>3 tool calls</summary>
+
+- `Bash` Show the failing check's detail and the test's press helper
+- `Bash` Fix the roll direction in the new test and re-run the suite
+- `Bash` Update the docs and run the scripted playthrough
+
+</details>
+
+**Claude:**
+
+The delay is gone: the katana can now cut during a roll, on the tick you press, so you can roll straight up to someone and hit them. Tests pass (suite 200 of 200, playthrough 197 of 197); it is not committed, and I haven't seen it in motion.
+
+The delay came from a rule that blocked every attack for the whole 0.4 second roll and threw away a cut already in progress. I changed that inline for melee only:
+
+- **Katana during a roll:** swings on the press, and the hit lands 0.09 seconds later as usual, mid-roll. A new test rolls at an enemy and checks the cut lands before the roll ends.
+- **Cut already under way:** it carries through a roll instead of being lost.
+- **First person:** the katana stays up during a roll instead of dropping out of view, so you can see the swing.
+- **Guns:** unchanged. They still can't fire during a roll, and a reload still pauses.
+
+Two things I did not touch:
+- **Swing rate:** the katana still swings once every 0.45 seconds, so a roll gives you one cut, or two if you time it.
+- **Bots:** they only roll sideways under fire, so they won't roll-and-slash at you.
+
+Not verified: how the swing looks during a roll, in first person or on other players in third person. The third-person swing plays over the tumbling body and nobody has looked at it.
+
+Want me to commit this, regenerate the ledger, push the game repo and republish the web build so you can try it?
+
+---
+
+### Prompt 76
+
+> yes commit, push, and republish the web build
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Commit, regenerate the ledger, push, republish and boot-test the web build
+
+</details>
+
+## Session 2 · 2026-12-27
+
+---
+
+### Prompt 77
 
 > In docs/RETROSPECTIVE.md in the neon-arena repo, the "Compared with other models"
 > section rests on search-result summaries that were never opened. Please verify it
@@ -5057,7 +5128,7 @@ Want me to apply this wording to docs/RETROSPECTIVE.md in the neon-arena repo, w
 
 ---
 
-### Prompt 76
+### Prompt 78
 
 > I want you to finish opening the web pages first and open the OpenAI one you said you hadn't opened yet!
 
@@ -5261,7 +5332,7 @@ Shall I apply this wording and the two Sources changes to docs/RETROSPECTIVE.md 
 
 ---
 
-### Prompt 77
+### Prompt 79
 
 > give me the link and I'll download it for you
 
@@ -5279,7 +5350,7 @@ If the scores are missing from the saved HTML because the page draws them with s
 
 ---
 
-### Prompt 78
+### Prompt 80
 
 > It's in my Downloads folder
 
@@ -5349,7 +5420,7 @@ Shall I apply the full revised section and Sources changes to docs/RETROSPECTIVE
 
 ---
 
-### Prompt 79
+### Prompt 81
 
 > yes, apply it and commit
 
@@ -5370,7 +5441,7 @@ I committed directly on `master`, matching the repo's existing history. The ledg
 
 ---
 
-### Prompt 80
+### Prompt 82
 
 > regenerate the ledger and push
 
