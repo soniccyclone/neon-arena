@@ -56,6 +56,12 @@ func test_teams_are_balanced_and_names_unique() -> void:
 		check([&"male", &"female"].has(c.avatar_id), "known avatar")
 		check(c.alive, "alive at the start")
 	check(names.size() == 16, "unique names")
+	var shown: Dictionary = {&"male": 0, &"female": 0}
+	for c: Character in Game.characters:
+		if c != session.player:
+			shown[c.visual._model_id] += 1
+			check(c.visual._model_id == c.avatar_id, "the model shown is the avatar chosen")
+	check(shown[&"male"] >= 7 and shown[&"female"] >= 7, "bots are an even mix: %s" % shown)
 	await _finish()
 
 

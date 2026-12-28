@@ -126,9 +126,14 @@ func _spawn_everyone() -> void:
 		_add_brain(player)
 	@warning_ignore("integer_division")
 	var own_size: int = (total + 1) / 2
+	# Each bot's avatar is drawn at match start: an even mix in a random order, so both always appear.
+	var bot_avatars: Array[StringName] = []
+	for i: int in config.bot_count:
+		bot_avatars.append(AVATARS[i % AVATARS.size()])
+	bot_avatars.shuffle()
 	for i: int in config.bot_count:
 		var team: int = config.player_team if i < own_size - 1 else 1 - config.player_team
-		var bot: Character = _spawn(names[i], team, AVATARS[randi() % AVATARS.size()])
+		var bot: Character = _spawn(names[i], team, bot_avatars[i])
 		_bots[bot] = true
 		_add_brain(bot)
 
