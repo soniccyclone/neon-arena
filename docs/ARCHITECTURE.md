@@ -236,7 +236,7 @@ the shaders convert it. Culling is forced on because the GLBs mark everything do
 - `SkyDome`: vertex-coloured dome with one drifting cloud texture. `sea.gdshader`: one wave texture scrolled twice.
   Both meet the fog at the same horizon colour; change `fog_light_color`, `background_color` and `SkyDome.RINGS` together.
 - `tools/gen_visual_textures.py` makes the textures in `game/visuals/textures/`.
-- Render scale: `UserSettings.render_height` (480 by default, 720, 0 = native) sets the window's `scaling_3d_scale`; the
+- Render scale: `UserSettings.render_height` (480, 720, 0 = native, the default) sets the window's `scaling_3d_scale`; the
   HUD stays native. `--render-height=N` overrides it for one run.
 
 **Avatars** (`game/visuals/`). `AvatarVisual` (the `visual_scene` of `character.tscn`) picks the GLB from `avatar_id`.

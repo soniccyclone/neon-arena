@@ -25,7 +25,7 @@ var fullscreen: bool = false
 var vsync: bool = true
 ## Rows of pixels the 3D view is drawn with before it is stretched (bilinear) to the window; the HUD
 ## and menus always use the window's own resolution. 0 = native. Never draws more than the window has.
-var render_height: int = 480
+var render_height: int = 0
 
 var _base_db: Dictionary[StringName, float] = {}
 
