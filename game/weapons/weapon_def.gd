@@ -43,7 +43,10 @@ const SIGHT_GAP: float = 0.0022
 @export var reload_time: float = 1.6
 ## The rounds go in one at a time, `reload_time` for each, and firing ends the reload at once with what is loaded so far.
 @export var reload_per_round: bool = false
-## The bolt throws the spent round off the weapon, this share of the way from one shot to the next. 0 = not shown.
+## With `reload_per_round`: so many rounds go in together, in `reload_time`. They are one cell, and one of the `round_nodes`, which
+## the bolt throws off once all of them are fired.
+@export_range(1, 20) var rounds_per_cell: int = 1
+## The bolt throws the spent cell off the weapon, this share of the way from one shot to the next. 0 = not shown.
 @export_range(0.0, 1.0) var eject_at: float = 0.0
 ## Once the last round is spent the weapon vanishes and its slot stays empty.
 @export var discard_when_empty: bool = false

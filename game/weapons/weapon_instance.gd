@@ -5,7 +5,7 @@ extends RefCounted
 var def: WeaponDef
 var magazine: int = 0
 var reserve: int = 0
-## The place of the round that was just fired, until the bolt throws it off (`WeaponDef.eject_at`), else -1.
+## The place of the cell whose last round was just fired, until the bolt throws it off (`WeaponDef.eject_at`), else -1.
 var spent_slot: int = -1
 
 
@@ -52,18 +52,28 @@ func reload() -> void:
 	reserve -= taken
 
 
-## The place of the next round to load.
+## The place of the next cell to load: that of a half-used one if there is one, else the first empty one.
 func get_open_slot() -> int:
-	return magazine
+	return magazine / def.rounds_per_cell
 
 
-## One round from the reserve.
-func load_round() -> void:
-	if not can_reload():
-		return
-	magazine += 1
+## Whether that place still holds a cell with rounds in it.
+func is_cell_used() -> bool:
+	return magazine % def.rounds_per_cell != 0
+
+
+## Rounds that the next cell adds. In place of a half-used one only what that one lacks: its own rounds are not lost.
+func get_next_rounds() -> int:
+	var wanted: int = mini(def.rounds_per_cell - magazine % def.rounds_per_cell, def.magazine_size - magazine)
+	return wanted if def.infinite_reserve else mini(wanted, reserve)
+
+
+## One cell from the reserve.
+func load_cell() -> void:
+	var rounds: int = get_next_rounds()
+	magazine += rounds
 	if not def.infinite_reserve:
-		reserve -= 1
+		reserve -= rounds
 
 
 func is_empty() -> bool:

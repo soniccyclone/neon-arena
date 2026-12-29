@@ -52,7 +52,7 @@ Points in the model's own space (negate X and Z for a `WeaponDef`):
 
 - Nothing is cut out of this model in the sights (`sight_opening` is zero), so the picture has to be clear as modelled. The front blade is one piece, 2.8 mm wide at its lit tip.
 - The cells stand in an open rack on the left and are meshes of their own (164 triangles each, one shared mesh), so that the game can dim, hide and throw them. `cell_1` is nearest to the shooter
-  and the last one to be fired. Constants `CELL_*` in the script; `CellRack` in the game finds them by name.
+  and the last one to be fired. In the game each is good for two shots. Constants `CELL_*` in the script; `CellRack` in the game finds them by name.
 
 ## Hammer
 

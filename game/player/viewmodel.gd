@@ -82,6 +82,7 @@ var _racks: Dictionary[StringName, CellRack] = {}
 var _bolts: Dictionary[StringName, Array] = {}
 ## A fresh round on its way in the hand, by weapon.
 var _fresh: Dictionary[StringName, MeshInstance3D] = {}
+var _fresh_looks: Dictionary[StringName, CellRack] = {}
 ## How far the weapon and the left hand are in their pose for loading single rounds, 0..1, and which one the hand is at.
 var _rounds_weight: float = 0.0
 var _round_slot: float = 0.0
@@ -274,6 +275,8 @@ func _pose_rounds(model: Node3D, progress: float, drop: float, delta: float) -> 
 	if progress > 0.0:
 		_round_slot = lerpf(_round_slot, slot, 1.0 - exp(-20.0 * delta))
 	var fresh: MeshInstance3D = _fresh[_shown.id]
+	if progress > 0.0: # The last round of the reserve makes a dimmed one.
+		_fresh_looks[_shown.id].show_round(0, CellRack.get_look_of(weapon.def, weapon.magazine + weapon.get_next_rounds(), slot))
 	fresh.visible = progress > 0.4
 	if fresh.visible:
 		fresh.transform = model.transform * rack.places[slot]
@@ -400,6 +403,7 @@ func _create_model(def: WeaponDef) -> void:
 		add_child(fresh)
 		prepare_model(fresh)
 		_fresh[def.id] = fresh
+		_fresh_looks[def.id] = CellRack.of_cell(fresh, CheapMaterials.glow_color(Game.team_color(_character.team)))
 	var bolt: Node3D = model.find_child(def.bolt_node, true, false) as Node3D if not def.bolt_node.is_empty() else null
 	if bolt != null:
 		var from_parent: Basis = CellRack.get_place(bolt, model).basis * bolt.basis.inverse()

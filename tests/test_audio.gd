@@ -234,7 +234,7 @@ func test_audio_volt_rifle_sounds_every_cell() -> void:
 	var a: Character = spawn(Vector3(0, 0, 12), 0)
 	_local(a)
 	var def: WeaponDef = load("res://game/weapons/defs/volt_rifle.tres") as WeaponDef
-	a.weapons.take(def, 3, 8)
+	a.weapons.take(def, 6, 20)
 	_run([a], 40)
 	_heard.clear()
 	a.intent.fire_pressed = true
@@ -243,7 +243,11 @@ func test_audio_volt_rifle_sounds_every_cell() -> void:
 	_run([a], seconds(def.fire_interval))
 	var longest: float = maxf(def.cycle_at * def.fire_interval + def.cycle_sound.get_length(), def.eject_at * def.fire_interval + def.eject_sound.get_length())
 	check(longest < def.fire_interval, "the bolt and the cell are quiet again before the next shot: %.2f s" % longest)
-	check(_heard.count(def.cycle_sound) == 1 and _heard.count(def.eject_sound) == 1, "one bolt cycle, which throws the cell off")
+	check(_heard.count(def.cycle_sound) == 1 and not _heard.has(def.eject_sound), "the first shot from a cell: only the bolt")
+	_heard.clear()
+	a.intent.fire_pressed = true
+	_run([a], seconds(def.fire_interval) + 2)
+	check(_heard.count(def.cycle_sound) == 1 and _heard.count(def.eject_sound) == 1, "the second: the bolt, which throws the cell off")
 	_heard.clear()
 	a.intent.reload = true
 	_run([a], seconds(def.reload_time * 3.0) + 4)

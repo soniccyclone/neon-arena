@@ -62,7 +62,7 @@ extends Resource
 ## Used in place of `preferred_range` while holding it.
 @export var rifle_preferred_range: float = 16.0
 ## Breaks off loading single rounds to shoot with this many in the magazine, or with any at an enemy nearer than `near_range`.
-@export var rifle_enough_rounds: int = 2
+@export var rifle_enough_rounds: int = 4
 
 @export_group("Hammer")
 ## May draw it for an enemy this near, and puts it away for one beyond the second distance.

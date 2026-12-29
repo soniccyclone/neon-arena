@@ -197,13 +197,13 @@ func lightning(from: Vector3, to: Vector3, color: Color, seconds: float, width: 
 	return bolt
 
 
-## Throws the spent `round` of a weapon model out from `at`. It tumbles, goes dark and is gone within a second.
+## Throws the spent cell `source` of a weapon model out from `at`, dimmed as it was in the rack. It tumbles, goes dark and is gone within a second.
 func eject_cell(source: MeshInstance3D, at: Transform3D, velocity: Vector3, team: Color) -> void:
 	var c: Cell = _cells[_next_cell]
 	_next_cell = (_next_cell + 1) % CELL_POOL
 	c.mesh.mesh = source.mesh
 	CheapMaterials.apply_lit(c.mesh, team)
-	c.color = CheapMaterials.glow_color(team)
+	c.color = CellRack.get_dim_color(CheapMaterials.glow_color(team))
 	for i: int in source.mesh.get_surface_count():
 		if source.mesh.surface_get_material(i).resource_name.begins_with(CheapMaterials.GLOW_PREFIX):
 			c.mesh.set_surface_override_material(i, c.glow)
@@ -218,7 +218,7 @@ func eject_cell(source: MeshInstance3D, at: Transform3D, velocity: Vector3, team
 	c.age = 0.0
 	c.mesh.visible = true
 	_advance_cell(c, 0.0)
-	impact(at.origin, velocity.normalized(), c.color, 0.45)
+	impact(at.origin, velocity.normalized(), CheapMaterials.glow_color(team), 0.45)
 
 
 func play_at(stream: AudioStream, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.05) -> void:

@@ -164,16 +164,18 @@ An empty magazine reloads by itself.
 | `smg` | 1 | 12 | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
 | `sniper` | 1, from the map | 90 | x2 | 0.6 s semi | 4 / 8 |
 | `hammer` | 3, from the map | kills; shockwave 34 | | 1.0 s, hits at 0.18 s | 5 / 0 |
-| `volt_rifle` | 1, from the map | 32 up to 40 m, falling to 25.6 at 70 m | x3.5 | 0.45 s semi, bolt | 5 / 15, loaded one at a time |
+| `volt_rifle` | 1, from the map | 32 up to 40 m, falling to 25.6 at 70 m | x3.5 | 0.45 s semi, bolt | 10 / 30, loaded two at a time |
 
 **Volt rifle** (again all `WeaponDef` data). One hit in the head kills up to 56 m; the body takes four at any distance. Hip spread 0.6 degrees standing, 1.0 running, 1.5 in a
 running jump; aimed 0, and 0.3 in the air. No bloom, no recoil to the side: the kick is always 2.4 degrees up and gone before the bolt is closed.
 
-- `reload_per_round`: `reload_time` is for one round. At the end of it a fresh one is in an empty place (`round_loaded(weapon, slot)`), and so on until the magazine is full or the reserve empty. A press of fire ends it on its tick with whatever is loaded, if the
+- `reload_per_round`: `reload_time` is for one cell of `rounds_per_cell` rounds (2 here, 1 by default). At the end of it a fresh one is in its place (`round_loaded(weapon, slot)`), and so on until the magazine is full or the reserve empty. A press of fire ends it on its tick with whatever is loaded, if the
   bolt is closed. The sights are down in a reload like in any other, so that shot comes from the hip.
-- `eject_at`: the bolt throws the spent round off this share of the way from one shot to the next (`round_ejected(weapon, slot)`, `eject_sound`), just as the barrel vents.
+- With an odd number of rounds the first step swaps the half-used cell for a full one: it takes only the one missing round from the reserve, and the old cell flies off in the same tick (`round_ejected`),
+  so breaking off before that changes nothing. If the reserve has only one round for an empty place, the cell that goes in is a dimmed one. Rounds are never made or lost (`WeaponInstance.get_next_rounds()`).
+- `eject_at`: after the last round of a cell the bolt throws it off this share of the way from one shot to the next (`round_ejected(weapon, slot)`, `eject_sound`), just as the barrel vents.
   Until then it is `WeaponInstance.spent_slot`; whoever switches, swaps or dies before that loses it at once, so it never comes back.
-- `round_nodes`: the nodes `cell_1`.. of the model are the rounds (`CellRack`): lit = live, dimmed = just fired, hidden = empty place. In the hands of the player and of others and
+- `round_nodes`: the nodes `cell_1`.. of the model are the cells (`CellRack`): lit = full, dimmed = one round fired, or used up until the bolt throws it off, hidden = empty place. In the hands of the player and of others and
   on the ground alike. The thrown one is `Fx.eject_cell()`: a pooled mesh on an arc, no body and no light, gone after 0.9 s.
 - `lightning`: `Fx.lightning()` (`LightningBolt`, `lightning.gdshader`) in place of a tracer, for `trail_sec`: one camera-facing ribbon of 56 triangles through 29 points, new shape twice
   while it fades. Both ends are exact; in between it swerves up to 0.32 m. The shooter looks along it, so their own swerves by a small angle only. It
@@ -424,7 +426,7 @@ uniforms, `beacon.gd` exports, sky colours in `sky_dome.gd`, sun and ambient in 
 writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--viewer=slide` writes `slide_tp.png` and `slide_fp.png`, `--viewer=roll` `roll_tp.png` and `roll_fp.png`,
 `--viewer=swing --avatar=male|female` `swing_<avatar>_<front|behind|crouch|run|roll>.png` (strips of one katana cut as others see it; one avatar per run),
 `--viewer=sniper [--avatar=female]` `sniper_*.png` (hip, raising, scope at 40 m, bolt, reload, third person), `--viewer=pickup` `pickup_*.png` and `death_drops.png`,
-`--viewer=volt [--avatar=female]` `volt_*.png` (hip, shots at the hip and in the sights, reload from empty, third person, pad; add `--fixed-fps 60` for exact moments),
+`--viewer=volt [--avatar=female]` `volt_*.png` (hip, both shots from a cell at the hip, shots in the sights, reload from an odd count and from empty, third person, pad; add `--fixed-fps 60` for exact moments),
 `--viewer=hammer [--part=fp|tp|impact|pad] [--avatar=female]` `hammer_*.png` (idle, a smash as a strip, both avatars, the shockwave, the pad),
 `--viewer=aim [--avatar=female] [--weapon=pistol]` `aim_*.png` (in the sights with an enemy at 10, 15 and 30 m, half way up, firing, reloading). `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
 firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo.
@@ -654,7 +656,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
 - Scoped weapon: used beyond `scope_min_range`, put away under `scope_give_up_range`; the bot backs off inside `scope_preferred_range`. Single
   shots after `scope_settle_sec` of aiming, `scope_pause_sec` apart, with the usual reaction and aim error times `scope_error_scale`.
 - Volt rifle (`bots_aim`): used beyond `rifle_min_range`, put away under `rifle_give_up_range`, from around `rifle_preferred_range`. Single aimed shots like
-  with a scope, with `rifle_settle_sec`, `rifle_pause_sec` and `rifle_error_scale`. The bot breaks off loading once `rifle_enough_rounds` are in, or with any for an enemy nearer than `near_range`.
+  with a scope, with `rifle_settle_sec`, `rifle_pause_sec` and `rifle_error_scale`. The bot breaks off loading once `rifle_enough_rounds` (4, two cells) are in, or with any for an enemy nearer than `near_range`.
 - Without a melee weapon bots fight with their guns. Out of a fight they take one that is in reach (`BotGun.pick_up_blade`), but make no detour for a katana.
 - Hammer: drawn with the chance `hammer_use`, for an enemy within `hammer_range` or one within `hammer_ambush_range` who looks elsewhere. The bot runs in and swings when both will be
   in reach at the hit; after `hammer_patience_sec` the shockwave will do, then the guns are back. Enemies holding one are kept

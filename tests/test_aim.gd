@@ -462,7 +462,7 @@ func test_nothing_covers_the_target() -> void:
 		var view: Viewmodel = rig.viewmodel
 		for id: StringName in GUNS + ([&"volt_rifle"] as Array[StringName]):
 			if not id in GUNS:
-				c.weapons.take(WeaponDef.find(id), 5, 15)
+				c.weapons.take(WeaponDef.find(id), 10, 30)
 			equip(c, id)
 			_raise(c)
 			step([c], 1)

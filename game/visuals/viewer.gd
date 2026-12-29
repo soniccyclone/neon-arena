@@ -439,6 +439,9 @@ func _volt(id: StringName) -> void:
 	await _swing(player)
 	await _shoot_moments("volt_fire", [0.017, 0.06, 0.1, 0.15, 0.18, 0.2, 0.23, 0.3, 0.4], tag)
 	await _wait(0.4)
+	await _swing(player)
+	await _shoot_moments("volt_fire2", [0.017, 0.06, 0.1, 0.15, 0.18, 0.2, 0.23, 0.3, 0.4], tag)
+	await _wait(0.4)
 	player.intent.aim = true
 	await _shoot_moments("volt_raise", [0.034, 0.067, 0.1, 0.134], tag)
 	for metres: float in [40.0, 15.0]:
@@ -452,6 +455,17 @@ func _volt(id: StringName) -> void:
 	await _shoot_moments("volt_lower", [0.034, 0.067], tag)
 	enemy.queue_free()
 	await _wait(0.6)
+	player.weapons.current.magazine = 9
+	await _wait(0.4)
+	await _save_frozen("volt_rack_dim" + tag)
+	player.weapons.current.magazine = 8
+	await _wait(0.1)
+	await _save_frozen("volt_rack_gone" + tag)
+	player.weapons.current.magazine = 5
+	player.intent.reload = true
+	await _shoot_moments("volt_reload_odd", [0.05, 0.2, 0.3, 0.38, 0.43, 0.48, 0.53, 0.75], tag)
+	await player.reload_finished
+	await _wait(0.5)
 	player.weapons.current.magazine = 1
 	await _swing(player)
 	while not player.weapons.is_reloading():
@@ -465,7 +479,7 @@ func _volt(id: StringName) -> void:
 	_camera.fov = 45.0
 	var cast: Array[Character] = [_spawn(&"male", 0, Vector3(-13, 1.1, 8.3), -PI * 0.5), _spawn(&"female", 1, Vector3(-11.3, 1.1, 9.6), -PI * 0.5)]
 	for c: Character in cast:
-		c.weapons.take(VOLT, 2, 8)
+		c.weapons.take(VOLT, 3, 8)
 	await _wait(0.8)
 	_look(Vector3(-10.3, 2.6, 12.6), Vector3(-11.9, 2.05, 9.0))
 	await _swing(cast[0])

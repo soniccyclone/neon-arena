@@ -30,9 +30,9 @@ signal weapon_discarded(weapon: WeaponInstance)
 signal knocked_back(by: Character)
 signal reload_started(weapon: WeaponInstance)
 signal reload_finished(weapon: WeaponInstance)
-## The bolt has thrown the spent round at `slot` off the weapon (`WeaponDef.eject_at`).
+## The spent cell at `slot` has been thrown off by the bolt (`WeaponDef.eject_at`), or a half-used one by the fresh one that takes its place.
 signal round_ejected(weapon: WeaponInstance, slot: int)
-## A reload round by round (`WeaponDef.reload_per_round`): a fresh round is in at `slot`.
+## A reload round by round (`WeaponDef.reload_per_round`): a fresh cell is in at `slot`.
 signal round_loaded(weapon: WeaponInstance, slot: int)
 signal crouch_changed(crouching: bool)
 ## A crouch slide began or ended.

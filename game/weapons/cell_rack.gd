@@ -1,10 +1,10 @@
 class_name CellRack
 extends RefCounted
-## The rounds of a weapon as they stand in its model (`WeaponDef.round_nodes`): lit while live, dimmed once spent, gone
-## as soon as the bolt has thrown it off. Works on any instance of the model, in the hands of the player, of others and on the ground.
+## The cells of a weapon as they stand in its model (`WeaponDef.round_nodes`), each good for `WeaponDef.rounds_per_cell` rounds: lit
+## while full, dimmed from its first shot on, gone as soon as the bolt has thrown it off after its last. Works on any instance of the model, in the hands of the player, of others and on the ground.
 
-## Share of the glow left in the spent one, for the moment until it is thrown off.
-const SPENT_GLOW: float = 0.4
+## Share of the glow left in a dimmed one.
+const DIM_GLOW: float = 0.4
 
 var rounds: Array[MeshInstance3D] = []
 ## Weapon space.
@@ -15,7 +15,7 @@ var _glow: Color
 var _surfaces: Array[Array] = []
 var _shown: Array[int] = []
 
-enum Look { GONE, SPENT, LIVE }
+enum Look { GONE, DIM, LIVE }
 
 
 ## Null if the model shows no rounds. Call after its materials have been set. `glow`: the colour of a live round.
@@ -24,15 +24,27 @@ static func of(model: Node3D, def: WeaponDef, glow: Color) -> CellRack:
 		return null
 	var rack: CellRack = CellRack.new()
 	rack._glow = glow
-	for i: int in def.magazine_size:
+	for i: int in ceili(float(def.magazine_size) / def.rounds_per_cell):
 		var node: MeshInstance3D = model.find_child("%s%d" % [def.round_nodes, i + 1], true, false) as MeshInstance3D
 		if node == null:
 			return null
-		rack.rounds.append(node)
-		rack.places.append(get_place(node, model))
-		rack._shown.append(Look.LIVE)
-		rack._surfaces.append(rack._find_glow(node))
+		rack._add(node, get_place(node, model))
 	return rack
+
+
+## A single cell outside a model, for the hand.
+static func of_cell(node: MeshInstance3D, glow: Color) -> CellRack:
+	var rack: CellRack = CellRack.new()
+	rack._glow = glow
+	rack._add(node, Transform3D.IDENTITY)
+	return rack
+
+
+func _add(node: MeshInstance3D, place: Transform3D) -> void:
+	rounds.append(node)
+	places.append(place)
+	_shown.append(Look.LIVE)
+	_surfaces.append(_find_glow(node))
 
 
 ## Of `node` in `model`, which need not be in the tree.
@@ -52,9 +64,15 @@ func show_weapon(weapon: WeaponInstance) -> void:
 
 
 static func get_look(weapon: WeaponInstance, slot: int) -> Look:
-	if slot < weapon.magazine:
-		return Look.LIVE
-	return Look.SPENT if slot == weapon.spent_slot else Look.GONE
+	return Look.DIM if slot == weapon.spent_slot and slot >= weapon.get_open_slot() else get_look_of(weapon.def, weapon.magazine, slot)
+
+
+## With so many rounds in the magazine and nothing waiting to be thrown off.
+static func get_look_of(def: WeaponDef, magazine: int, slot: int) -> Look:
+	var left: int = magazine - slot * def.rounds_per_cell
+	if left <= 0:
+		return Look.GONE
+	return Look.LIVE if left >= def.rounds_per_cell else Look.DIM
 
 
 func get_shown(slot: int) -> Look:
@@ -70,13 +88,13 @@ func show_round(slot: int, look: Look) -> void:
 	for entry: Array in _surfaces[slot]:
 		var own: ShaderMaterial = entry[1] as ShaderMaterial
 		if own != null:
-			own.set_shader_parameter(&"neon_color", _glow if look == Look.LIVE else get_spent_color(_glow))
+			own.set_shader_parameter(&"neon_color", _glow if look == Look.LIVE else get_dim_color(_glow))
 		else:
 			node.set_surface_override_material(entry[0], entry[1] if look == Look.LIVE else entry[2])
 
 
-static func get_spent_color(glow: Color) -> Color:
-	return Color(glow * SPENT_GLOW, 1.0)
+static func get_dim_color(glow: Color) -> Color:
+	return Color(glow * DIM_GLOW, 1.0)
 
 
 func _find_glow(node: MeshInstance3D) -> Array:
@@ -97,6 +115,6 @@ static var _dark: Dictionary[Material, Material] = {}
 static func _darken(lit: BaseMaterial3D) -> Material:
 	if not _dark.has(lit):
 		var copy: BaseMaterial3D = lit.duplicate() as BaseMaterial3D
-		copy.albedo_color = get_spent_color(lit.albedo_color)
+		copy.albedo_color = get_dim_color(lit.albedo_color)
 		_dark[lit] = copy
 	return _dark[lit]

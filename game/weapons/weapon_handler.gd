@@ -25,7 +25,7 @@ var _time: float = 0.0
 var _next_fire: float = 0.0
 var _ready_at: float = 0.0
 var _reload_done: float = -1.0
-## When the bolt throws off the round that was just fired (`WeaponInstance.spent_slot` of the current weapon).
+## When the bolt throws off the cell that was just used up (`WeaponInstance.spent_slot` of the current weapon).
 var _eject_at: float = 0.0
 var _melee_hit_at: float = -1.0
 var _press_until: float = -1.0
@@ -223,7 +223,7 @@ func start_reload() -> bool:
 	return true
 
 
-## Whatever round was fired last leaves the weapon now, if it is still there.
+## A used-up cell leaves the weapon now, if it is still there.
 func _throw_off_spent() -> void:
 	if current == null or current.spent_slot < 0:
 		return
@@ -232,16 +232,20 @@ func _throw_off_spent() -> void:
 	character.round_ejected.emit(current, slot)
 
 
-## A reload round by round into the empty places, until the magazine is full or the reserve empty.
+## A reload cell by cell, until the magazine is full or the reserve empty. A half-used cell comes first: the fresh one takes its
+## place in the same moment, so that breaking off a reload never costs a round.
 func _tick_rounds() -> void:
 	var def: WeaponDef = current.def
 	if _time < _reload_done:
 		return
 	_throw_off_spent()
 	var slot: int = current.get_open_slot()
-	current.load_round()
-	# From the ideal time, so that five rounds take exactly five times as long as one.
+	var used: bool = current.is_cell_used()
+	current.load_cell()
+	# From the ideal time, so that five cells take exactly five times as long as one.
 	_reload_done = _reload_done + def.reload_time if current.can_reload() else -1.0
+	if used:
+		character.round_ejected.emit(current, slot)
 	character.round_loaded.emit(current, slot)
 	if not is_reloading():
 		character.reload_finished.emit(current)
@@ -351,8 +355,8 @@ func _shoot() -> void:
 	_throw_off_spent()
 	if def.uses_ammo():
 		current.magazine -= 1
-		if def.eject_at > 0.0:
-			current.spent_slot = current.magazine
+		if def.eject_at > 0.0 and not current.is_cell_used():
+			current.spent_slot = current.get_open_slot()
 			_eject_at = _time + def.eject_at * def.fire_interval
 		_ran_dry = current.is_depleted()
 	var direction: Vector3 = _apply_spread(character.get_aim_basis(), get_spread_deg())

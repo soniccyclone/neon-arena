@@ -3,13 +3,14 @@
 	"notes": [
 		"32 to the body, 112 to the head. One hit in the head kills up to 56 m; the dummy at 56 m just survives it with less than 1 health, one step forward and it dies. The body takes four hits at any distance (at 70 m and beyond a hit does 25.6).",
 		"Hold the right mouse button for the sights. On the ground, also walking, crouched and in a slide, shots go exactly where the post points. In the air they spread a little (0.3 degrees), from the hip 0.6 to 1.5.",
-		"Watch the rack on the left: with every bolt pull the burnt cell pops off and leaves an empty place. Loading only slams fresh cells into the empty places. In the sights the lightning leaves the muzzle right below the front post.",
+		"Ten rounds in five cells. Watch the rack on the left: fire one shot and the front cell dims, fire a second and it pops off with the bolt pull. In the sights the lightning leaves the muzzle right below the front post.",
 		"0.45 s from shot to shot, the sniper rifle takes 0.6. Fire several in a row at the walker and compare: does the bolt still read, and does the kick settle in time?",
-		"Try: fire all five and let it load by itself from empty; fire in the middle of loading, with one or two cells in; shoot while jumping, while sliding (C out of a sprint) and right after a roll (V).",
+		"Every fresh cell loads two rounds in 0.45 s. Reload (R) from an odd count, say after three shots: the dimmed cell is swapped for a full one first, which takes one round from the reserve, then the empty place is filled.",
+		"Try: fire all ten and let it load by itself from empty; fire in the middle of loading, with one or two cells in; shoot while jumping, while sliding (C out of a sprint) and right after a roll (V).",
 		"A shot that breaks off a reload comes from the hip, because the sights are down while loading. Is that right?",
 		"The walker at 30 m on the left is for leading. The machine gun, the sniper rifle and the pistol are in the selector to compare. The dead return after 1.5 s."
 	],
-	"player": {"at": "lane_0", "yaw": 0, "weapons": [{"id": "volt_rifle", "magazine": 5, "reserve": 500}, "smg", "sniper", "pistol", "katana"], "hold": "volt_rifle"},
+	"player": {"at": "lane_0", "yaw": 0, "weapons": [{"id": "volt_rifle", "magazine": 10, "reserve": 500}, "smg", "sniper", "pistol", "katana"], "hold": "volt_rifle"},
 	"bots": [
 		{"name": "Dummy 10", "at": [3, 0, -10], "directives": {"dummy": true}},
 		{"name": "Dummy 25", "at": [2, 0, -25], "avatar": "female", "directives": {"dummy": true}},
