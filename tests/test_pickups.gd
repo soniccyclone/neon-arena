@@ -88,6 +88,70 @@ func test_swapping_takes_a_press_of_use() -> void:
 	check(_dropped().size() == 1 and _dropped()[0].def == SNIPER and _dropped()[0].get_rounds() == 10, "for the rifle as it is")
 
 
+## A pad and a dropped weapon, each approached along the floor, from above and below, and both at once: `use` and the
+## prompt work up to `reach` in a straight line and no further.
+func test_reach_of_use_and_prompt() -> void:
+	check_near(rules.reach, 2.2, 0.001, "reach")
+	for kind: String in ["pad", "dropped"]:
+		var pickup: WeaponPickup = _pad() if kind == "pad" else _lay(SNIPER, 4, 8, SPOT)
+		var c: Character = spawn(SPOT + Vector3(0, 0, 4))
+		var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+		c.add_child(rig)
+		rig.set_physics_process(false)
+		var prompt: UsePrompt = rig.hud.use_prompt
+		for way: Vector3 in [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, -1, 0), Vector3(0, 0.6, 0.8), Vector3(0.6, -0.8, 0)]:
+			for inside: bool in [false, true]:
+				c.global_position = pickup.global_position + way * (rules.reach + (-0.02 if inside else 0.02))
+				prompt._process(DT)
+				check((WeaponPickup.find_usable(c) == pickup) == inside, "%s %s, inside %s" % [kind, way, inside])
+				check(prompt.text.is_empty() != inside, "%s %s, the prompt, inside %s: '%s'" % [kind, way, inside, prompt.text])
+		c.global_position = pickup.global_position + Vector3(0, 0, rules.reach + 0.02)
+		check(not WeaponPickup.use(c) and pickup.available, "%s: not from just outside" % kind)
+		c.global_position = pickup.global_position + Vector3(0, 0, rules.reach - 0.02)
+		c.intent.use = true
+		step([c], 1)
+		check(_primary(c).def == SNIPER, "%s: taken from just inside, on the tick" % kind)
+		check(_dropped().back().def == SMG and _dropped().back().global_position.distance_to(c.global_position) < 0.05,
+				"%s: the old one stays where they stand" % kind)
+		c.free()
+		for left: WeaponPickup in WeaponPickup.all.duplicate():
+			left.free()
+
+
+func test_rounds_need_walking_over() -> void:
+	for kind: String in ["pad", "dropped"]:
+		var pickup: WeaponPickup = _pad(SPOT, SMG) if kind == "pad" else _lay(SMG, 10, 14, SPOT)
+		var c: Character = spawn(SPOT + Vector3(0, 0, 4))
+		c.weapons.current.reserve = 0
+		c.global_position = SPOT + Vector3(0, 0, rules.walk_over_reach + 0.02)
+		pickup.tick(DT)
+		check(pickup.is_in_reach(c) and c.weapons.current.reserve == 0, "%s: no rounds from the reach of E" % kind)
+		c.global_position = SPOT + Vector3(0, rules.walk_over_height + 0.02, 0)
+		pickup.tick(DT)
+		check(c.weapons.current.reserve == 0, "%s: nor from high above" % kind)
+		c.global_position = SPOT + Vector3(0, 0, rules.walk_over_reach - 0.02)
+		pickup.tick(DT)
+		check(c.weapons.current.reserve > 0, "%s: but from just inside the old distance" % kind)
+		c.free()
+		for left: WeaponPickup in WeaponPickup.all.duplicate():
+			left.free()
+
+
+## With a longer reach two are often in it: the one nearest the centre of the view, even if it is farther off.
+func test_the_one_looked_at_beats_the_nearer_one() -> void:
+	var other: WeaponDef = SNIPER.duplicate() as WeaponDef
+	other.id = &"other"
+	var near: WeaponPickup = _lay(SNIPER, 4, 8, SPOT + Vector3(-0.7, 0, -0.3))
+	var far: WeaponPickup = _lay(other, 4, 8, SPOT + Vector3(0.7, 0, -1.8))
+	var c: Character = spawn(SPOT)
+	aim(c, far.get_centre())
+	step([c], 1)
+	check(near.is_in_reach(c) and far.is_in_reach(c) and WeaponPickup.find_usable(c) == far, "the farther one, looked at")
+	aim(c, near.get_centre())
+	step([c], 1)
+	check(WeaponPickup.find_usable(c) == near, "the nearer one, looked at")
+
+
 func test_the_one_looked_at_is_taken() -> void:
 	var other: WeaponDef = SNIPER.duplicate() as WeaponDef
 	other.id = &"other"
