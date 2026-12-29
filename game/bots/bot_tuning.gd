@@ -55,6 +55,15 @@ extends Resource
 ## Goes for rounds once a gun has less than this share of what it can hold.
 @export_range(0.0, 1.0) var restock_below: float = 0.4
 
+@export_group("Bolt-action rifle")
+## Draws it for enemies beyond the first distance and puts it away for those within the second.
+@export var rifle_min_range: float = 8.0
+@export var rifle_give_up_range: float = 5.0
+## Used in place of `preferred_range` while holding it.
+@export var rifle_preferred_range: float = 16.0
+## Breaks off loading single rounds to shoot with this many in the magazine, or with any at an enemy nearer than `near_range`.
+@export var rifle_enough_rounds: int = 2
+
 @export_group("Hammer")
 ## May draw it for an enemy this near, and puts it away for one beyond the second distance.
 @export var hammer_range: float = 7.0

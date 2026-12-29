@@ -55,6 +55,8 @@ var kills: int = 0
 var headshots: int = 0
 var world_deaths: int = 0
 var kill_distances: PackedFloat32Array = []
+## Weapon -> how often it was taken, its shots, hits and hits to the head, and the distances of its kills.
+var by_weapon: Dictionary[StringName, Dictionary] = {}
 ## Rounded position -> number of times the stuck recovery fired there.
 var stuck_spots: Dictionary[Vector3i, int] = {}
 var state_ticks: Dictionary[String, int] = {}
@@ -135,11 +137,16 @@ func start(per_team: int, difficulty_0: int = 1, difficulty_1: int = 1) -> void:
 		c.transform = at
 		add_child(c)
 		c.respawn(at)
-		c.fired.connect(func(_w: WeaponInstance, shot: ShotResult) -> void:
+		c.fired.connect(func(w: WeaponInstance, shot: ShotResult) -> void:
 			track.shots += 1
-			track.hits += int(shot.victim != null))
+			track.hits += int(shot.victim != null)
+			var used: Dictionary = _get_use(w.def.id)
+			used["shots"] += 1
+			used["hits"] += int(shot.victim != null)
+			used["heads"] += int(shot.victim != null and shot.headshot))
 		c.weapon_picked_up.connect(func(w: WeaponInstance) -> void:
 			pickups["swaps"] += 1
+			_get_use(w.def.id)["taken"] += 1
 			hammer["taken"] += int(w.def.shockwave_radius > 0.0))
 		c.shockwave_released.connect(func(_w: WeaponInstance, _at: Vector3, victims: Array[Character]) -> void:
 			hammer["swings"] += 1
@@ -228,6 +235,12 @@ func get_report() -> String:
 	var direct: int = kills_by_weapon.get(&"hammer", 0) - hammer["wave"] - hammer["sea"]
 	lines.append("HAMMER %d taken, %d swings, %d kills by the swing, %d thrown by the shockwave, %d of them killed by it, %d by the sea" % [
 			hammer["taken"], hammer["swings"], direct, hammer["thrown"], hammer["wave"], hammer["sea"]])
+	for id: StringName in by_weapon:
+		var used: Dictionary = by_weapon[id]
+		var distances: Array = used["distances"]
+		distances.sort()
+		lines.append("WEAPON %s: %d taken, %d shots, %d hits, %d to the head, %d kills, median %.1f m" % [id, used["taken"], used["shots"],
+				used["hits"], used["heads"], distances.size(), distances[distances.size() / 2] if not distances.is_empty() else 0.0])
 	var jumps: Vector2i = Vector2i.ZERO
 	for t: Track in tracks:
 		if t.brain.nav != null:
@@ -263,6 +276,12 @@ func get_report() -> String:
 		for i: int in world.bad_points:
 			lines.append("  unreachable point %s" % world.points[i])
 	return "\n".join(lines)
+
+
+func _get_use(id: StringName) -> Dictionary:
+	if not by_weapon.has(id):
+		by_weapon[id] = {"taken": 0, "shots": 0, "hits": 0, "heads": 0, "distances": []}
+	return by_weapon[id]
 
 
 func _make_human() -> BotSkill:
@@ -339,3 +358,4 @@ func _on_kill(killer: Character, victim: Character, weapon_id: StringName, heads
 	hammer["sea"] += int(weapon_id == &"hammer" and victim.global_position.y < 0.0)
 	kills_by_weapon[weapon_id] = kills_by_weapon.get(weapon_id, 0) + 1
 	kill_distances.append(killer.global_position.distance_to(victim.global_position))
+	(_get_use(weapon_id)["distances"] as Array).append(kill_distances[-1])
