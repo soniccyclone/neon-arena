@@ -211,6 +211,7 @@ func _build_model() -> void:
 	_attachment = BoneAttachment3D.new()
 	_attachment.bone_name = "weapon_r"
 	skeleton.add_child(_attachment)
+	skeleton.skeleton_updated.connect(posed.emit) # After the attachment, which carries the gun along.
 	CheapMaterials.apply_lit(model, Game.team_color(character.team), true)
 	if character.weapons != null and character.weapons.current != null:
 		_show_weapon(character.weapons.current.def)

@@ -20,6 +20,7 @@ const ROWS: Array[Array] = [
 	["SECONDARY WEAPON", [&"slot_2"], &"slot_2"],
 	["MELEE WEAPON", [&"slot_3"], &"slot_3"],
 	["SCOREBOARD", [&"scoreboard"], &"scoreboard"],
+	["THIRD-PERSON VIEW", [&"toggle_third_person"], "ONLY ON THE KEYBOARD"],
 	["PAUSE", [&"pause"], &"pause"],
 ]
 const FONT_SIZE: int = 17
