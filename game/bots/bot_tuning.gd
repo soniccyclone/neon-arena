@@ -81,8 +81,8 @@ extends Resource
 @export var hammer_patience_sec: float = 1.6
 ## Counts on the shockwave up to this share of its radius.
 @export_range(0.0, 1.0) var hammer_wave_share: float = 0.7
-## Keeps this far from enemies with one in their hands, times `BotSkill.hammer_caution`.
-@export var hammer_fear_range: float = 7.0
+## Keeps this much further than the shockwave reaches from enemies with one in their hands, all of it times `BotSkill.hammer_caution`.
+@export var hammer_fear_margin: float = 1.15
 
 @export_group("Roaming")
 @export var roam_min_distance: float = 10.0

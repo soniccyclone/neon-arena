@@ -398,6 +398,20 @@ func test_hammer_recipe_throws_dummies_into_the_pit() -> void:
 	await _close()
 
 
+func test_hammer_blast_recipe_shows_the_edge() -> void:
+	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("hammer_blast"))
+	await _ticks(40)
+	app.session.controller.spectate = true
+	for i: int in 30:
+		tools.player.intent.fire_pressed = i < 3
+		await get_tree().physics_frame
+	var hurt: float = Character.MAX_HEALTH - tools.player.weapons.current.def.shockwave_damage
+	for spec: Array in [["Old 5 m", hurt], ["New 7.4 m", hurt], ["Beyond 8 m", Character.MAX_HEALTH]]:
+		var bot: Character = tools.bots.find(spec[0])
+		check(bot.health == spec[1], "%s: %.0f health" % [spec[0], bot.health])
+	await _close()
+
+
 func test_state_round_trip() -> void:
 	var source: Dictionary = {"title": "Round trip", "notes": ["one", "two"],
 		"player": {"at": "lane_25", "yaw": 90, "team": "amber", "avatar": "female", "health": 70,

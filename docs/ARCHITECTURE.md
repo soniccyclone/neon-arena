@@ -389,7 +389,7 @@ the shaders convert it. Culling is forced on because the GLBs mark everything do
 
 - `BlobShadow` (child of every `AvatarVisual`): one ray down per frame, a disc on the ground's slope, faded by height.
 - `Fx.make_halo(size, color)`: additive camera-facing glow (`halo.gdshader`), used by the lighthouse lamp in `beacon.gd`.
-- `Fx.shockwave(at, radius, color)`: a flash and a ring that runs out to `radius` (`shockwave.gdshader`), from a pool of four, without lights.
+- `Fx.shockwave(at, radius, color)`: a flash and a ring that runs out to `radius` (`shockwave.gdshader`; the height of its wall and the size of the flash grow with the radius), from a pool of four, without lights.
 - `SkyDome`: vertex-coloured dome with one drifting cloud texture. `sea.gdshader`: one wave texture scrolled twice.
   Both meet the fog at the same horizon colour; change `fog_light_color`, `background_color` and `SkyDome.RINGS` together.
 - `tools/gen_visual_textures.py` makes the textures in `game/visuals/textures/`.
@@ -430,7 +430,7 @@ writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--vi
 `--viewer=swing --avatar=male|female` `swing_<avatar>_<front|behind|crouch|run|roll>.png` (strips of one katana cut as others see it; one avatar per run),
 `--viewer=sniper [--avatar=female]` `sniper_*.png` (hip, raising, scope at 40 m, bolt, reload, third person), `--viewer=pickup` `pickup_*.png` and `death_drops.png`,
 `--viewer=volt [--avatar=female]` `volt_*.png` (hip, both shots from a cell at the hip, shots in the sights, reload from an odd count and from empty, third person, pad; add `--fixed-fps 60` for exact moments),
-`--viewer=hammer [--part=fp|tp|impact|pad] [--avatar=female]` `hammer_*.png` (idle, a smash as a strip, both avatars, the shockwave, the pad),
+`--viewer=hammer [--part=fp|tp|impact|blast|pad] [--avatar=female]` `hammer_*.png` (idle, a smash as a strip, both avatars, the shockwave, the pad),
 `--viewer=aim [--avatar=female] [--weapon=pistol]` `aim_*.png` (in the sights with an enemy at 10, 15, 30 and 40 m, on the way up and down, firing, reloading, and at the hip). `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
 firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo.
 
@@ -666,7 +666,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
 - Without a melee weapon bots fight with their guns. Out of a fight they take one that is in reach (`BotGun.pick_up_blade`), but make no detour for a katana.
 - Hammer: drawn with the chance `hammer_use`, for an enemy within `hammer_range` or one within `hammer_ambush_range` who looks elsewhere. The bot runs in and swings when both will be
   in reach at the hit; after `hammer_patience_sec` the shockwave will do, then the guns are back. Enemies holding one are kept
-  `hammer_fear_range` x `hammer_caution` away. Thrown bots plan a new path once they land. They hear the impact like a gunshot.
+  (`shockwave_ahead` + `shockwave_radius` + `hammer_fear_margin`) x `hammer_caution` away, so that follows the weapon's data. Thrown bots plan a new path once they land. They hear the impact like a gunshot.
 - Stamina: roaming and hunting use `brain.sprint_to_travel()`, which stops at `stamina_reserve` (0.4) and resumes at `stamina_resume`
   (0.9), so there is something left to reach cover or charge. Those two set `brain.sprint` directly and may run dry.
 - Jumping over cover (`BotVault`, owned by `BotNav`): the navmesh leads round cover and knows no jumps. While a bot follows a path, five times a second

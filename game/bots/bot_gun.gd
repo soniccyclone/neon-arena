@@ -38,8 +38,11 @@ func has_blade_out() -> bool:
 
 ## Someone within reach of whose hammer this bot does not want to be.
 func is_threatened_by_hammer(target: BotContact) -> bool:
-	return not has_blade_out() and _has_hammer(target.who.weapons.current) and _brain.character.global_position.distance_to(target.position) \
-			< _brain.tuning.hammer_fear_range * _brain.skill.hammer_caution
+	var held: WeaponInstance = target.who.weapons.current
+	if has_blade_out() or not _has_hammer(held):
+		return false
+	var reach: float = held.def.shockwave_ahead + held.def.shockwave_radius + _brain.tuning.hammer_fear_margin
+	return _brain.character.global_position.distance_to(target.position) < reach * _brain.skill.hammer_caution
 
 
 ## Holding a weapon with a telescopic sight.
