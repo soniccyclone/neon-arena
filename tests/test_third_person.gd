@@ -307,3 +307,20 @@ func test_camera_backs_into_a_wall_without_a_jump() -> void:
 	check(rig.camera.global_position.z < 10.0 - 0.1, "the camera in front of it, at %.2f" % rig.camera.global_position.z)
 	check(most < 0.35, "at most %.2f m from one picture to the next" % most)
 	await _done()
+
+
+func test_gamepad_in_third_person() -> void:
+	var rig: PlayerController = await _player()
+	var me: Character = app.session.player
+	rig.third_person = true
+	await _frames(3)
+	rig.set_view(Vector2.ZERO)
+	var on_it: float = rig.pad.get_closeness(rig.get_view())
+	check(on_it == 1.0 and rig.aim_spot.z < -11.0, "the reticle and the aim assist agree on the dummy: %.2f" % on_it)
+	_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	await _ticks(20)
+	check(me.weapons.aim.progress == 1.0 and rig.outside and rig.hud.crosshair._get_strength() == 1.0, "LT aims, with the reticle")
+	_right(1.0, 0.0)
+	await _ticks(20)
+	check(rig.get_view().x < -0.05 and rig.outside, "the right stick turns the view")
+	await _done()
