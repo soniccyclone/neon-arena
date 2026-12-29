@@ -222,9 +222,9 @@ selector shows a dim box with only the number, Q leads to another weapon still c
   picture moving across the screen at the same rate. The crosshair fades out, the hit marker stays. Sway, bob and muzzle flip shrink by `view.tres` `aim_*`.
 - *Sight picture*: the centre of the screen is where shots go, at the hip and aimed, and the target sits on top of the front post.
   `WeaponDef.get_sight_pose()` lays the line from `sight_rear` to `sight_front` (the top edge of the post) along the view axis and `SIGHT_GAP` below it, 1.6 pixels at
-  720p. `lit_viewmodel_sights.gdshader` cuts everything within `sight_opening` of the line of sight out of the model, open at the top, but for
-  `sight_post`: a post 2.4 mm wide, less than half a head at 15 m, whose top `sight_bead` glows. At the hip the model is unchanged. The volt rifle has no
-  `sight_opening`: its notch is modelled wide and low enough, and its front blade with the lit tip is one piece with the barrel. Muzzle flip and
+  720p. The game cuts nothing out of a model: every gun's sights are open by their shape. The rear notch is wide and stays below the line of
+  sight, whatever lies in front of it is low enough to show an enemy at 10 m down to the waist, and the front blade is one piece from inside the gun up to
+  its lit tip, 2.8 mm wide (`Kit.sights` in the Blender script `weapons.py`). Muzzle flip and
   sway tilt the weapon but never lift the post (`Viewmodel._apply_pose`). The stock of the machine gun ends up behind the eye, below the picture.
   `test_aim.gd` checks that nothing covers the centre or the target, and that the near plane cuts nothing inside the picture.
 - *Toggle*: `UserSettings.aim_toggle`, handled in `PlayerController`; whatever lowers the sights also ends the toggle.
@@ -386,7 +386,6 @@ post-processing or MSAA. All materials are swapped at runtime by `CheapMaterials
 | `apply_world(root)` | the map | `baked.gdshader`: texture x `COLOR_0`. A surface without `COLOR_0` gets `lit.gdshader` instead |
 | `apply_lit(root, team, true)` | avatars and the weapons they hold | `lit.gdshader`: sun and ambient per vertex, armour painted in the team colour, team rim that covers the figure by 35 m |
 | `apply_lit(root, team, false, view_tuning)` | first-person arms and weapons | `lit_viewmodel.gdshader`: the same with its own field of view and depth |
-| `apply_sights(model, def, team, view_tuning)` | first-person weapons with a `sight_opening` | `lit_viewmodel_sights.gdshader`: the same with the sights cut open while aiming |
 
 `M_Glow*` becomes unlit team colour, other emissive materials unlit in their own colour or texture. Paint and gloss per
 material name are in `CheapMaterials.FINISH`. Sun and ambient are constants in `lit.gdshaderinc`; the sun direction must match
@@ -439,7 +438,7 @@ writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--vi
 `--viewer=volt [--avatar=female]` `volt_*.png` (hip, both shots from a cell at the hip, shots in the sights, reload from an odd count and from empty, third person, pad; add `--fixed-fps 60` for exact moments),
 `--viewer=sea` `sea_*.png` (the open edges, somebody falling in, the view of the fallen),
 `--viewer=hammer [--part=fp|tp|impact|pad] [--avatar=female]` `hammer_*.png` (idle, a smash as a strip, both avatars, the shockwave, the pad),
-`--viewer=aim [--avatar=female] [--weapon=pistol]` `aim_*.png` (in the sights with an enemy at 10, 15 and 30 m, half way up, firing, reloading). `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
+`--viewer=aim [--avatar=female] [--weapon=pistol]` `aim_*.png` (in the sights with an enemy at 10, 15, 30 and 40 m, on the way up and down, firing, reloading, and at the hip). `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
 firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo.
 
 ## Match flow and menus

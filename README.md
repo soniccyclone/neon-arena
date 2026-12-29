@@ -120,8 +120,8 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
    `godot --path . res://game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=arms`
    (add a new weapon's id to the list in `_arms()` in `viewer.gd`).
 4. Line up the iron sights, or set `can_aim = false`: `sight_rear` and `sight_front` (the top edge of the front post) are the two
-   points to look along, `sight_eye_distance` is how close the eye is. `sight_opening` cuts the model open around that line so that it hides no
-   target, and `sight_post` is the thin post that stays. Look at it with `--viewer=aim` (list in `_aim()`).
+   points to look along, `sight_eye_distance` is how close the eye is. Nothing is cut out of the model, so its
+   sights must be open by their shape (`test_nothing_covers_the_target` in `tests/test_aim.gd` measures that; add the weapon there). Look at it with `--viewer=aim` (list in `_aim()`).
    For a telescopic sight set `scope = true` instead: the scope picture replaces the weapon on the screen.
 5. Add the file to `game/weapons/default_loadout.tres`, or, for a weapon to be found on the map, to `pickups` in `arena.tscn`.
 

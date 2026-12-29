@@ -92,8 +92,6 @@ var _flash_time: float = 0.0
 var _flash_size: float = 1.0
 var _flash: MeshInstance3D
 var _arms: FirstPersonArms
-## Materials that open up the sights of a weapon, by weapon.
-var _sights: Dictionary[StringName, Array] = {}
 
 
 func bind(controller: PlayerController) -> void:
@@ -239,8 +237,6 @@ func _apply_pose(delta: float) -> void:
 	# Muzzle flip and sway never lift the front post over the target.
 	var post: Vector3 = model.transform * _shown.sight_front
 	model.position.y -= maxf(0.0, post.y - WeaponDef.SIGHT_GAP * post.z) * aim
-	for material: ShaderMaterial in _sights[_shown.id]:
-		material.set_shader_parameter(&"aim", aim)
 	_flash.global_position = _muzzles[_shown.id].global_position
 	_flash.scale = Vector3.ONE * _flash_size * lerpf(1.0, _tuning.aim_flash_scale, aim)
 	var round_hand: Vector2 = Vector2.ZERO
@@ -367,7 +363,6 @@ func _create_model(def: WeaponDef) -> void:
 	var model: Node3D = def.instantiate_model()
 	add_child(model)
 	prepare_model(model)
-	_sights[def.id] = CheapMaterials.apply_sights(model, def, Game.team_color(_character.team), _tuning)
 	var muzzle: Node3D = model.find_child(def.muzzle_node, true, false) as Node3D
 	if muzzle == null:
 		muzzle = Node3D.new()

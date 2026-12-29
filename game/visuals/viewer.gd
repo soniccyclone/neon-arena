@@ -3,7 +3,7 @@ extends Node3D
 ##   godot --path . game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=all
 ## `--viewer` = arena | avatars | fp | all, shadows (blob shadows: flat, slope, in the air), slide (a crouch slide from both views), roll (a dodge roll from both views), aim (iron sights), swing (katana cuts on the body, as strips), or arms: the first-person arms with every weapon at every
 ## moment, saved as arms_<avatar>_<weapon>_<moment>.png. For arms, `--avatar=male|female` and
-## `--viewer=aim` saves aim_<weapon>.png (enemy at 15 m, head on the centre), _10m, _30m, _raise (half way up), _fire and _reload; the avatar, unless male, is added to the name.
+## `--viewer=aim` saves aim_<weapon>.png (enemy at 15 m, head on the centre), _10m, _30m, _40m, _raise (half way up; _raise_25 and _raise_75 around it), _fire (and later moments of the shot), _reload (and _5 to _95 percent), _lower_*, _hip; the avatar, unless male, is added to the name.
 ## `--viewer=sniper` saves sniper_<moment>.png: at the hip, firing, bolt, raising the scope, the scope with an enemy at 40 m,
 ## reload, and on the body of both avatars (sniper_tp.png); `--viewer=pickup` the pickup on the lighthouse rock.
 ## `--viewer=hammer` saves hammer_fp.png and hammer_fp_swing.png (at rest, and a smash as a strip), hammer_tp.png (both avatars, standing,
@@ -338,12 +338,13 @@ func _aim(id: StringName) -> void:
 		await _wait(0.7)
 		await _face(player, enemy, 15.0)
 		player.intent.aim = true
-		while player.weapons.aim.progress < 0.5:
-			await get_tree().process_frame
-		await _save_frozen(shot + "_raise")
+		for moment: float in [0.25, 0.5, 0.75]:
+			while player.weapons.aim.progress < moment:
+				await get_tree().process_frame
+			await _save_frozen(shot + ("_raise" if moment == 0.5 else "_raise_%d" % int(moment * 100.0)))
 		await _wait(0.4)
 		await _save_frozen(shot)
-		for metres: float in [10.0, 30.0]:
+		for metres: float in [10.0, 30.0, 40.0]:
 			await _face(player, enemy, metres)
 			await _save_frozen("%s_%dm" % [shot, int(metres)])
 		await _face(player, enemy, 15.0)
@@ -351,15 +352,20 @@ func _aim(id: StringName) -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		await _save_frozen(shot + "_fire")
-		await _wait(0.3)
+		await _shoot_moments(shot + "_fire", [0.017, 0.05, 0.1], "")
+		await _wait(0.4)
 		enemy.health = Character.MAX_HEALTH
 		player.intent.reload = true
-		while player.weapons.get_reload_progress() < 0.5:
-			await get_tree().process_frame
-		await _save_frozen(shot + "_reload")
+		for moment: float in [0.05, 0.2, 0.5, 0.8, 0.95]:
+			while player.weapons.get_reload_progress() < moment:
+				await get_tree().process_frame
+			await _save_frozen(shot + ("_reload" if moment == 0.5 else "_reload_%d" % int(moment * 100.0)))
 		await player.reload_finished
+		await _wait(0.4)
 		player.intent.aim = false
+		await _shoot_moments(shot + "_lower", [0.03, 0.06], "")
 		await _wait(0.3)
+		await _save_frozen(shot + "_hip")
 	player.queue_free()
 	await _wait(0.1)
 

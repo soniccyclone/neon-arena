@@ -1,16 +1,16 @@
 {
-	"title": "Iron sights at 10, 20 and 35 m",
+	"title": "Iron sights of every gun at 15, 25 and 40 m",
 	"notes": [
-		"Hold the right mouse button with the machine gun, then with the pistol (2), and shoot each dummy from the hip and aimed.",
-		"The sights come up in 0.15 s. The dot on the front post is where shots go, and the target stays visible above it.",
-		"Aimed shots should group much tighter. Walking gets slower, speed in the air does not. Sprinting lowers the sights."
+		"1 steps through machine gun, volt rifle and sniper rifle, 2 through pistol and heavy pistol. Hold the right mouse button and put the lit tip of the front post on the dummies at 15 and 40 m.",
+		"The target stays visible above the tip and between the rear posts. The front post is one piece down to the gun; no gap under it, no cut faces, no loose bits. Watch that while the sights go up and down, while firing, and through a reload (R).",
+		"Shots go just above the lit tip, and group much tighter than from the hip. Walking gets slower, speed in the air does not. Sprinting lowers the sights.",
+		"Numbers, aim speed and zoom are as before. The volt rifle and the scope of the sniper rifle should look as they did."
 	],
-	"player": {"at": "lane_0", "yaw": 0, "weapons": ["smg", "pistol", "katana"], "hold": "smg"},
-	"cheats": {"infinite_ammo": true},
+	"player": {"at": "lane_0", "yaw": 0, "weapons": [{"id": "smg", "magazine": 40, "reserve": 800}, {"id": "volt_rifle", "magazine": 10, "reserve": 500}, {"id": "sniper", "magazine": 4, "reserve": 100}, {"id": "pistol", "magazine": 15, "reserve": 500}, {"id": "heavy_pistol", "magazine": 7, "reserve": 300}, "katana"], "hold": "smg"},
 	"bots": [
-		{"name": "Dummy 10", "at": [-1.5, 0, -10], "god": true, "directives": {"dummy": true}},
-		{"name": "Dummy 20", "at": [0.5, 0, -20], "avatar": "female", "god": true, "directives": {"dummy": true}},
-		{"name": "Dummy 35", "at": [2.5, 0, -35], "god": true, "directives": {"dummy": true}}
+		{"name": "Dummy 15", "at": [-1.5, 0, -15], "god": true, "directives": {"dummy": true}},
+		{"name": "Dummy 25", "at": [3, 0, -25], "avatar": "female", "god": true, "directives": {"dummy": true}},
+		{"name": "Dummy 40", "at": [0.5, 0, -40], "god": true, "directives": {"dummy": true}}
 	],
 	"overlays": {"show_damage_numbers": true, "show_speed": true, "show_distance": true}
 }
