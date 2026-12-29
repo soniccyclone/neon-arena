@@ -47,10 +47,10 @@ Points in the model's own space (negate X and Z for a `WeaponDef`):
 | left-hand grip (foregrip) | (0, -0.004, 0.211), as on the smg |
 | rear notch, top (two posts, 21 mm apart) | (0, 0.164, -0.020) |
 | front post, top (line of sight) | (0, 0.160, 0.400) |
-| bolt handle, node `bolt` | (-0.036, 0.082, -0.010); slides back along -Z |
+| bolt handle, node `bolt` | (-0.036, 0.082, -0.010); slides back along -Z. Its knob does not glow, or it would look like a loose cell |
 | power cells, nodes `cell_1` to `cell_5` | (0.054, 0.086, 0.082 + 0.053 x (n - 1)), leaning 32 degrees out |
 
-- The cells stand in an open rack on the left and are meshes of their own (164 triangles each, one shared mesh), so that the game can darken, hide and throw them. `cell_1` is nearest to the shooter
+- The cells stand in an open rack on the left and are meshes of their own (164 triangles each, one shared mesh), so that the game can dim, hide and throw them. `cell_1` is nearest to the shooter
   and the last one to be fired. Constants `CELL_*` in the script; `CellRack` in the game finds them by name.
 
 ## Hammer
