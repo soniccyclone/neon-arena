@@ -34,7 +34,7 @@ func _draw() -> void:
 
 func _on_died(killer: Character, weapon_id: StringName, headshot: bool) -> void:
 	if killer == null or killer == _session.player:
-		message = "You died"
+		message = "You fell into the sea" if weapon_id == &"sea" else "You died"
 		detail = ""
 		_color = HudStyle.DANGER
 		return
