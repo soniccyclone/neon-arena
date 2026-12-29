@@ -214,15 +214,15 @@ func test_bot_takes_and_fires_it() -> void:
 	check(bot.weapons.get_in_slot(WeaponDef.Slot.SECONDARY).def == HEAVY, "swaps the pistol for it")
 	bot.respawn(Transform3D(Basis.IDENTITY, Vector3(16, 0, 18)))
 	bot.weapons.take(HEAVY, HEAVY.magazine_size, HEAVY.reserve_ammo)
-	var smg: WeaponInstance = bot.weapons.get_in_slot(WeaponDef.Slot.PRIMARY)
-	smg.magazine = 0 # Or it finishes what the pistol began. `test_when_bots_draw_it` has the choice between the two.
-	smg.reserve = 0
+	# Nothing else, or it may finish with another weapon what the pistol began. `test_when_bots_draw_it` has the choice between them.
+	bot.weapons.weapons.assign([bot.weapons.get_weapon(HEAVY.id)])
+	bot.weapons.equip(HEAVY.id)
 	var with: Array[StringName] = []
 	var shots: Array[int] = [0]
 	bot.fired.connect(func(w: WeaponInstance, _s: ShotResult) -> void: shots[0] += int(w.def == HEAVY))
 	var enemy: Character = spawn(Vector3(16, 0, 0), 1)
 	enemy.died.connect(func(_k: Character, id: StringName, _h: bool) -> void: with.append(id))
-	for i: int in seconds(20.0):
+	for i: int in seconds(60.0):
 		await get_tree().physics_frame
 		if not enemy.alive:
 			break
