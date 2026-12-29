@@ -227,6 +227,7 @@ func get_report() -> String:
 	for t: Track in tracks:
 		shots += t.shots
 		hits += t.hits
+	lines.append("SEA %d by themselves, %d thrown in" % [world_deaths, hammer["sea"]])
 	lines.append("RATE %.1f kills/min, first to %d at %.1f min, kills per lane %s, hit rate %.0f %%, world deaths in the first 10 s: %d" % [
 			kills / elapsed * 60.0, MATCH_KILLS, match_minutes if match_minutes > 0.0 else elapsed / 60.0 * MATCH_KILLS / maxf(1.0, Game.scores.max()),
 			lane_kills, 100.0 * hits / maxi(1, shots), early_world_deaths])
@@ -347,7 +348,11 @@ func _on_kill(killer: Character, victim: Character, weapon_id: StringName, heads
 	if killer == null:
 		world_deaths += 1
 		early_world_deaths += int(elapsed < 10.0)
-		print("world death: %s (%s) at %s, velocity %s" % [victim.display_name, weapon_id, victim.global_position, victim.velocity])
+		var doing: String = ""
+		for t: Track in tracks:
+			if t.character == victim:
+				doing = t.brain.get_state_name()
+		print("world death: %s (%s) at %s, velocity %s, %s, %.0f s" % [victim.display_name, weapon_id, victim.global_position, victim.velocity, doing, elapsed])
 		return
 	kills += 1
 	if match_minutes <= 0.0 and Game.scores.max() >= MATCH_KILLS:
@@ -355,7 +360,7 @@ func _on_kill(killer: Character, victim: Character, weapon_id: StringName, heads
 	if not tracks.is_empty() and tracks[0].brain.world != null:
 		lane_kills[tracks[0].brain.world.get_lane_at(victim.global_position)] += 1
 	headshots += int(headshot)
-	hammer["sea"] += int(weapon_id == &"hammer" and victim.global_position.y < 0.0)
+	hammer["sea"] += int(weapon_id == &"hammer" and victim.in_sea)
 	kills_by_weapon[weapon_id] = kills_by_weapon.get(weapon_id, 0) + 1
 	kill_distances.append(killer.global_position.distance_to(victim.global_position))
 	(_get_use(weapon_id)["distances"] as Array).append(kill_distances[-1])
