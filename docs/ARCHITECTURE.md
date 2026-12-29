@@ -212,7 +212,8 @@ selector shows a dim box with only the number, Q leads to another weapon still c
 - *Sight picture*: the centre of the screen is where shots go, at the hip and aimed, and the target sits on top of the front post.
   `WeaponDef.get_sight_pose()` lays the line from `sight_rear` to `sight_front` (the top edge of the post) along the view axis and `SIGHT_GAP` below it, 1.6 pixels at
   720p. `lit_viewmodel_sights.gdshader` cuts everything within `sight_opening` of the line of sight out of the model, open at the top, but for
-  `sight_post`: a post 2.4 mm wide, less than half a head at 15 m, whose top `sight_bead` glows. At the hip the model is unchanged. Muzzle flip and
+  `sight_post`: a post 2.4 mm wide, less than half a head at 15 m, whose top `sight_bead` glows. At the hip the model is unchanged. The volt rifle has no
+  `sight_opening`: its notch is modelled wide and low enough, and its front blade with the lit tip is one piece with the barrel. Muzzle flip and
   sway tilt the weapon but never lift the post (`Viewmodel._apply_pose`). The stock of the machine gun ends up behind the eye, below the picture.
   `test_aim.gd` checks that nothing covers the centre or the target, and that the near plane cuts nothing inside the picture.
 - *Toggle*: `UserSettings.aim_toggle`, handled in `PlayerController`; whatever lowers the sights also ends the toggle.

@@ -438,7 +438,9 @@ func _volt(id: StringName) -> void:
 	await _save_frozen("volt_hip" + tag)
 	await _swing(player)
 	await _shoot_moments("volt_fire", [0.017, 0.06, 0.12, 0.3, 0.35, 0.38, 0.42, 0.5, 0.6], tag)
+	await _wait(0.4)
 	player.intent.aim = true
+	await _shoot_moments("volt_raise", [0.034, 0.067, 0.1, 0.134], tag)
 	for metres: float in [40.0, 15.0]:
 		enemy.health = Character.MAX_HEALTH
 		await _face(player, enemy, metres)
@@ -447,6 +449,7 @@ func _volt(id: StringName) -> void:
 		await _swing(player)
 		await _shoot_moments("volt_sights_%dm_fire" % int(metres), [0.017, 0.034, 0.07, 0.15, 0.3, 0.36, 0.42, 0.8], tag)
 	player.intent.aim = false
+	await _shoot_moments("volt_lower", [0.034, 0.067], tag)
 	enemy.queue_free()
 	await _wait(0.6)
 	player.weapons.current.magazine = 1

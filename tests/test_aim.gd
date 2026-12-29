@@ -478,8 +478,12 @@ func test_nothing_covers_the_target() -> void:
 			var world: float = half / tan(deg_to_rad(rig.camera.fov) * 0.5)
 			var tip: Vector3 = model.transform * def.sight_front
 			check(absf(tip.x) < 0.0001 and tip.y / tip.z > pixel and tip.y / tip.z < pixel * 2.5, "%s: post ends %.2f pixels below the centre" % [what, tip.y / tip.z / pixel])
-			check(def.sight_post.size.x / -tip.z < HEAD_WIDTH / 20.0 * world * 0.7, "%s: post is narrower than a head at 20 m" % what)
-			check(is_equal_approx(def.sight_post.end.y, def.sight_front.y), "%s: the post is cut at its top" % what)
+			var narrow: float = HEAD_WIDTH / 20.0 * world * 0.7
+			if def.sight_opening != Vector2.ZERO:
+				check(def.sight_post.size.x / -tip.z < narrow, "%s: post is narrower than a head at 20 m" % what)
+				check(is_equal_approx(def.sight_post.end.y, def.sight_front.y), "%s: the post is cut at its top" % what)
+			else:
+				_check_uncut_sights(view, def, what, pixel, narrow)
 			var cone: Array[Vector2] = _cone(HEAD_WIDTH * 0.5 / 20.0 * world, pixel)
 			check(_find_cover(view, def, cone).is_empty(), "%s: %s" % [what, _find_cover(view, def, cone)])
 			check(not _find_cover(view, def, [Vector2(0, -pixel * 3.0)]).is_empty(), "%s: the post itself is there" % what)
@@ -491,10 +495,13 @@ func test_nothing_covers_the_target() -> void:
 			# The first version: top of the post on the centre, and a solid rear sight.
 			model.position.y += WeaponDef.SIGHT_GAP * -tip.z
 			check(not _find_cover(view, def, cone).is_empty(), what + ": the check does find a post on the centre")
-			var solid: WeaponDef = def.duplicate() as WeaponDef
-			solid.sight_opening = Vector2.ZERO
-			if id in GUNS: # The notch of the rifle is wide enough without a cut.
+			if def.sight_opening != Vector2.ZERO:
+				var solid: WeaponDef = def.duplicate() as WeaponDef
+				solid.sight_opening = Vector2.ZERO
 				check(not _find_cover(view, solid, body).is_empty(), what + ": the check does find a solid rear sight")
+			else: # Nothing to switch off: with the notch up in the line of sight, its base has to be found.
+				model.position.y += 0.04
+				check(not _find_cover(view, def, body).is_empty(), what + ": the check does find a rear sight that is too high")
 			for i: int in 30:
 				c.intent.fire = def.automatic or i % 12 == 0
 				view.add_look_delta(Vector2(0.05, 0.1 if i % 10 < 5 else -0.1))
@@ -533,6 +540,25 @@ func _cone(radius: float, pixel: float) -> Array[Vector2]:
 		for i: int in 9:
 			result.append(Vector2.from_angle(PI * i / 8.0) * radius * ring)
 	return result
+
+
+## Sights that are open without a cut: free space beside and above the front post, which stands in one piece down to the barrel.
+func _check_uncut_sights(view: Viewmodel, def: WeaponDef, what: String, pixel: float, narrow: float) -> void:
+	var beside: Array[Vector2] = [Vector2(-narrow, -pixel * 4.0) * Vector2(0.5, 1.0), Vector2(narrow, -pixel * 4.0) * Vector2(0.5, 1.0)]
+	check(_find_cover(view, def, beside).is_empty(), "%s: post is narrower than a head at 20 m: %s" % [what, _find_cover(view, def, beside)])
+	var around: Array[Vector2] = []
+	for x: int in range(-60, 61, 6):
+		for y: int in range(0, 121, 8):
+			around.append(Vector2(x, y) * pixel)
+	for x: int in range(-30, 31, 6):
+		for y: int in [-8, -16, -24, -32]:
+			if absi(x) > 6:
+				around.append(Vector2(x, y) * pixel)
+	check(_find_cover(view, def, around).is_empty(), "%s: free around the aim point: %s" % [what, _find_cover(view, def, around)])
+	for y: int in range(3, 100):
+		if _find_cover(view, def, [Vector2(0, -pixel * y)]).is_empty():
+			check(false, "%s: a gap in the front post, %d pixels below the centre" % [what, y])
+			return
 
 
 ## The first thing drawn in one of these directions.
