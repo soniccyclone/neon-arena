@@ -167,15 +167,16 @@ func test_the_kick_is_the_same_every_time_and_gone_before_the_bolt() -> void:
 
 
 func test_the_bolt_takes_its_time() -> void:
+	check(VOLT.fire_interval == 0.45 and VOLT.fire_interval < WeaponDef.find(&"sniper").fire_interval, "faster than the sniper rifle")
 	var c: Character = _armed()
 	var shots: Array[ShotResult] = _record(c)
 	_press(c)
 	check(shots.size() == 1, "at once")
 	# A click that comes much too early is lost, holding the button fires no more.
-	step([c], seconds(0.4))
+	step([c], seconds(VOLT.fire_interval * 0.4))
 	_press(c)
 	c.intent.fire = true
-	step([c], seconds(VOLT.fire_interval) + 5 - seconds(0.4))
+	step([c], seconds(VOLT.fire_interval) + 5 - seconds(VOLT.fire_interval * 0.4))
 	check(shots.size() == 1, "one shot per press")
 	c.intent.fire = false
 	step([c], 1)
@@ -186,7 +187,7 @@ func test_the_bolt_takes_its_time() -> void:
 	check(shots.size() == 2, "not before the bolt is closed")
 	step([c], 10)
 	_press(c)
-	check(shots.size() == 3, "0.9 s after the last")
+	check(shots.size() == 3, "0.45 s after the last")
 
 
 func test_sights_move_on_the_press_tick() -> void:

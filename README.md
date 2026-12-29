@@ -74,7 +74,7 @@ The game also pauses when its window loses focus. Sensitivity, field of view, vo
 - Three weapon slots, primary, secondary and melee, with one weapon in each. Everyone starts with machine gun, pistol and katana
 - A sniper rifle floats over a pad at two places on the map. It is a primary weapon: E swaps the machine gun for it. One shot to the
   head or two to the body kill, scoped and standing still it hits exactly where you look, and it has 12 rounds. The pad has a new one 30 s later
-- A volt rifle floats over a pad in each team's yard. It is a primary weapon too: a bolt-action rifle with iron sights that shoots lightning. One shot to the head or two to
+- A volt rifle floats over a pad in each team's yard. It is a primary weapon too: a bolt-action rifle with iron sights that shoots lightning, faster than the sniper rifle. One shot to the head or two to
   the body kill up to about 54 m. On the ground, aimed shots go exactly where you look, also walking and sliding. Its five power cells are the magazine: the bolt throws the burnt one
   off after every shot, and a reload puts fresh ones into the empty places one by one. Firing stops the reload with whatever is in. 20 rounds; the pad has a new one 30 s later
 - A shock hammer floats over the pad on the harbour quay. It is a melee weapon: E swaps the katana for it. The swing lands about 0.18 s after the

@@ -164,7 +164,7 @@ An empty magazine reloads by itself.
 | `smg` | 1 | 12 | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
 | `sniper` | 1, from the map | 90 | x2 | 0.6 s semi | 4 / 8 |
 | `hammer` | 3, from the map | kills; shockwave 34 | | 1.0 s, hits at 0.18 s | 5 / 0 |
-| `volt_rifle` | 1, from the map | 55 up to 40 m, falling to 44 at 70 m | x2 | 0.9 s semi, bolt | 5 / 15, loaded one at a time |
+| `volt_rifle` | 1, from the map | 55 up to 40 m, falling to 44 at 70 m | x2 | 0.45 s semi, bolt | 5 / 15, loaded one at a time |
 
 **Volt rifle** (again all `WeaponDef` data). One hit in the head or two in the body kill up to 53.6 m. Hip spread 0.6 degrees standing, 1.0 running, 1.5 in a
 running jump; aimed 0, and 0.3 in the air. No bloom, no recoil to the side: the kick is always 2.4 degrees up and gone before the bolt is closed.

@@ -31,7 +31,7 @@ Attack = time to the loudest 5 ms block; decay = time from there to the first bl
 | volt_fire_3.wav | weapons | Volt rifle shot: a sharp electric crack (variant 3/3) | 1.04 | -0.7 | -17.4 | 1971 | 30 | 205 | synth |
 | volt_far_1.wav | weapons | Distant volt rifle (variant 1/2) | 1.17 | -2.0 | -21.3 | 238 | 5 | 210 | synth |
 | volt_far_2.wav | weapons | Distant volt rifle (variant 2/2) | 1.18 | -2.0 | -21.3 | 251 | 10 | 205 | synth |
-| volt_bolt.wav | weapons | Volt rifle bolt worked, the charge left in the barrel vents | 0.39 | -4.0 | -22.5 | 2288 | 300 | 65 | synth |
+| volt_bolt.wav | weapons | Volt rifle bolt worked, the charge left in the barrel vents | 0.24 | -4.0 | -21.1 | 2058 | 150 | 50 | synth |
 | volt_latch.wav | weapons | Volt rifle rack unlocked for a reload | 0.13 | -9.0 | -26.6 | 1523 | 0 | 30 | synth |
 | volt_cell_out.wav | weapons | Burnt-out power cell punched out of the rack | 0.17 | -4.0 | -19.8 | 1523 | 0 | 100 | synth |
 | volt_cell_in.wav | weapons | Fresh power cell slammed in, its charge rising | 0.37 | -3.0 | -23.4 | 1258 | 0 | 65 | synth |

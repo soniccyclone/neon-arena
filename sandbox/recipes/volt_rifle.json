@@ -4,6 +4,7 @@
 		"One hit in the head or two in the body kill up to 53 m. The dummy at 54 m just survives either with less than 1 health; one step forward and it dies. At 60 m a body hit does 48, at 70 m 44: a head hit plus one, or three to the body.",
 		"Hold the right mouse button for the sights. On the ground, also walking, crouched and in a slide, shots go exactly where the post points. In the air they spread a little (0.3 degrees), from the hip 0.6 to 1.5.",
 		"Watch the rack on the left: with every bolt pull the burnt cell pops off and leaves an empty place. Loading only slams fresh cells into the empty places. In the sights the lightning leaves the muzzle right below the front post.",
+		"0.45 s from shot to shot, the sniper rifle takes 0.6. Fire several in a row at the walker and compare: does the bolt still read, and does the kick settle in time?",
 		"Try: fire all five and let it load by itself from empty; fire in the middle of loading, with one or two cells in; shoot while jumping, while sliding (C out of a sprint) and right after a roll (V).",
 		"A shot that breaks off a reload comes from the hip, because the sights are down while loading. Is that right?",
 		"The walker at 30 m on the left is for leading. The machine gun, the sniper rifle and the pistol are in the selector to compare. The dead return after 1.5 s."
