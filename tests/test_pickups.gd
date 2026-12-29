@@ -492,8 +492,9 @@ func test_the_arena_has_all_three() -> void:
 	await BotSim.wait_for_navigation(get_tree())
 	var map: RID = get_world_3d().navigation_map
 	var ways: Dictionary[String, Array] = {}
-	# Two mirrored pads, one on each side: one team is as near to the first as the other is to the second.
-	var pairs: Dictionary[String, String] = {"pickup_05": "pickup_06", "pickup_06": "pickup_05"}
+	# Mirrored pads, one on each side: one team is as near to the first as the other is to the second.
+	var pairs: Dictionary[String, String] = {"pickup_05": "pickup_06", "pickup_06": "pickup_05",
+			"pickup_13": "pickup_14", "pickup_14": "pickup_13", "pickup_15": "pickup_16", "pickup_16": "pickup_15"}
 	for node: Node in points:
 		var at: Vector3 = (node as Node3D).global_position
 		var ray: Dictionary = get_world_3d().direct_space_state.intersect_ray(

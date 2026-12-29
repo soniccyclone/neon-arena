@@ -1,0 +1,10 @@
+{
+	"title": "BREAKER pads in the cyan yard",
+	"notes": [
+		"The north exit's pad is ahead, the south exit's is 44 m behind you. Walk over one and press E to swap your pistol for the BREAKER.",
+		"The pad has a new one 30 s later. The amber yard is the mirror image, and the village street pad is still there."
+	],
+	"map": "arena",
+	"player": {"at": [-40.5, 1.1, -14], "yaw": 0, "weapons": ["smg", "pistol", "katana"], "hold": "pistol"},
+	"overlays": {"show_distance": true}
+}
