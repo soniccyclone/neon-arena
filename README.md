@@ -99,7 +99,7 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 | Weapons on the ground: time until a pad has the next one, how long dropped ones lie there and how many at most, reach, whether it goes straight into the hands, look | `game/pickups/pickup_tuning.tres` |
 | Hammer: reach, damage, shockwave radius and damage, how hard it throws, charges | `game/weapons/defs/hammer.tres` |
 | How often a weapon drops when its owner dies | `death_drop_chance` in `game/weapons/defs/*.tres` (katana 0.35, all others 1) |
-| Which weapon floats where, and how long until the next one | `pickups` and `pickup_respawn_sec` on the root of `game/maps/arena/arena.tscn` |
+| Which weapon floats where, and how long until the next one | `pickups` and `pickup_respawn_sec` on the root of `game/maps/arena/arena.tscn` and `game/maps/rooftops/rooftops.tscn` |
 | Movement: speeds, sprint stamina (pool, drain, refill, lock-out), crouch slide (friction, slopes, cooldown, camera tilt), dodge roll (distance, time, cost), friction, jump, crouch, top speed when thrown and how long a throw counts for a kill | `game/tuning/movement.tres` |
 | Default sensitivity, field of view, sway, how still the weapon is in the sights | `game/tuning/view.tres` |
 | Controller: trigger point, full tilt, width of the aim assist, vibration strengths | `game/tuning/pad.tres` |
@@ -181,6 +181,7 @@ Then, in this folder:
 ```
 godot --headless --path . --import
 godot --headless --path . -s tools/bake_arena_nav.gd  # only after changing the map or the character's size
+godot --headless --path . -s tools/bake_rooftops_nav.gd  # the same for the rooftop map
 python tools/gen_audio.py                             # sound effects (needs numpy)
 ```
 

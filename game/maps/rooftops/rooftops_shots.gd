@@ -1,7 +1,7 @@
 extends Node3D
 ## Pictures of the rooftop map, with a few figures for scale, and what each view costs. Saves docs/shots/rooftops_<name>.png and quits.
 ##   godot --path . res://game/maps/rooftops/rooftops_shots.tscn --resolution 1280x720 -- --autotest [--shot=NAME] [--shot-dir=PATH]
-## `--at=x,y,z --look=x,y,z` takes one picture (`custom`) from there; `--map=arena` does it on another map.
+## `--at=x,y,z --look=x,y,z` takes one picture (`custom`) from there; `--map=arena` does it on another map, `--empty` without the figures.
 
 const CHARACTER: PackedScene = preload("res://game/character/character.tscn")
 ## [name, camera position, look target]
@@ -31,7 +31,7 @@ func _ready() -> void:
 	_camera.far = 600.0
 	get_tree().create_timer(40.0).timeout.connect(get_tree().quit)
 	await get_tree().create_timer(0.5).timeout
-	if map == &"rooftops":
+	if map == &"rooftops" and not CmdArgs.extra.has("empty"):
 		for i: int in CAST.size():
 			var c: Character = CHARACTER.instantiate() as Character
 			c.team = i % 2
