@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://game/visuals/sky_dome.gd" id="8"]
 [ext_resource type="Resource" path="res://game/weapons/defs/sniper.tres" id="9"]
 [ext_resource type="Resource" path="res://game/weapons/defs/hammer.tres" id="10"]
+[ext_resource type="Resource" path="res://game/weapons/defs/heavy_pistol.tres" id="11"]
 [ext_resource type="Resource" path="res://game/weapons/defs/volt_rifle.tres" id="volt"]
 
 [sub_resource type="Environment" id="env"]
@@ -42,11 +43,13 @@ pickups = {
 &"pickup_01": ExtResource("9"),
 &"pickup_02": ExtResource("9"),
 &"pickup_03": ExtResource("10"),
+&"pickup_04": ExtResource("11"),
 &"pickup_05": ExtResource("volt"),
 &"pickup_06": ExtResource("volt")
 }
 pickup_respawn_sec = {
-&"pickup_03": 45.0
+&"pickup_03": 45.0,
+&"pickup_04": 30.0
 }
 
 [node name="Map" parent="." instance=ExtResource("2")]

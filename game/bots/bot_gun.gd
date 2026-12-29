@@ -67,7 +67,7 @@ func tend() -> void:
 	_next_choice = _brain.now + 0.3
 	var handler: WeaponHandler = _brain.character.weapons
 	var primary: WeaponInstance = handler.get_in_slot(PRIMARY)
-	var wanted: int = SIDEARM if primary == null or primary.is_depleted() else PRIMARY
+	var wanted: int = SIDEARM if primary == null or primary.is_depleted() or _has_to_load_special_sidearm() else PRIMARY
 	if _held_slot() != wanted:
 		_draw(wanted)
 	elif handler.current.magazine < handler.current.def.magazine_size * 0.65:
@@ -111,7 +111,7 @@ func engage(target: BotContact) -> void:
 		_fire_bursts(intent, distance)
 	elif _brain.now >= _next_pulse and _brain.aim.is_on_target():
 		intent.fire = true
-		_next_pulse = _brain.now + _brain.skill.pistol_interval * _brain.rng.randf_range(0.85, 1.3)
+		_next_pulse = _brain.now + maxf(held.def.fire_interval, _brain.skill.pistol_interval * _brain.rng.randf_range(0.85, 1.3))
 
 
 ## Whether a swing begun now will land on the target: where both will be then, as well as the bot can tell. If it cannot get
@@ -191,6 +191,9 @@ func _choose(target: BotContact, distance: float) -> void:
 		var nearest: float = _brain.tuning.scope_give_up_range if held == PRIMARY else _brain.tuning.scope_min_range
 		_draw(PRIMARY if distance > nearest else SIDEARM)
 		return
+	if _wants_special_sidearm(sidearm, distance, held == SIDEARM):
+		_draw(SIDEARM)
+		return
 	if primary != null and not primary.is_empty():
 		_rolled_swap = false
 		_draw(PRIMARY)
@@ -203,6 +206,25 @@ func _choose(target: BotContact, distance: float) -> void:
 		_rolled_swap = true # One decision per empty magazine.
 		if not sidearm.is_empty() and _brain.rng.randf() < _brain.skill.pistol_swap_chance:
 			_draw(SIDEARM)
+
+
+## A pistol found on the map comes first at middle range, where the machine gun scatters, until its magazine is empty.
+func _wants_special_sidearm(sidearm: WeaponInstance, distance: float, already: bool) -> bool:
+	if not _is_special(sidearm) or sidearm.is_empty() or (already and is_helpless()):
+		return false
+	var nearest: float = _brain.tuning.sidearm_give_up_range if already else _brain.tuning.sidearm_min_range
+	return distance > nearest and distance < _brain.tuning.sidearm_max_range
+
+
+## Out of a fight: it needs a new magazine before the next one.
+func _has_to_load_special_sidearm() -> bool:
+	var sidearm: WeaponInstance = _brain.character.weapons.get_in_slot(SIDEARM)
+	return _is_special(sidearm) and sidearm.can_reload() and sidearm.magazine < sidearm.def.magazine_size * 0.65
+
+
+## Not what everyone starts with.
+func _is_special(weapon: WeaponInstance) -> bool:
+	return weapon != null and not _brain.character.weapons.loadout.weapons.has(weapon.def)
 
 
 func _has_hammer(weapon: WeaponInstance) -> bool:

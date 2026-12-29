@@ -1,0 +1,19 @@
+{
+	"title": "Heavy pistol (BREAKER) at 10, 25, 30, 45 and 60 m",
+	"notes": [
+		"2: heavy and default pistol, 1: sniper rifle. Right mouse button aims. Step on the pad to refill.",
+		"Body / head: 40 / 104 up to 25 m, 38 / 100 at 30, 33 / 86 at 45, 28 / 73 at 60. Default pistol: 24 / 60.",
+		"A head shot kills up to 25 m, just not at 30. Three body shots kill up to 30 m, just not at 45."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "weapons": ["sniper", "heavy_pistol", "pistol", "katana"], "hold": "heavy_pistol"},
+	"bots": [
+		{"name": "Dummy 10", "at": [-3, 0, -9.6], "directives": {"dummy": true}},
+		{"name": "Dummy 25", "at": [-3.5, 0, -24.8], "avatar": "female", "directives": {"dummy": true}},
+		{"name": "Dummy 30", "at": [-0.9, 0, -30.1], "directives": {"dummy": true}},
+		{"name": "Dummy 45", "at": [1.8, 0, -45.1], "avatar": "female", "directives": {"dummy": true}},
+		{"name": "Dummy 60", "at": [5, 0, -60], "directives": {"dummy": true}}
+	],
+	"pickups": [{"weapon": "heavy_pistol", "at": [3, 0, -1], "respawn_sec": 3}],
+	"world": {"respawn_delay_sec": 1.5},
+	"overlays": {"show_damage_numbers": true, "show_distance": true}
+}

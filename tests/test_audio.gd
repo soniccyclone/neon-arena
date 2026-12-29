@@ -78,7 +78,7 @@ func test_audio_references_exist() -> void:
 
 
 func test_audio_weapon_defs_are_complete() -> void:
-	for id: String in ["katana", "pistol", "smg", "sniper", "hammer", "volt_rifle"]:
+	for id: String in ["katana", "pistol", "smg", "sniper", "hammer", "heavy_pistol", "volt_rifle"]:
 		var def: WeaponDef = load("res://game/weapons/defs/%s.tres" % id) as WeaponDef
 		var fields: Array[StringName] = [&"fire_sound", &"draw_sound", &"holster_sound"]
 		if def.kind == WeaponDef.Kind.MELEE:

@@ -35,6 +35,15 @@ Attack = time to the loudest 5 ms block; decay = time from there to the first bl
 | volt_cell_out.wav | weapons | Burnt-out power cell punched out of the rack | 0.17 | -4.0 | -19.8 | 1523 | 0 | 100 | synth |
 | volt_cell_in.wav | weapons | Fresh power cell slammed in, its charge rising | 0.37 | -3.0 | -23.4 | 1258 | 0 | 65 | synth |
 | volt_draw.wav | weapons | Volt rifle drawn, its cells humming | 0.41 | -5.0 | -21.8 | 1144 | 215 | 180 | synth |
+| heavy_pistol_fire_1.wav | weapons | Heavy pistol shot (variant 1/3) | 0.63 | -0.7 | -15.4 | 511 | 0 | 230 | synth |
+| heavy_pistol_fire_2.wav | weapons | Heavy pistol shot (variant 2/3) | 0.63 | -0.7 | -14.5 | 412 | 0 | 240 | synth |
+| heavy_pistol_fire_3.wav | weapons | Heavy pistol shot (variant 3/3) | 0.63 | -0.7 | -15.1 | 534 | 0 | 220 | synth |
+| heavy_pistol_far_1.wav | weapons | Distant heavy pistol (variant 1/2) | 1.07 | -2.2 | -19.6 | 120 | 5 | 245 | synth |
+| heavy_pistol_far_2.wav | weapons | Distant heavy pistol (variant 2/2) | 1.06 | -2.2 | -19.9 | 122 | 5 | 215 | synth |
+| heavy_pistol_reload_out.wav | weapons | Heavy pistol magazine released | 0.24 | -4.0 | -22.2 | 1358 | 0 | 50 | synth |
+| heavy_pistol_reload_in.wav | weapons | Heavy pistol magazine seated | 0.19 | -3.0 | -19.2 | 1328 | 90 | 70 | synth |
+| heavy_pistol_reload_finish.wav | weapons | Heavy pistol slide let go | 0.18 | -3.0 | -20.8 | 1346 | 90 | 60 | synth |
+| heavy_pistol_draw.wav | weapons | Heavy pistol drawn | 0.26 | -5.0 | -22.5 | 1090 | 150 | 90 | synth |
 | pickup.wav | weapons | Weapon or its ammunition picked up from the map | 0.54 | -4.0 | -19.1 | 977 | 0 | 325 | synth |
 | pickup_respawn.wav | weapons | A map pickup is back | 1.26 | -4.0 | -20.5 | 633 | 365 | 275 | synth |
 | dry_fire.wav | weapons | Empty-magazine click | 0.13 | -5.0 | -23.3 | 1569 | 0 | 20 | synth |

@@ -257,6 +257,20 @@ def weapons():
     single("weapons", "volt_draw", "Volt rifle drawn, its cells humming",
            lambda: mix((slide(0.24, 450, 1700), 1.4, 0), (clack(600, 0.022), 1.1, 0.21), (charge(0.36, 160, 980), 0.26, 0.05),
                        (crackle(0.2, 0.03, 0.06), 0.9, 0.2)), -5.0)
+    # The pistol's crack over a much longer, lower push; shorter and drier than the rifle, so the two are told apart by ear.
+    variants("weapons", "heavy_pistol_fire", 3, "Heavy pistol shot",
+             lambda i: mix((shot(0.36, 0.014, 0.075, 190, 2600, 4.6, 0.26), 1.0, 0),
+                           (sweep(0.36, 150, 42, 0.035) * env(0.36, 0.085, 0.001), 0.75, 0),
+                           (bp(noise(0.36), 480, 1.2) * env(0.36, 0.05, 0.002), 0.9, 0.004)), -0.7)
+    variants("weapons", "heavy_pistol_far", 2, "Distant heavy pistol", lambda i: far_shot(0.5, 0.1), -2.2)
+    single("weapons", "heavy_pistol_reload_out", "Heavy pistol magazine released",
+           lambda: mix((clack(760, 0.018), 1.2, 0), (slide(0.16, 1500, 450), 1.5, 0.04), (clack(420, 0.02), 0.5, 0.15)), -4.0)
+    single("weapons", "heavy_pistol_reload_in", "Heavy pistol magazine seated",
+           lambda: mix((slide(0.1, 500, 1300), 1.0, 0), (clack(460, 0.026), 1.6, 0.09), (clack(1050), 0.4, 0.105)), -3.0)
+    single("weapons", "heavy_pistol_reload_finish", "Heavy pistol slide let go",
+           lambda: mix((clack(1300, 0.012), 0.7, 0), (slide(0.08, 2200, 1000), 0.9, 0.02), (clack(640, 0.026, 0.12), 1.5, 0.09)), -3.0)
+    single("weapons", "heavy_pistol_draw", "Heavy pistol drawn",
+           lambda: mix((slide(0.18, 380, 1300), 1.3, 0), (clack(620, 0.022), 1.1, 0.15), (charge(0.22, 120, 520), 0.2, 0.04)), -5.0)
     single("weapons", "pickup", "Weapon or its ammunition picked up from the map",
            lambda: mix((clack(620, 0.02), 1.0, 0), (slide(0.12, 700, 2300), 0.9, 0.03), (clack(1400, 0.014), 0.7, 0.13),
                        (bell(587.33, 0.3, 0.07), 0.5, 0.05), (bell(880, 0.4, 0.1), 0.6, 0.14)), -4.0)
