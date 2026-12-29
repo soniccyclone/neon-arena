@@ -97,7 +97,7 @@ func get_rows(team: int) -> Array[Dictionary]:
 
 
 func _load_level() -> Node3D:
-	var path: String = ARENA_PATH if ResourceLoader.exists(ARENA_PATH) else FALLBACK_LEVEL_PATH
+	var path: String = MapList.get_path_of(Game.config.map)
 	var scene: PackedScene = load(path) as PackedScene
 	if scene == null or not scene.can_instantiate():
 		push_warning("MatchSession: cannot load %s, using the greybox" % path)
@@ -105,7 +105,7 @@ func _load_level() -> Node3D:
 	return scene.instantiate() as Node3D
 
 
-## Sea, wind and lamp hum, unless the arena scene already has them.
+## Sea, wind and lamp hum on the lighthouse arena, unless its scene already has them. Other maps bring their own.
 func _add_ambience() -> void:
 	if level.scene_file_path == ARENA_PATH and level.find_child("ArenaAmbience", true, false) == null \
 			and ResourceLoader.exists(AMBIENCE_PATH):

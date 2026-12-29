@@ -164,3 +164,22 @@ textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/size=256
 lights_and_shadows/positional_shadow/atlas_size=0
 environment/defaults/default_clear_color=Color(0.012, 0.018, 0.035, 1)
+
+[shader_globals]
+
+world_to_sun={
+"type": "vec3",
+"value": Vector3(-0.4096, 0.5736, 0.7094)
+}
+world_sun={
+"type": "vec3",
+"value": Vector3(1, 0.8, 0.58)
+}
+world_sky={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.66)
+}
+world_ground={
+"type": "vec3",
+"value": Vector3(0.3, 0.25, 0.24)
+}

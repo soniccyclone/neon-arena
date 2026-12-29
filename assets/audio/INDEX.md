@@ -118,5 +118,6 @@ Attack = time to the loudest 5 ms block; decay = time from there to the first bl
 | draw.wav | stingers | Match drawn | 3.10 | -2.0 | -22.6 | 309 | 820 | 1215 | synth |
 | ambience_sea_wind.wav | ambience | Sea and wind bed, seamless 30 s loop | 30.00 | -3.0 | -18.9 | 474 | loop | loop | synth |
 | lamp_hum.wav | ambience | Lighthouse lamp electrical hum, loop | 4.00 | -6.0 | -14.0 | 149 | loop | loop | synth |
+| ambience_city.wav | ambience | Night city far below: traffic, wind, a horn, a siren; seamless 30 s loop | 30.00 | -3.0 | -17.7 | 221 | loop | loop | synth |
 | music/menu.ogg | music | Menu music | 96.0 | | | | | | demo `demo/menu/menu_intro_music.ogg`, CC-BY 3.0 |
 | music/match.ogg | music | Match music | 84.2 | | | | | | demo `demo/level/level_music.ogg`, CC-BY 3.0 |

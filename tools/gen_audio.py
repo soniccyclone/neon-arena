@@ -596,6 +596,28 @@ def ambience():
     x += shaped_noise(n, lambda f: np.exp(-((f - 2400) / 500.0) ** 2)) * 0.07 * (0.6 + 0.4 * np.sin(2 * np.pi * 120 * t))
     save("ambience", "lamp_hum", x, "Lighthouse lamp electrical hum, loop", -6.0, True)
 
+    # The rooftop map: traffic far below, wind over the edges, now and then a horn or a siren streets away.
+    seed("ambience_city")
+    n = n_of(30.0)
+    t = np.arange(n) / SR
+    channels = []
+    for c in range(2):
+        ph = c * 0.8
+        traffic = shaped_noise(n, band(40, 420)) * (0.75 + 0.25 * lfo(n, 5, ph))
+        tyres = shaped_noise(n, band(500, 1500)) * (0.15 + lfo(n, 7, 0.6 + ph) ** 3 + 0.6 * lfo(n, 4, 3.0 - ph) ** 5)
+        wind = shaped_noise(n, band(240, 700)) * (0.2 + lfo(n, 3, 2.2 + ph) ** 3)
+        x = traffic * 0.7 + tyres * 0.16 + wind * 0.4
+        for at, f, dur, gain in ((6.2, 392.0, 0.5, 0.16), (6.9, 392.0, 0.22, 0.12), (21.4, 311.0, 0.7, 0.13)):
+            u = np.clip((t - at - c * 0.012) / dur, 0, 1)
+            x += gain * np.sin(np.pi * u) ** 0.5 * (np.sin(2 * np.pi * f * t) + 0.6 * np.sin(2 * np.pi * f * 1.26 * t))
+        u = np.clip((t - 11.0) / 8.0, 0, 1)
+        pitch = 610 + 130 * np.sin(2 * np.pi * 0.375 * (t - 11.0))
+        x += 0.10 * np.sin(np.pi * u) ** 2 * np.sin(2 * np.pi * np.cumsum(pitch) / SR)
+        channels.append(x)
+    x = np.stack(channels, axis=1)
+    x = np.tanh(x / np.max(np.abs(x)) * 1.5)
+    save("ambience", "ambience_city", x, "Night city far below: traffic, wind, a horn, a siren; seamless 30 s loop", -3.0, True)
+
 
 # --- index ---------------------------------------------------------------------------------------
 

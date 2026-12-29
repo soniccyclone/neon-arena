@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/maps/rooftops/rooftops.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/maps/rooftops.glb" id="2"]
+[ext_resource type="NavigationMesh" path="res://game/maps/rooftops/rooftops_navmesh.tres" id="3"]
+[ext_resource type="Script" path="res://game/core/kill_zone.gd" id="4"]
+[ext_resource type="Script" path="res://game/maps/rooftops/night_sky.gd" id="5"]
+[ext_resource type="Resource" path="res://game/weapons/defs/sniper.tres" id="6"]
+[ext_resource type="Resource" path="res://game/weapons/defs/hammer.tres" id="7"]
+[ext_resource type="Resource" path="res://game/weapons/defs/heavy_pistol.tres" id="8"]
+[ext_resource type="Resource" path="res://game/weapons/defs/volt_rifle.tres" id="9"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambience_city.wav" id="10"]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.27, 0.17, 0.33, 1)
+ambient_light_source = 1
+reflected_light_source = 1
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.27, 0.17, 0.33, 1)
+fog_density = 1.0
+fog_sky_affect = 0.0
+fog_depth_begin = 40.0
+fog_depth_end = 430.0
+
+[sub_resource type="BoxShape3D" id="kill_box"]
+size = Vector3(1200, 40, 1200)
+
+[node name="Rooftops" type="Node3D"]
+script = ExtResource("1")
+pickups = {
+&"pickup_07": ExtResource("6"),
+&"pickup_08": ExtResource("6"),
+&"pickup_09": ExtResource("7"),
+&"pickup_10": ExtResource("8"),
+&"pickup_11": ExtResource("9"),
+&"pickup_12": ExtResource("9")
+}
+pickup_respawn_sec = {
+&"pickup_09": 45.0,
+&"pickup_10": 30.0
+}
+
+[node name="Map" parent="." instance=ExtResource("2")]
+
+[node name="Navigation" type="NavigationRegion3D" parent="."]
+navigation_mesh = ExtResource("3")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sky" type="MeshInstance3D" parent="."]
+script = ExtResource("5")
+
+[node name="KillZone" type="Area3D" parent="."]
+editor_description = "Everything below the roofs, far beyond the edge of the map. Its top is at y = -5 (KILL_TOP in rooftops.gd)."
+position = Vector3(0, -25, 0)
+script = ExtResource("4")
+
+[node name="Shape" type="CollisionShape3D" parent="KillZone"]
+shape = SubResource("kill_box")
+
+[node name="Ambience" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("10")
+volume_db = -18.0
+autoplay = true
+bus = &"SFX"
