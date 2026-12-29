@@ -481,11 +481,7 @@ func test_nothing_covers_the_target() -> void:
 			var tip: Vector3 = model.transform * def.sight_front
 			check(absf(tip.x) < 0.0001 and tip.y / tip.z > pixel and tip.y / tip.z < pixel * 2.5, "%s: post ends %.2f pixels below the centre" % [what, tip.y / tip.z / pixel])
 			var narrow: float = HEAD_WIDTH / 20.0 * world * 0.7
-			if def.sight_opening != Vector2.ZERO:
-				check(def.sight_post.size.x / -tip.z < narrow, "%s: post is narrower than a head at 20 m" % what)
-				check(is_equal_approx(def.sight_post.end.y, def.sight_front.y), "%s: the post is cut at its top" % what)
-			else:
-				_check_uncut_sights(view, def, what, pixel, narrow)
+			_check_open_sights(view, def, what, pixel, narrow)
 			var cone: Array[Vector2] = _cone(HEAD_WIDTH * 0.5 / 20.0 * world, pixel)
 			check(_find_cover(view, def, cone).is_empty(), "%s: %s" % [what, _find_cover(view, def, cone)])
 			check(not _find_cover(view, def, [Vector2(0, -pixel * 3.0)]).is_empty(), "%s: the post itself is there" % what)
@@ -494,16 +490,12 @@ func test_nothing_covers_the_target() -> void:
 				for y: float in [0.15, 0.0, -0.15, -0.3, -0.45, -0.6, -0.7]:
 					body.append(Vector2(x, y) / 10.0 * world)
 			check(_find_cover(view, def, body).is_empty(), "%s: enemy at 10 m: %s" % [what, _find_cover(view, def, body)])
-			# The first version: top of the post on the centre, and a solid rear sight.
+			# The first version: top of the post on the centre.
 			model.position.y += WeaponDef.SIGHT_GAP * -tip.z
 			check(not _find_cover(view, def, cone).is_empty(), what + ": the check does find a post on the centre")
-			if def.sight_opening != Vector2.ZERO:
-				var solid: WeaponDef = def.duplicate() as WeaponDef
-				solid.sight_opening = Vector2.ZERO
-				check(not _find_cover(view, solid, body).is_empty(), what + ": the check does find a solid rear sight")
-			else: # Nothing to switch off: with the notch up in the line of sight, its base has to be found.
-				model.position.y += 0.04
-				check(not _find_cover(view, def, body).is_empty(), what + ": the check does find a rear sight that is too high")
+			# And with the notch up in the line of sight, its base has to be found.
+			model.position.y += 0.04
+			check(not _find_cover(view, def, body).is_empty(), what + ": the check does find a rear sight that is too high")
 			for i: int in 30:
 				c.intent.fire = def.automatic or i % 12 == 0
 				view.add_look_delta(Vector2(0.05, 0.1 if i % 10 < 5 else -0.1))
@@ -544,8 +536,8 @@ func _cone(radius: float, pixel: float) -> Array[Vector2]:
 	return result
 
 
-## Sights that are open without a cut: free space beside and above the front post, which stands in one piece down to the barrel.
-func _check_uncut_sights(view: Viewmodel, def: WeaponDef, what: String, pixel: float, narrow: float) -> void:
+## Sights that are open by their shape: free space beside and above the front post, which stands in one piece down to the barrel.
+func _check_open_sights(view: Viewmodel, def: WeaponDef, what: String, pixel: float, narrow: float) -> void:
 	var beside: Array[Vector2] = [Vector2(-narrow, -pixel * 4.0) * Vector2(0.5, 1.0), Vector2(narrow, -pixel * 4.0) * Vector2(0.5, 1.0)]
 	check(_find_cover(view, def, beside).is_empty(), "%s: post is narrower than a head at 20 m: %s" % [what, _find_cover(view, def, beside)])
 	var around: Array[Vector2] = []
@@ -569,7 +561,6 @@ func _find_cover(view: Viewmodel, def: WeaponDef, slopes: Array[Vector2]) -> Str
 	for slope: Vector2 in slopes:
 		box = box.expand(slope)
 	var model: Node3D = view._models[def.id]
-	var to_sights: Transform3D = def.get_sight_pose() * model.transform.affine_inverse()
 	for root: Node3D in [model, view._arms]:
 		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
 			var mesh: MeshInstance3D = node as MeshInstance3D
@@ -588,8 +579,7 @@ func _find_cover(view: Viewmodel, def: WeaponDef, slopes: Array[Vector2]) -> Str
 						var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3.ZERO, Vector3(slope.x, slope.y, -1.0), a, b, d)
 						if hit == null or (hit as Vector3).z > -NEAR * 1000.0:
 							continue
-						if root != model or not _is_cut(def, to_sights * ((hit as Vector3) * 0.001)):
-							return "%s covers %s" % [mesh.name, slope]
+						return "%s covers %s" % [mesh.name, slope]
 	return ""
 
 
@@ -598,12 +588,6 @@ func _all_outside(a: Vector3, b: Vector3, c: Vector3, box: Rect2) -> bool:
 			or (a.y > box.end.y * -a.z and b.y > box.end.y * -b.z and c.y > box.end.y * -c.z) \
 			or (a.x < box.position.x * -a.z and b.x < box.position.x * -b.z and c.x < box.position.x * -c.z) \
 			or (a.x > box.end.x * -a.z and b.x > box.end.x * -b.z and c.x > box.end.x * -c.z)
-
-
-## What `lit_viewmodel_sights.gdshader` discards with the sights up. `at`: view space with the weapon at rest.
-func _is_cut(def: WeaponDef, at: Vector3) -> bool:
-	return absf(at.x) < def.sight_opening.x * -at.z and at.y > -def.sight_opening.y * -at.z \
-			and not (def.get_sight_pose() * def.sight_post).grow(0.0002).has_point(at)
 
 
 ## The first edge that crosses the near plane inside the picture.

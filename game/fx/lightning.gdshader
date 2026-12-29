@@ -10,7 +10,7 @@ uniform float strength = 1.0;
 uniform float width = 0.05;
 uniform float thickest = 0.012;
 uniform float thinnest = 0.0032;
-/// Above 0: drawn with the field of view and the depth of a first-person weapon, as in lit_viewmodel.gdshaderinc.
+/// Above 0: drawn with the field of view and the depth of a first-person weapon, as in lit_viewmodel.gdshader.
 uniform float weapon_fov = 0.0;
 uniform float depth_scale = 0.1;
 

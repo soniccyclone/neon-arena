@@ -89,14 +89,6 @@ const SIGHT_GAP: float = 0.0022
 @export var sight_front: Vector3 = Vector3(0, 0.06, -0.2)
 ## Eye to `sight_rear`, metres. Anything of the weapon behind the eye must be out of the picture.
 @export var sight_eye_distance: float = 0.3
-## In the sights the model is cut away around the line of sight, so that solid sights hide no target:
-## this far to both sides (x) and down (y), as a share of the distance from the eye, and all the way up. Zero = no cut: the sights of the
-## model are open enough by themselves.
-@export var sight_opening: Vector2 = Vector2.ZERO
-## Weapon space. What the cut leaves standing: the front post, as wide as this box.
-@export var sight_post: AABB = AABB()
-## Metres of the post, from its top down, that glow in the sights.
-@export var sight_bead: float = 0.0015
 @export_subgroup("")
 
 @export_group("Recoil (degrees)")

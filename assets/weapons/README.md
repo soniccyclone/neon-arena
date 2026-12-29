@@ -4,11 +4,11 @@ Source: `neon-arena-blender/scenes/weapons.py` (run `blender -b --python scenes/
 
 | file | size (length x height x width, m) | triangles | empty | empty position in Godot |
 |---|---|---|---|---|
-| `smg.glb` | 0.55 x 0.28 x 0.044 | 1044 | `muzzle` | (0, 0.078, 0.330) |
-| `pistol.glb` | 0.20 x 0.16 x 0.031 | 488 | `muzzle` | (0, 0.058, 0.158) |
+| `smg.glb` | 0.55 x 0.28 x 0.044 | 1104 | `muzzle` | (0, 0.078, 0.330) |
+| `pistol.glb` | 0.20 x 0.17 x 0.036 | 560 | `muzzle` | (0, 0.058, 0.158) |
 | `katana.glb` | 1.01 x 0.09 x 0.074 | 1250 | `tip` | (0, 0.042, 0.785) |
 | `sniper.glb` | 1.15 x 0.27 x 0.077 | 1296 | `muzzle` | (0, 0.074, 0.875) |
-| `heavy_pistol.glb` | 0.30 x 0.18 x 0.044 | 748 | `muzzle` | (0, 0.059, 0.228) |
+| `heavy_pistol.glb` | 0.30 x 0.20 x 0.044 | 820 | `muzzle` | (0, 0.059, 0.228) |
 | `hammer.glb` | 1.16 x 0.38 x 0.22 | 1108 | `tip` | (0, -0.190, 0.620) |
 | `volt_rifle.glb` | 0.97 x 0.23 x 0.10 | 1376 | `muzzle` | (0, 0.074, 0.735) |
 
@@ -21,6 +21,21 @@ Source: `neon-arena-blender/scenes/weapons.py` (run `blender -b --python scenes/
 - Materials: `M_Armor_Weapon`, `M_Grip_Weapon`, `M_Glow_Weapon` (emissive, meant to be recoloured).
 - The grip of the heavy pistol sits where the pistol's does, so `hold_pistol` and its reload fit both.
 - The smg and sniper magazines are part of the single mesh; they do not come off.
+
+## Iron sights
+
+The game cuts nothing out of a model, so the sights are open by their shape: two posts joined by a base that starts inside the gun, their tops below
+the line of sight, and a front blade in one piece from inside the gun to its lit tip, 2.8 mm wide. Heights in metres, `SMG_SIGHT_Z` and so on in the script; the
+same numbers stand in `sight_rear` and `sight_front` of the `WeaponDef`.
+
+| gun | line of sight | tops of the rear posts | free space between them |
+|---|---|---|---|
+| smg | 0.143 | 0.1385 | 24 mm |
+| pistol | 0.095 | 0.090 | 27 mm |
+| heavy_pistol | 0.108 | 0.103 | 28 mm |
+| volt_rifle | 0.160 | 0.154 | 22 mm |
+
+The slides of both pistols fall away towards the muzzle, or their front ends would stand in the picture.
 
 ## Sniper scope
 
@@ -52,7 +67,7 @@ Points in the model's own space (negate X and Z for a `WeaponDef`):
 | side handle, node `bolt` | (-0.036, 0.082, -0.010); does not move in the game. Its knob does not glow, or it would look like a loose cell |
 | power cells, nodes `cell_1` to `cell_5` | (0.054, 0.086, 0.082 + 0.053 x (n - 1)), leaning 32 degrees out |
 
-- Nothing is cut out of this model in the sights (`sight_opening` is zero), so the picture has to be clear as modelled. The front blade is one piece, 2.8 mm wide at its lit tip.
+- The front blade is one piece, 2.8 mm wide at its lit tip.
 - The cells stand in an open rack on the left and are meshes of their own (164 triangles each, one shared mesh), so that the game can dim, hide and throw them. `cell_1` is nearest to the shooter
   and the last one to be fired. In the game each is good for two shots. Constants `CELL_*` in the script; `CellRack` in the game finds them by name.
 
