@@ -7,8 +7,7 @@ signal action(name: StringName)
 signal option_chosen(key: StringName, value: Variant)
 
 var body: VBoxContainer = MenuStyle.column()
-## Focused once the screen is in the tree, so keyboard and gamepad work immediately. The frame around it shows only if the pad was
-## used last, or once the focus is moved.
+## Focused once the screen is in the tree, so keyboard and gamepad work immediately. Its frame always shows.
 var first_focus: Control
 
 
@@ -39,25 +38,21 @@ func _link_rows() -> void:
 ## Deferred, so a screen replaced in the same frame does not try to take focus.
 func _focus_first() -> void:
 	if first_focus != null and is_inside_tree():
-		first_focus.grab_focus(not InputDevice.using_pad)
+		first_focus.grab_focus()
 
 
+## A pad needs a focus to start from: if a mouse click took it away, the first button gets it back.
 func _on_device_changed() -> void:
 	if InputDevice.using_pad:
-		_show_focus.call_deferred() # After the event that made the change, which may move the focus itself.
-	else:
-		_show_focus() # Before it: a key that moves the focus shows it again.
+		_refocus.call_deferred() # After the event that made the change, which may move the focus itself.
 
 
-func _show_focus() -> void:
+func _refocus() -> void:
 	if not is_inside_tree():
 		return
 	var owner_now: Control = get_viewport().gui_get_focus_owner()
 	if owner_now == null or not is_ancestor_of(owner_now):
-		if InputDevice.using_pad:
-			_focus_first()
-	elif owner_now.has_focus(true) != InputDevice.using_pad:
-		owner_now.grab_focus(not InputDevice.using_pad)
+		_focus_first()
 
 
 func _add_background() -> void:

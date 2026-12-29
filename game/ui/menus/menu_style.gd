@@ -90,7 +90,7 @@ static func add_sounds(node: BaseButton, sound: StringName = &"click") -> void:
 ## Sliders have no frame for the focus of their own.
 static func add_focus_frame(node: Control) -> void:
 	node.draw.connect(func() -> void:
-		if node.has_focus(true): # Not while the focus is hidden.
+		if node.has_focus():
 			node.draw_style_box(node.get_theme_stylebox("focus"), Rect2(Vector2.ZERO, node.size)))
 	node.focus_entered.connect(node.queue_redraw)
 	node.focus_exited.connect(node.queue_redraw)

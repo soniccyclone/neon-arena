@@ -305,7 +305,7 @@ at startup: where a button means the same as a key it is another event of the sa
 
 - **`InputDevice`** (autoload) has `using_pad`, `pad_id`, `get_prompt(action)` ("E" or "X") and the signals `changed` and `pad_lost`. A pressed button, a pulled trigger or a stick
   beyond `STICK_WAKE` makes the pad the device in use; a key, a click or `MOUSE_WAKE` counts of mouse travel within 0.3 s take it back. It only decides what is *shown* (prompts, list of
-  controls, focus frame) and whether the pad vibrates: both devices always work. Unplugging the pad in use pauses the match.
+  controls) and whether the pad vibrates; the focus frame in menus always shows: both devices always work. Unplugging the pad in use pauses the match.
 - **Triggers** send a stream of positions, and `is_action_pressed` would be true for each. `InputDevice` sends one `InputEventAction` when a trigger crosses `trigger_press` and one below
   `trigger_release`, within the same flush of events, so it counts on the tick of the crossing. Do not bind trigger axes in the input map.
 - **Walking**: round dead zone, the rest is spread evenly over 0..1. Keys win if both ask. `CharacterMotor` lowers the wished speed by the tilt, but not the grip; keys always ask for 1.
