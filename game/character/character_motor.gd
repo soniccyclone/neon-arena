@@ -11,6 +11,10 @@ const MIN_STEP_ADVANCE: float = 0.06
 const STEP_DOWN_NUDGE: float = 0.02
 ## Sprinting counts (and costs stamina) once this much faster than a run.
 const SPRINT_MARGIN: float = 0.1
+## How a dead body floats: slowed down by this much, and lifted back to the surface.
+const FLOAT_DRAG: float = 10.0
+const FLOAT_LIFT: float = 45.0
+const FLOAT_HEIGHT: float = 0.12
 
 var dodge: CharacterDodge
 
@@ -127,6 +131,13 @@ func tick_dead(delta: float) -> void:
 	else:
 		_body.velocity.y -= _tuning.gravity * delta
 	_clamp_velocity()
+	_body.move_and_slide()
+
+
+## A body in the sea: it dives a little, comes up and drifts to a stop, so the camera of the dead stays above the water.
+func tick_afloat(surface: float, delta: float) -> void:
+	_body.velocity *= exp(-FLOAT_DRAG * delta)
+	_body.velocity.y += (surface + FLOAT_HEIGHT - _body.global_position.y) * FLOAT_LIFT * delta
 	_body.move_and_slide()
 
 

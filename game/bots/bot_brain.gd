@@ -283,7 +283,7 @@ func _switch(next: BotBehaviour) -> void:
 
 func _write_movement() -> void:
 	var intent: CharacterIntent = character.intent
-	var direction: Vector3 = nav.adjust(move)
+	var direction: Vector3 = nav.keep_ashore(nav.adjust(move))
 	intent.dodge = _roll != Vector3.ZERO
 	if intent.dodge:
 		direction = _roll

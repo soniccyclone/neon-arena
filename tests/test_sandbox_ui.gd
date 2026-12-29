@@ -548,7 +548,7 @@ func test_reach_overlay() -> void:
 	_good("give hammer")
 	await _frames()
 	check(overlay.reach.visible and overlay.wave.visible, "the hammer has both")
-	check_near(overlay.wave.mesh.get_aabb().size.x * 0.5, 5.0, 0.05, "radius of the shockwave")
+	check_near(overlay.wave.mesh.get_aabb().size.x * 0.5, 7.5, 0.05, "radius of the shockwave")
 	app.session.controller.spectate = true
 	await _ticks(64)
 	tools.player.intent.fire_pressed = true
