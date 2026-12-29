@@ -21,13 +21,13 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | 1 | claude-opus-5-6 | subagents | 1,366 | 7,930,139 | 114,412,933 | 1,725,335 | $100.08 |
-| 1 | claude-fable-5-2 | main | 1,496 | 1,774,681 | 117,948,868 | 550,142 | $74.00 |
+| 1 | claude-fable-5-2 | main | 1,514 | 1,781,068 | 119,872,559 | 554,161 | $74.65 |
 | 1 | claude-sonnet-5-6 | subagents | 172 | 753,799 | 8,996,382 | 236,514 | $5.15 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 54 | 127,572 | 1,477,255 | 19,899 | $3.13 |
 | 3 | claude-fable-5-2 | main | 8 | 135,884 | 218,052 | 539 | $2.24 |
-| **All** | | | **3,136** | **10,879,408** | **243,140,975** | **2,571,560** | **$184.64** |
+| **All** | | | **3,154** | **10,885,795** | **245,064,666** | **2,575,579** | **$185.29** |
 
 ## Session 1 · 2026-12-26
 
@@ -8923,13 +8923,64 @@ The merge stopped itself: the unit tests passed (353) but the scripted playthrou
 
 </details>
 
+**Claude:**
+
+The merge landed, the ticket is closed and the ledger is pushed. Waiting for the Release workflow to finish.
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Wait for the release run, then check the release, the Pages branch and boot the published web build
+
+</details>
+
+---
+
+### Prompt 136
+
+> write up another ticket for enabling players to rebind bindings. We won't work on it yet but we should do that someday.
+> 
+> (sent while the assistant was working)
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Open a ticket for rebinding controls
+
+</details>
+
+**Claude:**
+
+The rebinding ticket is written (#29). Checking on the release run.
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Wait for the release checks to finish
+
+</details>
+
+---
+
+### Prompt 137
+
+> Umn also `godot --path .` seems to not be working right now?
+> 
+> (sent while the assistant was working)
+
+<details><summary>4 tool calls</summary>
+
+- `Bash` Reproduce the failing start in the main folder, re-import the project and try again
+- `Bash` Read the release result and add the reimport step to the harness guide and CLAUDE.md
+- `Bash` Add the reimport step to the harness script's closing message, then commit and push both small doc fixes
+- `Bash` Update the ledger for the last push and push it
+
+</details>
+
 ## Session 2 · 2026-12-27
 
 <!-- session 04197b3d9f17 -->
 
 ---
 
-### Prompt 136
+### Prompt 138
 
 > In docs/RETROSPECTIVE.md in the neon-arena repo, the "Compared with other models"
 > section rests on search-result summaries that were never opened. Please verify it
@@ -9116,7 +9167,7 @@ Want me to apply this wording to docs/RETROSPECTIVE.md in the neon-arena repo, w
 
 ---
 
-### Prompt 137
+### Prompt 139
 
 > I want you to finish opening the web pages first and open the OpenAI one you said you hadn't opened yet!
 
@@ -9320,7 +9371,7 @@ Shall I apply this wording and the two Sources changes to docs/RETROSPECTIVE.md 
 
 ---
 
-### Prompt 138
+### Prompt 140
 
 > give me the link and I'll download it for you
 
@@ -9338,7 +9389,7 @@ If the scores are missing from the saved HTML because the page draws them with s
 
 ---
 
-### Prompt 139
+### Prompt 141
 
 > It's in my Downloads folder
 
@@ -9408,7 +9459,7 @@ Shall I apply the full revised section and Sources changes to docs/RETROSPECTIVE
 
 ---
 
-### Prompt 140
+### Prompt 142
 
 > yes, apply it and commit
 
@@ -9429,7 +9480,7 @@ I committed directly on `master`, matching the repo's existing history. The ledg
 
 ---
 
-### Prompt 141
+### Prompt 143
 
 > regenerate the ledger and push
 
@@ -9460,7 +9511,7 @@ The web build was not redeployed, since only docs changed.
 
 ---
 
-### Prompt 142
+### Prompt 144
 
 > edit the global claude settings to turn off "how is claude doing this session" questions.
 
@@ -9473,7 +9524,7 @@ The web build was not redeployed, since only docs changed.
 
 ---
 
-### Prompt 143
+### Prompt 145
 
 > # Update Config Skill
 > 
