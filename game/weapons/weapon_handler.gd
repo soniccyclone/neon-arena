@@ -219,6 +219,30 @@ func start_reload() -> bool:
 	return true
 
 
+## A reload cell by cell, until the magazine is full or the reserve empty. A half-used cell comes first: the fresh one takes its
+## place in the same moment, so that breaking off a reload never costs a round.
+func _tick_rounds() -> void:
+	var def: WeaponDef = current.def
+	if _time < _reload_done:
+		return
+	var slot: int = current.get_open_slot()
+	var used: bool = current.is_cell_used()
+	current.load_cell()
+	# From the ideal time, so that five cells take exactly five times as long as one.
+	_reload_done = _reload_done + def.reload_time if current.can_reload() else -1.0
+	if used:
+		character.round_ejected.emit(current, slot)
+	character.round_loaded.emit(current, slot)
+	if not is_reloading():
+		character.reload_finished.emit(current)
+
+
+## A shot ends a reload round by round, once the time between two shots is over and if there is a round to fire.
+func _can_fire_out_of_reload() -> bool:
+	return is_reloading() and current.def.reload_per_round and not current.is_empty() and _time >= _next_fire \
+			and not _roll_blocks_attack()
+
+
 ## Current cone half-angle in degrees, including movement, sustained fire and iron sights. Drives the crosshair.
 ## A slide spreads like sprinting at the same speed: no crouch bonus, no extra penalty.
 func get_spread_deg() -> float:
@@ -264,7 +288,9 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 		# Hands are busy: a reload waits and goes on after the roll. A melee cut carries on through it.
 		_reload_done += delta
 	_leave_dry_weapon()
-	if is_reloading() and _time >= _reload_done:
+	if is_reloading() and current.def.reload_per_round:
+		_tick_rounds()
+	elif is_reloading() and _time >= _reload_done:
 		_reload_done = -1.0
 		current.reload()
 		character.reload_finished.emit(current)
@@ -284,6 +310,8 @@ func _tick_trigger(intent: CharacterIntent, delta: float) -> void:
 		_press_until = _time + PRESS_BUFFER_SEC
 	var buffered: bool = _time <= _press_until
 	var wants_fire: bool = buffered or (intent.fire and current.def.automatic)
+	if wants_fire and _can_fire_out_of_reload():
+		_reload_done = -1.0
 	if _roll_blocks_attack() or is_reloading() or _time < _next_fire:
 		return
 	if current.is_empty():
@@ -317,6 +345,8 @@ func _shoot() -> void:
 	recoil.y = minf(deg_to_rad(def.recoil_max), recoil.y + deg_to_rad(def.recoil_pitch))
 	recoil.x += deg_to_rad(_rng.randf_range(-def.recoil_yaw, def.recoil_yaw))
 	character.fired.emit(current, shot)
+	if not def.round_nodes.is_empty() and not current.is_cell_used():
+		character.round_ejected.emit(current, current.get_open_slot())
 	if shot.victim != null:
 		var amount: float = def.get_damage_at(shot.from.distance_to(shot.end))
 		if shot.headshot:

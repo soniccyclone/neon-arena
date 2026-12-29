@@ -225,6 +225,38 @@ def weapons():
            lambda: mix((slide(0.12, 2600, 1100), 1.1, 0), (clack(900, 0.022, 0.2), 1.3, 0.12), (charge(0.3, 180, 1100), 0.24, 0.06)), -3.0)
     single("weapons", "sniper_draw", "Sniper rifle drawn",
            lambda: mix((slide(0.26, 400, 1500), 1.4, 0), (clack(560, 0.022), 1.1, 0.23), (charge(0.3, 140, 700), 0.22, 0.05)), -5.0)
+    # Volt rifle: electric where the others are powder. A crack like a spark gap, a buzz that breaks up, and little rumble.
+    def crackle(dur, density, tau):
+        gate = RNG.uniform(0, 1, n_of(dur)) > 1.0 - density
+        return hp(lp(noise(dur) * gate, 9000), 1800) * env(dur, tau, 0.002)
+
+    def bolt_crack(i):
+        d = 0.55
+        k = RNG.uniform(0.95, 1.05)
+        buzz = osc(np.full(n_of(d), 118.0 * k), "saw") * (0.55 + 0.45 * np.sign(lp(noise(d), 90)))
+        x = mix((hp(noise(d), 3000) * env(d, 0.011), 1.5, 0), (hp(noise(d), 2500) * env(d, 0.008), 1.0, 0.021 + 0.004 * i),
+                (sweep(d, 6200 * k, 420, 0.022, "saw") * env(d, 0.035), 0.8, 0), (bp(noise(d), 1700 * k, 0.8) * env(d, 0.05), 1.8, 0.002),
+                (sweep(d, 260, 60, 0.03) * env(d, 0.075), 1.1, 0), (hp(buzz, 500) * env(d, 0.11, 0.004), 0.55, 0.01),
+                (crackle(d, 0.02, 0.16), 2.4, 0.04))
+        return room(sat(x, 3.4), 0.45, 0.1, 0.58, 4200)
+    variants("weapons", "volt_fire", 3, "Volt rifle shot: a sharp electric crack", bolt_crack, -0.7)
+    variants("weapons", "volt_far", 2, "Distant volt rifle",
+             lambda i: lp(mix((far_shot(0.6, 0.1), 1.0, 0), (sweep(0.4, 2400, 300, 0.05, "saw") * env(0.4, 0.07), 0.5, 0),
+                              (crackle(0.5, 0.03, 0.15), 1.2, 0.03)), 2400), -2.0)
+    single("weapons", "volt_latch", "Volt rifle rack unlocked for a reload",
+           lambda: mix((clack(1500, 0.01), 1.0, 0), (clack(900, 0.012), 0.6, 0.04)), -9.0)
+    single("weapons", "volt_cell_out", "Burnt-out power cell punched out of the rack",
+           lambda: mix((clack(430, 0.026), 1.5, 0), (sweep(0.16, 420, 1300, 0.05) * env(0.16, 0.035), 0.5, 0.004),
+                       (slide(0.09, 900, 2600), 1.1, 0.01), (crackle(0.16, 0.06, 0.05), 1.6, 0.01)), -4.0)
+    single("weapons", "volt_cell_in", "Fresh power cell slammed in, its charge rising",
+           lambda: mix((clack(330, 0.034), 2.0, 0), (clack(1250, 0.012), 0.7, 0.006), (hp(noise(0.05), 2600) * env(0.05, 0.007), 0.9, 0.004),
+                       (sweep(0.12, 190, 60, 0.03) * env(0.12, 0.035), 1.0, 0),
+                       (osc(np.geomspace(260, 1900, n_of(0.36))) * bump(0.36, 0.24, 0.1), 0.34, 0.01),
+                       (osc(np.geomspace(390, 2850, n_of(0.36)), "saw") * bump(0.36, 0.25, 0.09), 0.07, 0.01),
+                       (crackle(0.2, 0.04, 0.06), 1.4, 0.01)), -3.0)
+    single("weapons", "volt_draw", "Volt rifle drawn, its cells humming",
+           lambda: mix((slide(0.24, 450, 1700), 1.4, 0), (clack(600, 0.022), 1.1, 0.21), (charge(0.36, 160, 980), 0.26, 0.05),
+                       (crackle(0.2, 0.03, 0.06), 0.9, 0.2)), -5.0)
     # The pistol's crack over a much longer, lower push; shorter and drier than the rifle, so the two are told apart by ear.
     variants("weapons", "heavy_pistol_fire", 3, "Heavy pistol shot",
              lambda i: mix((shot(0.36, 0.014, 0.075, 190, 2600, 4.6, 0.26), 1.0, 0),

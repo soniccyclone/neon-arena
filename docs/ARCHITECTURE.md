@@ -165,6 +165,22 @@ An empty magazine reloads by itself.
 | `sniper` | 1, from the map | 90 | x2 | 0.6 s semi | 4 / 8 |
 | `heavy_pistol` ("BREAKER") | 2, from the map | 40 | x2.6 | 0.35 s semi | 7 / 21 |
 | `hammer` | 3, from the map | kills; shockwave 34 | | 1.0 s, hits at 0.18 s | 5 / 0 |
+| `volt_rifle` | 1, from the map | 32 up to 40 m, falling to 25.6 at 70 m | x3.5 | 0.45 s semi | 10 / 30, loaded two at a time |
+
+**Volt rifle** (again all `WeaponDef` data). One hit in the head kills up to 56 m; the body takes four at any distance. Hip spread 0.6 degrees standing, 1.0 running, 1.5 in a
+running jump; aimed 0, and 0.3 in the air. No bloom, no recoil to the side: the kick is always 2.4 degrees up and gone before the next shot. Nothing else moves the gun or the hands between two shots.
+
+- `reload_per_round`: `reload_time` is for one cell of `rounds_per_cell` rounds (2 here, 1 by default). At the end of it a fresh one is in its place (`round_loaded(weapon, slot)`), and so on until the magazine is full or the reserve empty. A press of fire ends it on its tick with whatever is loaded, if the
+  last shot was `fire_interval` ago. The sights are down in a reload like in any other, so that shot comes from the hip.
+- With an odd number of rounds the first step swaps the half-used cell for a full one: it takes only the one missing round from the reserve, and the old cell flies off in the same tick (`round_ejected`),
+  so breaking off before that changes nothing. If the reserve has only one round for an empty place, the cell that goes in is a dimmed one. Rounds are never made or lost (`WeaponInstance.get_next_rounds()`).
+- A cell changes on the tick of the shot: the first dims it, the last round of it throws it off (`round_ejected(weapon, slot)`, `eject_sound`).
+- `round_nodes`: the nodes `cell_1`.. of the model are the cells (`CellRack`): lit = full, dimmed = one round fired, hidden = empty place. In the hands of the player and of others and
+  on the ground alike. The thrown one is `Fx.eject_cell()`: a pooled mesh on an arc, no body and no light, gone after 0.9 s.
+- `lightning`: `Fx.lightning()` (`LightningBolt`, `lightning.gdshader`) in place of a tracer, for `trail_sec`: one camera-facing ribbon of 56 triangles through 29 points, new shape twice
+  while it fades. Both ends are exact; in between it swerves up to 0.32 m. The shooter looks along it, so their own swerves by a small angle only. It
+  starts at the muzzle as the viewmodel draws it, at the hip and in the sights alike, there right below the line of sight.
+- `bots_aim`: bots shoot it from the sights, see Bots.
 
 **Heavy pistol**: the default pistol with more damage, fewer rounds and a slower rate. Spread, falloff (full to 25 m, 70 % at 60 m) and sights are the same values, and
 `test_heavy_pistol.gd` compares the two files, so change both together. One head shot kills up to 29.5 m, three body shots up to 44 m, never two.
@@ -190,6 +206,7 @@ selector shows a dim box with only the number, Q leads to another weapon still c
 | `pistol` | 1.25 | 62.2 | x0.40 | x0.85 of a run | 0.12 / 0.08 s |
 | `heavy_pistol` | as the pistol | | | | |
 | `sniper` | 4 | 21.3 | 0, see Scope | x0.50 of a run | 0.22 / 0.12 s |
+| `volt_rifle` | 1.6 | 50.4 | 0, in the air 0.3 | x0.80 of a run | 0.14 / 0.09 s |
 
 - *Start*: `intent.aim` acts on its tick: no delay, no buffer. Everything blends linearly with `progress`, and shooting is allowed throughout.
 - *Lowered by*: `wants_sprint` (on the ground, asking to sprint and able to), a dodge roll, a reload, a weapon switch, death. While `intent.aim`
@@ -201,11 +218,12 @@ selector shows a dim box with only the number, Q leads to another weapon still c
 - *Sight picture*: the centre of the screen is where shots go, at the hip and aimed, and the target sits on top of the front post.
   `WeaponDef.get_sight_pose()` lays the line from `sight_rear` to `sight_front` (the top edge of the post) along the view axis and `SIGHT_GAP` below it, 1.6 pixels at
   720p. `lit_viewmodel_sights.gdshader` cuts everything within `sight_opening` of the line of sight out of the model, open at the top, but for
-  `sight_post`: a post 2.4 mm wide, less than half a head at 15 m, whose top `sight_bead` glows. At the hip the model is unchanged. Muzzle flip and
+  `sight_post`: a post 2.4 mm wide, less than half a head at 15 m, whose top `sight_bead` glows. At the hip the model is unchanged. The volt rifle has no
+  `sight_opening`: its notch is modelled wide and low enough, and its front blade with the lit tip is one piece with the barrel. Muzzle flip and
   sway tilt the weapon but never lift the post (`Viewmodel._apply_pose`). The stock of the machine gun ends up behind the eye, below the picture.
   `test_aim.gd` checks that nothing covers the centre or the target, and that the near plane cuts nothing inside the picture.
 - *Toggle*: `UserSettings.aim_toggle`, handled in `PlayerController`; whatever lowers the sights also ends the toggle.
-- *Bots* set `intent.aim` only for a weapon with a `scope`; the other guns they shoot with the spread of the hip. Other players see no difference in the pose.
+- *Bots* set `intent.aim` only for a weapon with a `scope` or `bots_aim`; the other guns they shoot with the spread of the hip. Other players see no difference in the pose.
 
 **Scope** (`WeaponDef.scope`): the same aim system with a picture on the HUD instead of sights. `ScopeOverlay` closes to a dark ring while the
 rifle comes up, the rifle and arms are hidden once it covers them, and it opens like an iris as `progress` reaches 1. It draws one ring mesh and
@@ -412,6 +430,7 @@ uniforms, `beacon.gd` exports, sky colours in `sky_dome.gd`, sun and ambient in 
 writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--viewer=slide` writes `slide_tp.png` and `slide_fp.png`, `--viewer=roll` `roll_tp.png` and `roll_fp.png`,
 `--viewer=swing --avatar=male|female` `swing_<avatar>_<front|behind|crouch|run|roll>.png` (strips of one katana cut as others see it; one avatar per run),
 `--viewer=sniper [--avatar=female]` `sniper_*.png` (hip, raising, scope at 40 m, bolt, reload, third person), `--viewer=pickup` `pickup_*.png` and `death_drops.png`,
+`--viewer=volt [--avatar=female]` `volt_*.png` (hip, both shots from a cell at the hip, shots in the sights, reload from an odd count and from empty, third person, pad; add `--fixed-fps 60` for exact moments),
 `--viewer=hammer [--part=fp|tp|impact|pad] [--avatar=female]` `hammer_*.png` (idle, a smash as a strip, both avatars, the shockwave, the pad),
 `--viewer=aim [--avatar=female] [--weapon=pistol]` `aim_*.png` (in the sights with an enemy at 10, 15 and 30 m, half way up, firing, reloading). `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
 firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo.
@@ -640,6 +659,8 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   `dropped_pickup_range` for a dropped one. `BotWorld` claims allow one bot per team.
 - Scoped weapon: used beyond `scope_min_range`, put away under `scope_give_up_range`; the bot backs off inside `scope_preferred_range`. Single
   shots after `scope_settle_sec` of aiming, `scope_pause_sec` apart, with the usual reaction and aim error times `scope_error_scale`.
+- Volt rifle (`bots_aim`): used beyond `rifle_min_range`, put away under `rifle_give_up_range`, from around `rifle_preferred_range`. Single aimed shots like
+  with a scope, with `rifle_settle_sec`, `rifle_pause_sec` and `rifle_error_scale`. The bot breaks off loading once `rifle_enough_rounds` (4, two cells) are in, or with any for an enemy nearer than `near_range`.
 - Sidearm from the map (any that is not in the loadout): comes before the machine gun for enemies between `sidearm_min_range` and `sidearm_max_range`, until its magazine is
   empty or the enemy is nearer than `sidearm_give_up_range`; out of a fight it is reloaded first. Shots are never closer together than its `fire_interval`. Aim error and
   `head_aim_chance` are those of every gun: about 3 % of the shots are head hits, as with the default pistol.
@@ -659,7 +680,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.
 - Balance: `godot --headless --path . --fixed-fps 64 res://game/bots/debug/bot_sim.tscn -- --minutes=3 [--per-team=8]
-  [--difficulty=0|1|2] [--team1=0|1|2] [--map=res://...]` plays a bots-only match and prints kills, brain cost, time spent sprinting and exhausted, jumps over cover, idle and stuck spots.
+  [--difficulty=0|1|2] [--team1=0|1|2] [--map=res://...]` plays a bots-only match and prints kills, brain cost, time spent sprinting and exhausted, jumps over cover, shots, hits and kills per weapon, idle and stuck spots.
   `--seed=N` makes a run repeatable, `--proxy` lets the first bot play like an average person, and
   `--set=normal.push_chance:0.09,chase_range:15` tries tuning values without editing files.
 - Pace is set mainly by `push_chance`, `hold_depth_*`, `chase_range` and `advance_range`, and by `respawn_delay_sec` in `MatchConfig`.

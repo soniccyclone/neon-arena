@@ -54,6 +54,12 @@ extends Resource
 ## Chance of caring for it, drawn once each time it appears.
 @export_range(0.0, 1.0) var pickup_interest: float = 0.6
 
+@export_group("Volt rifle")
+## The same three for aimed single shots through iron sights (`WeaponDef.bots_aim`).
+@export var rifle_error_scale: float = 0.6
+@export var rifle_settle_sec: float = 0.4
+@export var rifle_pause_sec: float = 0.25
+
 @export_group("Hammer")
 ## Chance of drawing it for an enemy who is close, drawn again every `BotTuning.hammer_rethink_sec`.
 @export_range(0.0, 1.0) var hammer_use: float = 0.35

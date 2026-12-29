@@ -479,7 +479,7 @@ func test_the_arena_has_all_three() -> void:
 	add_child(level)
 	var points: Array[Node] = get_tree().get_nodes_in_group(&"pickup_point")
 	# These three by name; tickets add more. Every marker needs a weapon, and every weapon is on its marker.
-	var wanted: Dictionary[String, StringName] = {"pickup_01": &"sniper", "pickup_02": &"sniper", "pickup_03": &"hammer"}
+	var wanted: Dictionary[String, StringName] = {"pickup_01": &"sniper", "pickup_02": &"sniper", "pickup_03": &"hammer", "pickup_05": &"volt_rifle", "pickup_06": &"volt_rifle"}
 	var found: Dictionary[String, StringName] = {}
 	for pickup: WeaponPickup in WeaponPickup.all:
 		check(not pickup.dropped and not found.has(String(pickup.get_parent().name)), "one on each pad: %s" % pickup.get_parent().name)
@@ -491,6 +491,9 @@ func test_the_arena_has_all_three() -> void:
 	check(found.size() == (level as Arena).pickups.size(), "every spot in arena.tscn has its marker on the map: %s" % [found])
 	await BotSim.wait_for_navigation(get_tree())
 	var map: RID = get_world_3d().navigation_map
+	var ways: Dictionary[String, Array] = {}
+	# Two mirrored pads, one on each side: one team is as near to the first as the other is to the second.
+	var pairs: Dictionary[String, String] = {"pickup_05": "pickup_06", "pickup_06": "pickup_05"}
 	for node: Node in points:
 		var at: Vector3 = (node as Node3D).global_position
 		var ray: Dictionary = get_world_3d().direct_space_state.intersect_ray(
@@ -505,7 +508,10 @@ func test_the_arena_has_all_three() -> void:
 			for i: int in path.size() - 1:
 				length += path[i].distance_to(path[i + 1])
 			lengths.append(length)
-		check(absf(lengths[0] - lengths[1]) < 4.0, "%s is as far for both teams: %s" % [node.name, lengths])
+		ways[String(node.name)] = lengths
+	for spot: String in ways:
+		var other: String = pairs.get(spot, spot)
+		check(absf(ways[spot][0] - ways[other][1]) < 4.0, "%s is as far for both teams: %s" % [spot, ways[spot]])
 
 
 func test_pistol_rounds_are_finite_and_restocked() -> void:

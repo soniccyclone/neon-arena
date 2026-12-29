@@ -38,7 +38,8 @@ func think() -> void:
 	if target == null:
 		return
 	var distance: float = brain.character.global_position.distance_to(target.position)
-	var wanted: float = brain.tuning.preferred_range * brain.personality.range_scale
+	var wanted: float = brain.tuning.rifle_preferred_range if brain.gun.is_on_rifle() else brain.tuning.preferred_range
+	wanted *= brain.personality.range_scale
 	wanted *= 1.35 - 0.7 * brain.personality.aggression
 	if brain.gun.is_threatened_by_hammer(target):
 		_advance = -1.0

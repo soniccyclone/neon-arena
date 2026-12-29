@@ -49,6 +49,30 @@ func reload() -> void:
 	reserve -= taken
 
 
+## The place of the next cell to load: that of a half-used one if there is one, else the first empty one.
+func get_open_slot() -> int:
+	return magazine / def.rounds_per_cell
+
+
+## Whether that place still holds a cell with rounds in it.
+func is_cell_used() -> bool:
+	return magazine % def.rounds_per_cell != 0
+
+
+## Rounds that the next cell adds. In place of a half-used one only what that one lacks: its own rounds are not lost.
+func get_next_rounds() -> int:
+	var wanted: int = mini(def.rounds_per_cell - magazine % def.rounds_per_cell, def.magazine_size - magazine)
+	return wanted if def.infinite_reserve else mini(wanted, reserve)
+
+
+## One cell from the reserve.
+func load_cell() -> void:
+	var rounds: int = get_next_rounds()
+	magazine += rounds
+	if not def.infinite_reserve:
+		reserve -= rounds
+
+
 func is_empty() -> bool:
 	return def.uses_ammo() and magazine <= 0
 

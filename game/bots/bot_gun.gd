@@ -47,10 +47,17 @@ func is_sniping() -> bool:
 	return _brain.character.weapons.current.def.scope
 
 
+## Holding a rifle that is shot one aimed shot at a time, without a telescopic sight.
+func is_on_rifle() -> bool:
+	return _brain.character.weapons.current.def.bots_aim
+
+
 ## Waiting for a magazine, so a bad time to be seen.
 func is_helpless() -> bool:
 	var weapon: WeaponInstance = _brain.character.weapons.current
-	return weapon.is_empty() or _brain.character.weapons.is_reloading()
+	if weapon.is_empty():
+		return true
+	return _brain.character.weapons.is_reloading() and not weapon.def.reload_per_round
 
 
 ## Peace and quiet: back to the main weapon and top it up.
@@ -90,13 +97,16 @@ func engage(target: BotContact) -> void:
 	if held.def.kind == WeaponDef.Kind.MELEE:
 		intent.fire = distance < held.def.melee_range + 0.5
 		return
-	intent.aim = held.def.scope
+	intent.aim = held.def.scope or held.def.bots_aim
 	# Keep the trigger down for a moment after losing sight, like people do.
 	var sees: bool = _brain.now - target.last_seen < 0.25
 	if not sees or not target.noticed or held.is_empty():
 		return
 	if held.def.scope:
-		_snipe(intent, held)
+		_snipe(intent, held, _brain.skill.scope_settle_sec, _brain.skill.scope_pause_sec)
+	elif held.def.bots_aim:
+		if not _break_off_reload(intent, held, distance):
+			_snipe(intent, held, _brain.skill.rifle_settle_sec, _brain.skill.rifle_pause_sec)
 	elif held.def.automatic:
 		_fire_bursts(intent, distance)
 	elif _brain.now >= _next_pulse and _brain.aim.is_on_target():
@@ -121,16 +131,25 @@ func _is_time_to_smash(def: WeaponDef, target: BotContact) -> bool:
 			and (to - facing * def.shockwave_ahead).length() < def.shockwave_radius * _brain.tuning.hammer_wave_share
 
 
-## Single shots from the scope, each after a moment of aiming. The scope narrows the spread for bots as for
+## A shot from the hip in the middle of loading single rounds, once there are enough of them. True while it loads.
+func _break_off_reload(intent: CharacterIntent, held: WeaponInstance, distance: float) -> bool:
+	if not _brain.character.weapons.is_reloading():
+		return false
+	var enough: bool = held.magazine >= _brain.tuning.rifle_enough_rounds or distance < _brain.tuning.near_range
+	if held.def.reload_per_round and enough and _brain.now >= _next_pulse and _brain.aim.is_on_target(true):
+		intent.fire_pressed = true
+	return true
+
+
+## Single shots from the scope or iron sights, each after a moment of aiming. The scope narrows the spread for bots as for
 ## anyone; what makes them miss is the error of their aim.
-func _snipe(intent: CharacterIntent, held: WeaponInstance) -> void:
-	var skill: BotSkill = _brain.skill
+func _snipe(intent: CharacterIntent, held: WeaponInstance, settle_sec: float, pause_sec: float) -> void:
 	if _brain.now < _next_pulse or _brain.character.weapons.aim.get_progress(held.def) < 1.0 \
 			or not _brain.character.weapons.is_ready_to_fire() \
-			or _brain.aim.get_time_on_target() < skill.scope_settle_sec or not _brain.aim.is_on_target(true):
+			or _brain.aim.get_time_on_target() < settle_sec or not _brain.aim.is_on_target(true):
 		return
 	intent.fire = true
-	_next_pulse = _brain.now + held.def.fire_interval + skill.scope_pause_sec * _brain.rng.randf_range(0.6, 1.5)
+	_next_pulse = _brain.now + held.def.fire_interval + pause_sec * _brain.rng.randf_range(0.6, 1.5)
 
 
 func _fire_bursts(intent: CharacterIntent, distance: float) -> void:
@@ -163,6 +182,10 @@ func _choose(target: BotContact, distance: float) -> void:
 		return
 	var primary: WeaponInstance = handler.get_in_slot(PRIMARY)
 	var sidearm: WeaponInstance = handler.get_in_slot(SIDEARM)
+	if primary != null and primary.def.bots_aim and not primary.is_depleted():
+		var close: float = _brain.tuning.rifle_give_up_range if held == PRIMARY else _brain.tuning.rifle_min_range
+		_draw(PRIMARY if distance > close else SIDEARM)
+		return
 	if primary != null and primary.def.scope and not primary.is_depleted():
 		# A scope is for a distance; up close the pistol is better. It stays out while it reloads.
 		var nearest: float = _brain.tuning.scope_give_up_range if held == PRIMARY else _brain.tuning.scope_min_range

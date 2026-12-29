@@ -122,4 +122,6 @@ func _get_error_size() -> float:
 	degrees += minf(rad_to_deg(_target_rate.length()) * skill.error_per_angular_speed, 4.0)
 	if _brain.gun.is_sniping():
 		degrees *= skill.scope_error_scale
+	elif _brain.gun.is_on_rifle():
+		degrees *= skill.rifle_error_scale
 	return deg_to_rad(degrees)

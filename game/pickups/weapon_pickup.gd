@@ -26,6 +26,8 @@ var time_left: float = 0.0
 var appearance: int = 0
 
 var _look: Node3D
+## Null if the model does not show its rounds.
+var _rack: CellRack
 var _age: float = 0.0
 
 
@@ -173,6 +175,7 @@ func _give_ammo(c: Character) -> bool:
 	var from_reserve: int = mini(given, reserve)
 	reserve -= from_reserve
 	magazine -= given - from_reserve
+	_show_rounds()
 	if not dropped and time_left <= 0.0:
 		time_left = respawn_sec # Full again after this, even if nobody takes the rest.
 	taken.emit(c)
@@ -189,6 +192,7 @@ func _appear() -> void:
 	available = true
 	appearance += 1
 	_look.visible = true
+	_show_rounds()
 	Fx.play_at(SoundBank.PICKUP_RESPAWN, global_position + Vector3.UP, -4.0)
 
 
@@ -207,6 +211,13 @@ func _remove() -> void:
 	queue_free()
 
 
+func _show_rounds() -> void:
+	if _rack == null:
+		return
+	for slot: int in _rack.rounds.size():
+		_rack.show_round(slot, CellRack.get_look(def, magazine, slot))
+
+
 ## The weapon itself, turning about its middle in a soft glow. No lights, nothing solid.
 func _build_look() -> void:
 	_look = Node3D.new()
@@ -215,6 +226,8 @@ func _build_look() -> void:
 	var model: Node3D = def.instantiate_model()
 	_look.add_child(model)
 	CheapMaterials.apply_lit(model, TUNING.color)
+	_rack = CellRack.of(model, def, CheapMaterials.glow_color(TUNING.color))
+	_show_rounds()
 	var box: AABB = AABB()
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh: MeshInstance3D = node as MeshInstance3D

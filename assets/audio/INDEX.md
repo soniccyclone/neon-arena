@@ -26,6 +26,15 @@ Attack = time to the loudest 5 ms block; decay = time from there to the first bl
 | sniper_reload_in.wav | weapons | Sniper magazine seated | 0.25 | -3.0 | -20.7 | 1191 | 140 | 65 | synth |
 | sniper_reload_finish.wav | weapons | Sniper bolt closed and charged | 0.36 | -3.0 | -21.6 | 1396 | 120 | 215 | synth |
 | sniper_draw.wav | weapons | Sniper rifle drawn | 0.35 | -5.0 | -22.8 | 1083 | 230 | 95 | synth |
+| volt_fire_1.wav | weapons | Volt rifle shot: a sharp electric crack (variant 1/3) | 1.04 | -0.7 | -17.9 | 2098 | 50 | 245 | synth |
+| volt_fire_2.wav | weapons | Volt rifle shot: a sharp electric crack (variant 2/3) | 1.04 | -0.7 | -18.0 | 2056 | 0 | 270 | synth |
+| volt_fire_3.wav | weapons | Volt rifle shot: a sharp electric crack (variant 3/3) | 1.04 | -0.7 | -17.4 | 1971 | 30 | 205 | synth |
+| volt_far_1.wav | weapons | Distant volt rifle (variant 1/2) | 1.17 | -2.0 | -21.3 | 238 | 5 | 210 | synth |
+| volt_far_2.wav | weapons | Distant volt rifle (variant 2/2) | 1.18 | -2.0 | -21.3 | 251 | 10 | 205 | synth |
+| volt_latch.wav | weapons | Volt rifle rack unlocked for a reload | 0.13 | -9.0 | -26.6 | 1523 | 0 | 30 | synth |
+| volt_cell_out.wav | weapons | Burnt-out power cell punched out of the rack | 0.17 | -4.0 | -19.8 | 1523 | 0 | 100 | synth |
+| volt_cell_in.wav | weapons | Fresh power cell slammed in, its charge rising | 0.37 | -3.0 | -23.4 | 1258 | 0 | 65 | synth |
+| volt_draw.wav | weapons | Volt rifle drawn, its cells humming | 0.41 | -5.0 | -21.8 | 1144 | 215 | 180 | synth |
 | heavy_pistol_fire_1.wav | weapons | Heavy pistol shot (variant 1/3) | 0.63 | -0.7 | -15.4 | 511 | 0 | 230 | synth |
 | heavy_pistol_fire_2.wav | weapons | Heavy pistol shot (variant 2/3) | 0.63 | -0.7 | -14.5 | 412 | 0 | 240 | synth |
 | heavy_pistol_fire_3.wav | weapons | Heavy pistol shot (variant 3/3) | 0.63 | -0.7 | -15.1 | 534 | 0 | 220 | synth |

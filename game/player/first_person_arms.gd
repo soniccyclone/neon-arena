@@ -44,6 +44,8 @@ const RELOAD_DROP: Vector3 = Vector3(-0.1, -0.3, 0.12)
 const BOUNDS: AABB = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))
 ## Weapon space: how far the hand draws the bolt back.
 const BOLT_PULL: Vector3 = Vector3(0, 0, 0.07)
+## Around a power cell, for a reload round by round.
+const ROUND_CURL: Vector3 = Vector3(0.75, 0.75, 0.6)
 const RELOAD_CURL: Vector3 = Vector3(0.6, 0.6, 0.5)
 
 var skeleton: Skeleton3D
@@ -102,7 +104,10 @@ func build(id: StringName, prepare: Callable) -> void:
 
 ## `weapon`: the weapon's transform in this node's space. `reload`: 0..1. `kick`: recoil, 1 per shot.
 ## `swing`: 0..1 during a cut, 1 = none. `bolt`: right hand 0 = on the grip, 1 = on the bolt, and the bolt drawn back, 0..1.
-func pose(def: WeaponDef, weapon: Transform3D, reload: float, kick: float, swing: float, bolt: Vector2 = Vector2.ZERO) -> void:
+## `round_hand`: for a reload round by round, the left hand 0 = on the support grip, 1 = at the rounds, and 0..1 of RELOAD_DROP.
+## `round_at`: from `magazine_hand_offset` to the round it is busy with, weapon space.
+func pose(def: WeaponDef, weapon: Transform3D, reload: float, kick: float, swing: float, bolt: Vector2 = Vector2.ZERO,
+		round_hand: Vector2 = Vector2.ZERO, round_at: Vector3 = Vector3.ZERO) -> void:
 	if def != _def:
 		_def = def
 		_curl_hand(RIGHT, def.right_hand_curl)
@@ -122,6 +127,12 @@ func pose(def: WeaponDef, weapon: Transform3D, reload: float, kick: float, swing
 		left.origin += RELOAD_DROP * key.y
 		_curl_hand(LEFT, def.left_hand_curl.lerp(RELOAD_CURL, key.x))
 		_def = null # Restores the grip when the reload ends or is cut short.
+	elif round_hand.x > 0.0:
+		var place: Transform3D = _get_palm(LEFT, weapon, def.magazine_hand_offset + round_at, def.magazine_hand_rotation_deg)
+		left = left.interpolate_with(place, round_hand.x)
+		left.origin += RELOAD_DROP * round_hand.y
+		_curl_hand(LEFT, def.left_hand_curl.lerp(ROUND_CURL, round_hand.x))
+		_def = null
 	if swing < 1.0:
 		left.origin += RELEASE_DROP * (smoothstep(RELEASE[0], RELEASE[1], swing) - smoothstep(RELEASE[2], RELEASE[3], swing))
 	_pose_arm(LEFT, left)

@@ -78,13 +78,14 @@ func test_audio_references_exist() -> void:
 
 
 func test_audio_weapon_defs_are_complete() -> void:
-	for id: String in ["katana", "pistol", "smg", "sniper", "hammer", "heavy_pistol"]:
+	for id: String in ["katana", "pistol", "smg", "sniper", "hammer", "heavy_pistol", "volt_rifle"]:
 		var def: WeaponDef = load("res://game/weapons/defs/%s.tres" % id) as WeaponDef
 		var fields: Array[StringName] = [&"fire_sound", &"draw_sound", &"holster_sound"]
 		if def.kind == WeaponDef.Kind.MELEE:
 			fields.append_array([&"hit_sound", &"shockwave_sound", &"discard_sound"] if def.shockwave_radius > 0.0 else [&"hit_sound", &"wall_sound"])
 		else:
-			fields.append_array([&"dry_sound", &"reload_start_sound", &"reload_mid_sound", &"reload_end_sound"])
+			fields.append_array([&"dry_sound", &"reload_start_sound", &"reload_end_sound"])
+			fields.append_array([&"eject_sound"] if def.reload_per_round else [&"reload_mid_sound"])
 		for field: StringName in fields:
 			check(def.get(field) != null, "%s has %s" % [id, field])
 
@@ -227,6 +228,32 @@ func test_audio_sniper_and_pickups() -> void:
 	var pickup: WeaponPickup = WeaponPickup.place(self, def)
 	pickup._appear()
 	_expect(SoundBank.PICKUP_RESPAWN, "pickup back")
+
+
+func test_audio_volt_rifle_sounds_every_cell() -> void:
+	var a: Character = spawn(Vector3(0, 0, 12), 0)
+	_local(a)
+	var def: WeaponDef = load("res://game/weapons/defs/volt_rifle.tres") as WeaponDef
+	a.weapons.take(def, 6, 20)
+	_run([a], 40)
+	_heard.clear()
+	a.intent.fire_pressed = true
+	_run([a], 2)
+	_expect(def.fire_sound, "shot")
+	_run([a], seconds(def.fire_interval))
+	check(def.cycle_sound == null and _heard.count(def.fire_sound) == 1 and not _heard.has(def.eject_sound), "the first shot from a cell: only the shot")
+	_heard.clear()
+	a.intent.fire_pressed = true
+	_run([a], 1)
+	check(_heard.count(def.fire_sound) == 1 and _heard.count(def.eject_sound) == 1, "the second: the cell flies off on the same tick")
+	_run([a], seconds(def.fire_interval) + 1)
+	check(_heard.count(def.eject_sound) == 1, "once")
+	_heard.clear()
+	a.intent.reload = true
+	_run([a], seconds(def.reload_time * 3.0) + 4)
+	check(_heard.count(def.reload_start_sound) == 1, "starts once")
+	check(_heard.count(def.reload_end_sound) == 3 and not _heard.has(def.eject_sound), "three cells in, none out")
+	check(SoundBank.far_version(def.fire_sound) == SoundBank.VOLT_FAR and SoundBank.category(def.fire_sound) == &"gun", "distant version, gun pool")
 
 
 func test_audio_katana() -> void:

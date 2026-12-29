@@ -23,6 +23,14 @@ const SHOCKWAVE_FLASH_SEC: float = 0.16
 ## Above the ground, which is not quite even.
 const SHOCKWAVE_LIFT: float = 0.1
 
+const LIGHTNING_POOL: int = 12
+const CELL_POOL: int = 10
+const CELL_SEC: float = 0.9
+const CELL_GRAVITY: float = 14.0
+## A thrown cell flares up as it breaks its contacts and burns out over this time, down to this share of its glow.
+const CELL_FADE_SEC: float = 0.5
+const CELL_BURNT_GLOW: float = 0.1
+
 ## Positional and flat voice pools (game/audio/world_audio.gd).
 var sounds: WorldAudio = WorldAudio.new()
 
@@ -30,7 +38,11 @@ var _tracers: Array[Tracer] = []
 var _flashes: Array[Flash] = []
 var _impacts: Array[GPUParticles3D] = []
 var _shockwaves: Array[Shockwave] = []
+var _bolts: Array[LightningBolt] = []
+var _cells: Array[Cell] = []
 var _next_shockwave: int = 0
+var _next_bolt: int = 0
+var _next_cell: int = 0
 var _next_tracer: int = 0
 var _next_flash: int = 0
 var _next_impact: int = 0
@@ -55,6 +67,19 @@ class Flash:
 	var time_left: float
 
 
+## A spent power cell on its way to the ground: a mesh on an arc, nothing solid.
+class Cell:
+	var mesh: MeshInstance3D
+	var glow: StandardMaterial3D
+	var velocity: Vector3
+	var axis: Vector3
+	var spin: float
+	var floor_y: float
+	var size: float
+	var color: Color
+	var age: float
+
+
 class Shockwave:
 	var root: Node3D
 	## Flat on the ground, as wide as the radius, and a low wall that moves outwards with its front.
@@ -76,6 +101,11 @@ func _ready() -> void:
 		_impacts.append(_make_impact())
 	for i: int in SHOCKWAVE_POOL:
 		_shockwaves.append(_make_shockwave())
+	for i: int in LIGHTNING_POOL:
+		_bolts.append(LightningBolt.new())
+		add_child(_bolts[i])
+	for i: int in CELL_POOL:
+		_cells.append(_make_cell())
 	add_child(sounds)
 
 
@@ -91,6 +121,9 @@ func _process(delta: float) -> void:
 	for s: Shockwave in _shockwaves:
 		if s.root.visible:
 			_advance_shockwave(s, delta)
+	for c: Cell in _cells:
+		if c.mesh.visible:
+			_advance_cell(c, delta)
 
 
 ## `width_scale` thickens it. With `trail_sec` the path stays behind it for that long, fading.
@@ -153,6 +186,39 @@ func shockwave(at: Vector3, radius: float, color: Color) -> void:
 	s.root.visible = true
 	_advance_shockwave(s, 0.0)
 	impact(at, Vector3.UP, hot, 3.0)
+
+
+## A jagged flash between two points that lasts `seconds`. See `LightningBolt.strike`.
+func lightning(from: Vector3, to: Vector3, color: Color, seconds: float, width: float, swerve: float,
+		narrow: float = 1.0) -> LightningBolt:
+	var bolt: LightningBolt = _bolts[_next_bolt]
+	_next_bolt = (_next_bolt + 1) % LIGHTNING_POOL
+	bolt.strike(from, to, color, seconds, width, swerve, narrow)
+	return bolt
+
+
+## Throws the spent cell `source` of a weapon model out from `at`, dimmed as it was in the rack. It tumbles, goes dark and is gone within a second.
+func eject_cell(source: MeshInstance3D, at: Transform3D, velocity: Vector3, team: Color) -> void:
+	var c: Cell = _cells[_next_cell]
+	_next_cell = (_next_cell + 1) % CELL_POOL
+	c.mesh.mesh = source.mesh
+	CheapMaterials.apply_lit(c.mesh, team)
+	c.color = CellRack.get_dim_color(CheapMaterials.glow_color(team))
+	for i: int in source.mesh.get_surface_count():
+		if source.mesh.surface_get_material(i).resource_name.begins_with(CheapMaterials.GLOW_PREFIX):
+			c.mesh.set_surface_override_material(i, c.glow)
+	c.size = at.basis.get_scale().x
+	c.mesh.global_transform = at
+	c.velocity = velocity
+	c.axis = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1) + 0.01).normalized()
+	c.spin = randf_range(11.0, 17.0)
+	var below: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at.origin, at.origin + Vector3.DOWN * 4.0, Layers.WORLD)
+	var ground: Dictionary = get_world_3d().direct_space_state.intersect_ray(below)
+	c.floor_y = ground.position.y + 0.03 if not ground.is_empty() else -INF
+	c.age = 0.0
+	c.mesh.visible = true
+	_advance_cell(c, 0.0)
+	impact(at.origin, velocity.normalized(), CheapMaterials.glow_color(team), 0.45)
 
 
 func play_at(stream: AudioStream, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.05) -> void:
@@ -237,6 +303,24 @@ func _advance_trail(t: Tracer, delta: float) -> void:
 	t.material.albedo_color = Color(t.color, left * left)
 
 
+func _advance_cell(c: Cell, delta: float) -> void:
+	c.age += delta
+	if c.age >= CELL_SEC:
+		c.mesh.visible = false
+		return
+	c.velocity.y -= CELL_GRAVITY * delta
+	var at: Vector3 = c.mesh.global_position + c.velocity * delta
+	if at.y < c.floor_y and c.velocity.y < 0.0:
+		at.y = c.floor_y
+		c.velocity = Vector3(c.velocity.x * 0.5, -c.velocity.y * 0.35, c.velocity.z * 0.5)
+		c.spin *= 0.5
+	var turned: Basis = c.mesh.global_basis.orthonormalized().rotated(c.axis, c.spin * delta)
+	# From the size it had on screen to its own, and away to nothing at the end.
+	var size: float = lerpf(c.size, 1.0, minf(1.0, c.age / 0.3)) * (1.0 - smoothstep(CELL_SEC - 0.15, CELL_SEC, c.age))
+	c.mesh.global_transform = Transform3D(turned.scaled(Vector3.ONE * maxf(size, 0.01)), at)
+	c.glow.albedo_color = Color(c.color * lerpf(1.0, CELL_BURNT_GLOW, minf(1.0, c.age / CELL_FADE_SEC)), 1.0)
+
+
 func _advance_shockwave(s: Shockwave, delta: float) -> void:
 	s.age += delta
 	if s.age >= SHOCKWAVE_SEC:
@@ -255,6 +339,17 @@ func _advance_shockwave(s: Shockwave, delta: float) -> void:
 	var size: float = SHOCKWAVE_FLASH * (1.0 - flash * flash * 0.5)
 	s.flash.scale = Vector3(size, size, size) / s.root.scale
 	(s.flash.material_override as StandardMaterial3D).albedo_color.a = maxf(0.0, flash)
+
+
+func _make_cell() -> Cell:
+	var c: Cell = Cell.new()
+	c.mesh = MeshInstance3D.new()
+	c.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.mesh.visible = false
+	c.glow = StandardMaterial3D.new()
+	c.glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	add_child(c.mesh)
+	return c
 
 
 func _make_shockwave() -> Shockwave:

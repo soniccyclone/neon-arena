@@ -8,6 +8,8 @@ extends Node3D
 ## reload, and on the body of both avatars (sniper_tp.png); `--viewer=pickup` the pickup on the lighthouse rock.
 ## `--viewer=hammer` saves hammer_fp.png and hammer_fp_swing.png (at rest, and a smash as a strip), hammer_tp.png (both avatars, standing,
 ## running, rolling, smashing), hammer_impact.png (the ring with enemies thrown) and hammer_pad.png; `--part=fp|tp|impact|pad` only one of them.
+## `--viewer=volt` saves volt_<moment>.png of the volt rifle: at the hip, both shots from a cell, in the sights at 15 and 40 m with and without a
+## shot, a reload from empty, the same seen by others, and its pad.
 ## `--weapon=ID` narrow it down, `--shot-dir=PATH` saves elsewhere, `--shot-tag=TEXT` is added to the names.
 
 const CHARACTER: PackedScene = preload("res://game/character/character.tscn")
@@ -21,6 +23,7 @@ const ARENA_SHOTS: Array[Array] = [
 ]
 ## Seconds after the cut begins, for the strips of `--viewer=swing`; the first one is before it.
 const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
+const VOLT: WeaponDef = preload("res://game/weapons/defs/volt_rifle.tres")
 const HAMMER: WeaponDef = preload("res://game/weapons/defs/hammer.tres")
 ## Seconds after the press, for the strip of the smash in first person.
 const SMASH_MOMENTS: Array[float] = [0.12, 0.27, 0.35, 0.42, 0.55, 0.75]
@@ -60,6 +63,8 @@ func _ready() -> void:
 		await _aim(StringName(CmdArgs.extra.get("avatar", "male")))
 	if what == "sniper":
 		await _sniper(StringName(CmdArgs.extra.get("avatar", "male")))
+	if what == "volt":
+		await _volt(StringName(CmdArgs.extra.get("avatar", "male")))
 	if what == "hammer":
 		await _hammer(StringName(CmdArgs.extra.get("avatar", "male")), CmdArgs.extra.get("part", ""))
 	if what == "pickup":
@@ -419,6 +424,80 @@ func _sniper(id: StringName) -> void:
 	await _save_frozen("sniper_tp_fire")
 	await _wait(0.9)
 	await _save_frozen("sniper_tp_reload")
+
+
+func _volt(id: StringName) -> void:
+	var tag: String = "" if id == &"male" else "_" + id
+	var player: Character = _spawn(id, 0 if id == &"male" else 1, Vector3(-20, 1.1, 4.3), -PI * 0.5)
+	var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+	rig.spectate = true
+	player.add_child(rig)
+	var enemy: Character = _spawn(&"male", 1 - player.team, Vector3(20, 1.1, 4.3), PI * 0.5)
+	player.weapons.take(VOLT, VOLT.magazine_size, VOLT.reserve_ammo)
+	await _wait(0.8)
+	await _face(player, enemy, 15.0)
+	await _save_frozen("volt_hip" + tag)
+	await _swing(player)
+	await _shoot_moments("volt_fire", [0.017, 0.034, 0.06, 0.1, 0.15, 0.18, 0.2, 0.23, 0.3, 0.4], tag)
+	await _wait(0.4)
+	await _swing(player)
+	await _shoot_moments("volt_fire2", [0.017, 0.034, 0.06, 0.1, 0.15, 0.18, 0.2, 0.23, 0.3, 0.4], tag)
+	await _wait(0.4)
+	player.intent.aim = true
+	await _shoot_moments("volt_raise", [0.034, 0.067, 0.1, 0.134], tag)
+	for metres: float in [40.0, 15.0]:
+		enemy.health = Character.MAX_HEALTH
+		await _face(player, enemy, metres)
+		await _wait(0.5)
+		await _save_frozen("volt_sights_%dm%s" % [int(metres), tag])
+		await _swing(player)
+		await _shoot_moments("volt_sights_%dm_fire" % int(metres), [0.017, 0.034, 0.07, 0.12, 0.17, 0.2, 0.25, 0.32, 0.44], tag)
+	player.intent.aim = false
+	await _shoot_moments("volt_lower", [0.034, 0.067], tag)
+	enemy.queue_free()
+	await _wait(0.6)
+	player.weapons.current.magazine = 9
+	await _wait(0.4)
+	await _save_frozen("volt_rack_dim" + tag)
+	player.weapons.current.magazine = 8
+	await _wait(0.1)
+	await _save_frozen("volt_rack_gone" + tag)
+	player.weapons.current.magazine = 5
+	player.intent.reload = true
+	await _shoot_moments("volt_reload_odd", [0.05, 0.2, 0.3, 0.38, 0.43, 0.48, 0.53, 0.75], tag)
+	await player.reload_finished
+	await _wait(0.5)
+	player.weapons.current.magazine = 1
+	await _swing(player)
+	while not player.weapons.is_reloading():
+		await get_tree().process_frame
+	await _wait(0.03)
+	await _shoot_moments("volt_reload", [0.05, 0.13, 0.17, 0.27, 0.36, 0.42, 0.47, 0.6, 1.1, 1.4], tag)
+	player.queue_free()
+	if id != &"male":
+		return
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_camera.fov = 45.0
+	var cast: Array[Character] = [_spawn(&"male", 0, Vector3(-13, 1.1, 8.3), -PI * 0.5), _spawn(&"female", 1, Vector3(-11.3, 1.1, 9.6), -PI * 0.5)]
+	for c: Character in cast:
+		c.weapons.take(VOLT, 3, 8)
+	await _wait(0.8)
+	_look(Vector3(-10.3, 2.6, 12.6), Vector3(-11.9, 2.05, 9.0))
+	await _swing(cast[0])
+	cast[1].intent.reload = true
+	await _shoot_moments("volt_tp", [0.017, 0.1, 0.15, 0.18, 0.23, 0.35], tag)
+	_look(Vector3(-36.5, 2.9, 1.2), Vector3(-41, 1.8, 0))
+	await _wait(0.3)
+	await _save_frozen("volt_pad")
+
+
+## Pictures of the time after now, each at a number of seconds.
+func _shoot_moments(shot: String, moments: Array[float], tag: String) -> void:
+	var at: float = 0.0
+	for moment: float in moments:
+		await _wait(moment - at)
+		at = moment
+		await _save_frozen("%s_%02d%s" % [shot, roundi(moment * 100.0), tag])
 
 
 func _hammer(id: StringName, part: String) -> void:

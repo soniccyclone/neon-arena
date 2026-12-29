@@ -24,7 +24,8 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
   direction indicator, headshot multiplier, kill feed, low time-to-kill but not instant.
 - Weapon slots, exactly three, with one weapon in each. A weapon from the ground replaces the one in its slot, which is left there:
   - slot 1, primary: machine gun (full-auto SMG/rifle, spread grows while firing), or the sniper rifle from the map
-    (hitscan, one shot to the head, two to the body, 4x scope, inaccurate from the hip, few rounds)
+    (hitscan, one shot to the head, two to the body, 4x scope, inaccurate from the hip, few rounds), or the volt rifle from the map (one shot per click, iron sights, one shot to the head up
+    to about 56 m or four to the body, exact in the sights on the ground, ten rounds in five cells loaded one by one)
   - slot 2, secondary: pistol (semi-auto, accurate), or the heavy pistol from the map (as accurate, much more damage, slower, few rounds)
   - slot 3, melee: katana (fast swing, high damage, short range), or the shock hammer from the map (slow overhead smash, kills
     whoever it hits, shockwave of 5 m that takes a third of full health and throws enemies away, 5 charges, then the slot is empty until a melee weapon is picked up)
@@ -34,7 +35,7 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
   slots; mouse wheel or number keys move the highlight and open the selector, primary fire
   confirms, it auto-closes after a short timeout. Q swaps to the last weapon.
 - Iron sights on every gun, not on melee: zoom, tighter spread, slower walking. They start on the tick of the
-  press and never cost speed in the air. Sprinting wins over aiming. Bots only use the sniper scope.
+  press and never cost speed in the air. Sprinting wins over aiming. Bots only use the sniper scope and the sights of the volt rifle.
 - No grenades.
 
 Controls: WASD move, mouse look, Space jump, C toggles crouch (Ctrl holds it), Shift sprint, either crouch key while sprinting slides, V dodge-rolls along the held direction (backwards without one; also in the air, out of a slide, and cancelling another roll; jump during a roll on the ground = bullet jump with the speed of the roll), LMB fire, RMB hold for iron sights (guns only; optional toggle in the settings), R reload,
@@ -55,7 +56,7 @@ team colour, so team is readable at a glance regardless of model. No friendly fi
   `SM_<Name>_Body`, `SM_<Name>_Arms`, `SM_<Name>_Head`. Materials `M_Suit`, `M_Armor`, `M_Visor`,
   `M_Glow_*`. Rest pose is a T-pose, character faces -Y in Blender (so -Z... check on import).
   Animations are baked into the GLB by the animation agent; see `assets/avatars/README.md`.
-- `assets/weapons/*.glb` — katana, pistol, smg, sniper, hammer, heavy_pistol; see `assets/weapons/README.md`.
+- `assets/weapons/*.glb` — katana, pistol, smg, sniper, hammer, heavy_pistol, volt_rifle; see `assets/weapons/README.md`.
 - `assets/maps/arena.glb` — the lighthouse arena; see `assets/maps/README.md`.
 
 ## Map conventions (Blender → Godot)
@@ -66,7 +67,7 @@ Empties mark gameplay points, named:
 
 - `spawn_t0_01` … (at least 10 per team), `spawn_t1_01` … — on the ground, +Y up, facing into the map
 - `cover_01` … — good cover positions for bots (40+)
-- `pickup_01` … `pickup_04` — weapon pickups, on the pad (01 and 02 sniper rifle, 03 hammer, 04 heavy pistol)
+- `pickup_01` … `pickup_06` — weapon pickups, on the pad (01 and 02 sniper rifle, 03 hammer, 04 heavy pistol, 05 and 06 volt rifle)
 - `lighthouse_top`, `map_center` — reference points
 
 In Godot the map scene exposes them as Marker3D nodes in groups `spawn_team0`, `spawn_team1`,
