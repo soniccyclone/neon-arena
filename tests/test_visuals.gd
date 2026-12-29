@@ -1,5 +1,6 @@
 extends TestBase
 
+const EVENT_CLIPS: Array[String] = ["roll", "death_back", "death_forward"]
 const UPPER_LEG_BONES: Array[String] = ["pelvis", "thigh", "calf", "foot", "ball"]
 
 
@@ -26,12 +27,15 @@ func _glow_colors(root: Node) -> Array[Color]:
 
 
 func test_models_and_animations() -> void:
+	var clips: Array[PackedStringArray] = []
 	for id: StringName in [&"male", &"female"]:
 		var c: Character = _avatar(id, 0, Vector3.ZERO)
 		var v: AvatarVisual = c.visual as AvatarVisual
 		check(v != null, "character uses AvatarVisual")
 		check(v.model.scene_file_path.ends_with("avatar_%s.glb" % id), "model for %s" % id)
-		check(v.animation_player.get_animation_list().size() == 21, "21 animations")
+		# Clips by name, not a number of them: every ticket that adds one would break it.
+		for n: String in AvatarAnimTree.LOOPS + AvatarAnimTree.UPPER + EVENT_CLIPS:
+			check(v.animation_player.has_animation(n), "%s has the clip %s" % [id, n])
 		for n: String in AvatarAnimTree.UPPER:
 			var animation: Animation = v.animation_player.get_animation(n)
 			check(animation.get_track_count() > 0, n + " has tracks")
@@ -40,8 +44,10 @@ func test_models_and_animations() -> void:
 				check(not UPPER_LEG_BONES.any(func(p: String) -> bool: return bone.begins_with(p)), "%s keeps %s" % [n, bone])
 		for n: String in AvatarAnimTree.LOOPS:
 			check(v.animation_player.get_animation(n).loop_mode == Animation.LOOP_LINEAR, n + " loops")
+		clips.append(v.animation_player.get_animation_list())
 		check(-v.model.global_basis.z.z > 0.9, "model is turned to face the character's forward")
 		c.free()
+	check(clips[0] == clips[1], "the same clips on both: %s, %s" % clips)
 
 
 func test_team_colour_is_per_instance() -> void:

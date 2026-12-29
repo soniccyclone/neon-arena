@@ -469,7 +469,8 @@ func test_the_pad_on_the_map() -> void:
 	add_child(level)
 	var pad: WeaponPickup = WeaponPickup.all.filter(func(p: WeaponPickup) -> bool: return p.get_parent().name == "pickup_03")[0]
 	check(pad.def == HAMMER and pad.respawn_sec == 45.0, "the hammer, every 45 s")
-	check(WeaponPickup.all.filter(func(p: WeaponPickup) -> bool: return p.respawn_sec == WeaponPickup.TUNING.respawn_sec).size() == 2, "the rifles as before")
+	for rifle: WeaponPickup in WeaponPickup.all.filter(func(p: WeaponPickup) -> bool: return p.def.id == &"sniper"):
+		check(rifle.respawn_sec == WeaponPickup.TUNING.respawn_sec, "%s: the rifles as before" % rifle.get_parent().name)
 
 
 func test_hud_and_kick() -> void:

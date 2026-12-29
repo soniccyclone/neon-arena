@@ -503,7 +503,7 @@ func test_overlays_come_and_go() -> void:
 	for word: String in ConsoleCommands.OVERLAY_WORDS:
 		_good("show %s 1" % word)
 	await _frames()
-	check(overlays.active.size() == 5, "all on")
+	check(overlays.active.size() == ConsoleCommands.OVERLAY_WORDS.size(), "all on")
 	for word: String in ConsoleCommands.OVERLAY_WORDS:
 		var node: Node = _overlay(ConsoleCommands.OVERLAY_WORDS[word])
 		_good("show %s 0" % word)

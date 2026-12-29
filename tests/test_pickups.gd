@@ -478,11 +478,17 @@ func test_the_arena_has_all_three() -> void:
 	level = (load("res://game/maps/arena/arena.tscn") as PackedScene).instantiate() as Node3D
 	add_child(level)
 	var points: Array[Node] = get_tree().get_nodes_in_group(&"pickup_point")
-	check(points.map(func(n: Node) -> String: return String(n.name)) == ["pickup_01", "pickup_02", "pickup_03"], "markers: %s" % [points])
-	check(WeaponPickup.all.size() == 3, "three pickups")
+	# These three by name; tickets add more. Every marker needs a weapon, and every weapon is on its marker.
+	var wanted: Dictionary[String, StringName] = {"pickup_01": &"sniper", "pickup_02": &"sniper", "pickup_03": &"hammer"}
+	var found: Dictionary[String, StringName] = {}
 	for pickup: WeaponPickup in WeaponPickup.all:
-		var wanted: StringName = &"hammer" if pickup.get_parent().name == "pickup_03" else &"sniper"
-		check(pickup.def.id == wanted and not pickup.dropped, "%s is the %s" % [pickup.get_parent().name, wanted])
+		check(not pickup.dropped and not found.has(String(pickup.get_parent().name)), "one on each pad: %s" % pickup.get_parent().name)
+		found[String(pickup.get_parent().name)] = pickup.def.id
+	for spot: String in wanted:
+		check(found.get(spot) == wanted[spot], "%s is the %s" % [spot, wanted[spot]])
+	for node: Node in points:
+		check(found.has(String(node.name)), "%s has a weapon" % node.name)
+	check(found.size() == (level as Arena).pickups.size(), "every spot in arena.tscn has its marker on the map: %s" % [found])
 	await BotSim.wait_for_navigation(get_tree())
 	var map: RID = get_world_3d().navigation_map
 	for node: Node in points:

@@ -95,16 +95,14 @@ jobs:
         if: inputs.web
         env:
           GH_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        # Replaces the main build only: the previews of open tickets under /preview/ stay.
         run: |
-          src=$(git rev-parse --short HEAD)
-          cd build/web
-          git init -q -b gh-pages
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Web build of $src"
-          git push -q -f "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}.git" gh-pages
-          rm -rf .git
+          export PAGES_URL="https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}.git"
+          tools/publish_pages.sh build/web root
 
       - name: Build the downloads
         if: inputs.downloads

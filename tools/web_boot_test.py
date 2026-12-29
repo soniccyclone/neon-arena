@@ -14,7 +14,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../build/web")
 OUT = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="webtest-")
 RECIPE = sys.argv[2] if len(sys.argv) > 2 else ""
 PAGE = "/index.html?sandbox=" + RECIPE if RECIPE else "/auto.html"
-PORT, SNAPS, HOLD = 8765, (20, 35), 42
+SNAPS, HOLD = (20, 35), 42
 LOG = []
 WRAP = b"""<!doctype html><body style="margin:0;background:#000">
 <iframe id=f src="@PAGE@" style="border:0;width:1280px;height:720px"></iframe><script>
@@ -65,12 +65,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 os.makedirs(OUT, exist_ok=True)
-server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Handler, directory=ROOT))
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=ROOT))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 profile = tempfile.mkdtemp(prefix="webtest-profile-")
 try:
     subprocess.run(["firefox", "--headless", "--no-remote", "--profile", profile, "--window-size=1280,720",
-                    "--screenshot", os.path.join(profile, "page.png"), "http://127.0.0.1:%d/wrap" % PORT],
+                    "--screenshot", os.path.join(profile, "page.png"), "http://127.0.0.1:%d/wrap" % server.server_port],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=HOLD + 60)
 finally:
     server.shutdown()

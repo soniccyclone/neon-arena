@@ -184,6 +184,12 @@ its options switch each part off (`-f web=false`, `-f downloads=false`) or name 
 With Godot's web export templates installed, `tools/deploy_web.sh` still republishes the browser
 build from a local checkout.
 
+## Several changes at once
+
+Tickets are built in parallel, each in its own git worktree, and can be played before they are merged: `tools/play.sh` lists those waiting for review,
+`tools/play.sh <issue>` starts one, and the open browser previews are listed at
+[/preview/](https://soniccyclone.github.io/neon-arena/preview/). [docs/HARNESS.md](docs/HARNESS.md) describes how it works.
+
 ## Licence
 
 MIT, see `LICENSE`. Three third-party files keep their own licences; see `NOTICE.md`.

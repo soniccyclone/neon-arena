@@ -341,7 +341,8 @@ func test_arena_match_8v8() -> void:
 	var worst: BotSim.Track = sim.get_worst_still()
 	check(worst.worst_still_sec < 7.0, "nobody stands still for long: %.1f s at %s" % [worst.worst_still_sec, worst.worst_at])
 	var world: BotWorld = sim.tracks[0].brain.world
-	check(world.points.size() == 130, "all cover points usable: %d" % world.points.size())
+	var markers: int = get_tree().get_nodes_in_group(&"cover_point").size()
+	check(markers >= 100 and world.points.size() == markers, "all cover points usable: %d of %d" % [world.points.size(), markers])
 	for lane: int in BotWorld.LANES:
 		check(world.lane_of.count(lane) >= 15, "lane %d has %d points" % [lane, world.lane_of.count(lane)])
 

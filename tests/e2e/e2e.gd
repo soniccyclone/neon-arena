@@ -497,8 +497,8 @@ func _pickup_and_scope() -> void:
 	var hud: Hud = app.session.controller.hud
 	var camera: Camera3D = app.session.controller.camera
 	var handler: WeaponHandler = c.weapons
-	var pad: WeaponPickup = WeaponPickup.all[0]
-	check(WeaponPickup.all.size() == 3 and pad.available, "three pickups, ready")
+	var pad: WeaponPickup = WeaponPickup.all.filter(func(p: WeaponPickup) -> bool: return p.get_parent().name == "pickup_01")[0]
+	check(pad.def.id == &"sniper" and WeaponPickup.all.all(func(p: WeaponPickup) -> bool: return p.available), "the rifle's pad and all the others, ready")
 	var spot: Vector3 = pad.global_position
 	var line: Vector3 = _open_line(c, spot, 3.0)
 	c.respawn(Transform3D(Basis.looking_at(-line), spot + line * 3.0 + Vector3.UP * 0.1))

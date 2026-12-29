@@ -1,0 +1,14 @@
+# Which files are generated, from what, and how. tools/ticket.sh merge reads this: when a ticket and master have
+# both changed something a generator reads or writes, it merges the scripts and runs the generator again.
+#
+# name | runs in | reads | writes | command
+#
+# "blender:" is the neon-arena-blender repo, "game:" this one. Order matters: a later line may read what an earlier
+# one wrote. The project is re-imported before the first line that runs in "game" and after the last line.
+# Commands may use $NEON_ARENA_DIR, the game folder they export into. A new map or model script gets its own line.
+
+weapons      | blender | blender:scenes/weapons.py | game:assets/weapons/*.glb | blender -b --python-exit-code 1 --python scenes/weapons.py
+avatars      | blender | blender:scenes/avatars.py | blender:scenes/avatars.blend blender:exports/Avatar_* | blender -b --python-exit-code 1 --python scenes/avatars.py
+avatar_anims | blender | blender:scenes/avatar_anims.py blender:scenes/avatars.blend | blender:scenes/avatars_animated.blend game:assets/avatars/*.glb | blender -b --python-exit-code 1 --python scenes/avatar_anims.py
+arena        | blender | blender:scenes/arena.py blender:scenes/arena_*.py | blender:scenes/arena.blend blender:exports/arena.glb game:assets/maps/arena.glb game:assets/maps/arena_T_*.png | blender -b --python-exit-code 1 --python scenes/arena.py -- --no-render
+arena_nav    | game    | game:assets/maps/arena.glb game:tools/bake_arena_nav.gd game:game/tuning/movement.tres | game:game/maps/arena/arena_navmesh.tres | godot --headless --path . -s tools/bake_arena_nav.gd
