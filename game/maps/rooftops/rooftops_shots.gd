@@ -7,10 +7,8 @@ const CHARACTER: PackedScene = preload("res://game/character/character.tscn")
 ## [name, camera position, look target]
 const SHOTS: Array[Array] = [
 	["overview", Vector3(-58, 38, 62), Vector3(4, 2, -2)],
-	["home", Vector3(-51, 8.2, 14), Vector3(-36, 7.5, -4)],
-	["high_roof", Vector3(-18.6, 10.3, -15.8), Vector3(-29, 11.4, -29)],
+	["home", Vector3(-53.2, 9.6, 20.5), Vector3(-40.5, 7.2, 2)],
 	["helipad", Vector3(6.8, 10.6, -17.0), Vector3(-3, 9.6, -29)],
-	["middle", Vector3(-29.5, 7.8, 6.8), Vector3(-10, 7.2, -2)],
 	["hotel", Vector3(-7.4, 7.7, 8.4), Vector3(2.5, 9.6, -2)],
 	["low_roof", Vector3(-12.4, 6.0, 31.2), Vector3(-26, 5.2, 18)],
 	["site", Vector3(-12.2, 6.2, 15.6), Vector3(2, 7.6, 27)],
