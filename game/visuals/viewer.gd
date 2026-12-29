@@ -7,7 +7,8 @@ extends Node3D
 ## `--viewer=sniper` saves sniper_<moment>.png: at the hip, firing, bolt, raising the scope, the scope with an enemy at 40 m,
 ## reload, and on the body of both avatars (sniper_tp.png); `--viewer=pickup` the pickup on the lighthouse rock.
 ## `--viewer=hammer` saves hammer_fp.png and hammer_fp_swing.png (at rest, and a smash as a strip), hammer_tp.png (both avatars, standing,
-## running, rolling, smashing), hammer_impact.png (the ring with enemies thrown) and hammer_pad.png; `--part=fp|tp|impact|pad` only one of them.
+## running, rolling, smashing), hammer_impact.png (the ring with enemies thrown), hammer_blast.png (the whole blast from above and through the wielder's eyes,
+## with enemies 5, 7.4 and 8 m from the impact) and hammer_pad.png; `--part=fp|tp|impact|blast|pad` only one of them.
 ## `--viewer=volt` saves volt_<moment>.png of the volt rifle: at the hip, both shots from a cell, in the sights at 15 and 40 m with and without a
 ## shot, a reload from empty, the same seen by others, and its pad.
 ## `--weapon=ID` narrow it down, `--shot-dir=PATH` saves elsewhere, `--shot-tag=TEXT` is added to the names.
@@ -536,6 +537,8 @@ func _hammer(id: StringName, part: String) -> void:
 		await _hammer_on_the_body(street)
 	if part in ["", "impact"]:
 		await _hammer_impact(street + Vector3(1.0, 0, -4.0))
+	if part in ["", "blast"]:
+		await _hammer_blast(street)
 	if part in ["", "pad"]:
 		var visitor: Character = _spawn(&"male", 0, Vector3(1.6, 1.1, 34.4), 0.6)
 		var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
@@ -592,6 +595,39 @@ func _hammer_impact(at: Vector3) -> void:
 	for other: Character in Game.characters.duplicate():
 		other.queue_free()
 	await _wait(0.1)
+
+
+## Three enemies at the old edge of the blast, inside the new one and beyond it, seen from above and then by the wielder.
+func _hammer_blast(at: Vector3) -> void:
+	var grid: Image = null
+	var facing: float = deg_to_rad(35.0)
+	var ahead: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, facing)
+	for view: int in 2:
+		var c: Character = _spawn(&"male", 0, at, facing - PI * 0.5)
+		c.weapons.take(HAMMER, 5, 0)
+		if view == 1:
+			var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+			rig.spectate = true
+			c.add_child(rig)
+		var centre: Vector3 = at + ahead * HAMMER.shockwave_ahead
+		for spot: Vector2 in [Vector2(5.0, -25.0), Vector2(7.4, 0.0), Vector2(8.0, 25.0)]:
+			_spawn(&"female", 1, centre + ahead.rotated(Vector3.UP, deg_to_rad(spot.y)) * spot.x, facing + PI * 0.5)
+		await _wait(0.8)
+		if view == 0:
+			_camera.fov = 60.0
+			_look(centre + Vector3(1.5, 13.0, 9.0), centre + Vector3(1.5, 0, -0.5))
+		c.intent.fire_pressed = true
+		await c.shockwave_released
+		var at_sec: float = 0.0
+		for i: int in 2:
+			var moment: float = [0.05, 0.27][i]
+			await _wait(moment - at_sec)
+			at_sec = moment
+			grid = await _add_to_grid(grid, view * 2 + i, 2, 4)
+		for other: Character in Game.characters.duplicate():
+			other.queue_free()
+		await _wait(0.1)
+	_save_image(grid, "hammer_blast")
 
 
 ## The whole picture, 640 pixels wide times `size`, into place `index` of a grid, with the game clock stopped.
