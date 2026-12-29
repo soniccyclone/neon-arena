@@ -55,34 +55,36 @@ func _off(shot: ShotResult, view: Vector3) -> float:
 # --- Numbers ------------------------------------------------------------------------------------
 
 func test_damage_by_distance() -> void:
-	check_near(VOLT.get_damage_at(0.0), 55.0, 0.001, "body up close")
-	check_near(VOLT.get_damage_at(40.0), 55.0, 0.001, "still full at 40 m")
-	check_near(VOLT.get_damage_at(55.0), 49.5, 0.001, "falling in a straight line")
-	check_near(VOLT.get_damage_at(70.0), 44.0, 0.001, "80 %% at 70 m")
-	check_near(VOLT.get_damage_at(150.0), 44.0, 0.001, "and no less beyond")
-	check(VOLT.headshot_multiplier == 2.0, "twice as much to the head")
-	check(VOLT.get_damage_at(53.0) * 2.0 >= Character.MAX_HEALTH, "one head or two body shots kill at 53 m")
-	check(VOLT.get_damage_at(54.0) * 2.0 < Character.MAX_HEALTH, "and no longer at 54 m")
+	check_near(VOLT.get_damage_at(0.0), 32.0, 0.001, "body up close")
+	check_near(VOLT.get_damage_at(40.0), 32.0, 0.001, "still full at 40 m")
+	check_near(VOLT.get_damage_at(55.0), 28.8, 0.001, "falling in a straight line")
+	check_near(VOLT.get_damage_at(70.0), 25.6, 0.001, "80 %% at 70 m")
+	check_near(VOLT.get_damage_at(VOLT.max_range), 25.6, 0.001, "and no less beyond")
+	check_near(VOLT.headshot_multiplier, 3.5, 0.001, "3.5 times as much to the head")
+	check(VOLT.get_damage_at(56.0) * 3.5 >= Character.MAX_HEALTH, "one shot to the head kills at 56.0 m")
+	check(VOLT.get_damage_at(56.1) * 3.5 < Character.MAX_HEALTH, "and no longer at 56.1 m")
+	check(VOLT.get_damage_at(0.0) * 3.0 < Character.MAX_HEALTH, "three to the body never do")
+	check(VOLT.get_damage_at(VOLT.max_range) * 4.0 >= Character.MAX_HEALTH, "four always do")
 
 
-## Real shots across a gap, on both sides of that distance.
-func test_kills_inside_54_metres_and_not_beyond() -> void:
-	for metres: float in [15.0, 52.0, 56.0]:
-		var kills: bool = metres < 54.0
+## Real shots across a gap, on both sides of that distance and almost as far as it shoots.
+func test_shots_to_kill_by_distance() -> void:
+	# Metres, part, shots to kill.
+	for case: Array in [[15.0, "head", 1], [55.0, "head", 1], [57.5, "head", 2], [15.0, "body", 4], [72.0, "body", 4], [195.0, "body", 4]]:
+		var metres: float = case[0]
 		var c: Character = _armed(HIGH)
 		var enemy: Character = spawn(HIGH + Vector3(0, 0, -metres), 1)
-		for part: String in ["head", "body"]:
-			var needed: int = 1 if part == "head" else 2
-			for shot: int in needed:
-				# Nothing to stand on up there: both are held in place and count as standing.
-				c.global_position = HIGH
-				enemy.global_position = HIGH + Vector3(0, 0, -metres)
-				await get_tree().physics_frame
-				aim(c, enemy.get_head_position() if part == "head" else enemy.get_aim_point())
-				c.intent.pitch -= c.weapons.recoil.y
-				_shoot_exactly(c)
-			check(enemy.alive != kills, "%s at %.0f m, %d shots: %.1f health left" % [part, metres, needed, enemy.health])
-			enemy.respawn(Transform3D(Basis.IDENTITY, HIGH + Vector3(0, 0, -metres)))
+		var shots: int = 0
+		while enemy.alive and shots < 5:
+			# Nothing to stand on up there: both are held in place and count as standing.
+			c.global_position = HIGH
+			enemy.global_position = HIGH + Vector3(0, 0, -metres)
+			await get_tree().physics_frame
+			aim(c, enemy.get_head_position() if case[1] == "head" else enemy.get_aim_point())
+			c.intent.pitch -= c.weapons.recoil.y
+			_shoot_exactly(c)
+			shots += 1
+		check(not enemy.alive and shots == case[2], "%s at %.0f m: %d shots, not %d" % [case[1], metres, shots, case[2]])
 		c.free()
 		enemy.free()
 
