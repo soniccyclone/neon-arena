@@ -84,7 +84,8 @@ func test_audio_weapon_defs_are_complete() -> void:
 		if def.kind == WeaponDef.Kind.MELEE:
 			fields.append_array([&"hit_sound", &"shockwave_sound", &"discard_sound"] if def.shockwave_radius > 0.0 else [&"hit_sound", &"wall_sound"])
 		else:
-			fields.append_array([&"dry_sound", &"reload_start_sound", &"reload_mid_sound", &"reload_end_sound"])
+			fields.append_array([&"dry_sound", &"reload_start_sound", &"reload_end_sound"])
+			fields.append_array([&"cycle_sound", &"eject_sound"] if def.reload_per_round else [&"reload_mid_sound"])
 		for field: StringName in fields:
 			check(def.get(field) != null, "%s has %s" % [id, field])
 
@@ -240,12 +241,12 @@ func test_audio_volt_rifle_sounds_every_cell() -> void:
 	_run([a], 2)
 	_expect(def.fire_sound, "shot")
 	_run([a], seconds(def.fire_interval))
-	check(_heard.count(def.cycle_sound) == 1, "one bolt cycle")
+	check(_heard.count(def.cycle_sound) == 1 and _heard.count(def.eject_sound) == 1, "one bolt cycle, which throws the cell off")
 	_heard.clear()
 	a.intent.reload = true
 	_run([a], seconds(def.reload_time * 3.0) + 4)
 	check(_heard.count(def.reload_start_sound) == 1, "starts once")
-	check(_heard.count(def.reload_mid_sound) == 3 and _heard.count(def.reload_end_sound) == 3, "one out and one in for each of three cells")
+	check(_heard.count(def.reload_end_sound) == 3 and not _heard.has(def.eject_sound), "three cells in, none out")
 	check(SoundBank.far_version(def.fire_sound) == SoundBank.VOLT_FAR and SoundBank.category(def.fire_sound) == &"gun", "distant version, gun pool")
 
 

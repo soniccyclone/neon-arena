@@ -27,8 +27,9 @@ const LIGHTNING_POOL: int = 12
 const CELL_POOL: int = 10
 const CELL_SEC: float = 0.9
 const CELL_GRAVITY: float = 14.0
-## Of the glow, over the life of a cell that was thrown out.
+## A thrown cell flares up as it breaks its contacts and burns out over this time, down to this share of its glow.
 const CELL_FADE_SEC: float = 0.5
+const CELL_BURNT_GLOW: float = 0.1
 
 ## Positional and flat voice pools (game/audio/world_audio.gd).
 var sounds: WorldAudio = WorldAudio.new()
@@ -188,11 +189,11 @@ func shockwave(at: Vector3, radius: float, color: Color) -> void:
 
 
 ## A jagged flash between two points that lasts `seconds`. See `LightningBolt.strike`.
-func lightning(from: Vector3, to: Vector3, color: Color, seconds: float, width: float, swerve: float, slender: float = 1.0,
+func lightning(from: Vector3, to: Vector3, color: Color, seconds: float, width: float, swerve: float,
 		narrow: float = 1.0) -> LightningBolt:
 	var bolt: LightningBolt = _bolts[_next_bolt]
 	_next_bolt = (_next_bolt + 1) % LIGHTNING_POOL
-	bolt.strike(from, to, color, seconds, width, swerve, slender, narrow)
+	bolt.strike(from, to, color, seconds, width, swerve, narrow)
 	return bolt
 
 
@@ -317,7 +318,7 @@ func _advance_cell(c: Cell, delta: float) -> void:
 	# From the size it had on screen to its own, and away to nothing at the end.
 	var size: float = lerpf(c.size, 1.0, minf(1.0, c.age / 0.3)) * (1.0 - smoothstep(CELL_SEC - 0.15, CELL_SEC, c.age))
 	c.mesh.global_transform = Transform3D(turned.scaled(Vector3.ONE * maxf(size, 0.01)), at)
-	c.glow.albedo_color = Color(c.color * lerpf(1.0, CellRack.SPENT_GLOW, minf(1.0, c.age / CELL_FADE_SEC)), 1.0)
+	c.glow.albedo_color = Color(c.color * lerpf(1.0, CELL_BURNT_GLOW, minf(1.0, c.age / CELL_FADE_SEC)), 1.0)
 
 
 func _advance_shockwave(s: Shockwave, delta: float) -> void:

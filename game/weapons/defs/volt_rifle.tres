@@ -5,7 +5,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/streams/volt_fire.tres" id="snd_fire"]
 [ext_resource type="AudioStream" path="res://assets/audio/dry_fire.wav" id="snd_dry"]
 [ext_resource type="AudioStream" path="res://assets/audio/volt_latch.wav" id="snd_reload_start"]
-[ext_resource type="AudioStream" path="res://assets/audio/volt_cell_out.wav" id="snd_reload_mid"]
+[ext_resource type="AudioStream" path="res://assets/audio/volt_cell_out.wav" id="snd_eject"]
 [ext_resource type="AudioStream" path="res://assets/audio/volt_cell_in.wav" id="snd_reload_end"]
 [ext_resource type="AudioStream" path="res://assets/audio/volt_bolt.wav" id="snd_bolt"]
 [ext_resource type="AudioStream" path="res://assets/audio/volt_draw.wav" id="snd_draw"]
@@ -32,6 +32,7 @@ magazine_size = 5
 reserve_ammo = 15
 reload_time = 0.45
 reload_per_round = true
+eject_at = 0.37
 spread_base = 0.6
 spread_per_shot = 0.0
 spread_max = 0.0
@@ -78,9 +79,9 @@ icon_polygon = PackedVector2Array(2, 17, 16, 17, 21, 14, 24, 14, 24, 10, 29, 10,
 fire_sound = ExtResource("snd_fire")
 dry_sound = ExtResource("snd_dry")
 reload_start_sound = ExtResource("snd_reload_start")
-reload_mid_sound = ExtResource("snd_reload_mid")
 reload_end_sound = ExtResource("snd_reload_end")
 cycle_sound = ExtResource("snd_bolt")
+eject_sound = ExtResource("snd_eject")
 draw_sound = ExtResource("snd_draw")
 holster_sound = ExtResource("snd_holster")
 fire_volume_db = -3.0

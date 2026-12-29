@@ -44,8 +44,6 @@ var _model_id: StringName
 ## The rounds of the weapon in hand, if its model shows them, and which of them it showed last.
 var _rack: CellRack
 var _rack_state: int = -1
-## Until the bolt of the weapon in hand vents, seconds. Below 0: nothing to vent.
-var _vent_in: float = -1.0
 var _attachment: BoneAttachment3D
 var _muzzle: Node3D
 var _aim: AimPitchModifier
@@ -112,7 +110,7 @@ func _process(delta: float) -> void:
 		if _dead_time >= death_settle_sec:
 			animation_tree.active = false
 		return
-	_update_rounds(delta)
+	_update_rounds()
 	var weight: float = 1.0 - exp(-blend_rate * delta)
 	var local: Vector3 = character.global_basis.inverse() * character.velocity
 	var planar: Vector2 = Vector2(local.x, -local.z)
@@ -238,31 +236,29 @@ func _show_weapon(def: WeaponDef) -> void:
 func _find_rounds(def: WeaponDef) -> void:
 	_rack = CellRack.of(weapon_model, def, CheapMaterials.glow_color(Game.team_color(character.team)))
 	_rack_state = -1
-	_vent_in = -1.0
 
 
-func _update_rounds(delta: float) -> void:
+func _update_rounds() -> void:
 	if _rack == null or _first_person:
 		return
 	var weapon: WeaponInstance = character.weapons.current
-	var state: int = weapon.magazine | weapon.gaps << 8
+	var state: int = weapon.magazine | (weapon.spent_slot + 1) << 8
 	if state != _rack_state:
 		_rack_state = state
 		_rack.show_weapon(weapon)
-	if _vent_in >= 0.0:
-		_vent_in -= delta
-		if _vent_in < 0.0 and _muzzle != null and _muzzle.is_inside_tree():
-			var tip: Vector3 = _muzzle.global_position
-			var back: Vector3 = (tip - weapon_model.global_position).normalized() * -0.45
-			Fx.lightning(tip + back, tip, Game.team_color(character.team), 0.1, 0.02, 0.06)
 
 
+## The bolt is open: the spent round flies off and the barrel vents what is left of the charge.
 func _on_round_ejected(_weapon: WeaponInstance, slot: int) -> void:
 	if _rack == null or _first_person or not _rack.rounds[slot].is_inside_tree():
 		return
 	var right: Vector3 = character.global_basis.x
 	Fx.eject_cell(_rack.rounds[slot], _rack.rounds[slot].global_transform,
 			character.velocity * 0.5 - right * randf_range(1.2, 2.0) + Vector3.UP * randf_range(2.0, 2.8), Game.team_color(character.team))
+	if _muzzle != null and _muzzle.is_inside_tree():
+		var tip: Vector3 = _muzzle.global_position
+		var back: Vector3 = (tip - weapon_model.global_position).normalized() * -0.45
+		Fx.lightning(tip + back, tip, Game.team_color(character.team), 0.1, 0.02, 0.06)
 
 
 func _one_shot(clip: String, speed: float = 1.0) -> void:
@@ -281,8 +277,6 @@ func _abort_one_shots() -> void:
 func _on_fired(weapon: WeaponInstance, _shot: ShotResult) -> void:
 	if weapon.def.reload_per_round:
 		animation_tree["parameters/reload/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT
-	if weapon.def.lightning:
-		_vent_in = weapon.def.cycle_at * weapon.def.fire_interval
 	_one_shot("fire_pistol" if weapon.def.slot == 2 else "fire_rifle")
 
 

@@ -1,17 +1,17 @@
 class_name CellRack
 extends RefCounted
-## The rounds of a weapon as they stand in its model (`WeaponDef.round_nodes`): lit while live, dark once spent, gone once thrown
-## out. Works on any instance of the model, in the hands of the player, of others and on the ground.
+## The rounds of a weapon as they stand in its model (`WeaponDef.round_nodes`): lit while live, dimmed once spent, gone
+## as soon as the bolt has thrown it off. Works on any instance of the model, in the hands of the player, of others and on the ground.
 
-## Share of the glow left in a spent one.
-const SPENT_GLOW: float = 0.1
+## Share of the glow left in the spent one, for the moment until it is thrown off.
+const SPENT_GLOW: float = 0.4
 
 var rounds: Array[MeshInstance3D] = []
 ## Weapon space.
 var places: Array[Transform3D] = []
 
 var _glow: Color
-## Per round: [mesh surface, its lit material, its dark one] of every glowing surface. Materials with a `neon_color` are their own.
+## Per round: [mesh surface, its lit material, its dim one] of every glowing surface. Materials with a `neon_color` are their own.
 var _surfaces: Array[Array] = []
 var _shown: Array[int] = []
 
@@ -54,7 +54,7 @@ func show_weapon(weapon: WeaponInstance) -> void:
 static func get_look(weapon: WeaponInstance, slot: int) -> Look:
 	if slot < weapon.magazine:
 		return Look.LIVE
-	return Look.GONE if weapon.gaps & (1 << slot) else Look.SPENT
+	return Look.SPENT if slot == weapon.spent_slot else Look.GONE
 
 
 func get_shown(slot: int) -> Look:
@@ -90,7 +90,7 @@ func _find_glow(node: MeshInstance3D) -> Array:
 	return found
 
 
-## One dark copy per lit material, for all rounds of all weapons.
+## One dimmed copy per lit material, for all rounds of all weapons.
 static var _dark: Dictionary[Material, Material] = {}
 
 

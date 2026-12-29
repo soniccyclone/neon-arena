@@ -141,11 +141,7 @@ func get_muzzle_position() -> Vector3:
 	var camera: Camera3D = _controller.camera
 	if not _models[_shown.id].visible:
 		return camera.global_transform * SCOPED_MUZZLE
-	var muzzle: Vector3 = _to_camera_view(_muzzles[_shown.id].global_position)
-	if _shown.lightning:
-		# The barrel of iron sights points up at the target from right below it: with the sights up, start further to the side.
-		muzzle = muzzle.lerp(camera.global_transform * SCOPED_MUZZLE, _character.weapons.aim.progress)
-	return muzzle
+	return _to_camera_view(_muzzles[_shown.id].global_position)
 
 
 ## The world point that is drawn, with the field of view of the camera, where the viewmodel shows `point` with its own.
@@ -260,12 +256,11 @@ func _apply_pose(delta: float) -> void:
 			round_hand, round_at)
 
 
-## The left hand while a round is changed: at the old one until it is out, down for a new one, and back with it.
+## The left hand while a round goes in: down for a new one, and up to the empty place with it.
 func _get_round_drop(progress: float) -> float:
 	if progress <= 0.0:
 		return 0.0
-	var out: float = _shown.reload_eject_at
-	return smoothstep(out, out + 0.27, progress) * (1.0 - smoothstep(0.56, 0.97, progress))
+	return smoothstep(0.0, 0.35, progress) * (1.0 - smoothstep(0.5, 0.97, progress))
 
 
 ## Shows the rounds in the model and the fresh one in the hand. Returns how far the hand is from the middle one, weapon space.
@@ -279,7 +274,7 @@ func _pose_rounds(model: Node3D, progress: float, drop: float, delta: float) -> 
 	if progress > 0.0:
 		_round_slot = lerpf(_round_slot, slot, 1.0 - exp(-20.0 * delta))
 	var fresh: MeshInstance3D = _fresh[_shown.id]
-	fresh.visible = progress > 0.5
+	fresh.visible = progress > 0.4
 	if fresh.visible:
 		fresh.transform = model.transform * rack.places[slot]
 		fresh.position += FirstPersonArms.RELOAD_DROP * drop
@@ -310,7 +305,8 @@ func _on_round_ejected(weapon: WeaponInstance, slot: int) -> void:
 	from.origin = _to_camera_view(from.origin)
 	from.basis = from.basis.scaled(Vector3.ONE * _get_view_ratio())
 	var view: Basis = _controller.camera.global_basis
-	var velocity: Vector3 = view * Vector3(randf_range(-1.5, -0.9), randf_range(1.9, 2.4), randf_range(-1.6, -1.0))
+	# To the left and hardly up: from the hip the rack is to the lower right of the aim point, and nothing may fly across that.
+	var velocity: Vector3 = view * Vector3(randf_range(-2.6, -2.2), randf_range(0.2, 0.5), randf_range(-0.4, -0.2))
 	Fx.eject_cell(rack.rounds[slot], from, velocity + _character.velocity, Game.team_color(_character.team))
 
 
@@ -326,7 +322,8 @@ func _on_round_loaded(weapon: WeaponInstance, slot: int) -> void:
 
 ## Working the bolt between two shots: x = how far the right hand has gone to it, y = how far it is pulled back.
 func _get_bolt() -> Vector2:
-	if _shown.cycle_sound == null or _cycle >= 1.0 or _character.weapons.current.is_empty():
+	# After the last round only a bolt that throws the spent one off is worked.
+	if _shown.cycle_sound == null or _cycle >= 1.0 or (_character.weapons.current.is_empty() and _shown.eject_at <= 0.0):
 		return Vector2.ZERO
 	var from: float = _shown.cycle_at
 	var reach: float = smoothstep(from - 0.15, from, _cycle) - smoothstep(from + 0.34, from + 0.52, _cycle)

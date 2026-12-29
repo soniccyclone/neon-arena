@@ -48,9 +48,9 @@ func use_weapon_view(view: ViewTuning) -> void:
 	_material.set_shader_parameter(&"depth_scale", view.viewmodel_depth_scale)
 
 
-## `width`: half, in metres. `swerve`: to the sides, in metres, at most WOBBLE_MAX. `slender`: thinner close to the eye, times. `narrow`: swerves by at most
-## this share of the way from the start, for whoever looks along it.
-func strike(start: Vector3, end: Vector3, color: Color, seconds: float, width: float, swerve: float, slender: float = 1.0,
+## `width`: half, in metres. `swerve`: to the sides, in metres, at most WOBBLE_MAX. `narrow`: swerves by at most this share
+## of the way from the start, for whoever looks along it.
+func strike(start: Vector3, end: Vector3, color: Color, seconds: float, width: float, swerve: float,
 		narrow: float = 1.0) -> void:
 	from = start
 	to = end
@@ -61,7 +61,6 @@ func strike(start: Vector3, end: Vector3, color: Color, seconds: float, width: f
 	_rerolls = 0
 	_material.set_shader_parameter(&"color", color)
 	_material.set_shader_parameter(&"width", width)
-	_material.set_shader_parameter(&"thickest", 0.012 * slender)
 	custom_aabb = AABB(from, Vector3.ZERO).expand(to).grow(WOBBLE_MAX + width)
 	visible = true
 	_roll()

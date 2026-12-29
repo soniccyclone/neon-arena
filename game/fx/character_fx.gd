@@ -5,15 +5,11 @@ extends Node
 ## Your own trail starts right under the eye. Seen through a scope it is this much thinner, to be a line and not a
 ## wedge over the target.
 const SCOPED_TRAIL_WIDTH: float = 0.15
-## A flash of lightning: half its width in metres, how far it swerves per metre of its length, and what is left of that swerve
-## and of its thickness near the eye for the shooter in the sights, so that it hides nothing and never seems to miss.
+## A flash of lightning: half its width in metres, and how far it swerves per metre of its length.
 const LIGHTNING_WIDTH: float = 0.075
 const LIGHTNING_SWERVE: float = 0.025
-const SIGHTED_SWERVE: float = 0.4
-const SIGHTED_SLENDER: float = 0.35
-## The shooter looks along it, so that every swerve shows as an angle: at most this, as a slope, at the hip and in the sights.
+## The shooter looks along it, so that every swerve shows as an angle: at most this, as a slope.
 const OWN_SWERVE: float = 0.022
-const OWN_SIGHTED_SWERVE: float = 0.006
 const WORLD_SPARK_COLOR: Color = Color(1.0, 0.85, 0.55)
 
 ## Set by PlayerController: own sounds become non-positional.
@@ -57,10 +53,8 @@ func _on_fired(weapon: WeaponInstance, shot: ShotResult) -> void:
 
 
 func _strike(def: WeaponDef, muzzle: Vector3, shot: ShotResult, color: Color) -> void:
-	var sighted: float = _character.weapons.aim.progress if is_local else 0.0
-	var swerve: float = muzzle.distance_to(shot.end) * LIGHTNING_SWERVE * lerpf(1.0, SIGHTED_SWERVE, sighted)
-	Fx.lightning(muzzle, shot.end, color, def.trail_sec, LIGHTNING_WIDTH * def.tracer_scale, swerve, lerpf(1.0, SIGHTED_SLENDER, sighted),
-			lerpf(OWN_SWERVE, OWN_SIGHTED_SWERVE, sighted) if is_local else 1.0)
+	Fx.lightning(muzzle, shot.end, color, def.trail_sec, LIGHTNING_WIDTH * def.tracer_scale,
+			muzzle.distance_to(shot.end) * LIGHTNING_SWERVE, OWN_SWERVE if is_local else 1.0)
 	if shot.victim != null or shot.hit_world:
 		Fx.impact(shot.end, shot.normal, color, 2.0)
 		Fx.muzzle_flash(shot.end + shot.normal * 0.05, color, 0.8)

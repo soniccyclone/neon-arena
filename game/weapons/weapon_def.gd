@@ -43,8 +43,8 @@ const SIGHT_GAP: float = 0.0022
 @export var reload_time: float = 1.6
 ## The rounds go in one at a time, `reload_time` for each, and firing ends the reload at once with what is loaded so far.
 @export var reload_per_round: bool = false
-## With `reload_per_round`: the share of a round's time after which its spent predecessor is out.
-@export_range(0.0, 1.0) var reload_eject_at: float = 0.2
+## The bolt throws the spent round off the weapon, this share of the way from one shot to the next. 0 = not shown.
+@export_range(0.0, 1.0) var eject_at: float = 0.0
 ## Once the last round is spent the weapon vanishes and its slot stays empty.
 @export var discard_when_empty: bool = false
 ## How often it falls to the ground when its owner dies, if there is anything left in it. A weapon swapped for another always does.
@@ -146,6 +146,8 @@ const SIGHT_GAP: float = 0.0022
 ## Working the bolt, `cycle_at` of the way from one shot to the next. Empty = no bolt.
 @export var cycle_sound: AudioStream
 @export_range(0.0, 1.0) var cycle_at: float = 0.3
+## The spent round flies off (`eject_at`).
+@export var eject_sound: AudioStream
 @export var draw_sound: AudioStream
 @export var holster_sound: AudioStream
 @export var fire_volume_db: float = 0.0

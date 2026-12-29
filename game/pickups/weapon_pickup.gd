@@ -215,7 +215,7 @@ func _show_rounds() -> void:
 	if _rack == null:
 		return
 	for slot: int in def.magazine_size:
-		_rack.show_round(slot, CellRack.Look.LIVE if slot < magazine else CellRack.Look.SPENT)
+		_rack.show_round(slot, CellRack.Look.LIVE if slot < magazine else CellRack.Look.GONE)
 
 
 ## The weapon itself, turning about its middle in a soft glow. No lights, nothing solid.

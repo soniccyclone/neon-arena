@@ -437,7 +437,7 @@ func _volt(id: StringName) -> void:
 	await _face(player, enemy, 15.0)
 	await _save_frozen("volt_hip" + tag)
 	await _swing(player)
-	await _shoot_moments("volt_fire", [0.017, 0.06, 0.12, 0.33, 0.45, 0.6], tag)
+	await _shoot_moments("volt_fire", [0.017, 0.06, 0.12, 0.3, 0.35, 0.38, 0.42, 0.5, 0.6], tag)
 	player.intent.aim = true
 	for metres: float in [40.0, 15.0]:
 		enemy.health = Character.MAX_HEALTH
@@ -445,7 +445,7 @@ func _volt(id: StringName) -> void:
 		await _wait(0.5)
 		await _save_frozen("volt_sights_%dm%s" % [int(metres), tag])
 		await _swing(player)
-		await _shoot_moments("volt_sights_%dm_fire" % int(metres), [0.017, 0.07, 0.15, 0.4], tag)
+		await _shoot_moments("volt_sights_%dm_fire" % int(metres), [0.017, 0.034, 0.07, 0.15, 0.3, 0.36, 0.42, 0.8], tag)
 	player.intent.aim = false
 	enemy.queue_free()
 	await _wait(0.6)
@@ -467,7 +467,7 @@ func _volt(id: StringName) -> void:
 	_look(Vector3(-10.3, 2.6, 12.6), Vector3(-11.9, 2.05, 9.0))
 	await _swing(cast[0])
 	cast[1].intent.reload = true
-	await _shoot_moments("volt_tp", [0.017, 0.15, 0.3, 0.5], tag)
+	await _shoot_moments("volt_tp", [0.017, 0.15, 0.3, 0.36, 0.42, 0.5], tag)
 	_look(Vector3(-36.5, 2.9, 1.2), Vector3(-41, 1.8, 0))
 	await _wait(0.3)
 	await _save_frozen("volt_pad")

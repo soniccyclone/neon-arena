@@ -169,14 +169,15 @@ An empty magazine reloads by itself.
 **Volt rifle** (again all `WeaponDef` data). One hit in the head or two in the body kill up to 53.6 m. Hip spread 0.6 degrees standing, 1.0 running, 1.5 in a
 running jump; aimed 0, and 0.3 in the air. No bloom, no recoil to the side: the kick is always 2.4 degrees up and gone before the bolt is closed.
 
-- `reload_per_round`: `reload_time` is for one round. After `reload_eject_at` of it the spent one is out (`round_ejected(weapon, slot)`), at the end the fresh one is in
-  (`round_loaded(weapon, slot)`), until the magazine is full or the reserve empty. A press of fire ends it on its tick with whatever is loaded, if the
-  bolt is closed. The sights are down in a reload like in any other, so that shot comes from the hip. `WeaponInstance.gaps` remembers which places are open.
-- `round_nodes`: the nodes `cell_1`.. of the model are the rounds (`CellRack`): lit = live, dark = spent, hidden = thrown out. In the hands of the player and of others and
+- `reload_per_round`: `reload_time` is for one round. At the end of it a fresh one is in an empty place (`round_loaded(weapon, slot)`), and so on until the magazine is full or the reserve empty. A press of fire ends it on its tick with whatever is loaded, if the
+  bolt is closed. The sights are down in a reload like in any other, so that shot comes from the hip.
+- `eject_at`: the bolt throws the spent round off this share of the way from one shot to the next (`round_ejected(weapon, slot)`, `eject_sound`), just as the barrel vents.
+  Until then it is `WeaponInstance.spent_slot`; whoever switches, swaps or dies before that loses it at once, so it never comes back.
+- `round_nodes`: the nodes `cell_1`.. of the model are the rounds (`CellRack`): lit = live, dimmed = just fired, hidden = empty place. In the hands of the player and of others and
   on the ground alike. The thrown one is `Fx.eject_cell()`: a pooled mesh on an arc, no body and no light, gone after 0.9 s.
 - `lightning`: `Fx.lightning()` (`LightningBolt`, `lightning.gdshader`) in place of a tracer, for `trail_sec`: one camera-facing ribbon of 56 triangles through 29 points, new shape twice
-  while it fades. Both ends are exact; in between it swerves up to 0.32 m. The shooter looks along it, so their own swerves by a small angle only, and
-  in the sights it starts at the lower right (`Viewmodel.SCOPED_MUZZLE`), like the trail of the sniper rifle.
+  while it fades. Both ends are exact; in between it swerves up to 0.32 m. The shooter looks along it, so their own swerves by a small angle only. It
+  starts at the muzzle as the viewmodel draws it, at the hip and in the sights alike, there right below the line of sight.
 - `bots_aim`: bots shoot it from the sights, see Bots. `bolt_node`: the part of the model that moves with the hand on the bolt.
 
 **Hammer** (everything is `WeaponDef` data, so another weapon can use any of it). `melee_lethal`: the swing kills everybody in reach and arc.
