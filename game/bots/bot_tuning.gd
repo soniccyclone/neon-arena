@@ -55,6 +55,12 @@ extends Resource
 ## Goes for rounds once a gun has less than this share of what it can hold.
 @export_range(0.0, 1.0) var restock_below: float = 0.4
 
+@export_group("Pistol from the map")
+## Draws it before the machine gun for enemies between the first and the last distance; once it is out, it stays down to the second.
+@export var sidearm_min_range: float = 9.0
+@export var sidearm_give_up_range: float = 6.0
+@export var sidearm_max_range: float = 45.0
+
 @export_group("Hammer")
 ## May draw it for an enemy this near, and puts it away for one beyond the second distance.
 @export var hammer_range: float = 7.0

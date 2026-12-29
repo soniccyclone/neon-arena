@@ -35,7 +35,7 @@ func _ready() -> void:
 	_camera.fov = 74.0
 	_camera.far = 4000.0
 	var what: String = CmdArgs.extra.get("viewer", "all")
-	get_tree().create_timer(50.0 if what == "arms" else 14.0).timeout.connect(get_tree().quit)
+	get_tree().create_timer({"arms": 60.0, "aim": 20.0}.get(what, 14.0)).timeout.connect(get_tree().quit)
 	await _wait(0.6)
 	if what in ["arena", "all"]:
 		for shot: Array in ARENA_SHOTS:
@@ -322,9 +322,10 @@ func _aim(id: StringName) -> void:
 	rig.spectate = true
 	player.add_child(rig)
 	var enemy: Character = _spawn(&"male", 1 - player.team, Vector3(3, 1.1, 9.5), PI * 0.5)
-	for weapon: StringName in [&"smg", &"pistol"]:
+	for weapon: StringName in [&"smg", &"pistol", &"heavy_pistol"]:
 		if CmdArgs.extra.get("weapon", weapon) != weapon:
 			continue
+		_provide(player, weapon)
 		var shot: String = "aim_%s%s" % [weapon, "" if id == &"male" else "_" + id]
 		player.intent.select_weapon = weapon
 		await _wait(0.7)
@@ -576,9 +577,10 @@ func _arms(id: StringName) -> void:
 	player.add_child(rig)
 	player.intent.select_weapon = &"katana"
 	await _wait(0.4)
-	for weapon: StringName in [&"smg", &"pistol", &"katana"]:
+	for weapon: StringName in [&"smg", &"pistol", &"katana", &"heavy_pistol"]:
 		if CmdArgs.extra.get("weapon", weapon) != weapon:
 			continue
+		_provide(player, weapon)
 		var shot: String = "%s_%s_" % [id, weapon]
 		if player.weapons.current.def.id != weapon:
 			player.intent.select_weapon = weapon
@@ -612,6 +614,14 @@ func _arms(id: StringName) -> void:
 		await _wait(0.05) # Past the current tick, which ends by clearing the intent.
 	player.queue_free()
 	await _wait(0.1)
+
+
+## A weapon from the map goes into its slot; the default ones are there already.
+func _provide(player: Character, id: StringName) -> void:
+	if player.weapons.get_weapon(id) != null:
+		return
+	var def: WeaponDef = WeaponDef.find(id)
+	player.weapons.take(def, def.magazine_size, def.reserve_ammo)
 
 
 ## One shot or cut.

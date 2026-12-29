@@ -163,7 +163,11 @@ An empty magazine reloads by itself.
 | `pistol` | 2 | 24 | x2.5 | 0.15 s semi | 15 / 60 |
 | `smg` | 1 | 12 | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
 | `sniper` | 1, from the map | 90 | x2 | 0.6 s semi | 4 / 8 |
+| `heavy_pistol` ("BREAKER") | 2, from the map | 40 | x2.6 | 0.35 s semi | 7 / 21 |
 | `hammer` | 3, from the map | kills; shockwave 34 | | 1.0 s, hits at 0.18 s | 5 / 0 |
+
+**Heavy pistol**: the default pistol with more damage, fewer rounds and a slower rate. Spread, falloff (full to 25 m, 70 % at 60 m) and sights are the same values, and
+`test_heavy_pistol.gd` compares the two files, so change both together. One head shot kills up to 29.5 m, three body shots up to 44 m, never two.
 
 **Hammer** (everything is `WeaponDef` data, so another weapon can use any of it). `melee_lethal`: the swing kills everybody in reach and arc.
 `shockwave_radius` above 0: the hit also releases a shockwave `shockwave_ahead` in front, on the ground up to `shockwave_ground_reach` below, otherwise at the
@@ -184,6 +188,7 @@ selector shows a dim box with only the number, Q leads to another weapon still c
 |---|---|---|---|---|---|
 | `smg` | 1.35 | 58.3 | x0.45 | x0.75 of a run | 0.15 / 0.10 s |
 | `pistol` | 1.25 | 62.2 | x0.40 | x0.85 of a run | 0.12 / 0.08 s |
+| `heavy_pistol` | as the pistol | | | | |
 | `sniper` | 4 | 21.3 | 0, see Scope | x0.50 of a run | 0.22 / 0.12 s |
 
 - *Start*: `intent.aim` acts on its tick: no delay, no buffer. Everything blends linearly with `progress`, and shooting is allowed throughout.
@@ -228,7 +233,7 @@ weapons (`pickups` in `arena.tscn`) and calls `WeaponPickup.place(marker, def)`.
   with something left in it, with the chance `WeaponDef.death_drop_chance` (katana 0.35, all others 1). Weapons left in a swap always drop.
 - An empty gun is never dropped, in a swap or by the dead: it vanishes.
 - *Lifetime*: drops go after `dropped_life_sec`, and the oldest goes when there are more than `max_drops`. A pad is full again `respawn_sec` (or its own time from
-  `pickup_respawn_sec` in `arena.tscn`: 45 s for the hammer) after its weapon was
+  `pickup_respawn_sec` in `arena.tscn`: 45 s for the hammer, 30 s for the heavy pistol) after its weapon was
   taken, or after the first of its rounds were.
 
 **Add a weapon**: copy a file in `game/weapons/defs/`, give it a new `id`, `slot` and `slot_order`, and
@@ -635,6 +640,9 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   `dropped_pickup_range` for a dropped one. `BotWorld` claims allow one bot per team.
 - Scoped weapon: used beyond `scope_min_range`, put away under `scope_give_up_range`; the bot backs off inside `scope_preferred_range`. Single
   shots after `scope_settle_sec` of aiming, `scope_pause_sec` apart, with the usual reaction and aim error times `scope_error_scale`.
+- Sidearm from the map (any that is not in the loadout): comes before the machine gun for enemies between `sidearm_min_range` and `sidearm_max_range`, until its magazine is
+  empty or the enemy is nearer than `sidearm_give_up_range`; out of a fight it is reloaded first. Shots are never closer together than its `fire_interval`. Aim error and
+  `head_aim_chance` are those of every gun: about 3 % of the shots are head hits, as with the default pistol.
 - Without a melee weapon bots fight with their guns. Out of a fight they take one that is in reach (`BotGun.pick_up_blade`), but make no detour for a katana.
 - Hammer: drawn with the chance `hammer_use`, for an enemy within `hammer_range` or one within `hammer_ambush_range` who looks elsewhere. The bot runs in and swings when both will be
   in reach at the hit; after `hammer_patience_sec` the shockwave will do, then the guns are back. Enemies holding one are kept

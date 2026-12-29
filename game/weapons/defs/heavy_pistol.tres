@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/heavy_pistol.glb" id="9"]
+[ext_resource type="AudioStream" path="res://assets/audio/streams/heavy_pistol_fire.tres" id="snd_fire"]
+[ext_resource type="AudioStream" path="res://assets/audio/dry_fire.wav" id="snd_dry"]
+[ext_resource type="AudioStream" path="res://assets/audio/heavy_pistol_reload_out.wav" id="snd_reload_start"]
+[ext_resource type="AudioStream" path="res://assets/audio/heavy_pistol_reload_in.wav" id="snd_reload_mid"]
+[ext_resource type="AudioStream" path="res://assets/audio/heavy_pistol_reload_finish.wav" id="snd_reload_end"]
+[ext_resource type="AudioStream" path="res://assets/audio/heavy_pistol_draw.wav" id="snd_draw"]
+[ext_resource type="AudioStream" path="res://assets/audio/gun_holster.wav" id="snd_holster"]
+
+[resource]
+script = ExtResource("1")
+model = ExtResource("9")
+id = &"heavy_pistol"
+display_name = "BREAKER"
+slot = 2
+slot_order = 1
+kind = 0
+damage = 40.0
+headshot_multiplier = 2.6
+max_range = 150.0
+falloff_start = 25.0
+falloff_end = 60.0
+falloff_min = 0.7
+fire_interval = 0.35
+automatic = false
+draw_time = 0.25
+magazine_size = 7
+reserve_ammo = 21
+reload_time = 1.25
+spread_base = 0.25
+spread_per_shot = 0.55
+spread_max = 2.5
+spread_recovery = 6.0
+spread_moving = 0.35
+spread_airborne = 1.5
+spread_crouch_scale = 0.6
+aim_in_time = 0.12
+aim_out_time = 0.08
+aim_zoom = 1.25
+aim_spread_scale = 0.4
+aim_speed_scale = 0.85
+sight_rear = Vector3(0, 0.096, 0.029)
+sight_front = Vector3(0, 0.096, -0.17)
+sight_eye_distance = 0.31
+sight_opening = Vector2(0.0265, 0.065)
+sight_post = AABB(-0.0012, 0.05, -0.2, 0.0024, 0.046, 0.036)
+recoil_pitch = 2.4
+recoil_yaw = 0.35
+recoil_max = 5.0
+recoil_recovery = 11.0
+viewmodel_offset = Vector3(0.18, -0.175, -0.56)
+viewmodel_rotation_deg = Vector3(0.5, 3, 0)
+muzzle_offset = Vector3(0, 0.059, -0.228)
+viewmodel_kick = 0.07
+viewmodel_kick_deg = 9.0
+flash_scale = 1.4
+tracer_scale = 1.4
+left_hand_offset = Vector3(-0.02, -0.03, 0.002)
+left_hand_rotation_deg = Vector3(12, -30, 0)
+left_hand_curl = Vector3(0.85, 0.85, 0.5)
+magazine_hand_offset = Vector3(0, -0.1, 0.01)
+magazine_hand_rotation_deg = Vector3(0, -38, 0)
+icon_polygon = PackedVector2Array(27, 2.3, 27, 0.3, 29.8, 0.3, 29.8, 2.3, 58.5, 2.3, 61.8, 4.4, 64.3, 4.4, 64.3, 2.7, 68.2, 2.7, 68.2, 0.3, 70.4, 0.3, 70.4, 2.7, 76.4, 2.7, 79, 5, 81.1, 5.6, 81.1, 10.1, 79, 10.9, 76.4, 13.8, 76.4, 15.9, 71.7, 20.4, 53.2, 20.4, 50.8, 16.7, 38.9, 16.3, 34.8, 34.5, 35.8, 34.5, 35.8, 38, 23.7, 38, 23.7, 34.5, 24.9, 33.5, 28.6, 15, 27, 14.6, 20, 10.7, 20.6, 8.1, 25.5, 6)
+fire_sound = ExtResource("snd_fire")
+dry_sound = ExtResource("snd_dry")
+reload_start_sound = ExtResource("snd_reload_start")
+reload_mid_sound = ExtResource("snd_reload_mid")
+reload_end_sound = ExtResource("snd_reload_end")
+draw_sound = ExtResource("snd_draw")
+holster_sound = ExtResource("snd_holster")
+fire_volume_db = -3.5

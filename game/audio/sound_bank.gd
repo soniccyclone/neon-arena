@@ -9,6 +9,8 @@ const SNIPER_FIRE: AudioStream = preload("res://assets/audio/streams/sniper_fire
 const SNIPER_FAR: AudioStream = preload("res://assets/audio/streams/sniper_far.tres")
 const HAMMER_SLAM: AudioStream = preload("res://assets/audio/streams/hammer_slam.tres")
 const HAMMER_FAR: AudioStream = preload("res://assets/audio/streams/hammer_far.tres")
+const HEAVY_PISTOL_FIRE: AudioStream = preload("res://assets/audio/streams/heavy_pistol_fire.tres")
+const HEAVY_PISTOL_FAR: AudioStream = preload("res://assets/audio/streams/heavy_pistol_far.tres")
 const PICKUP: AudioStream = preload("res://assets/audio/pickup.wav")
 const PICKUP_RESPAWN: AudioStream = preload("res://assets/audio/pickup_respawn.wav")
 const IMPACT: AudioStream = preload("res://assets/audio/streams/impact.tres")
@@ -37,12 +39,14 @@ static func far_version(stream: AudioStream) -> AudioStream:
 		return SNIPER_FAR
 	if stream == HAMMER_SLAM:
 		return HAMMER_FAR
+	if stream == HEAVY_PISTOL_FIRE:
+		return HEAVY_PISTOL_FAR
 	return null
 
 
 ## Which voice pool a positional sound uses: &"gun", &"step" or &"sfx".
 static func category(stream: AudioStream) -> StringName:
-	if stream in [SMG_FIRE, PISTOL_FIRE, SNIPER_FIRE, HAMMER_SLAM]:
+	if stream in [SMG_FIRE, PISTOL_FIRE, SNIPER_FIRE, HAMMER_SLAM, HEAVY_PISTOL_FIRE]:
 		return &"gun"
 	if stream in [STEP_HARD, STEP_SOFT, SLIDE, ROLL]:
 		return &"step"
