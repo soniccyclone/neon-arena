@@ -137,7 +137,7 @@ func tick(delta: float) -> void:
 	if not available:
 		return
 	for c: Character in Game.characters:
-		if c.alive and is_in_reach(c) and _give_ammo(c):
+		if c.alive and is_underfoot(c) and _give_ammo(c):
 			return
 
 
@@ -150,9 +150,15 @@ func get_centre() -> Vector3:
 	return global_position + Vector3.UP * (TUNING.dropped_hover_height if dropped else TUNING.hover_height)
 
 
+## Near enough for `use`.
 func is_in_reach(c: Character) -> bool:
+	return c.global_position.distance_to(global_position) < TUNING.reach
+
+
+## Near enough to take its rounds by walking over it.
+func is_underfoot(c: Character) -> bool:
 	var to: Vector3 = c.global_position - global_position
-	return absf(to.y) < TUNING.reach_height and Vector2(to.x, to.z).length() < TUNING.reach
+	return absf(to.y) < TUNING.walk_over_height and Vector2(to.x, to.z).length() < TUNING.walk_over_reach
 
 
 func _process(delta: float) -> void:

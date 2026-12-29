@@ -247,6 +247,9 @@ empty one stays in its slot and can be drawn and restocked.
 weapons (`pickups` in `arena.tscn`) and calls `WeaponPickup.place(marker, def)`. There is no physics area: every pickup compares distances with
 `Game.characters` each tick. `WeaponPickup.all` lists the ones in the level, `get_drops()` the dropped ones, oldest first.
 
+- *Reach*: two checks. `is_in_reach` (for `use`, the prompt and bots) is a straight line of `reach` (2.2 m) in any direction, height included,
+  from the feet to the pickup's origin on the floor; walls are not checked. `is_underfoot` (rounds taken without a key) is a cylinder:
+  `walk_over_reach` (1.1 m) around and `walk_over_height` (1.3 m) up or down.
 - *Rounds*: whoever walks over a weapon they carry gets its rounds into the reserve, up to `WeaponDef.get_max_reserve()` (`max_reserve`, or
   `reserve_ammo` if that is 0: machine gun 200, pistol 60, rifle 8). A weapon without any reserve takes them into the magazine (hammer: 5 charges). What does not fit stays. A weapon with an endless reserve (none at present) takes none. Signal `ammo_picked_up(weapon, rounds)`.
 - *Swapping*: only by `intent.use` (E), on its tick, with no buffer: `WeaponPickup.use(character)` takes `find_usable(character)`, the weapon in reach of another kind

@@ -508,7 +508,7 @@ func _pickup_and_scope() -> void:
 	key(KEY_W, true)
 	for i: int in 60:
 		await get_tree().physics_frame
-		if pad.is_in_reach(c):
+		if pad.is_underfoot(c):
 			break
 	key(KEY_W, false)
 	await seconds(0.5)

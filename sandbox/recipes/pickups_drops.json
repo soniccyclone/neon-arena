@@ -1,8 +1,11 @@
 {
 	"title": "Pickups and drops",
 	"notes": [
+		"Walk forward slowly towards the sniper rifle pad: the E prompt comes up about 2.2 m short of it, and E works from right there.",
+		"Do the same with the heavy pistol lying on the far left, a dropped weapon: same distance. Jump near it too.",
+		"Stand between the sniper rifle and the hammer: with both in reach, E takes the one you look at.",
 		"Walk onto a pad and press E: your weapon of that slot stays there, the new one is in your hands. The pads fill again after 5 s.",
-		"You start with half-empty guns: walking over the machine gun on the left gives you its rounds without a key (\"+\" and the number).",
+		"You start with half-empty guns: walking over the machine gun on the left gives you its rounds without a key (\"+\" and the number). That still needs about 1.1 m: you have to go over it.",
 		"Kill the two dummies. They drop what they carry: guns always, the hammer with its charges, the katana about one time in three. It lies there for 20 s."
 	],
 	"player": {"at": "lane_0", "yaw": 0, "weapons": [{"id": "smg", "magazine": 15, "reserve": 20}, {"id": "pistol", "magazine": 15, "reserve": 10}, "katana"], "hold": "smg"},
@@ -13,7 +16,8 @@
 	"pickups": [
 		{"weapon": "sniper", "at": [0, 0, -4], "respawn_sec": 5},
 		{"weapon": "hammer", "at": [3, 0, -4], "respawn_sec": 5},
-		{"weapon": "smg", "at": [-3, 0, -4]}
+		{"weapon": "smg", "at": [-3, 0, -4]},
+		{"weapon": "heavy_pistol", "at": [-6, 0, -4]}
 	],
 	"world": {"respawn_delay_sec": 4}
 }
