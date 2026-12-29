@@ -63,7 +63,7 @@ extends Resource
 @export_group("Hammer")
 ## Chance of drawing it for an enemy who is close, drawn again every `BotTuning.hammer_rethink_sec`.
 @export_range(0.0, 1.0) var hammer_use: float = 0.35
-## Share of `BotTuning.hammer_fear_range` at which the bot starts to back away from an enemy with one.
+## Share of the hammer's reach plus `BotTuning.hammer_fear_margin` at which the bot starts to back away from an enemy with one.
 @export_range(0.0, 1.0) var hammer_caution: float = 0.8
 
 @export_group("Tactics")

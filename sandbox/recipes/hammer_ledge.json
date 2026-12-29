@@ -1,7 +1,7 @@
 {
 	"title": "Hammer at the ledge",
 	"notes": [
-		"Walk up and smash. A direct hit kills; everybody else within 5 m loses a third of their health and is thrown.",
+		"Walk up and smash. A direct hit kills; everybody else within 7.5 m loses a third of their health and is thrown.",
 		"Whoever stands with their back to the pit should fly over the edge, and you should get the kill. They return after 1.5 s."
 	],
 	"player": {"at": [24, 0, -39], "yaw": 0, "weapons": ["smg", "pistol", "hammer"], "hold": "hammer"},
