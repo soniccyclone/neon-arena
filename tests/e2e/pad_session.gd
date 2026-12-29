@@ -158,7 +158,7 @@ func _win() -> void:
 	var ahead: Vector3 = -c.global_basis.z
 	for i: int in 2:
 		var victim: Character = _run._enemy()
-		victim.respawn(Transform3D(Basis.IDENTITY, c.global_position + ahead * 6.0 + ahead.cross(Vector3.UP) * (1.5 - 3.0 * i)))
+		victim.respawn(Transform3D(Basis.IDENTITY, c.global_position + ahead * 6.0 + ahead.cross(Vector3.UP) * (0.7 - 1.4 * i)))
 		victim.end_spawn_protection()
 		await _run.frames(4)
 		_run.pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
@@ -169,7 +169,7 @@ func _win() -> void:
 			await _tree().physics_frame
 			if not victim.alive:
 				break
-		_run.check(not victim.alive, "shot enemy %d" % (i + 1))
+		_run.check(not victim.alive, "shot enemy %d: health %.0f, %d rounds left, holds %s, protected %s, sees them %s" % [i + 1, victim.health, c.weapons.current.magazine, c.weapons.current.def.id, victim.is_spawn_protected(), c.has_line_of_sight(victim.get_aim_point())])
 		_run.pad_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
 		_run.pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 		await _run.frames()

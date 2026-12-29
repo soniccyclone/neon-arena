@@ -44,6 +44,29 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 | G, ` | developer menu and console, only with Settings > Developer tools |
 | F11 | full screen |
 
+### Controller
+
+Plug in a gamepad and use it at any time; keyboard and mouse go on working, and prompts and menus follow whichever was used last. In a browser it appears after the first press of a button.
+Buttons are named as on an Xbox pad; on others it is the button in the same place.
+
+| | |
+|---|---|
+| Left stick, right stick | move (a small tilt walks slowly), look |
+| RT / LT | fire / iron sights or scope |
+| A | jump; out of a dodge roll a bullet jump |
+| B | crouch on/off; slide while sprinting |
+| LB | dodge roll along the left stick, backwards without a direction |
+| L3 (click the left stick) | sprint on/off. It ends when you stop pushing forward or aim |
+| X | swap for the weapon on the ground when the prompt shows, otherwise reload |
+| Y / RB | last weapon / next weapon |
+| D-pad left, up, right | primary, secondary, melee |
+| Start | pause |
+| Back | scoreboard (hold) |
+| In menus | D-pad or left stick, A to accept, B to go back |
+
+Settings > CONTROLLER has the turn speeds, dead zone, stick curve, inverted Y, aim assist (the view turns a little slower over an enemy; 0 is off), sprint as toggle or hold, and vibration.
+Settings > CONTROLS lists the controls for the device in use. The developer console and menu need a keyboard and a mouse.
+
 The game also pauses when its window loses focus. Sensitivity, field of view, volumes and more are under Settings.
 
 ## What is in it
@@ -73,6 +96,8 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 | Which weapon floats where, and how long until the next one | `pickups` and `pickup_respawn_sec` on the root of `game/maps/arena/arena.tscn` |
 | Movement: speeds, sprint stamina (pool, drain, refill, lock-out), crouch slide (friction, slopes, cooldown, camera tilt), dodge roll (distance, time, cost), friction, jump, crouch, top speed when thrown and how long a throw counts for a kill | `game/tuning/movement.tres` |
 | Default sensitivity, field of view, sway, how still the weapon is in the sights | `game/tuning/view.tres` |
+| Controller: trigger point, full tilt, width of the aim assist, vibration strengths | `game/tuning/pad.tres` |
+| Which controller button does what | `game/core/pad_layout.gd` |
 | Match defaults, respawn delay | `game/core/match_config.gd` |
 | Options offered in the setup menu | `CHOICES` in `game/match/app.gd` |
 
@@ -113,7 +138,7 @@ and nothing of them exists then. They add
 In a normal match the cheats need `cheats 1` first (the menu asks); that ends with the match.
 
 A *recipe* is a saved situation: where you start, with what, which bots do what, and notes on what to try. They are the JSON files in `sandbox/recipes/`:
-`dummy_range`, `iron_sights`, `sniper_range`, `pickups_drops`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_ledge`, `katana_roll`. Open one from the menu, or directly, also with
+`dummy_range`, `iron_sights`, `sniper_range`, `pickups_drops`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_ledge`, `katana_roll`, `controller`. Open one from the menu, or directly, also with
 the developer tools off:
 
 ```
@@ -160,7 +185,7 @@ godot --headless --path . -s tests/run_tests.gd
 godot --headless --path . --fixed-fps 64 res://tests/e2e/e2e.tscn -- --scripted
 ```
 
-The second command plays the whole game through simulated keyboard and mouse input, from the menu to a rematch.
+The second command plays the whole game through simulated keyboard and mouse input, from the menu to a rematch, and then a match by simulated gamepad.
 
 ## Credits
 

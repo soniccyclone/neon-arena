@@ -108,6 +108,7 @@ Good neighbours: separate weapons, a new map, sounds, menus. Expect conflicts in
 
 ## Load, previews
 
+- `tools/heavy.sh` also hides gamepads from what it runs, so that playing meanwhile does not steer the tests.
 - `tools/heavy.sh` lets 3 heavy jobs run at once on this machine, over all worktrees (`HEAVY_SLOTS` changes that; use the same value everywhere). `ticket.sh` uses it too.
 - At most 5 previews are up (`MAX_PREVIEWS`). One more takes the oldest down; `ticket.sh preview` brings it back.
 - `tools/publish_pages.sh` is the only thing that writes `gh-pages`: for the main build (`tools/deploy_web.sh`, the Release workflow) and for previews. It replaces only
