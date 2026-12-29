@@ -4,11 +4,12 @@ extends TestBase
 const LOADOUT: LoadoutDef = preload("res://game/weapons/default_loadout.tres")
 const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
 const HAMMER: WeaponDef = preload("res://game/weapons/defs/hammer.tres")
+const VOLT: WeaponDef = preload("res://game/weapons/defs/volt_rifle.tres")
 const AVATARS: Array[StringName] = [&"male", &"female"]
 const RIGHT: int = FirstPersonArms.RIGHT
 const LEFT: int = FirstPersonArms.LEFT
 
-var weapon_defs: Array[WeaponDef] = LOADOUT.weapons + ([SNIPER, HAMMER] as Array[WeaponDef])
+var weapon_defs: Array[WeaponDef] = LOADOUT.weapons + ([SNIPER, HAMMER, VOLT] as Array[WeaponDef])
 
 
 func test_ik_keeps_bone_lengths_and_bends_to_the_pole() -> void:

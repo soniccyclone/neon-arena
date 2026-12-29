@@ -1,0 +1,22 @@
+{
+	"title": "Volt rifle at 10 to 70 m",
+	"notes": [
+		"One hit in the head or two in the body kill up to 53 m. The dummy at 54 m just survives either with less than 1 health; one step forward and it dies. At 60 m a body hit does 48, at 70 m 44: a head hit plus one, or three to the body.",
+		"Hold the right mouse button for the sights. On the ground, also walking, crouched and in a slide, shots go exactly where the post points. In the air they spread a little (0.3 degrees), from the hip 0.6 to 1.5.",
+		"Try: fire all five and let it load by itself from empty; fire in the middle of loading, with one or two cells in; shoot while jumping, while sliding (C out of a sprint) and right after a roll (V).",
+		"A shot that breaks off a reload comes from the hip, because the sights are down while loading. Is that right?",
+		"The walker at 30 m on the left is for leading. The machine gun, the sniper rifle and the pistol are in the selector to compare. The dead return after 1.5 s."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "weapons": [{"id": "volt_rifle", "magazine": 5, "reserve": 500}, "smg", "sniper", "pistol", "katana"], "hold": "volt_rifle"},
+	"bots": [
+		{"name": "Dummy 10", "at": [3, 0, -10], "directives": {"dummy": true}},
+		{"name": "Dummy 25", "at": [2, 0, -25], "avatar": "female", "directives": {"dummy": true}},
+		{"name": "Walker 30", "at": [-4, 0, -30], "directives": {"dummy": true, "move": "strafe", "strafe_width": 5}},
+		{"name": "Dummy 40", "at": [1, 0, -40], "directives": {"dummy": true}},
+		{"name": "Dummy 54", "at": [0, 0, -54.3], "avatar": "female", "directives": {"dummy": true}},
+		{"name": "Dummy 60", "at": [-1, 0, -60], "directives": {"dummy": true}},
+		{"name": "Dummy 70", "at": [-2, 0, -70], "directives": {"dummy": true}}
+	],
+	"world": {"respawn_delay_sec": 1.5},
+	"overlays": {"show_damage_numbers": true, "show_distance": true}
+}

@@ -354,9 +354,9 @@ func test_sight_picture_is_centred_and_nothing_is_clipped() -> void:
 		c.avatar_id = avatar
 		var rig: PlayerController = _rig(c)
 		var view: Viewmodel = rig.viewmodel
-		for id: StringName in GUNS + ([&"sniper"] as Array[StringName]):
-			if id == &"sniper":
-				c.weapons.take(preload("res://game/weapons/defs/sniper.tres"), 4, 8)
+		for id: StringName in GUNS + ([&"sniper", &"volt_rifle"] as Array[StringName]):
+			if not id in GUNS:
+				c.weapons.take(WeaponDef.find(id), 4, 8)
 			equip(c, id)
 			for i: int in 3:
 				view._process(0.1)
@@ -460,7 +460,9 @@ func test_nothing_covers_the_target() -> void:
 		c.avatar_id = avatar
 		var rig: PlayerController = _rig(c)
 		var view: Viewmodel = rig.viewmodel
-		for id: StringName in GUNS:
+		for id: StringName in GUNS + ([&"volt_rifle"] as Array[StringName]):
+			if not id in GUNS:
+				c.weapons.take(WeaponDef.find(id), 5, 15)
 			equip(c, id)
 			_raise(c)
 			step([c], 1)
@@ -491,7 +493,8 @@ func test_nothing_covers_the_target() -> void:
 			check(not _find_cover(view, def, cone).is_empty(), what + ": the check does find a post on the centre")
 			var solid: WeaponDef = def.duplicate() as WeaponDef
 			solid.sight_opening = Vector2.ZERO
-			check(not _find_cover(view, solid, body).is_empty(), what + ": the check does find a solid rear sight")
+			if id in GUNS: # The notch of the rifle is wide enough without a cut.
+				check(not _find_cover(view, solid, body).is_empty(), what + ": the check does find a solid rear sight")
 			for i: int in 30:
 				c.intent.fire = def.automatic or i % 12 == 0
 				view.add_look_delta(Vector2(0.05, 0.1 if i % 10 < 5 else -0.1))
