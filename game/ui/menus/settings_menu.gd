@@ -30,6 +30,7 @@ const RENDER_HEIGHTS: Array[Array] = [[480, "480P"], [720, "720P"], [0, "NATIVE"
 
 ## In the order of TABS.
 var pages: Array[Control] = []
+var _tabs: Array[Button] = []
 var _over_game: bool
 var _toggles: Dictionary[StringName, Button] = {}
 
@@ -65,6 +66,10 @@ func _build() -> void:
 func show_tab(index: int) -> void:
 	for i: int in pages.size():
 		pages[i].visible = i == index
+	# Up from the first row leads to the open tab, not to whichever lies above.
+	var sliders: Array[Node] = pages[index].find_children("*", "HSlider", true, false)
+	if not sliders.is_empty():
+		(sliders[0] as Control).focus_neighbor_top = (sliders[0] as Control).get_path_to(_tabs[index])
 
 
 func _tab_row() -> HBoxContainer:
@@ -77,6 +82,7 @@ func _tab_row() -> HBoxContainer:
 		tab.button_group = group
 		tab.button_pressed = i == 0
 		line.add_child(tab)
+		_tabs.append(tab)
 	return line
 
 

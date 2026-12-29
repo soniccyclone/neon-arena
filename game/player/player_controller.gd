@@ -267,7 +267,8 @@ func _physics_process(delta: float) -> void:
 	if intent.move == Vector2.ZERO:
 		intent.move = stick
 	intent.aim = _wants_aim()
-	var pad_sprint: bool = pad.wants_sprint(stick, intent.aim and character.weapons.current.def.can_aim, delta) # Every tick, it keeps count.
+	var gun: WeaponInstance = character.weapons.current
+	var pad_sprint: bool = pad.wants_sprint(stick, intent.aim and gun != null and gun.def.can_aim, delta) # Every tick, it keeps count.
 	intent.sprint = Input.is_action_pressed(&"sprint") or pad_sprint
 	# Starting to sprint stands you up too. Sprint that was already held does not, so that C can
 	# start a slide out of a sprint and leave you crouched after it.

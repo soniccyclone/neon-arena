@@ -139,7 +139,11 @@ func test_down_visits_every_row_in_order() -> void:
 		menu.show_tab(page)
 		await _frames()
 		var rows: Array[Node] = menu.pages[page].get_children()
-		(rows[0].get_children().filter(func(n: Node) -> bool: return n is Slider)[0] as Control).grab_focus()
+		var first: Control = rows[0].get_children().filter(func(n: Node) -> bool: return n is Slider)[0]
+		first.grab_focus()
+		await _tap(JOY_BUTTON_DPAD_UP)
+		check((_focus() as Button).text == SettingsMenu.TABS[page], "up from the first row: the open tab")
+		first.grab_focus()
 		for i: int in rows.size():
 			check(rows[i].is_ancestor_of(_focus()), "page %d: row %d after %d presses" % [page, i, i])
 			await _tap(JOY_BUTTON_DPAD_DOWN)
