@@ -21,6 +21,8 @@ if [ -d "$root/.ticket" ]; then
 	[ -e "$XDG_DATA_HOME/godot/export_templates" ] || ln -sfn "$real/godot/export_templates" "$XDG_DATA_HOME/godot/export_templates"
 fi
 [ "${HEAVY_DISPLAY:-0}" = 1 ] || unset DISPLAY WAYLAND_DISPLAY
+# Nor a gamepad: Godot reads it even without a window, and whoever plays meanwhile would steer the tests.
+export SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x0000/0x0000
 
 # Already inside a slot: a second one could wait for ever.
 [ -z "${HEAVY_HELD:-}" ] || exec "$@"

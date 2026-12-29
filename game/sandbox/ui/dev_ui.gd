@@ -127,6 +127,11 @@ func _input(event: InputEvent) -> void:
 	elif is_open() and event.is_action_pressed(&"ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
+	elif is_open() and _is_pad(event):
+		# These screens are for keyboard and mouse. All a pad can do is leave them: B (above) or Start.
+		if event.is_action_pressed(&"pause"):
+			close()
+		get_viewport().set_input_as_handled()
 	elif is_open() and event.is_action_pressed(&"scoreboard"):
 		Input.action_release(&"scoreboard") # Tab has work to do here; the scoreboard stays away.
 
@@ -137,9 +142,16 @@ func _physics_process(_delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	var app: App = console.app
-	_hint.visible = app != null and app.screen == &"match" and not is_open() and not MouseCapture.is_captured()
+	_hint.visible = app != null and app.screen == &"match" and not is_open() and not MouseCapture.is_captured() \
+			and not InputDevice.using_pad
 	if MouseCapture.is_captured():
 		set_process(false)
+
+
+## Triggers pass: `InputDevice` has to see them being let go.
+func _is_pad(event: InputEvent) -> bool:
+	var motion: InputEventJoypadMotion = event as InputEventJoypadMotion
+	return event is InputEventJoypadButton or (motion != null and not PadLayout.TRIGGERS.values().has(motion.axis))
 
 
 func _is_typing() -> bool:

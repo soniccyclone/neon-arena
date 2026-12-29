@@ -7,6 +7,7 @@ const ARM_SEC: float = 0.8
 
 var winning_team: int
 var headline: String = ""
+var armed: bool = false
 var _session: MatchSession
 var _buttons: Array[Button] = []
 
@@ -51,7 +52,9 @@ func _build() -> void:
 func _arm() -> void:
 	for button: Button in _buttons:
 		button.disabled = false
-	_buttons[0].grab_focus()
+	armed = true
+	first_focus = _buttons[0]
+	_focus_first()
 
 
 func _player_line() -> String:

@@ -118,7 +118,7 @@ func test_new_keys_are_free_and_near() -> void:
 		for other: StringName in InputMap.get_actions():
 			if other != action and not String(other).begins_with("ui_"):
 				check(not InputMap.action_has_event(other, mine), "%s does not share its key with %s" % [action, other])
-	check(SandboxNotice.get_key(&"dev_console") == "`" and SandboxNotice.get_key(&"dev_menu") == "G", "backquote and G")
+	check(InputDevice.get_key_name(&"dev_console") == "`" and InputDevice.get_key_name(&"dev_menu") == "G", "backquote and G")
 
 
 # --- Console ------------------------------------------------------------------------------------

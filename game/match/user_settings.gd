@@ -7,7 +7,8 @@ signal changed()
 const SECTION: String = "settings"
 const KEYS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"fov", &"master_volume",
 		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height", &"aim_toggle",
-		&"developer_tools"]
+		&"developer_tools", &"pad_look_x", &"pad_look_y", &"pad_invert_y", &"pad_dead_zone", &"pad_curve",
+		&"pad_aim_assist", &"pad_sprint_toggle", &"pad_vibration"]
 ## Buses a volume slider drives.
 const BUSES: Dictionary[StringName, Array] = {
 	&"master_volume": [&"Master"], &"sfx_volume": [&"SFX", &"UI"], &"music_volume": [&"Music"]}
@@ -31,6 +32,19 @@ var vsync: bool = true
 var render_height: int = 0
 ## The switch for everything in `game/sandbox/`: the menu entry, the sandbox and the console. See `DevTools`.
 var developer_tools: bool = false
+## Gamepad. Degrees per second with the right stick fully tilted.
+var pad_look_x: float = 220.0
+var pad_look_y: float = 140.0
+var pad_invert_y: bool = false
+## Share of the way that does nothing, for both sticks.
+var pad_dead_zone: float = 0.15
+## Exponent: 1 = turning speed follows the tilt evenly, higher = finer aim near the middle.
+var pad_curve: float = 1.8
+## How much slower the stick turns the view over an enemy, 0 = no aim assist. Never for the mouse.
+var pad_aim_assist: float = 0.35
+## A click of the left stick switches sprint on and off, instead of holding it.
+var pad_sprint_toggle: bool = true
+var pad_vibration: bool = true
 
 var _base_db: Dictionary[StringName, float] = {}
 

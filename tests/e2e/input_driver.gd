@@ -65,3 +65,24 @@ func look(counts: Vector2) -> void:
 	event.position = get_viewport().get_visible_rect().size * 0.5
 	Input.parse_input_event(event)
 	await frames()
+
+
+func pad_button(index: JoyButton, down: bool) -> void:
+	var event: InputEventJoypadButton = InputEventJoypadButton.new()
+	event.button_index = index
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func pad_tap(index: JoyButton) -> void:
+	pad_button(index, true)
+	await frames()
+	pad_button(index, false)
+	await frames()
+
+
+func pad_axis(axis: JoyAxis, value: float) -> void:
+	var event: InputEventJoypadMotion = InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)

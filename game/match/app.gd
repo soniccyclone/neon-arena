@@ -37,6 +37,7 @@ func _ready() -> void:
 	add_child(_ui)
 	_read_args()
 	UserSettings.changed.connect(_update_console)
+	InputDevice.pad_lost.connect(on_focus_lost)
 	var recipe: Variant = DevTools.get_requested_recipe()
 	var shot: String = CmdArgs.extra.get("menu-shot", "")
 	if not shot.is_empty():
@@ -57,9 +58,19 @@ func _exit_tree() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
-	if event.is_action_pressed(&"pause") or event.is_action_pressed(&"ui_cancel"):
+	if _is_back(event):
 		do_action(&"back")
 		get_viewport().set_input_as_handled()
+
+
+## Esc goes back everywhere. On a pad B does in the menus but crouches in a match, and Start only pauses and resumes.
+func _is_back(event: InputEvent) -> bool:
+	if not event is InputEventJoypadButton:
+		return event.is_action_pressed(&"pause") or event.is_action_pressed(&"ui_cancel")
+	if event.is_action_pressed(&"pause"):
+		return screen in [&"match", &"pause"]
+	# A crouch pressed as the last kill falls must not leave the results.
+	return event.is_action_pressed(&"ui_cancel") and screen != &"match" and not (_menu is ResultsScreen and not (_menu as ResultsScreen).armed)
 
 
 func _notification(what: int) -> void:
@@ -213,7 +224,7 @@ func end_session() -> void:
 		console.cheats = false
 
 
-## Another window came to the front: free the mouse and wait for the player.
+## Another window came to the front, or the pad in use is gone: free the mouse and wait for the player.
 func on_focus_lost() -> void:
 	if dev_ui == null or not dev_ui.is_open(): # There the mouse is free anyway, and the game is meant to run on.
 		pause()

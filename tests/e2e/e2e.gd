@@ -1,5 +1,5 @@
 extends InputDriver
-## A whole first session through the real UI, driven by synthesized mouse and keyboard events.
+## A whole first session through the real UI, driven by synthesized mouse and keyboard events, and then a short one by gamepad.
 ##   godot --headless --path . --fixed-fps 64 res://tests/e2e/e2e.tscn -- --scripted
 ##   godot --path . --resolution 1280x720 res://tests/e2e/e2e.tscn -- --scripted --shots
 ## Exit code 0 = every check passed and nothing was logged as an error.
@@ -46,6 +46,7 @@ func _ready() -> void:
 	await _win_by_kills()
 	await _rematches()
 	await _back_to_menu()
+	await PadSession.new(self).run()
 	for error: String in _log.errors:
 		check(false, "logged: " + error)
 	print("\nE2E: %d checks, %d failed" % [_checks, _failures.size()])

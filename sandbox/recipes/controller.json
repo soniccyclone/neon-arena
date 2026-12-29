@@ -1,0 +1,21 @@
+{
+	"title": "Controller",
+	"notes": [
+		"LEFT STICK walk, a small tilt is slow. L3 sprint, B crouch or slide, LB dodge roll, A jump: the wall on the right is made for it.",
+		"RIGHT STICK look, LT aim, RT fire, X reload. The view turns slower over an enemy: SETTINGS > CONTROLLER > AIM ASSIST, 0 is off.",
+		"X at the pad on the left swaps your gun. D-PAD left, up, right: a weapon of each slot, RB next, Y last. START pauses, BACK hides this."
+	],
+	"player": {"at": "start", "yaw": 0, "weapons": ["smg", "pistol", "katana"], "hold": "smg"},
+	"bots": [
+		{"name": "Near", "at": [-3, 0, -8], "god": true, "directives": {"dummy": true}},
+		{"name": "Middle", "at": [0, 0, -22], "avatar": "female", "god": true, "directives": {"dummy": true}},
+		{"name": "Far", "at": [4, 0, -45], "god": true, "directives": {"dummy": true}},
+		{"name": "Walker", "at": [-5, 0, -15], "avatar": "female", "god": true, "directives": {"move": "walk", "walk_to": [6, 0, -15], "never_shoot": true}},
+		{"name": "Shooter", "at": [-8, 0, -30], "weapon": "pistol", "directives": {"move": "still", "fire_every": 4}}
+	],
+	"pickups": [
+		{"weapon": "sniper", "at": [0, 0, 2], "respawn_sec": 5},
+		{"weapon": "hammer", "at": [6, 0, 2], "respawn_sec": 5}
+	],
+	"overlays": {"show_damage_numbers": true, "show_speed": true}
+}
