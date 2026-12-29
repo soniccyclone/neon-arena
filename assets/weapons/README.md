@@ -9,6 +9,7 @@ Source: `neon-arena-blender/scenes/weapons.py` (run `blender -b --python scenes/
 | `katana.glb` | 1.01 x 0.09 x 0.074 | 1250 | `tip` | (0, 0.042, 0.785) |
 | `sniper.glb` | 1.15 x 0.27 x 0.077 | 1296 | `muzzle` | (0, 0.074, 0.875) |
 | `hammer.glb` | 1.16 x 0.38 x 0.22 | 1108 | `tip` | (0, -0.190, 0.620) |
+| `volt_rifle.glb` | 0.97 x 0.23 x 0.10 | 1376 | `muzzle` | (0, 0.074, 0.735) |
 
 - Origin = centre of the right-hand grip. After import the barrel/blade points along **+Z**, up is +Y
   (the same facing as the avatars). The katana's cutting edge and the hammer's striking face look along -Y. For a first-person view model
@@ -37,6 +38,21 @@ the table above (barrel +Z); a `WeaponDef` uses weapon space (barrel -Z), so neg
 - The magazine is centred on (0, 0, 0.125) and ends at y = -0.036. The bolt handle is on the right (-X here), the
   side turret on the left. The butt ends at z = -0.274.
 
+## Volt rifle
+
+Points in the model's own space (negate X and Z for a `WeaponDef`):
+
+| point | position |
+|---|---|
+| left-hand grip (foregrip) | (0, -0.004, 0.211), as on the smg |
+| rear notch, top (two posts, 21 mm apart) | (0, 0.164, -0.020) |
+| front post, top (line of sight) | (0, 0.160, 0.400) |
+| bolt handle, node `bolt` | (-0.036, 0.082, -0.010); slides back along -Z |
+| power cells, nodes `cell_1` to `cell_5` | (0.054, 0.086, 0.082 + 0.053 x (n - 1)), leaning 32 degrees out |
+
+- The cells stand in an open rack on the left and are meshes of their own (164 triangles each, one shared mesh), so that the game can darken, hide and throw them. `cell_1` is nearest to the shooter
+  and the last one to be fired. Constants `CELL_*` in the script; `CellRack` in the game finds them by name.
+
 ## Hammer
 
 A two-handed energy maul: the haft runs along Z, the head lies across it along Y with the same lit emitter on both
@@ -58,7 +74,7 @@ Add a `BoneAttachment3D` for bone `weapon_r`, put the weapon scene under it, and
 (position is zero for all of them, same for both avatars):
 
 ```gdscript
-# smg, pistol, sniper: rotation_degrees = (0, 90, 0)
+# smg, pistol, sniper, volt_rifle: rotation_degrees = (0, 90, 0)
 const ATTACH_GUN := Transform3D(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3.ZERO)
 # katana, hammer: rotation_degrees = (-70, 90, 0)
 const ATTACH_KATANA := Transform3D(Vector3(0, 0, -1), Vector3(-0.939693, 0.342020, 0), Vector3(0.342020, 0.939693, 0), Vector3.ZERO)
