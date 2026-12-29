@@ -10,7 +10,7 @@ const FONT_SIZE: int = 17
 const ICON_WIDTH: float = 44.0
 
 var _hud: Hud
-## Entries: {killer, killer_team, victim, victim_team, def, headshot, mine, left}
+## Entries: {killer, killer_team, victim, victim_team, def, sea, headshot, mine, left}
 var _rows: Array[Dictionary] = []
 
 
@@ -55,6 +55,8 @@ func _draw_row(row: Dictionary, y: float, alpha: float) -> void:
 	var center: Vector2 = Vector2(x + ICON_WIDTH * 0.5, y + ROW_HEIGHT * 0.5)
 	if row.def != null:
 		HudStyle.draw_weapon(self, row.def, center, ICON_WIDTH, icon_color)
+	elif row.sea:
+		_draw_waves(center, icon_color)
 	else:
 		HudStyle.text_centered(self, Vector2(center.x, baseline), "×", FONT_SIZE + 4, icon_color)
 	x += ICON_WIDTH
@@ -67,6 +69,15 @@ func _draw_row(row: Dictionary, y: float, alpha: float) -> void:
 	HudStyle.text(self, Vector2(x, baseline), row.victim, FONT_SIZE, Color(Game.team_color(row.victim_team), alpha))
 
 
+## The mark of those who fell into the sea by themselves.
+func _draw_waves(center: Vector2, color: Color) -> void:
+	for line: int in 2:
+		var points: PackedVector2Array = []
+		for i: int in 17:
+			points.append(center + Vector2(-16.0 + i * 2.0, -4.0 + line * 8.0 + sin(i * PI / 4.0) * 2.5))
+		draw_polyline(points, color, 2.0, true)
+
+
 func _on_kill_reported(killer: Character, victim: Character, weapon_id: StringName, headshot: bool) -> void:
 	var suicide: bool = killer == null or killer == victim
 	_rows.append({
@@ -75,6 +86,7 @@ func _on_kill_reported(killer: Character, victim: Character, weapon_id: StringNa
 		"victim": victim.display_name,
 		"victim_team": victim.team,
 		"def": WeaponDef.find(weapon_id) if killer != null else null, # They may no longer carry it.
+		"sea": killer == null and weapon_id == &"sea",
 		"headshot": headshot,
 		"mine": _hud != null and (killer == _hud.character or victim == _hud.character),
 		"left": LIFE_SEC,

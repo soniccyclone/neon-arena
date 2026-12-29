@@ -95,6 +95,7 @@ Attack = time to the loudest 5 ms block; decay = time from there to the first bl
 | roll.wav | character | Dodge roll: whoosh, then back and boots touching down | 0.46 | -5.0 | -19.9 | 1821 | 130 | 145 | synth |
 | land_soft.wav | character | Light landing | 0.22 | -4.0 | -17.6 | 135 | 0 | 110 | synth |
 | land_hard.wav | character | Heavy landing after a drop | 0.50 | -1.5 | -12.5 | 111 | 0 | 270 | synth |
+| splash.wav | character | Somebody falls into the sea | 1.17 | -2.0 | -17.8 | 1075 | 30 | 415 | synth |
 | hurt.wav | character | Local player takes damage (thud and suit crackle) | 0.28 | -2.0 | -12.9 | 140 | 0 | 185 | synth |
 | suit_zap.wav | character | Another character's suit is hit | 0.18 | -4.0 | -23.3 | 3278 | 0 | 80 | synth |
 | death.wav | character | Suit shutdown on death | 1.25 | -2.0 | -17.1 | 817 | 130 | 420 | synth |

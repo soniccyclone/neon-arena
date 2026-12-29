@@ -81,7 +81,7 @@ The game also pauses when its window loses focus. Sensitivity, field of view, vo
   for it. It is as accurate as the pistol and hits much harder: one shot to the head kills up to about 30 m, three to the body up to 44 m. But it has only 7 rounds in the magazine
   and 21 more, and fires more slowly. The pad has a new one 30 s later
 - A shock hammer floats over the pad on the harbour quay. It is a melee weapon: E swaps the katana for it. The swing lands about 0.18 s after the
-  click and kills whoever is right in front; the shockwave around the impact takes a third of full health off every enemy within 5 m in the open and
+  click and kills whoever is right in front; the shockwave around the impact takes a third of full health off every enemy within 7.5 m in the open and
   throws them away. It has 5 charges, one per swing that comes down, hit or miss; switching weapons before the impact saves it.
   After the last one it burns out and you have no melee weapon until you pick one up or respawn. The pad has a new one 45 s later
 - Whoever dies drops both guns with the rounds left in them, a hammer with its charges, and about one time in three the katana, for 20 s. Walk over a gun you carry too to take its rounds
@@ -144,7 +144,7 @@ and nothing of them exists then. They add
 In a normal match the cheats need `cheats 1` first (the menu asks); that ends with the match.
 
 A *recipe* is a saved situation: where you start, with what, which bots do what, and notes on what to try. They are the JSON files in `sandbox/recipes/`:
-`dummy_range`, `iron_sights`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_ledge`, `katana_roll`, `controller`, `volt_rifle`. Open one from the menu, or directly, also with
+`dummy_range`, `iron_sights`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_ledge`, `katana_roll`, `controller`, `volt_rifle`, `sea_edges`. Open one from the menu, or directly, also with
 the developer tools off:
 
 ```
