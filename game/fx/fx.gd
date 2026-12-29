@@ -25,6 +25,7 @@ const SHOCKWAVE_FLASH_SEC: float = 0.16
 ## Above the ground, which is not quite even.
 const SHOCKWAVE_LIFT: float = 0.1
 
+const SPLASH_POOL: int = 3
 const LIGHTNING_POOL: int = 12
 const CELL_POOL: int = 10
 const CELL_SEC: float = 0.9
@@ -42,9 +43,11 @@ var _impacts: Array[GPUParticles3D] = []
 var _shockwaves: Array[Shockwave] = []
 var _bolts: Array[LightningBolt] = []
 var _cells: Array[Cell] = []
+var _splashes: Array[Splash] = []
 var _next_shockwave: int = 0
 var _next_bolt: int = 0
 var _next_cell: int = 0
+var _next_splash: int = 0
 var _next_tracer: int = 0
 var _next_flash: int = 0
 var _next_impact: int = 0
@@ -108,6 +111,9 @@ func _ready() -> void:
 		add_child(_bolts[i])
 	for i: int in CELL_POOL:
 		_cells.append(_make_cell())
+	for i: int in SPLASH_POOL:
+		_splashes.append(Splash.new())
+		add_child(_splashes[i])
 	add_child(sounds)
 
 
@@ -196,6 +202,12 @@ func lightning(from: Vector3, to: Vector3, color: Color, seconds: float, width: 
 	_next_bolt = (_next_bolt + 1) % LIGHTNING_POOL
 	bolt.strike(from, to, color, seconds, width, swerve, narrow)
 	return bolt
+
+
+## Somebody falls into the sea at `at`, a point on its surface.
+func splash(at: Vector3) -> void:
+	_splashes[_next_splash].burst(at)
+	_next_splash = (_next_splash + 1) % SPLASH_POOL
 
 
 ## Throws the spent cell `source` of a weapon model out from `at`, dimmed as it was in the rack. It tumbles, goes dark and is gone within a second.
