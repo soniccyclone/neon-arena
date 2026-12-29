@@ -30,7 +30,7 @@ signal weapon_discarded(weapon: WeaponInstance)
 signal knocked_back(by: Character)
 signal reload_started(weapon: WeaponInstance)
 signal reload_finished(weapon: WeaponInstance)
-## The spent cell at `slot` has been thrown off by the bolt (`WeaponDef.eject_at`), or a half-used one by the fresh one that takes its place.
+## The spent cell at `slot` has flown off with its last shot (`WeaponDef.round_nodes`), or a half-used one by the fresh one that takes its place.
 signal round_ejected(weapon: WeaponInstance, slot: int)
 ## A reload round by round (`WeaponDef.reload_per_round`): a fresh cell is in at `slot`.
 signal round_loaded(weapon: WeaponInstance, slot: int)

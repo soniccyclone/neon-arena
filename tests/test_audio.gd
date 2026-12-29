@@ -85,7 +85,7 @@ func test_audio_weapon_defs_are_complete() -> void:
 			fields.append_array([&"hit_sound", &"shockwave_sound", &"discard_sound"] if def.shockwave_radius > 0.0 else [&"hit_sound", &"wall_sound"])
 		else:
 			fields.append_array([&"dry_sound", &"reload_start_sound", &"reload_end_sound"])
-			fields.append_array([&"cycle_sound", &"eject_sound"] if def.reload_per_round else [&"reload_mid_sound"])
+			fields.append_array([&"eject_sound"] if def.reload_per_round else [&"reload_mid_sound"])
 		for field: StringName in fields:
 			check(def.get(field) != null, "%s has %s" % [id, field])
 
@@ -241,13 +241,13 @@ func test_audio_volt_rifle_sounds_every_cell() -> void:
 	_run([a], 2)
 	_expect(def.fire_sound, "shot")
 	_run([a], seconds(def.fire_interval))
-	var longest: float = maxf(def.cycle_at * def.fire_interval + def.cycle_sound.get_length(), def.eject_at * def.fire_interval + def.eject_sound.get_length())
-	check(longest < def.fire_interval, "the bolt and the cell are quiet again before the next shot: %.2f s" % longest)
-	check(_heard.count(def.cycle_sound) == 1 and not _heard.has(def.eject_sound), "the first shot from a cell: only the bolt")
+	check(def.cycle_sound == null and _heard.count(def.fire_sound) == 1 and not _heard.has(def.eject_sound), "the first shot from a cell: only the shot")
 	_heard.clear()
 	a.intent.fire_pressed = true
-	_run([a], seconds(def.fire_interval) + 2)
-	check(_heard.count(def.cycle_sound) == 1 and _heard.count(def.eject_sound) == 1, "the second: the bolt, which throws the cell off")
+	_run([a], 1)
+	check(_heard.count(def.fire_sound) == 1 and _heard.count(def.eject_sound) == 1, "the second: the cell flies off on the same tick")
+	_run([a], seconds(def.fire_interval) + 1)
+	check(_heard.count(def.eject_sound) == 1, "once")
 	_heard.clear()
 	a.intent.reload = true
 	_run([a], seconds(def.reload_time * 3.0) + 4)

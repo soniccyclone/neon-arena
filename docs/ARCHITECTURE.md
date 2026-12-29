@@ -164,23 +164,22 @@ An empty magazine reloads by itself.
 | `smg` | 1 | 12 | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
 | `sniper` | 1, from the map | 90 | x2 | 0.6 s semi | 4 / 8 |
 | `hammer` | 3, from the map | kills; shockwave 34 | | 1.0 s, hits at 0.18 s | 5 / 0 |
-| `volt_rifle` | 1, from the map | 32 up to 40 m, falling to 25.6 at 70 m | x3.5 | 0.45 s semi, bolt | 10 / 30, loaded two at a time |
+| `volt_rifle` | 1, from the map | 32 up to 40 m, falling to 25.6 at 70 m | x3.5 | 0.45 s semi | 10 / 30, loaded two at a time |
 
 **Volt rifle** (again all `WeaponDef` data). One hit in the head kills up to 56 m; the body takes four at any distance. Hip spread 0.6 degrees standing, 1.0 running, 1.5 in a
-running jump; aimed 0, and 0.3 in the air. No bloom, no recoil to the side: the kick is always 2.4 degrees up and gone before the bolt is closed.
+running jump; aimed 0, and 0.3 in the air. No bloom, no recoil to the side: the kick is always 2.4 degrees up and gone before the next shot. Nothing else moves the gun or the hands between two shots.
 
 - `reload_per_round`: `reload_time` is for one cell of `rounds_per_cell` rounds (2 here, 1 by default). At the end of it a fresh one is in its place (`round_loaded(weapon, slot)`), and so on until the magazine is full or the reserve empty. A press of fire ends it on its tick with whatever is loaded, if the
-  bolt is closed. The sights are down in a reload like in any other, so that shot comes from the hip.
+  last shot was `fire_interval` ago. The sights are down in a reload like in any other, so that shot comes from the hip.
 - With an odd number of rounds the first step swaps the half-used cell for a full one: it takes only the one missing round from the reserve, and the old cell flies off in the same tick (`round_ejected`),
   so breaking off before that changes nothing. If the reserve has only one round for an empty place, the cell that goes in is a dimmed one. Rounds are never made or lost (`WeaponInstance.get_next_rounds()`).
-- `eject_at`: after the last round of a cell the bolt throws it off this share of the way from one shot to the next (`round_ejected(weapon, slot)`, `eject_sound`), just as the barrel vents.
-  Until then it is `WeaponInstance.spent_slot`; whoever switches, swaps or dies before that loses it at once, so it never comes back.
-- `round_nodes`: the nodes `cell_1`.. of the model are the cells (`CellRack`): lit = full, dimmed = one round fired, or used up until the bolt throws it off, hidden = empty place. In the hands of the player and of others and
+- A cell changes on the tick of the shot: the first dims it, the last round of it throws it off (`round_ejected(weapon, slot)`, `eject_sound`).
+- `round_nodes`: the nodes `cell_1`.. of the model are the cells (`CellRack`): lit = full, dimmed = one round fired, hidden = empty place. In the hands of the player and of others and
   on the ground alike. The thrown one is `Fx.eject_cell()`: a pooled mesh on an arc, no body and no light, gone after 0.9 s.
 - `lightning`: `Fx.lightning()` (`LightningBolt`, `lightning.gdshader`) in place of a tracer, for `trail_sec`: one camera-facing ribbon of 56 triangles through 29 points, new shape twice
   while it fades. Both ends are exact; in between it swerves up to 0.32 m. The shooter looks along it, so their own swerves by a small angle only. It
   starts at the muzzle as the viewmodel draws it, at the hip and in the sights alike, there right below the line of sight.
-- `bots_aim`: bots shoot it from the sights, see Bots. `bolt_node`: the part of the model that moves with the hand on the bolt.
+- `bots_aim`: bots shoot it from the sights, see Bots.
 
 **Hammer** (everything is `WeaponDef` data, so another weapon can use any of it). `melee_lethal`: the swing kills everybody in reach and arc.
 `shockwave_radius` above 0: the hit also releases a shockwave `shockwave_ahead` in front, on the ground up to `shockwave_ground_reach` below, otherwise at the

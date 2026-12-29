@@ -243,10 +243,6 @@ def weapons():
     variants("weapons", "volt_far", 2, "Distant volt rifle",
              lambda i: lp(mix((far_shot(0.6, 0.1), 1.0, 0), (sweep(0.4, 2400, 300, 0.05, "saw") * env(0.4, 0.07), 0.5, 0),
                               (crackle(0.5, 0.03, 0.15), 1.2, 0.03)), 2400), -2.0)
-    single("weapons", "volt_bolt", "Volt rifle bolt worked, the charge left in the barrel vents",
-           lambda: mix((clack(1050, 0.014), 1.0, 0), (slide(0.06, 1100, 2400), 1.0, 0.01), (crackle(0.2, 0.05, 0.06), 2.6, 0.032),
-                       (sweep(0.18, 2100, 260, 0.045, "saw") * env(0.18, 0.045, 0.008), 0.16, 0.032), (clack(740, 0.014), 0.9, 0.066),
-                       (slide(0.06, 2300, 1000), 1.0, 0.09), (clack(900, 0.018, 0.15), 1.3, 0.15)), -4.0)
     single("weapons", "volt_latch", "Volt rifle rack unlocked for a reload",
            lambda: mix((clack(1500, 0.01), 1.0, 0), (clack(900, 0.012), 0.6, 0.04)), -9.0)
     single("weapons", "volt_cell_out", "Burnt-out power cell punched out of the rack",

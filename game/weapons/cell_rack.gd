@@ -1,7 +1,7 @@
 class_name CellRack
 extends RefCounted
 ## The cells of a weapon as they stand in its model (`WeaponDef.round_nodes`), each good for `WeaponDef.rounds_per_cell` rounds: lit
-## while full, dimmed from its first shot on, gone as soon as the bolt has thrown it off after its last. Works on any instance of the model, in the hands of the player, of others and on the ground.
+## while full, dimmed from its first shot on, gone with its last. Works on any instance of the model, in the hands of the player, of others and on the ground.
 
 ## Share of the glow left in a dimmed one.
 const DIM_GLOW: float = 0.4
@@ -60,15 +60,11 @@ static func get_place(node: Node3D, model: Node3D) -> Transform3D:
 ## The state of `weapon`.
 func show_weapon(weapon: WeaponInstance) -> void:
 	for slot: int in rounds.size():
-		show_round(slot, get_look(weapon, slot))
+		show_round(slot, get_look(weapon.def, weapon.magazine, slot))
 
 
-static func get_look(weapon: WeaponInstance, slot: int) -> Look:
-	return Look.DIM if slot == weapon.spent_slot and slot >= weapon.get_open_slot() else get_look_of(weapon.def, weapon.magazine, slot)
-
-
-## With so many rounds in the magazine and nothing waiting to be thrown off.
-static func get_look_of(def: WeaponDef, magazine: int, slot: int) -> Look:
+## With so many rounds in the magazine.
+static func get_look(def: WeaponDef, magazine: int, slot: int) -> Look:
 	var left: int = magazine - slot * def.rounds_per_cell
 	if left <= 0:
 		return Look.GONE

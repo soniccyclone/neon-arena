@@ -25,8 +25,6 @@ var _time: float = 0.0
 var _next_fire: float = 0.0
 var _ready_at: float = 0.0
 var _reload_done: float = -1.0
-## When the bolt throws off the cell that was just used up (`WeaponInstance.spent_slot` of the current weapon).
-var _eject_at: float = 0.0
 var _melee_hit_at: float = -1.0
 var _press_until: float = -1.0
 var _was_firing: bool = false
@@ -110,7 +108,6 @@ func take_ammo(def: WeaponDef, rounds: int) -> int:
 
 ## Decides what falls to the ground, once per death: everything but guns without a round, each with its own chance.
 func roll_death_drops() -> void:
-	_throw_off_spent()
 	death_drops = weapons.filter(func(w: WeaponInstance) -> bool:
 		if w.def.uses_ammo() and w.get_rounds() == 0:
 			return false
@@ -173,7 +170,6 @@ func equip(id: StringName) -> bool:
 	var next: WeaponInstance = get_weapon(id)
 	if next == null or next == current:
 		return false
-	_throw_off_spent() # Not kept for later if the bolt was still open.
 	var previous: WeaponInstance = current
 	if current != null:
 		last = current
@@ -223,22 +219,12 @@ func start_reload() -> bool:
 	return true
 
 
-## A used-up cell leaves the weapon now, if it is still there.
-func _throw_off_spent() -> void:
-	if current == null or current.spent_slot < 0:
-		return
-	var slot: int = current.spent_slot
-	current.spent_slot = -1
-	character.round_ejected.emit(current, slot)
-
-
 ## A reload cell by cell, until the magazine is full or the reserve empty. A half-used cell comes first: the fresh one takes its
 ## place in the same moment, so that breaking off a reload never costs a round.
 func _tick_rounds() -> void:
 	var def: WeaponDef = current.def
 	if _time < _reload_done:
 		return
-	_throw_off_spent()
 	var slot: int = current.get_open_slot()
 	var used: bool = current.is_cell_used()
 	current.load_cell()
@@ -251,7 +237,7 @@ func _tick_rounds() -> void:
 		character.reload_finished.emit(current)
 
 
-## A shot ends a reload round by round, once the bolt is closed and if there is a round to fire.
+## A shot ends a reload round by round, once the time between two shots is over and if there is a round to fire.
 func _can_fire_out_of_reload() -> bool:
 	return is_reloading() and current.def.reload_per_round and not current.is_empty() and _time >= _next_fire \
 			and not _roll_blocks_attack()
@@ -301,8 +287,6 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	if character.dodging and is_reloading():
 		# Hands are busy: a reload waits and goes on after the roll. A melee cut carries on through it.
 		_reload_done += delta
-	if _time >= _eject_at:
-		_throw_off_spent()
 	_leave_dry_weapon()
 	if is_reloading() and current.def.reload_per_round:
 		_tick_rounds()
@@ -352,12 +336,8 @@ func _tick_trigger(intent: CharacterIntent, delta: float) -> void:
 
 func _shoot() -> void:
 	var def: WeaponDef = current.def
-	_throw_off_spent()
 	if def.uses_ammo():
 		current.magazine -= 1
-		if def.eject_at > 0.0 and not current.is_cell_used():
-			current.spent_slot = current.get_open_slot()
-			_eject_at = _time + def.eject_at * def.fire_interval
 		_ran_dry = current.is_depleted()
 	var direction: Vector3 = _apply_spread(character.get_aim_basis(), get_spread_deg())
 	var shot: ShotResult = Hitscan.shoot(character, character.get_eye_position(), direction, def.max_range)
@@ -365,6 +345,8 @@ func _shoot() -> void:
 	recoil.y = minf(deg_to_rad(def.recoil_max), recoil.y + deg_to_rad(def.recoil_pitch))
 	recoil.x += deg_to_rad(_rng.randf_range(-def.recoil_yaw, def.recoil_yaw))
 	character.fired.emit(current, shot)
+	if not def.round_nodes.is_empty() and not current.is_cell_used():
+		character.round_ejected.emit(current, current.get_open_slot())
 	if shot.victim != null:
 		var amount: float = def.get_damage_at(shot.from.distance_to(shot.end))
 		if shot.headshot:

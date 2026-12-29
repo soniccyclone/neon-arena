@@ -77,9 +77,8 @@ var _swing_time: float = 1.0
 var _swing_mirror: bool = true
 ## Since the last shot, 0..1 of the time to the next one.
 var _cycle: float = 1.0
-## The rounds that a model shows, the node of its bolt with its place, and the weapon-space pull in the space of its parent.
+## The rounds that a model shows, by weapon.
 var _racks: Dictionary[StringName, CellRack] = {}
-var _bolts: Dictionary[StringName, Array] = {}
 ## A fresh round on its way in the hand, by weapon.
 var _fresh: Dictionary[StringName, MeshInstance3D] = {}
 var _fresh_looks: Dictionary[StringName, CellRack] = {}
@@ -87,9 +86,8 @@ var _fresh_looks: Dictionary[StringName, CellRack] = {}
 var _rounds_weight: float = 0.0
 var _round_slot: float = 0.0
 var _slam: float = 0.0
-var _vented: bool = true
-## Small discharges of the weapon itself, drawn like it.
-var _arcs: Array[LightningBolt] = []
+## The small discharge around a round that is slammed in, drawn like the weapon.
+var _arc: LightningBolt
 var _flash_time: float = 0.0
 var _flash_size: float = 1.0
 var _flash: MeshInstance3D
@@ -111,11 +109,9 @@ func bind(controller: PlayerController) -> void:
 	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flash.visible = false
 	add_child(_flash)
-	for i: int in 2:
-		var arc: LightningBolt = LightningBolt.new()
-		arc.use_weapon_view(_tuning)
-		add_child(arc)
-		_arcs.append(arc)
+	_arc = LightningBolt.new()
+	_arc.use_weapon_view(_tuning)
+	add_child(_arc)
 	_arms = FirstPersonArms.new()
 	add_child(_arms)
 	_build_arms()
@@ -252,7 +248,6 @@ func _apply_pose(delta: float) -> void:
 	if single:
 		round_hand = Vector2(_rounds_weight if _rounds_weight > 0.01 else 0.0, _get_round_drop(progress))
 		round_at = _pose_rounds(model, progress, round_hand.y, delta)
-		_pose_bolt(model, bolt)
 	_arms.pose(_shown, model.transform, 0.0 if single else progress, _kick, 1.0 if _shown.viewmodel_smash else _swing_time, bolt,
 			round_hand, round_at)
 
@@ -276,28 +271,13 @@ func _pose_rounds(model: Node3D, progress: float, drop: float, delta: float) -> 
 		_round_slot = lerpf(_round_slot, slot, 1.0 - exp(-20.0 * delta))
 	var fresh: MeshInstance3D = _fresh[_shown.id]
 	if progress > 0.0: # The last round of the reserve makes a dimmed one.
-		_fresh_looks[_shown.id].show_round(0, CellRack.get_look_of(weapon.def, weapon.magazine + weapon.get_next_rounds(), slot))
+		_fresh_looks[_shown.id].show_round(0, CellRack.get_look(weapon.def, weapon.magazine + weapon.get_next_rounds(), slot))
 	fresh.visible = progress > 0.4
 	if fresh.visible:
 		fresh.transform = model.transform * rack.places[slot]
 		fresh.position += FirstPersonArms.RELOAD_DROP * drop
 	var step: Vector3 = (rack.places[-1].origin - rack.places[0].origin) / maxf(1.0, rack.places.size() - 1)
 	return step * (_round_slot - (rack.places.size() - 1) * 0.5)
-
-
-## The bolt goes with the hand, and once it is open the barrel vents what is left of the charge.
-func _pose_bolt(model: Node3D, bolt: Vector2) -> void:
-	if not _bolts.has(_shown.id):
-		return
-	var entry: Array = _bolts[_shown.id]
-	(entry[0] as Node3D).position = entry[1] + entry[2] * bolt.y
-	if not _vented and bolt.y > 0.5:
-		_vented = true
-		var tip: Vector3 = model.transform * model.to_local(_muzzles[_shown.id].global_position)
-		var back: Vector3 = tip + model.transform.basis.z * 0.42
-		_arcs[0].strike(back, tip, Game.team_color(_character.team), 0.12, 0.006, 0.022)
-		_flash_time = 0.03
-		_flash_size = 0.45 * _shown.flash_scale
 
 
 func _on_round_ejected(weapon: WeaponInstance, slot: int) -> void:
@@ -320,13 +300,12 @@ func _on_round_loaded(weapon: WeaponInstance, slot: int) -> void:
 	_slam = 1.0
 	var place: Transform3D = _models[_shown.id].transform * rack.places[slot]
 	var up: Vector3 = place.basis.y.normalized() * 0.05
-	_arcs[1].strike(place * Vector3.ZERO - up, place * Vector3.ZERO + up * 1.6, Game.team_color(_character.team), 0.12, 0.005, 0.03)
+	_arc.strike(place * Vector3.ZERO - up, place * Vector3.ZERO + up * 1.6, Game.team_color(_character.team), 0.12, 0.005, 0.03)
 
 
 ## Working the bolt between two shots: x = how far the right hand has gone to it, y = how far it is pulled back.
 func _get_bolt() -> Vector2:
-	# After the last round only a bolt that throws the spent one off is worked.
-	if _shown.cycle_sound == null or _cycle >= 1.0 or (_character.weapons.current.is_empty() and _shown.eject_at <= 0.0):
+	if _shown.cycle_sound == null or _cycle >= 1.0 or _character.weapons.current.is_empty():
 		return Vector2.ZERO
 	var from: float = _shown.cycle_at
 	var reach: float = smoothstep(from - 0.15, from, _cycle) - smoothstep(from + 0.34, from + 0.52, _cycle)
@@ -404,10 +383,6 @@ func _create_model(def: WeaponDef) -> void:
 		prepare_model(fresh)
 		_fresh[def.id] = fresh
 		_fresh_looks[def.id] = CellRack.of_cell(fresh, CheapMaterials.glow_color(Game.team_color(_character.team)))
-	var bolt: Node3D = model.find_child(def.bolt_node, true, false) as Node3D if not def.bolt_node.is_empty() else null
-	if bolt != null:
-		var from_parent: Basis = CellRack.get_place(bolt, model).basis * bolt.basis.inverse()
-		_bolts[def.id] = [bolt, bolt.position, from_parent.inverse() * FirstPersonArms.BOLT_PULL]
 	_models[def.id] = model
 	_muzzles[def.id] = muzzle
 
@@ -421,7 +396,6 @@ func _on_weapon_changed(weapon: WeaponInstance, _previous: WeaponInstance) -> vo
 
 
 func _on_fired(weapon: WeaponInstance, _shot: ShotResult) -> void:
-	_vented = false
 	_cycle = 0.0
 	_kick = minf(1.6, _kick + 1.0)
 	_flash_time = 0.035

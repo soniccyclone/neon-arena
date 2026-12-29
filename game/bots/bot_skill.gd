@@ -54,7 +54,7 @@ extends Resource
 ## Chance of caring for it, drawn once each time it appears.
 @export_range(0.0, 1.0) var pickup_interest: float = 0.6
 
-@export_group("Bolt-action rifle")
+@export_group("Volt rifle")
 ## The same three for aimed single shots through iron sights (`WeaponDef.bots_aim`).
 @export var rifle_error_scale: float = 0.6
 @export var rifle_settle_sec: float = 0.4

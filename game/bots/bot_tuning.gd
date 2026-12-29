@@ -55,7 +55,7 @@ extends Resource
 ## Goes for rounds once a gun has less than this share of what it can hold.
 @export_range(0.0, 1.0) var restock_below: float = 0.4
 
-@export_group("Bolt-action rifle")
+@export_group("Volt rifle")
 ## Draws it for enemies beyond the first distance and puts it away for those within the second.
 @export var rifle_min_range: float = 8.0
 @export var rifle_give_up_range: float = 5.0

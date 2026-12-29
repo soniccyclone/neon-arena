@@ -47,7 +47,7 @@ Points in the model's own space (negate X and Z for a `WeaponDef`):
 | left-hand grip (foregrip) | (0, -0.004, 0.211), as on the smg |
 | rear notch, top (two posts, 22 mm of free space between them, 6 mm below the line of sight) | (0, 0.154, -0.020) |
 | front post, top (line of sight) | (0, 0.160, 0.400) |
-| bolt handle, node `bolt` | (-0.036, 0.082, -0.010); slides back along -Z. Its knob does not glow, or it would look like a loose cell |
+| side handle, node `bolt` | (-0.036, 0.082, -0.010); does not move in the game. Its knob does not glow, or it would look like a loose cell |
 | power cells, nodes `cell_1` to `cell_5` | (0.054, 0.086, 0.082 + 0.053 x (n - 1)), leaning 32 degrees out |
 
 - Nothing is cut out of this model in the sights (`sight_opening` is zero), so the picture has to be clear as modelled. The front blade is one piece, 2.8 mm wide at its lit tip.

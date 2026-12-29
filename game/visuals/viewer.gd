@@ -8,7 +8,7 @@ extends Node3D
 ## reload, and on the body of both avatars (sniper_tp.png); `--viewer=pickup` the pickup on the lighthouse rock.
 ## `--viewer=hammer` saves hammer_fp.png and hammer_fp_swing.png (at rest, and a smash as a strip), hammer_tp.png (both avatars, standing,
 ## running, rolling, smashing), hammer_impact.png (the ring with enemies thrown) and hammer_pad.png; `--part=fp|tp|impact|pad` only one of them.
-## `--viewer=volt` saves volt_<moment>.png of the volt rifle: at the hip, firing, bolt, in the sights at 15 and 40 m with and without a
+## `--viewer=volt` saves volt_<moment>.png of the volt rifle: at the hip, both shots from a cell, in the sights at 15 and 40 m with and without a
 ## shot, a reload from empty, the same seen by others, and its pad.
 ## `--weapon=ID` narrow it down, `--shot-dir=PATH` saves elsewhere, `--shot-tag=TEXT` is added to the names.
 
@@ -437,10 +437,10 @@ func _volt(id: StringName) -> void:
 	await _face(player, enemy, 15.0)
 	await _save_frozen("volt_hip" + tag)
 	await _swing(player)
-	await _shoot_moments("volt_fire", [0.017, 0.06, 0.1, 0.15, 0.18, 0.2, 0.23, 0.3, 0.4], tag)
+	await _shoot_moments("volt_fire", [0.017, 0.034, 0.06, 0.1, 0.15, 0.18, 0.2, 0.23, 0.3, 0.4], tag)
 	await _wait(0.4)
 	await _swing(player)
-	await _shoot_moments("volt_fire2", [0.017, 0.06, 0.1, 0.15, 0.18, 0.2, 0.23, 0.3, 0.4], tag)
+	await _shoot_moments("volt_fire2", [0.017, 0.034, 0.06, 0.1, 0.15, 0.18, 0.2, 0.23, 0.3, 0.4], tag)
 	await _wait(0.4)
 	player.intent.aim = true
 	await _shoot_moments("volt_raise", [0.034, 0.067, 0.1, 0.134], tag)

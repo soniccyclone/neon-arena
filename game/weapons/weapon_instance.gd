@@ -5,8 +5,6 @@ extends RefCounted
 var def: WeaponDef
 var magazine: int = 0
 var reserve: int = 0
-## The place of the cell whose last round was just fired, until the bolt throws it off (`WeaponDef.eject_at`), else -1.
-var spent_slot: int = -1
 
 
 func _init(weapon_def: WeaponDef) -> void:
@@ -17,7 +15,6 @@ func _init(weapon_def: WeaponDef) -> void:
 func refill() -> void:
 	magazine = def.magazine_size
 	reserve = def.reserve_ammo
-	spent_slot = -1
 
 
 ## Rounds in the magazine and the reserve.

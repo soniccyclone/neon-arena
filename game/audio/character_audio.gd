@@ -43,7 +43,7 @@ func _ready() -> void:
 		if not w.def.reload_per_round:
 			_play(w.def.reload_end_sound, -6.0))
 	# Round by round, the sounds of the middle and the end belong to every single one.
-	_character.round_ejected.connect(func(w: WeaponInstance, _slot: int) -> void: _play(w.def.eject_sound, -7.0))
+	_character.round_ejected.connect(func(w: WeaponInstance, _slot: int) -> void: _play(w.def.eject_sound, -3.0))
 	_character.round_loaded.connect(func(w: WeaponInstance, _slot: int) -> void: _play(w.def.reload_end_sound, -6.0))
 	_character.jumped.connect(func() -> void: _play(SoundBank.JUMP, -16.0 if _fx.is_local else -8.0))
 	_character.slide_changed.connect(_on_slide_changed)

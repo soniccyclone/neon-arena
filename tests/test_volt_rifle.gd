@@ -1,5 +1,5 @@
 extends TestBase
-## The volt rifle: damage by distance, where shots go, the bolt, loading cell by cell, the cells in the model, the lightning,
+## The volt rifle: damage by distance, where shots go, its pace, loading cell by cell, the cells in the model, the lightning,
 ## its two pads, and bots with it.
 
 const VOLT: WeaponDef = preload("res://game/weapons/defs/volt_rifle.tres")
@@ -121,7 +121,7 @@ func test_spread_values() -> void:
 	check_near(c.weapons.get_spread_deg(), 0.3, 0.001, "aimed, in the air")
 
 
-## Standing, crouching, walking, sliding: every aimed shot goes to the middle of the screen, the bolt and the kick notwithstanding.
+## Standing, crouching, walking, sliding: every aimed shot goes to the middle of the screen, the kick notwithstanding.
 func test_aimed_shots_land_exactly_on_the_sights() -> void:
 	for what: String in ["standing", "crouching", "walking", "sliding"]:
 		var c: Character = _armed(Vector3(0, 0, 18))
@@ -155,7 +155,7 @@ func test_aimed_shots_land_exactly_on_the_sights() -> void:
 		c.free()
 
 
-func test_the_kick_is_the_same_every_time_and_gone_before_the_bolt() -> void:
+func test_the_kick_is_the_same_every_time_and_gone_before_the_next_shot() -> void:
 	var c: Character = _armed()
 	_raise(c)
 	for i: int in 3:
@@ -164,11 +164,11 @@ func test_the_kick_is_the_same_every_time_and_gone_before_the_bolt() -> void:
 		check(c.weapons.recoil.x == 0.0, "never to a side")
 		step([c], seconds(VOLT.fire_interval) - 1)
 		check(rad_to_deg(c.weapons.recoil.y) < 0.02, "back before the next shot: %.4f degrees" % rad_to_deg(c.weapons.recoil.y))
-		check(c.weapons.aim.progress == 1.0, "the sights stay up while the bolt is worked")
+		check(c.weapons.aim.progress == 1.0, "the sights stay up between shots")
 		step([c], 1)
 
 
-func test_the_bolt_takes_its_time() -> void:
+func test_the_pace() -> void:
 	check(VOLT.fire_interval == 0.45 and VOLT.fire_interval < WeaponDef.find(&"sniper").fire_interval, "faster than the sniper rifle")
 	var c: Character = _armed()
 	var shots: Array[ShotResult] = _record(c)
@@ -186,7 +186,7 @@ func test_the_bolt_takes_its_time() -> void:
 	check(shots.size() == 2, "then the next")
 	step([c], seconds(VOLT.fire_interval) - 10)
 	_press(c)
-	check(shots.size() == 2, "not before the bolt is closed")
+	check(shots.size() == 2, "not before 0.45 s are over")
 	step([c], 10)
 	_press(c)
 	check(shots.size() == 3, "0.45 s after the last")
@@ -369,7 +369,7 @@ func test_a_press_too_early_does_not_break_off_a_reload() -> void:
 	step([c], 10)
 	_press(c)
 	step([c], 10)
-	check(shots.size() == 1 and c.weapons.is_reloading(), "the bolt is still open")
+	check(shots.size() == 1 and c.weapons.is_reloading(), "too soon after the last shot")
 
 
 func test_other_guns_reload_as_before() -> void:
@@ -403,7 +403,7 @@ func _rack_of(magazine: int) -> Array:
 	return range(5).map(func(i: int) -> int: return LIVE if magazine >= 2 * i + 2 else DIM if magazine == 2 * i + 1 else GONE)
 
 
-## Dimmed by the first shot from a cell, thrown off by the second, all the way down.
+## On the tick of the shot: dimmed by the first from a cell, thrown off by the second, all the way down.
 func test_a_cell_dims_and_then_pops_over_ten_shots() -> void:
 	var c: Character = _armed(Vector3(0, 0, 12), 10, 0)
 	var other: Character = _armed(Vector3(3, 0, 12), 10, 0) # Seen from outside.
@@ -418,29 +418,57 @@ func test_a_cell_dims_and_then_pops_over_ten_shots() -> void:
 	for left: int in range(9, -1, -1):
 		var fallen: int = Fx._next_cell
 		var bolts: int = Fx._next_bolt
+		var out: Array = ["volt_rifle out %d" % (left / 2)] if left % 2 == 0 else []
 		log.clear()
 		other.intent.fire_pressed = true
 		c.intent.fire_pressed = true
 		step([c, other], 1)
+		check(log == out, "%d left, on the tick of the shot: %s" % [left, log])
+		check(Fx._next_cell == (fallen + 2 * out.size()) % Fx.CELL_POOL, "%d left: one cell each for two shots" % left)
 		view._process(DT)
 		body._process(DT)
-		var burnt: Array = _rack_of(left)
-		if left % 2 == 0:
-			burnt[left / 2] = DIM # Until the bolt is drawn.
-		check(c.weapons.current.magazine == left and _looks(rack) == burnt and _looks(body._rack) == burnt, "%d left: %s" % [left, _looks(rack)])
-		check(Fx._next_cell == fallen, "%d left: nothing flies yet" % left)
-		var pulled: float = 0.0
-		for i: int in _pop_ticks():
+		check(c.weapons.current.magazine == left and _looks(rack) == _rack_of(left) and _looks(body._rack) == _rack_of(left), "%d left: %s" % [left, _looks(rack)])
+		for i: int in seconds(VOLT.fire_interval):
 			step([c, other], 1)
 			view._process(DT)
 			body._process(DT)
-			pulled = maxf(pulled, view._get_bolt().y)
-		check(pulled > 0.2, "%d left: the bolt is worked after every shot" % left)
-		check(Fx._next_bolt == (bolts + 3) % Fx.LIGHTNING_POOL, "%d left: two shots, and the barrel seen from outside vents" % left)
-		check(_looks(rack) == _rack_of(left) and _looks(body._rack) == _rack_of(left), "%d left, bolt drawn: %s" % [left, _looks(rack)])
-		check(log == (["volt_rifle out %d" % (left / 2)] if left % 2 == 0 else []), "%d left: %s" % [left, log])
-		check(Fx._next_cell == (fallen + (2 if left % 2 == 0 else 0)) % Fx.CELL_POOL, "%d left: one cell each for two shots" % left)
-		step([c, other], seconds(VOLT.fire_interval))
+		check(log == out and _looks(rack) == _rack_of(left), "%d left: and nothing more until the next shot" % left)
+		check(Fx._next_bolt == (bolts + 2) % Fx.LIGHTNING_POOL, "%d left: one flash of lightning for each shot" % left)
+
+
+## Nothing but the kick, straight back and up: no turn to a side, both hands where they are, the rifle at rest again before the next shot.
+func test_only_the_kick_moves_the_rifle() -> void:
+	for aimed: bool in [false, true]:
+		var c: Character = _armed()
+		var view: Viewmodel = _rig(c).viewmodel
+		if aimed:
+			_raise(c)
+		for i: int in 80:
+			step([c], 1)
+			view._process(DT)
+		var model: Node3D = view._models[&"volt_rifle"]
+		var handle: Node3D = model.find_child("bolt", true, false) as Node3D
+		var rest: Transform3D = model.transform
+		var place: Transform3D = CellRack.get_place(handle, model)
+		for shot: int in 4:
+			c.intent.fire_pressed = true
+			var kicked: float = 0.0
+			for i: int in seconds(VOLT.fire_interval):
+				step([c], 1)
+				view._process(DT)
+				var what: String = "aimed %s, shot %d, tick %d" % [aimed, shot, i]
+				var turn: Vector3 = (rest.basis.inverse() * model.transform.basis).get_euler() * (180.0 / PI)
+				kicked = maxf(kicked, model.position.z - rest.origin.z)
+				if absf(turn.y) > 0.3 or absf(turn.z) > 0.3 or absf(model.position.x - rest.origin.x) > 0.001:
+					check(false, "%s: turned by %s, moved by %s" % [what, turn, model.position - rest.origin])
+				for hand: Array in [[FirstPersonArms.RIGHT, VOLT.right_hand_offset], [FirstPersonArms.LEFT, VOLT.left_hand_offset]]:
+					if view._arms.get_palm(hand[0]).distance_to(model.transform * (hand[1] as Vector3)) > 0.001:
+						check(false, "%s: hand %d left the rifle" % [what, hand[0]])
+				if not CellRack.get_place(handle, model).is_equal_approx(place):
+					check(false, "%s: the handle moved" % what)
+			check(kicked > 0.002, "aimed %s, shot %d: it does kick" % [aimed, shot])
+			check(model.position.distance_to(rest.origin) < 0.002, "aimed %s, shot %d: at rest again, %.4f m off" % [aimed, shot, model.position.distance_to(rest.origin)])
+		c.free()
 
 
 func test_the_rack_while_loading() -> void:
@@ -487,11 +515,6 @@ func test_the_rack_while_loading() -> void:
 	check(_looks(rack) == [LIVE, LIVE, LIVE, DIM, GONE], "and stays dimmed: %s" % [_looks(rack)])
 
 
-## Ticks from a shot until its cell has left.
-func _pop_ticks() -> int:
-	return seconds(VOLT.fire_interval * VOLT.eject_at) + 1
-
-
 func _log_cells(c: Character) -> Array[String]:
 	var log: Array[String] = []
 	c.round_ejected.connect(func(w: WeaponInstance, slot: int) -> void: log.append("%s out %d" % [w.def.id, slot]))
@@ -506,43 +529,35 @@ func test_the_last_cell_leaves_an_empty_rack() -> void:
 		view._process(0.1)
 	var log: Array[String] = _log_cells(c)
 	_press(c)
-	var pulled: float = 0.0
-	for i: int in _pop_ticks():
-		step([c], 1)
-		view._process(DT)
-		pulled = maxf(pulled, view._get_bolt().y)
-	check(log == ["volt_rifle out 0"] and pulled > 0.2, "the bolt is worked after the last one too: %s, %.2f" % [log, pulled])
+	view._process(DT)
+	check(log == ["volt_rifle out 0"], "the last one flies too: %s" % [log])
 	check(_looks(view._racks[&"volt_rifle"]) == [GONE, GONE, GONE, GONE, GONE], "nothing left on the rifle")
 
 
-func test_a_reload_before_the_bolt_is_done() -> void:
+func test_a_reload_right_after_a_shot() -> void:
 	var c: Character = _armed(Vector3(0, 0, 12), 9, 30)
 	var log: Array[String] = _log_cells(c)
 	_press(c)
 	c.intent.reload = true
 	step([c], 1)
-	check(c.weapons.is_reloading() and c.weapons.current.spent_slot == 4, "reloading with the burnt cell still on")
+	check(c.weapons.is_reloading() and log == ["volt_rifle out 4"], "the burnt cell is off already")
 	step([c], seconds(VOLT.reload_time) + 2)
-	check(log == ["volt_rifle out 4", "volt_rifle in 4"], "off first, then the fresh one: %s" % [log])
-	check(c.weapons.current.magazine == 10 and c.weapons.current.spent_slot == -1, "full")
+	check(log == ["volt_rifle out 4", "volt_rifle in 4"], "then the fresh one: %s" % [log])
+	check(c.weapons.current.magazine == 10, "full")
 
 
-func test_putting_it_away_with_the_bolt_open() -> void:
+func test_putting_it_away_right_after_a_shot() -> void:
 	for how: String in ["switch", "swap", "death"]:
 		var c: Character = _armed(Vector3(0, 0, 12), 5, 5)
-		var held: WeaponInstance = c.weapons.current
 		var log: Array[String] = _log_cells(c)
 		var fallen: int = Fx._next_cell
 		_press(c)
-		step([c], 4)
-		check(log.is_empty() and held.spent_slot == 2, "%s: still on" % how)
 		if how == "switch":
 			equip(c, &"pistol")
 		elif how == "swap":
 			c.weapons.take(SMG, 40, 40)
 		else:
 			c.kill()
-		check(log == ["volt_rifle out 2"] and held.spent_slot == -1, "%s: gone at once: %s" % [how, log])
 		if how != "death":
 			step([c], seconds(VOLT.fire_interval) + 5)
 		if how == "switch":
@@ -550,21 +565,8 @@ func test_putting_it_away_with_the_bolt_open() -> void:
 			step([c], seconds(VOLT.draw_time) + 2)
 			(c.visual as AvatarVisual)._process(DT)
 			check(_looks((c.visual as AvatarVisual)._rack) == [LIVE, LIVE, GONE, GONE, GONE], "not back when it is drawn again")
-		check(log.size() == 1 and Fx._next_cell == (fallen + 1) % Fx.CELL_POOL, "%s: only once: %s" % [how, log])
+		check(log == ["volt_rifle out 2"] and Fx._next_cell == (fallen + 1) % Fx.CELL_POOL, "%s: only once: %s" % [how, log])
 		c.free()
-
-
-## With unlimited ammunition the magazine is full again before the bolt is drawn.
-func test_a_magazine_filled_in_the_meantime() -> void:
-	var c: Character = _armed(Vector3(0, 0, 12), 9)
-	var log: Array[String] = _log_cells(c)
-	_press(c)
-	c.weapons.current.magazine = VOLT.magazine_size
-	step([c], _pop_ticks())
-	check(log == ["volt_rifle out 4"] and c.weapons.current.spent_slot == -1, "still one thrown off: %s" % [log])
-	var body: AvatarVisual = c.visual as AvatarVisual
-	body._process(DT)
-	check(_looks(body._rack) == [LIVE, LIVE, LIVE, LIVE, LIVE], "and five in the rack")
 
 
 func test_many_shooters_never_have_more_than_ten_cells_in_the_air() -> void:
@@ -576,7 +578,6 @@ func test_many_shooters_never_have_more_than_ten_cells_in_the_air() -> void:
 		c.round_ejected.connect(func(_w: WeaponInstance, _s: int) -> void: thrown[0] += 1)
 		c.intent.fire_pressed = true
 	step(cast, 1)
-	step(cast, _pop_ticks())
 	check(thrown[0] == cast.size(), "everybody threw one: %d" % thrown[0])
 	check(Fx._cells.size() == Fx.CELL_POOL and Fx._cells.filter(func(k: Fx.Cell) -> bool: return k.mesh.visible).size() == Fx.CELL_POOL,
 			"the oldest make room")
@@ -601,7 +602,6 @@ func test_a_thrown_cell_keeps_off_the_aim_point() -> void:
 			var cell: Fx.Cell = Fx._cells[Fx._next_cell]
 			c.weapons.current.magazine = 9 - 2 * turn
 			_press(c)
-			step([c], _pop_ticks())
 			rig._update_camera(0.0)
 			while cell.mesh.visible:
 				for end: float in [-0.058, 0.0, 0.058]:
@@ -622,13 +622,7 @@ func test_others_and_the_pad_show_the_cells_too() -> void:
 	check(_looks(body._rack) == [LIVE, LIVE, LIVE, DIM, GONE], "on the body: %s" % [_looks(body._rack)])
 	_press(c)
 	body._process(DT)
-	check(_looks(body._rack) == [LIVE, LIVE, LIVE, DIM, GONE], "after a shot: %s" % [_looks(body._rack)])
-	var bolts: int = Fx._next_bolt
-	for i: int in _pop_ticks():
-		step([c], 1)
-		body._process(DT)
-	check(_looks(body._rack) == [LIVE, LIVE, LIVE, GONE, GONE], "and once the bolt is drawn: %s" % [_looks(body._rack)])
-	check(Fx._next_bolt == (bolts + 1) % Fx.LIGHTNING_POOL, "the barrel vents with it")
+	check(_looks(body._rack) == [LIVE, LIVE, LIVE, GONE, GONE], "after a shot: %s" % [_looks(body._rack)])
 	var pickup: WeaponPickup = WeaponPickup.drop(c, c.weapons.current)
 	pickup.set_physics_process(false)
 	check(_looks(pickup._rack) == [LIVE, LIVE, LIVE, GONE, GONE], "on the ground: %s" % [_looks(pickup._rack)])
@@ -690,26 +684,6 @@ func test_own_lightning_starts_at_the_drawn_muzzle() -> void:
 		if aimed:
 			check(absf(start.x) < pixel * 2.0 and start.y > pixel * 40.0 and start.y < pixel * 90.0, "right below the line of sight: %s" % (start / pixel))
 		c.free()
-
-
-func test_the_bolt_moves_with_the_hand() -> void:
-	var c: Character = _armed()
-	var rig: PlayerController = _rig(c)
-	var view: Viewmodel = rig.viewmodel
-	for i: int in 5:
-		view._process(0.1)
-	var model: Node3D = view._models[&"volt_rifle"]
-	var bolt: Node3D = view._bolts[&"volt_rifle"][0]
-	var rest: Vector3 = CellRack.get_place(bolt, model).origin
-	_press(c)
-	var most: float = 0.0
-	for i: int in seconds(VOLT.fire_interval):
-		step([c], 1)
-		view._process(DT)
-		most = maxf(most, (CellRack.get_place(bolt, model).origin - rest).z)
-	check_near(most, FirstPersonArms.BOLT_PULL.z, 0.005, "drawn back")
-	view._process(0.1)
-	check(CellRack.get_place(bolt, model).origin.distance_to(rest) < 0.001, "and closed")
 
 
 func test_left_hand_goes_from_cell_to_cell() -> void:
@@ -855,8 +829,8 @@ func test_bot_shoots_before_it_is_full_again() -> void:
 	check(not left.is_empty() and left[0] < 8, "does not wait for five cells: %s" % [left])
 
 
-## A bolt is heard like any other gun.
-func test_bots_hear_where_a_bolt_came_from() -> void:
+## It is heard like any other gun.
+func test_bots_hear_where_a_shot_came_from() -> void:
 	await BotSim.wait_for_navigation(get_tree())
 	Game.start_match()
 	var bot: Character = spawn(Vector3(0, 0, 0), 1, 0.0)
@@ -872,4 +846,4 @@ func test_bots_hear_where_a_bolt_came_from() -> void:
 	_press(shooter)
 	brain.now += 0.5
 	brain.senses.tick()
-	check(brain.senses.contacts.values().any(func(k: BotContact) -> bool: return k.who == shooter), "knows of the shooter after a bolt")
+	check(brain.senses.contacts.values().any(func(k: BotContact) -> bool: return k.who == shooter), "knows of the shooter after a flash")

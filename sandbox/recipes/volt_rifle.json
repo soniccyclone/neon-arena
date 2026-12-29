@@ -3,8 +3,8 @@
 	"notes": [
 		"32 to the body, 112 to the head. One hit in the head kills up to 56 m; the dummy at 56 m just survives it with less than 1 health, one step forward and it dies. The body takes four hits at any distance (at 70 m and beyond a hit does 25.6).",
 		"Hold the right mouse button for the sights. On the ground, also walking, crouched and in a slide, shots go exactly where the post points. In the air they spread a little (0.3 degrees), from the hip 0.6 to 1.5.",
-		"Ten rounds in five cells. Watch the rack on the left: fire one shot and the front cell dims, fire a second and it pops off with the bolt pull. In the sights the lightning leaves the muzzle right below the front post.",
-		"0.45 s from shot to shot, the sniper rifle takes 0.6. Fire several in a row at the walker and compare: does the bolt still read, and does the kick settle in time?",
+		"Ten rounds in five cells. Watch the rack on the left: fire one shot and the front cell dims, fire a second and it pops off, both at the moment of the shot. Nothing but the kick moves the rifle or the hands, so you can stay in the sights from shot to shot. In the sights the lightning leaves the muzzle right below the front post.",
+		"0.45 s from shot to shot, the sniper rifle takes 0.6. Fire several in a row at the walker and compare: does the kick settle in time?",
 		"Every fresh cell loads two rounds in 0.45 s. Reload (R) from an odd count, say after three shots: the dimmed cell is swapped for a full one first, which takes one round from the reserve, then the empty place is filled.",
 		"Try: fire all ten and let it load by itself from empty; fire in the middle of loading, with one or two cells in; shoot while jumping, while sliding (C out of a sprint) and right after a roll (V).",
 		"A shot that breaks off a reload comes from the hip, because the sights are down while loading. Is that right?",

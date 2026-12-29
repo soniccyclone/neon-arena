@@ -24,7 +24,7 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
   direction indicator, headshot multiplier, kill feed, low time-to-kill but not instant.
 - Weapon slots, exactly three, with one weapon in each. A weapon from the ground replaces the one in its slot, which is left there:
   - slot 1, primary: machine gun (full-auto SMG/rifle, spread grows while firing), or the sniper rifle from the map
-    (hitscan, one shot to the head, two to the body, 4x scope, inaccurate from the hip, few rounds), or the volt rifle from the map (bolt-action, iron sights, one shot to the head up
+    (hitscan, one shot to the head, two to the body, 4x scope, inaccurate from the hip, few rounds), or the volt rifle from the map (one shot per click, iron sights, one shot to the head up
     to about 56 m or four to the body, exact in the sights on the ground, ten rounds in five cells loaded one by one)
   - slot 2, secondary: pistol (semi-auto, accurate)
   - slot 3, melee: katana (fast swing, high damage, short range), or the shock hammer from the map (slow overhead smash, kills
