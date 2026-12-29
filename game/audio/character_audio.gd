@@ -50,6 +50,7 @@ func _ready() -> void:
 	_character.dodge_changed.connect(_on_dodge_changed)
 	_character.landed.connect(_on_landed)
 	_character.footstep.connect(_on_footstep)
+	_character.splashed.connect(func(at: Vector3) -> void: _play(SoundBank.SPLASH, -3.0, func() -> Vector3: return at))
 	_character.damaged.connect(_on_damaged)
 	_character.died.connect(func(_k: Character, _w: StringName, _h: bool) -> void: _play(SoundBank.DEATH, -5.0))
 	_character.respawned.connect(_on_respawned)
