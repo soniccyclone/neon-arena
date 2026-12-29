@@ -69,6 +69,8 @@ func _ready() -> void:
 		await _hammer(StringName(CmdArgs.extra.get("avatar", "male")), CmdArgs.extra.get("part", ""))
 	if what == "pickup":
 		await _pickup()
+	if what == "sea":
+		await _sea()
 	if what == "arms":
 		for id: StringName in [&"male", &"female"]:
 			if CmdArgs.extra.get("avatar", id) == id:
@@ -498,6 +500,38 @@ func _shoot_moments(shot: String, moments: Array[float], tag: String) -> void:
 		await _wait(moment - at)
 		at = moment
 		await _save_frozen("%s_%02d%s" % [shot, roundi(moment * 100.0), tag])
+
+
+## The open edges, somebody falling off the quay, and what the fallen see.
+func _sea() -> void:
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	for shot: Array in [["edge_pier", Vector3(-20, 6, 50), Vector3(0, 1, 36)], ["edge_quay", Vector3(14, 2.7, 33), Vector3(32, 0.4, 38)],
+			["edge_cliff", Vector3(27, 7, -50), Vector3(-2, 1.6, -33)], ["edge_yard", Vector3(-50, 2.7, 6), Vector3(-54, 0.6, 22)],
+			["edge_island", Vector3(-60, 34, 70), Vector3(0, 0, 4)]]:
+		_look(shot[1], shot[2])
+		await _wait(0.2)
+		await _save_frozen("sea_" + shot[0])
+	var faller: Character = _spawn(&"male", 1, Vector3(20, 1.1, 35), PI)
+	_look(Vector3(14.5, 2.4, 38.5), Vector3(20, 0.6, 37.5))
+	await _wait(0.4)
+	faller.intent.move = Vector2(0, 1)
+	while faller.alive:
+		await get_tree().physics_frame
+	for moment: int in 4:
+		await _wait(0.12)
+		await _save_frozen("sea_splash_%d" % moment)
+	faller.free()
+	var player: Character = _spawn(&"male", 0, Vector3(20, 1.1, 35), PI)
+	var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+	rig.spectate = true
+	player.add_child(rig)
+	await _wait(0.6)
+	player.intent.move = Vector2(0, 1)
+	while player.alive:
+		await get_tree().physics_frame
+	for moment: int in 3:
+		await _wait([0.1, 0.3, 1.0][moment])
+		await _save_frozen("sea_fp_%d" % moment)
 
 
 func _hammer(id: StringName, part: String) -> void:

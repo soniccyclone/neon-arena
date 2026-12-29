@@ -98,7 +98,12 @@ jumping, walking and running never delay the refill. Refill starts `stamina_refi
   goes on with 14 m/s at most.
 - *Credit*: `knocked_by` / `knocked_with` remember the attack for `knockback_credit_sec` (6), or until the victim has stood on the ground for
   `knockback_recover_sec` (1.5). `kill_by_world()`, which `KillZone` calls, gives that attacker the kill, with their weapon in the feed.
-  On the arena nobody can get into the sea: the invisible `Boundary` is 12 m high all around.
+
+**The sea.** The arena has no walls at its edges. Its `KillZone` (`is_sea`) kills on the first touch, up to 0.3 m above the surface, with the cause `sea`: a kill for
+whoever threw the victim, else a suicide (waves in the feed, one death more, no score). `KillZone.sea_level` is the height of the surface, or -INF on maps without one.
+Going below it sets `character.in_sea` and emits `splashed(at)`, also for the dead (`Fx.splash`, `SoundBank.SPLASH`); bodies float (`CharacterMotor.tick_afloat`), weapons
+dropped into it are gone. A zone ignores what the physics server still reports about the place a character has just been moved away from (`placed_at_frame`): without that,
+everybody who died in the sea died once more on respawning. The map script guarantees that nothing between the shore and the open sea can be stood on (`shore_check` in `arena.py`, `test_sea.gd`).
 
 **Crouch slide** (`CharacterSlide`, owned by the motor; `character.sliding`; the same for player and bots; numbers in the Slide group
 of `movement.tres`). While it is active the motor calls its `apply()` instead of walking friction and acceleration. The dodge
@@ -391,6 +396,7 @@ the shaders convert it. Culling is forced on because the GLBs mark everything do
 - `BlobShadow` (child of every `AvatarVisual`): one ray down per frame, a disc on the ground's slope, faded by height.
 - `Fx.make_halo(size, color)`: additive camera-facing glow (`halo.gdshader`), used by the lighthouse lamp in `beacon.gd`.
 - `Fx.shockwave(at, radius, color)`: a flash and a ring that runs out to `radius` (`shockwave.gdshader`), from a pool of four, without lights.
+- `Fx.splash(at)`: a burst of drops and a ring on the water (`splash.gd`), from a pool of three, two draw calls each.
 - `SkyDome`: vertex-coloured dome with one drifting cloud texture. `sea.gdshader`: one wave texture scrolled twice.
   Both meet the fog at the same horizon colour; change `fog_light_color`, `background_color` and `SkyDome.RINGS` together.
 - `tools/gen_visual_textures.py` makes the textures in `game/visuals/textures/`.
@@ -431,6 +437,7 @@ writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--vi
 `--viewer=swing --avatar=male|female` `swing_<avatar>_<front|behind|crouch|run|roll>.png` (strips of one katana cut as others see it; one avatar per run),
 `--viewer=sniper [--avatar=female]` `sniper_*.png` (hip, raising, scope at 40 m, bolt, reload, third person), `--viewer=pickup` `pickup_*.png` and `death_drops.png`,
 `--viewer=volt [--avatar=female]` `volt_*.png` (hip, both shots from a cell at the hip, shots in the sights, reload from an odd count and from empty, third person, pad; add `--fixed-fps 60` for exact moments),
+`--viewer=sea` `sea_*.png` (the open edges, somebody falling in, the view of the fallen),
 `--viewer=hammer [--part=fp|tp|impact|pad] [--avatar=female]` `hammer_*.png` (idle, a smash as a strip, both avatars, the shockwave, the pad),
 `--viewer=aim [--avatar=female] [--weapon=pistol]` `aim_*.png` (in the sights with an enemy at 10, 15 and 30 m, half way up, firing, reloading). `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
 firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo.
@@ -676,6 +683,9 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   measured with the hull against the world layer, so it needs nothing from the map: there must be a run-up, headroom, navmesh behind the obstacle and
   ground as far as a sprint jump carries, at most 1 m lower. `BotSkill.vault_use` is the chance of taking such a jump (easy 0.15, normal 0.6, hard 1).
   Only bots on the way somewhere do it, never those that hold a position. They do not crouch-jump.
+- Water: `BotNav.keep_ashore` has the last word on every step. It looks where the bot is about to be (0.22 s ahead, or where a jump comes down) and, with only sea below,
+  turns it back or along the edge. Not while it flies from somebody's throw, rolls (`BotBrain.roll` checks the navmesh) or jumps over cover (surveyed before). A bot that a throw left on a boat jumps back to the
+  pier. One or two rays per bot and tick, only on maps with a sea.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.

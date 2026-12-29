@@ -144,7 +144,7 @@ and nothing of them exists then. They add
 In a normal match the cheats need `cheats 1` first (the menu asks); that ends with the match.
 
 A *recipe* is a saved situation: where you start, with what, which bots do what, and notes on what to try. They are the JSON files in `sandbox/recipes/`:
-`dummy_range`, `iron_sights`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_ledge`, `katana_roll`, `controller`, `volt_rifle`. Open one from the menu, or directly, also with
+`dummy_range`, `iron_sights`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_ledge`, `katana_roll`, `controller`, `volt_rifle`, `sea_edges`. Open one from the menu, or directly, also with
 the developer tools off:
 
 ```
