@@ -62,4 +62,7 @@ func _draw_ammo() -> void:
 		var width: float = 130.0
 		var at: Vector2 = Vector2(size.x * 0.5 - width * 0.5, size.y * 0.5 + 46.0)
 		draw_rect(Rect2(at, Vector2(width, 4)), Color(0, 0, 0, 0.5))
-		draw_rect(Rect2(at, Vector2(width * handler.get_reload_progress(), 4)), Color(accent, 0.9))
+		var progress: float = handler.get_reload_progress()
+		if weapon.def.reload_per_round:
+			progress = (weapon.magazine + progress) / weapon.def.magazine_size
+		draw_rect(Rect2(at, Vector2(width * progress, 4)), Color(accent, 0.9))

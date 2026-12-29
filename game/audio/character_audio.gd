@@ -39,7 +39,12 @@ func _ready() -> void:
 	_character.weapon_picked_up.connect(func(_w: WeaponInstance) -> void: _play(SoundBank.PICKUP, -5.0))
 	_character.ammo_picked_up.connect(func(_w: WeaponInstance, _n: int) -> void: _play(SoundBank.PICKUP, -7.0))
 	_character.reload_started.connect(_on_reload_started)
-	_character.reload_finished.connect(func(w: WeaponInstance) -> void: _play(w.def.reload_end_sound, -6.0))
+	_character.reload_finished.connect(func(w: WeaponInstance) -> void:
+		if not w.def.reload_per_round:
+			_play(w.def.reload_end_sound, -6.0))
+	# Round by round, the sounds of the middle and the end belong to every single one.
+	_character.round_ejected.connect(func(w: WeaponInstance, _slot: int) -> void: _play(w.def.reload_mid_sound, -7.0))
+	_character.round_loaded.connect(func(w: WeaponInstance, _slot: int) -> void: _play(w.def.reload_end_sound, -6.0))
 	_character.jumped.connect(func() -> void: _play(SoundBank.JUMP, -16.0 if _fx.is_local else -8.0))
 	_character.slide_changed.connect(_on_slide_changed)
 	_character.dodge_changed.connect(_on_dodge_changed)
@@ -100,7 +105,7 @@ func _on_weapon_changed(weapon: WeaponInstance, previous: WeaponInstance) -> voi
 
 
 func _on_reload_started(weapon: WeaponInstance) -> void:
-	_mid_played = false
+	_mid_played = weapon.def.reload_per_round
 	_play(weapon.def.reload_start_sound, -6.0)
 
 

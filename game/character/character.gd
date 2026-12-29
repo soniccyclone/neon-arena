@@ -30,6 +30,9 @@ signal weapon_discarded(weapon: WeaponInstance)
 signal knocked_back(by: Character)
 signal reload_started(weapon: WeaponInstance)
 signal reload_finished(weapon: WeaponInstance)
+## A reload round by round (`WeaponDef.reload_per_round`): the spent round at `slot` is out, and a fresh one is in.
+signal round_ejected(weapon: WeaponInstance, slot: int)
+signal round_loaded(weapon: WeaponInstance, slot: int)
 signal crouch_changed(crouching: bool)
 ## A crouch slide began or ended.
 signal slide_changed(sliding: bool)

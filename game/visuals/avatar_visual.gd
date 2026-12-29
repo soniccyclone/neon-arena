@@ -41,6 +41,11 @@ var skeleton: Skeleton3D
 var weapon_model: Node3D
 
 var _model_id: StringName
+## The rounds of the weapon in hand, if its model shows them, and which of them it showed last.
+var _rack: CellRack
+var _rack_state: int = -1
+## Until the bolt of the weapon in hand vents, seconds. Below 0: nothing to vent.
+var _vent_in: float = -1.0
 var _attachment: BoneAttachment3D
 var _muzzle: Node3D
 var _aim: AimPitchModifier
@@ -72,6 +77,10 @@ func _on_bound() -> void:
 	character.fired.connect(_on_fired)
 	character.melee_swung.connect(_on_melee_swung)
 	character.reload_started.connect(_on_reload_started)
+	character.round_ejected.connect(_on_round_ejected)
+	character.round_loaded.connect(func(weapon: WeaponInstance, _slot: int) -> void:
+		if character.weapons.is_reloading():
+			_on_reload_started(weapon))
 	character.damaged.connect(func(_a: float, _by: Character, from: Vector3, _h: bool) -> void: _hit_from = from)
 	character.died.connect(_on_died)
 	character.respawned.connect(_on_respawned)
@@ -103,6 +112,7 @@ func _process(delta: float) -> void:
 		if _dead_time >= death_settle_sec:
 			animation_tree.active = false
 		return
+	_update_rounds(delta)
 	var weight: float = 1.0 - exp(-blend_rate * delta)
 	var local: Vector3 = character.global_basis.inverse() * character.velocity
 	var planar: Vector2 = Vector2(local.x, -local.z)
@@ -221,7 +231,38 @@ func _show_weapon(def: WeaponDef) -> void:
 	_attachment.add_child(weapon_model)
 	CheapMaterials.apply_lit(weapon_model, Game.team_color(character.team), true)
 	_muzzle = weapon_model.find_child(def.muzzle_node, true, false) as Node3D
+	_find_rounds(def)
 	animation_tree[&"parameters/hold/transition_request"] = def.get_hold_pose()
+
+
+func _find_rounds(def: WeaponDef) -> void:
+	_rack = CellRack.of(weapon_model, def, CheapMaterials.glow_color(Game.team_color(character.team)))
+	_rack_state = -1
+	_vent_in = -1.0
+
+
+func _update_rounds(delta: float) -> void:
+	if _rack == null or _first_person:
+		return
+	var weapon: WeaponInstance = character.weapons.current
+	var state: int = weapon.magazine | weapon.gaps << 8
+	if state != _rack_state:
+		_rack_state = state
+		_rack.show_weapon(weapon)
+	if _vent_in >= 0.0:
+		_vent_in -= delta
+		if _vent_in < 0.0 and _muzzle != null and _muzzle.is_inside_tree():
+			var tip: Vector3 = _muzzle.global_position
+			var back: Vector3 = (tip - weapon_model.global_position).normalized() * -0.45
+			Fx.lightning(tip + back, tip, Game.team_color(character.team), 0.1, 0.02, 0.06)
+
+
+func _on_round_ejected(_weapon: WeaponInstance, slot: int) -> void:
+	if _rack == null or _first_person or not _rack.rounds[slot].is_inside_tree():
+		return
+	var right: Vector3 = character.global_basis.x
+	Fx.eject_cell(_rack.rounds[slot], _rack.rounds[slot].global_transform,
+			character.velocity * 0.5 - right * randf_range(1.2, 2.0) + Vector3.UP * randf_range(2.0, 2.8), Game.team_color(character.team))
 
 
 func _one_shot(clip: String, speed: float = 1.0) -> void:
@@ -238,6 +279,10 @@ func _abort_one_shots() -> void:
 
 
 func _on_fired(weapon: WeaponInstance, _shot: ShotResult) -> void:
+	if weapon.def.reload_per_round:
+		animation_tree["parameters/reload/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT
+	if weapon.def.lightning:
+		_vent_in = weapon.def.cycle_at * weapon.def.fire_interval
 	_one_shot("fire_pistol" if weapon.def.slot == 2 else "fire_rifle")
 
 
@@ -262,6 +307,8 @@ func _on_identity_changed() -> void:
 		_build_model()
 		return
 	CheapMaterials.apply_lit(model, Game.team_color(character.team), true)
+	if weapon_model != null and character.weapons.current != null:
+		_find_rounds(character.weapons.current.def)
 
 
 func _on_died(_killer: Character, _weapon_id: StringName, _headshot: bool) -> void:

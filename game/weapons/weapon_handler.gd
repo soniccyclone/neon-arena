@@ -25,6 +25,8 @@ var _time: float = 0.0
 var _next_fire: float = 0.0
 var _ready_at: float = 0.0
 var _reload_done: float = -1.0
+## With `reload_per_round`: the spent round in the place that is being filled is out.
+var _round_out: bool = false
 var _melee_hit_at: float = -1.0
 var _press_until: float = -1.0
 var _was_firing: bool = false
@@ -215,8 +217,34 @@ func start_reload() -> bool:
 	if is_reloading() or character.dodging or current == null or not current.can_reload() or _time < _ready_at:
 		return false
 	_reload_done = _time + current.def.reload_time
+	_round_out = false
 	character.reload_started.emit(current)
 	return true
+
+
+## A reload round by round: one goes out, the next goes in, until the magazine is full or the reserve empty.
+func _tick_rounds() -> void:
+	var def: WeaponDef = current.def
+	if not _round_out and _time >= _reload_done - def.reload_time * (1.0 - def.reload_eject_at):
+		_round_out = true
+		if current.eject_spent():
+			character.round_ejected.emit(current, current.get_open_slot())
+	if _time < _reload_done:
+		return
+	var slot: int = current.get_open_slot()
+	current.load_round()
+	_round_out = false
+	# From the ideal time, so that five rounds take exactly five times as long as one.
+	_reload_done = _reload_done + def.reload_time if current.can_reload() else -1.0
+	character.round_loaded.emit(current, slot)
+	if not is_reloading():
+		character.reload_finished.emit(current)
+
+
+## A shot ends a reload round by round, once the bolt is closed and if there is a round to fire.
+func _can_fire_out_of_reload() -> bool:
+	return is_reloading() and current.def.reload_per_round and not current.is_empty() and _time >= _next_fire \
+			and not _roll_blocks_attack()
 
 
 ## Current cone half-angle in degrees, including movement, sustained fire and iron sights. Drives the crosshair.
@@ -264,7 +292,9 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 		# Hands are busy: a reload waits and goes on after the roll. A melee cut carries on through it.
 		_reload_done += delta
 	_leave_dry_weapon()
-	if is_reloading() and _time >= _reload_done:
+	if is_reloading() and current.def.reload_per_round:
+		_tick_rounds()
+	elif is_reloading() and _time >= _reload_done:
 		_reload_done = -1.0
 		current.reload()
 		character.reload_finished.emit(current)
@@ -284,6 +314,8 @@ func _tick_trigger(intent: CharacterIntent, delta: float) -> void:
 		_press_until = _time + PRESS_BUFFER_SEC
 	var buffered: bool = _time <= _press_until
 	var wants_fire: bool = buffered or (intent.fire and current.def.automatic)
+	if wants_fire and _can_fire_out_of_reload():
+		_reload_done = -1.0
 	if _roll_blocks_attack() or is_reloading() or _time < _next_fire:
 		return
 	if current.is_empty():
@@ -310,6 +342,7 @@ func _shoot() -> void:
 	var def: WeaponDef = current.def
 	if def.uses_ammo():
 		current.magazine -= 1
+		current.gaps &= ~(1 << current.magazine) # Burnt out, but still in its place.
 		_ran_dry = current.is_depleted()
 	var direction: Vector3 = _apply_spread(character.get_aim_basis(), get_spread_deg())
 	var shot: ShotResult = Hitscan.shoot(character, character.get_eye_position(), direction, def.max_range)

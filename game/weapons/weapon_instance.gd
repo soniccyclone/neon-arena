@@ -5,6 +5,8 @@ extends RefCounted
 var def: WeaponDef
 var magazine: int = 0
 var reserve: int = 0
+## Places in the magazine, one bit each, whose spent round has been thrown out and not been replaced (`reload_per_round`).
+var gaps: int = 0
 
 
 func _init(weapon_def: WeaponDef) -> void:
@@ -15,6 +17,7 @@ func _init(weapon_def: WeaponDef) -> void:
 func refill() -> void:
 	magazine = def.magazine_size
 	reserve = def.reserve_ammo
+	gaps = 0
 
 
 ## Rounds in the magazine and the reserve.
@@ -47,6 +50,30 @@ func reload() -> void:
 	var taken: int = mini(needed, reserve)
 	magazine += taken
 	reserve -= taken
+
+
+## The place of the next round to load.
+func get_open_slot() -> int:
+	return magazine
+
+
+## Throws the spent round out of that place. False if there is none.
+func eject_spent() -> bool:
+	var bit: int = 1 << magazine
+	if magazine >= def.magazine_size or gaps & bit:
+		return false
+	gaps |= bit
+	return true
+
+
+## One round from the reserve.
+func load_round() -> void:
+	if not can_reload():
+		return
+	gaps &= ~(1 << magazine)
+	magazine += 1
+	if not def.infinite_reserve:
+		reserve -= 1
 
 
 func is_empty() -> bool:

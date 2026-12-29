@@ -41,6 +41,10 @@ const SIGHT_GAP: float = 0.0022
 @export var max_reserve: int = 0
 @export var infinite_reserve: bool = false
 @export var reload_time: float = 1.6
+## The rounds go in one at a time, `reload_time` for each, and firing ends the reload at once with what is loaded so far.
+@export var reload_per_round: bool = false
+## With `reload_per_round`: the share of a round's time after which its spent predecessor is out.
+@export_range(0.0, 1.0) var reload_eject_at: float = 0.2
 ## Once the last round is spent the weapon vanishes and its slot stays empty.
 @export var discard_when_empty: bool = false
 ## How often it falls to the ground when its owner dies, if there is anything left in it. A weapon swapped for another always does.
@@ -75,6 +79,8 @@ const SIGHT_GAP: float = 0.0022
 ## A telescopic sight: once up, the HUD draws a scope picture (`ScopeOverlay`) in place of the weapon.
 ## `sight_rear` and `sight_front` are then the two ends of the tube.
 @export var scope: bool = false
+## Bots shoot it one aimed shot at a time from the sights and put it away up close. Other guns they fire from the hip.
+@export var bots_aim: bool = false
 @export_subgroup("Sight picture")
 ## Weapon space (barrel -Z, up +Y, origin at the right-hand grip). The line from the rear sight to the top edge
 ## of the front post becomes the line of sight, lowered by SIGHT_GAP so that the post ends just below the aim.
@@ -172,6 +178,13 @@ const SIGHT_GAP: float = 0.0022
 @export var swing_clip_speed: float = 1.0
 ## Seconds that the whole path of a shot stays visible, fading. 0 = a passing tracer only.
 @export var trail_sec: float = 0.0
+## The shot is drawn as a flash of lightning that lasts `trail_sec` (`LightningBolt`). The shot itself is as straight as any.
+@export var lightning: bool = false
+## The nodes `<name>1`, `<name>2`, ... in `model` are the rounds of the magazine: lit while they are live, and thrown out one by
+## one in a `reload_per_round`. Empty = the model shows no rounds. See `CellRack`.
+@export var round_nodes: String = ""
+## Node in `model` that moves with the hand on the bolt. Empty = none.
+@export var bolt_node: String = ""
 @export_subgroup("First-person hands")
 ## Palm centres in weapon space: barrel or blade along -Z, up +Y, origin at the right-hand grip.
 ## A rotation of zero is a fist around an upright grip: fingers forward, thumb up, palm on the side.
