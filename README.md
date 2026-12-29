@@ -34,7 +34,7 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 | T | debug: third-person camera, to watch your own character's animation (shots still come from the eye) |
 | Space during a dodge roll | bullet jump: ends the roll and takes its speed into the jump. The earlier, the faster |
 | Left mouse | fire, swing, confirm the highlighted weapon |
-| Right mouse (hold) | iron sights for the machine gun and the pistol, a 4x scope for the sniper rifle: zoom, tighter spread, slower walking and mouse. Also in the air, crouched and in a slide; a sprint, dodge roll, reload or weapon switch lowers them, and they come back while the button is held. Settings > Toggle aim makes it a click on, click off |
+| Right mouse (hold) | iron sights for the machine gun, the pistol and the volt rifle, a 4x scope for the sniper rifle: zoom, tighter spread, slower walking and mouse. Also in the air, crouched and in a slide; a sprint, dodge roll, reload or weapon switch lowers them, and they come back while the button is held. Settings > Toggle aim makes it a click on, click off |
 | R | reload |
 | E | swap your weapon for the one on the ground in reach (primary for primary, and so on); yours stays there |
 | Mouse wheel, 1 2 3 | open the weapon bar at the top and move through it |
@@ -74,6 +74,9 @@ The game also pauses when its window loses focus. Sensitivity, field of view, vo
 - Three weapon slots, primary, secondary and melee, with one weapon in each. Everyone starts with machine gun, pistol and katana
 - A sniper rifle floats over a pad at two places on the map. It is a primary weapon: E swaps the machine gun for it. One shot to the
   head or two to the body kill, scoped and standing still it hits exactly where you look, and it has 12 rounds. The pad has a new one 30 s later
+- A volt rifle floats over a pad in each team's yard. It is a primary weapon too: a bolt-action rifle with iron sights that shoots lightning. One shot to the head or two to
+  the body kill up to about 54 m. On the ground, aimed shots go exactly where you look, also walking and sliding. Its five power cells are the magazine: a shot burns one out,
+  and a reload changes them one by one. Firing stops the reload with whatever is in. 20 rounds; the pad has a new one 30 s later
 - A shock hammer floats over the pad on the harbour quay. It is a melee weapon: E swaps the katana for it. The swing lands about 0.18 s after the
   click and kills whoever is right in front; the shockwave around the impact takes a third of full health off every enemy within 5 m in the open and
   throws them away. It has 5 charges, one per swing that comes down, hit or miss; switching weapons before the impact saves it.
@@ -138,7 +141,7 @@ and nothing of them exists then. They add
 In a normal match the cheats need `cheats 1` first (the menu asks); that ends with the match.
 
 A *recipe* is a saved situation: where you start, with what, which bots do what, and notes on what to try. They are the JSON files in `sandbox/recipes/`:
-`dummy_range`, `iron_sights`, `sniper_range`, `pickups_drops`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_ledge`, `katana_roll`, `controller`. Open one from the menu, or directly, also with
+`dummy_range`, `iron_sights`, `sniper_range`, `pickups_drops`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_ledge`, `katana_roll`, `controller`, `volt_rifle`. Open one from the menu, or directly, also with
 the developer tools off:
 
 ```
