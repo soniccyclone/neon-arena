@@ -1,0 +1,18 @@
+{
+	"title": "Sniper rifle at 25, 50 and 80 m",
+	"notes": [
+		"Hold the right mouse button for the scope. Standing still, shots go exactly where you look; walking or jumping they spread a little, from the hip a lot.",
+		"A hit in the head kills, in the body it takes two (90 each), at any distance. The dead return after 1.5 s.",
+		"The one at 50 m walks from side to side, for leading. The dummy 4 m away is for trying it from the hip."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "weapons": ["sniper", "pistol", "katana"], "hold": "sniper"},
+	"cheats": {"infinite_ammo": true},
+	"bots": [
+		{"name": "Near", "at": [-3, 0, -4], "directives": {"dummy": true}},
+		{"name": "Dummy 25", "at": [-2, 0, -25], "avatar": "female", "directives": {"dummy": true}},
+		{"name": "Walker 50", "at": "lane_50", "directives": {"dummy": true, "move": "strafe", "strafe_width": 7}},
+		{"name": "Dummy 80", "at": "lane_80", "directives": {"dummy": true}}
+	],
+	"world": {"respawn_delay_sec": 1.5},
+	"overlays": {"show_damage_numbers": true, "show_distance": true}
+}

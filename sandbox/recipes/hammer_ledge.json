@@ -1,0 +1,16 @@
+{
+	"title": "Hammer at the ledge",
+	"notes": [
+		"Walk up and smash. A direct hit kills; everybody else within 5 m loses a third of their health and is thrown.",
+		"Whoever stands with their back to the pit should fly over the edge, and you should get the kill. They return after 1.5 s."
+	],
+	"player": {"at": [24, 0, -39], "yaw": 0, "weapons": ["smg", "pistol", "hammer"], "hold": "hammer"},
+	"cheats": {"infinite_ammo": true},
+	"bots": [
+		{"name": "Left", "at": [21.8, 0, -44.6], "directives": {"dummy": true}},
+		{"name": "Middle", "at": [24, 0, -44], "avatar": "female", "directives": {"dummy": true}},
+		{"name": "Right", "at": [26.2, 0, -44.6], "directives": {"dummy": true}}
+	],
+	"world": {"respawn_delay_sec": 1.5},
+	"overlays": {"show_reach": true, "show_damage_numbers": true}
+}

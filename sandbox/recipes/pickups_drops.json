@@ -1,0 +1,19 @@
+{
+	"title": "Pickups and drops",
+	"notes": [
+		"Walk onto a pad and press E: your weapon of that slot stays there, the new one is in your hands. The pads fill again after 5 s.",
+		"You start with half-empty guns: walking over the machine gun on the left gives you its rounds without a key (\"+\" and the number).",
+		"Kill the two dummies. They drop what they carry: guns always, the hammer with its charges, the katana about one time in three. It lies there for 20 s."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "weapons": [{"id": "smg", "magazine": 15, "reserve": 20}, {"id": "pistol", "magazine": 15, "reserve": 10}, "katana"], "hold": "smg"},
+	"bots": [
+		{"name": "Sniper", "at": [-2, 0, -12], "weapon": "sniper", "directives": {"dummy": true}},
+		{"name": "Hammer", "at": [2, 0, -12], "avatar": "female", "weapon": "hammer", "directives": {"dummy": true}}
+	],
+	"pickups": [
+		{"weapon": "sniper", "at": [0, 0, -4], "respawn_sec": 5},
+		{"weapon": "hammer", "at": [3, 0, -4], "respawn_sec": 5},
+		{"weapon": "smg", "at": [-3, 0, -4]}
+	],
+	"world": {"respawn_delay_sec": 4}
+}

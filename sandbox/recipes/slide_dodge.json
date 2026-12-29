@@ -1,0 +1,11 @@
+{
+	"title": "Slide, dodge roll and bullet jump",
+	"notes": [
+		"Sprint down the lane (Shift + W) and slide with C: about 5 m. Jump out of it to keep the speed.",
+		"V rolls 5.5 m, also in the air and out of a slide. Jump early in a roll for the fastest bullet jump, 14 m/s.",
+		"Stamina runs out as usual: three rolls from a full pool. Lines every 5 m."
+	],
+	"player": {"at": "lane_0", "yaw": 0},
+	"cheats": {"infinite_stamina": false},
+	"overlays": {"show_speed": true}
+}

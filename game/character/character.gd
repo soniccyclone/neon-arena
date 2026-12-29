@@ -50,6 +50,8 @@ const MAX_HEALTH: float = 100.0
 var intent: CharacterIntent = CharacterIntent.new()
 var health: float = MAX_HEALTH
 var alive: bool = true
+## Debug: hits land as usual but cost no health (`SandboxCheats.god`).
+var invulnerable: bool = false
 var kills: int = 0
 var deaths: int = 0
 var yaw: float = 0.0
@@ -153,7 +155,8 @@ func take_damage(amount: float, attacker: Character, weapon_id: StringName, head
 		return 0.0
 	if attacker != null and attacker != self and attacker.team == team:
 		return 0.0
-	health = maxf(0.0, health - amount)
+	if not invulnerable:
+		health = maxf(0.0, health - amount)
 	var from_position: Vector3 = attacker.get_eye_position() if attacker != null else global_position
 	health_changed.emit(health)
 	damaged.emit(amount, attacker, from_position, headshot)

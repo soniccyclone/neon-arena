@@ -6,7 +6,8 @@ signal changed()
 
 const SECTION: String = "settings"
 const KEYS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"fov", &"master_volume",
-		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height", &"aim_toggle"]
+		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height", &"aim_toggle",
+		&"developer_tools"]
 ## Buses a volume slider drives.
 const BUSES: Dictionary[StringName, Array] = {
 	&"master_volume": [&"Master"], &"sfx_volume": [&"SFX", &"UI"], &"music_volume": [&"Music"]}
@@ -28,6 +29,8 @@ var vsync: bool = true
 ## Rows of pixels the 3D view is drawn with before it is stretched (bilinear) to the window; the HUD
 ## and menus always use the window's own resolution. 0 = native. Never draws more than the window has.
 var render_height: int = 0
+## The switch for everything in `game/sandbox/`: the menu entry, the sandbox and the console. See `DevTools`.
+var developer_tools: bool = false
 
 var _base_db: Dictionary[StringName, float] = {}
 

@@ -17,10 +17,18 @@ var options: Dictionary[StringName, Variant] = {
 ## main, setup, settings, character, loading, match, pause, pause_settings, results
 var screen: StringName = &""
 var session: MatchSession
+## The command layer of the developer tools. Null while they are off.
+var console: DevConsole
+## Its screen and the developer menu. Comes and goes with `console`.
+var dev_ui: DevUi
 
 var _ui: CanvasLayer = CanvasLayer.new()
 var _menu: Control
 var _team: int = 0
+## A sandbox is running or being loaded: the console is there even with the option off.
+var _in_sandbox: bool = false
+## The sandbox opens straight from a link or argument, not from the menu.
+var _by_link: bool = false
 
 
 func _ready() -> void:
@@ -28,9 +36,14 @@ func _ready() -> void:
 	_ui.layer = 10
 	add_child(_ui)
 	_read_args()
+	UserSettings.changed.connect(_update_console)
+	var recipe: Variant = DevTools.get_requested_recipe()
 	var shot: String = CmdArgs.extra.get("menu-shot", "")
 	if not shot.is_empty():
 		_show_for_screenshot(StringName(shot))
+	elif recipe != null:
+		_by_link = true
+		launch_sandbox(SandboxRecipe.load_id(recipe))
 	elif CmdArgs.autotest:
 		start_match()
 	else:
@@ -67,7 +80,15 @@ func do_action(action: StringName) -> void:
 		&"to_character": show_character_select()
 		&"deploy": launch_match()
 		&"resume": resume()
-		&"restart", &"rematch": launch_match()
+		&"restart", &"rematch":
+			if session is SandboxSession:
+				launch_sandbox((session as SandboxSession).get_fresh_recipe())
+			else:
+				launch_match()
+		&"sandbox" when DevTools.is_enabled(): launch_sandbox(SandboxRecipe.empty())
+		&"dev_menu" when dev_ui != null:
+			dev_ui.open(DevUi.MENU)
+			resume()
 		&"menu": show_main()
 		&"back": _back()
 		_: push_warning("App: unknown action %s" % action)
@@ -96,12 +117,14 @@ func _back() -> void:
 
 func show_main() -> void:
 	end_session()
+	_in_sandbox = false
 	AudioHook.music(&"menu")
 	_show(&"main", MainMenu.new())
 
 
 func show_setup() -> void:
 	end_session()
+	_in_sandbox = false
 	AudioHook.music(&"menu")
 	_show(&"setup", SetupMenu.new(options))
 
@@ -117,6 +140,16 @@ func show_settings(from_pause: bool = false) -> void:
 
 ## Loading screen, then a fresh match with the current options. Also used for rematch and restart.
 func launch_match() -> void:
+	_launch(start_match)
+
+
+## The same for the sandbox. A recipe with errors opens the empty map and shows them.
+func launch_sandbox(recipe: SandboxRecipe) -> void:
+	_in_sandbox = true
+	_launch(start_sandbox.bind(recipe))
+
+
+func _launch(start: Callable) -> void:
 	if screen == &"loading":
 		return
 	end_session()
@@ -124,12 +157,13 @@ func launch_match() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if is_inside_tree() and screen == &"loading":
-		start_match()
+		start.call()
 
 
 ## Builds the session at once, without the loading screen.
 func start_match() -> void:
 	end_session()
+	_in_sandbox = false
 	_apply_config()
 	_show(&"match", null)
 	session = MatchSession.new()
@@ -141,9 +175,28 @@ func start_match() -> void:
 	add_child(session)
 	session.add_child(MatchHud.new(session))
 	AudioHook.music(&"match")
-	session.controller.set_mouse_captured(true)
+	take_mouse()
 	if CmdArgs.extra.has("watch") or CmdArgs.extra.has("perf"):
 		session.add_child(MatchWatch.new(session))
+	if dev_ui != null:
+		dev_ui.on_session_started()
+
+
+func start_sandbox(recipe: SandboxRecipe) -> void:
+	end_session()
+	_in_sandbox = true
+	_show(&"match", null)
+	var sandbox: SandboxSession = SandboxSession.new()
+	sandbox.recipe = recipe
+	sandbox.console = console
+	session = sandbox
+	add_child(sandbox)
+	AudioHook.music(&"match")
+	# A browser refuses the mouse to a page nobody has clicked yet; the first click takes it.
+	if not (_by_link and OS.has_feature("web")):
+		take_mouse()
+	_by_link = false
+	dev_ui.on_session_started()
 
 
 ## Removes every trace of the current match: characters, HUD, pause state, scores.
@@ -156,11 +209,14 @@ func end_session() -> void:
 	session.queue_free()
 	session = null
 	Game.reset_match()
+	if console != null:
+		console.cheats = false
 
 
 ## Another window came to the front: free the mouse and wait for the player.
 func on_focus_lost() -> void:
-	pause()
+	if dev_ui == null or not dev_ui.is_open(): # There the mouse is free anyway, and the game is meant to run on.
+		pause()
 
 
 func pause() -> void:
@@ -176,11 +232,17 @@ func resume() -> void:
 		return
 	_show(&"match", null)
 	get_tree().paused = false
-	session.controller.set_mouse_captured(true)
+	take_mouse()
+
+
+## Locks the mouse for play, unless there is something on the screen that needs it.
+func take_mouse() -> void:
+	if session != null and screen == &"match" and not session.is_over() and (dev_ui == null or not dev_ui.is_open()):
+		session.controller.set_mouse_captured(true)
 
 
 func _show_pause_menu() -> void:
-	_show(&"pause", PauseMenu.new())
+	_show(&"pause", PauseMenu.new(dev_ui != null))
 
 
 func _show(screen_name: StringName, menu: Control) -> void:
@@ -189,6 +251,7 @@ func _show(screen_name: StringName, menu: Control) -> void:
 		_menu.queue_free()
 		_menu = null
 	screen = screen_name
+	_update_console()
 	_menu = menu
 	if menu == null:
 		return
@@ -196,6 +259,23 @@ func _show(screen_name: StringName, menu: Control) -> void:
 		(menu as MenuScreen).action.connect(do_action)
 		(menu as MenuScreen).option_chosen.connect(set_option)
 	_ui.add_child(menu)
+
+
+func _update_console() -> void:
+	var wanted: bool = DevTools.is_enabled() or _in_sandbox
+	if wanted and console == null:
+		console = DevConsole.new(self)
+		add_child(console)
+		dev_ui = DevUi.new(console)
+		console.add_child(dev_ui)
+	elif not wanted and console != null:
+		if session != null and console.cheats:
+			SandboxTools.of(session).free() # Ends whatever was cheated.
+		console.queue_free()
+		console = null
+		dev_ui = null
+	if dev_ui != null:
+		dev_ui.on_screen_changed()
 
 
 func _on_match_finished(winning_team: int) -> void:

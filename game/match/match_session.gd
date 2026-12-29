@@ -116,12 +116,7 @@ func _spawn_everyone() -> void:
 	var config: MatchConfig = Game.config
 	var total: int = config.bot_count + 1
 	var names: Array[String] = Callsigns.pick(config.bot_count, PLAYER_NAME)
-	player = _spawn(PLAYER_NAME, config.player_team, config.player_avatar)
-	controller = PLAYER_RIG.instantiate() as PlayerController
-	controller.spectate = CmdArgs.autotest
-	player.add_child(controller)
-	# This overlay names the weapon too; see DeathOverlay.
-	controller.hud.death_notice.visible = false
+	_spawn_player()
 	if CmdArgs.autotest:
 		_add_brain(player)
 	@warning_ignore("integer_division")
@@ -138,18 +133,44 @@ func _spawn_everyone() -> void:
 		_add_brain(bot)
 
 
+func _spawn_player() -> void:
+	player = _spawn(PLAYER_NAME, Game.config.player_team, Game.config.player_avatar)
+	controller = PLAYER_RIG.instantiate() as PlayerController
+	controller.spectate = CmdArgs.autotest
+	player.add_child(controller)
+	# This overlay names the weapon too; see DeathOverlay.
+	controller.hud.death_notice.visible = false
+
+
 func _spawn(character_name: String, team: int, avatar: StringName) -> Character:
+	return spawn_at(character_name, team, avatar, SpawnSelector.pick(get_tree(), team))
+
+
+## A character of this session at a given place, without a controller. It respawns by the session's rules.
+func spawn_at(character_name: String, team: int, avatar: StringName, at: Transform3D) -> Character:
 	var c: Character = CHARACTER.instantiate() as Character
 	c.display_name = character_name
 	c.team = team
 	c.avatar_id = avatar
 	# Placed before entering the tree: at the origin the arena's sea KillZone would claim it.
-	var at: Transform3D = SpawnSelector.pick(get_tree(), team)
 	c.transform = at
 	add_child(c)
 	c.respawn(at)
 	c.died.connect(_on_died.bind(c))
 	return c
+
+
+## Debug tools only: takes in a bot that was added while the session runs, or lets go of a character about to be removed.
+func adopt_bot(c: Character, brain: Node) -> void:
+	_bots[c] = true
+	_brains.append(brain)
+
+
+func forget_character(c: Character) -> void:
+	_bots.erase(c)
+	_headshots.erase(c)
+	_respawns.erase(c)
+	_brains = _brains.filter(func(brain: Node) -> bool: return brain.get_parent() != c)
 
 
 ## The real bot AI when it exists and compiles, else a stationary shooter.

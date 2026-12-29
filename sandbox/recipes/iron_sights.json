@@ -1,0 +1,16 @@
+{
+	"title": "Iron sights at 10, 20 and 35 m",
+	"notes": [
+		"Hold the right mouse button with the machine gun, then with the pistol (2), and shoot each dummy from the hip and aimed.",
+		"The sights come up in 0.15 s. The dot on the front post is where shots go, and the target stays visible above it.",
+		"Aimed shots should group much tighter. Walking gets slower, speed in the air does not. Sprinting lowers the sights."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "weapons": ["smg", "pistol", "katana"], "hold": "smg"},
+	"cheats": {"infinite_ammo": true},
+	"bots": [
+		{"name": "Dummy 10", "at": [-1.5, 0, -10], "god": true, "directives": {"dummy": true}},
+		{"name": "Dummy 20", "at": [0.5, 0, -20], "avatar": "female", "god": true, "directives": {"dummy": true}},
+		{"name": "Dummy 35", "at": [2.5, 0, -35], "god": true, "directives": {"dummy": true}}
+	],
+	"overlays": {"show_damage_numbers": true, "show_speed": true, "show_distance": true}
+}

@@ -10,6 +10,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	# Leaving the settings menu saves: never into the settings of whoever runs the tests.
+	root.get_node("UserSettings").path = "user://test_run_settings.cfg"
 	var only: String = root.get_node("CmdArgs").extra.get("only", "")
 	var passed: int = 0
 	var failed: int = 0
@@ -43,5 +45,6 @@ func _run() -> void:
 				print("FAIL  %s :: %s" % [file, test_name])
 				for f: String in failures:
 					print("        " + f)
+	DirAccess.remove_absolute("user://test_run_settings.cfg")
 	print("\n%d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 and passed > 0 else 1)

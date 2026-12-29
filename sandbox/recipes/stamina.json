@@ -1,0 +1,10 @@
+{
+	"title": "What costs stamina",
+	"notes": [
+		"Watch the number at the bottom. Sprinting on the ground drains it (100 last 5 s) and a dodge roll takes 30. Nothing else should.",
+		"Try each: run, jump, slide (C at a sprint), bunny hop with Shift held. In the air and in a slide the number must not fall.",
+		"It refills 0.8 s after the last cost, also while you run or hop. At zero you cannot sprint or dodge until it is back at 25."
+	],
+	"player": {"at": "lane_0", "yaw": 0},
+	"overlays": {"show_speed": true}
+}

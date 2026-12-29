@@ -41,6 +41,7 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 | Q | last weapon |
 | Tab (hold) | scoreboard |
 | Esc | pause: settings, restart, quit to menu |
+| G, ` | developer menu and console, only with Settings > Developer tools |
 | F11 | full screen |
 
 The game also pauses when its window loses focus. Sensitivity, field of view, volumes and more are under Settings.
@@ -96,6 +97,40 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 For a weapon with a shockwave set the Shockwave group (`shockwave_radius` above 0) and copy the rest from `hammer.tres`.
 
 Pressing the slot number again steps through several weapons in one slot.
+
+## Developer tools
+
+For trying things out without playing a match until the right moment comes up. Switch them on under Settings > DEVELOPER TOOLS; they are off by default,
+and nothing of them exists then. They add
+
+- **SANDBOX** in the main menu: a small test map without match rules.
+- **G**: the developer menu. Give yourself weapons, add bots and tell them what to do, lay out pickups, slow or freeze time, look around with a free camera,
+  show hitboxes, reach, damage, speed and distance, load and save recipes. Also in the pause menu.
+- **`** (the key left of 1): the console, for typing the same things. Tab completes, Up and Down bring back earlier lines, Escape or the same key closes it.
+  Whatever the menu does appears there as a line to copy.
+- **Tab** in the sandbox: hides and shows the notes of the recipe.
+
+In a normal match the cheats need `cheats 1` first (the menu asks); that ends with the match.
+
+A *recipe* is a saved situation: where you start, with what, which bots do what, and notes on what to try. They are the JSON files in `sandbox/recipes/`:
+`dummy_range`, `iron_sights`, `sniper_range`, `pickups_drops`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_ledge`, `katana_roll`. Open one from the menu, or directly, also with
+the developer tools off:
+
+```
+godot --path . -- --sandbox=hammer_ledge             # --sandbox alone: the empty map
+https://soniccyclone.github.io/neon-arena/?sandbox=hammer_ledge
+```
+
+| commands (`help <command>` explains one) | |
+|---|---|
+| you | `give`, `ammo`, `health`, `god`, `noclip`, `infinite_ammo`, `infinite_stamina`, `tp`, `reset` |
+| bots | `bot_add`, `bot_dummy`, `bot_do`, `bot_god`, `bot_kick`, `bot_list`, `directives` |
+| weapons on the ground | `pickup`, `pad`, `pickup_clear` |
+| world | `timescale`, `pause`, `step`, `freecam`, `show`, `damage_reset`, `respawn_at`, `respawn_delay` |
+| recipes | `recipe_load`, `recipe_save`, `recipe_list`, `notes`, `map` |
+| console | `help`, `clear`, `cheats` |
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section Sandbox, has the details, the format of recipes and how to add commands.
 
 ## Rebuild the art and sound
 

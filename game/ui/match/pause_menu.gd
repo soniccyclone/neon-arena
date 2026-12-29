@@ -2,6 +2,13 @@ class_name PauseMenu
 extends MenuScreen
 ## Over the frozen match.
 
+## With an entry for the developer menu.
+var _dev_tools: bool
+
+
+func _init(dev_tools: bool = false) -> void:
+	_dev_tools = dev_tools
+
 
 func _add_background() -> void:
 	var dim: ColorRect = ColorRect.new()
@@ -15,5 +22,7 @@ func _build() -> void:
 	add_gap(18)
 	add_button("RESUME", &"resume")
 	add_button("SETTINGS", &"settings")
+	if _dev_tools:
+		add_button("DEVELOPER MENU", &"dev_menu")
 	add_button("RESTART MATCH", &"restart")
 	add_button("QUIT TO MENU", &"menu", null, 300.0, &"back")

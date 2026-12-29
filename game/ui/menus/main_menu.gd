@@ -13,6 +13,8 @@ func _build() -> void:
 	body.add_child(MenuStyle.label("8 v 8  TEAM DEATHMATCH", 20, MenuStyle.AMBER))
 	add_gap(34)
 	add_button("PLAY", &"play")
+	if DevTools.is_enabled():
+		add_button("SANDBOX", &"sandbox")
 	add_button("SETTINGS", &"settings")
 	if not OS.has_feature("web"):  # a browser tab cannot be quit from inside
 		add_button("QUIT", &"quit", null, 300.0, &"back")

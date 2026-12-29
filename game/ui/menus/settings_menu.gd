@@ -10,7 +10,8 @@ const SLIDERS: Array[Dictionary] = [
 	{"key": &"music_volume", "title": "MUSIC VOLUME", "min": 0.0, "max": 1.0, "step": 0.05, "format": "%.0f%%", "scale": 100.0},
 ]
 const TOGGLES: Array[Array] = [[&"invert_y", "INVERT Y"], [&"aim_toggle", "TOGGLE AIM"],
-		[&"fullscreen", "FULLSCREEN (F11)"], [&"vsync", "VSYNC"]]
+		[&"fullscreen", "FULLSCREEN (F11)"], [&"vsync", "VSYNC"],
+		[&"developer_tools", "DEVELOPER TOOLS"]]
 
 ## Rows of the 3D view (`UserSettings.render_height`).
 const RENDER_HEIGHTS: Array[Array] = [[480, "480P"], [720, "720P"], [0, "NATIVE"]]

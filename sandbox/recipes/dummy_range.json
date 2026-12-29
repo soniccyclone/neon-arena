@@ -1,0 +1,15 @@
+{
+	"title": "Dummies at 10, 25 and 50 m",
+	"notes": [
+		"Shoot the dummies on the lane with machine gun, pistol and sniper rifle (1 steps through the two long guns).",
+		"They stand still, never shoot and lose no health. Damage falls off with distance; headshots count more."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "weapons": ["smg", "sniper", "pistol", "katana"], "hold": "smg"},
+	"cheats": {"infinite_ammo": true},
+	"bots": [
+		{"name": "Dummy 10", "at": "lane_10", "god": true, "directives": {"dummy": true}},
+		{"name": "Dummy 25", "at": [2.5, 0, -25], "avatar": "female", "god": true, "directives": {"dummy": true}},
+		{"name": "Dummy 50", "at": [-2.5, 0, -50], "god": true, "directives": {"dummy": true}}
+	],
+	"overlays": {"show_damage_numbers": true, "show_distance": true}
+}

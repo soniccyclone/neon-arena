@@ -20,6 +20,8 @@ game/ui/hud/              hud.tscn and one script per widget, hud_style.gd (colo
 game/fx/                  fx.gd (autoload Fx: pooled tracers, sparks, flashes, sounds), character_fx.gd
 game/levels/              greybox.* (code-built test level), test_range.* (weapon range, open by path), dummy_brain.gd
 game/bots, match, maps, visuals, ui, audio, debug    see the sections below
+game/sandbox/             developer tools: test map, bot directives, recipes, console, menu, overlays. See Sandbox
+sandbox/recipes/          saved test situations, one JSON file each
 assets/audio, assets/fonts   sounds (tools/gen_audio.py), music, , PT Sans (OFL)
 tests/                    run_tests.gd, test_base.gd (helpers), test_*.gd, e2e/ (scripted playthrough)
 ```
@@ -411,6 +413,161 @@ With either, `--stamina=0.5` holds the player's stamina at that share (below the
 and add `--shots` to refresh `docs/shots/final_*.png`.
 
 The weapon selector row moved down (`SelectorView.TOP` = 62) to clear the score bar.
+
+## Sandbox
+
+`game/sandbox/`: a level without match rules, tools to set situations up, recipes that describe them, a developer console and a menu on top of it.
+With the option off none of it exists in a normal match. With it on a match has the console and the menu, and the tools only after `cheats 1`.
+
+**The switch** is the saved option Settings > DEVELOPER TOOLS (`UserSettings.developer_tools`, in `user://settings.cfg`, off by default; the same in the
+web build). `DevTools.is_enabled()` is the only place that reads it. On: the main menu has SANDBOX, and `App.console` and `App.dev_ui` exist. A recipe can also be opened
+directly, whatever the option says; that opens the sandbox and its console until it is left and never changes the option:
+
+```
+godot --path . -- --sandbox=hammer_ledge        # --sandbox alone: the empty map
+https://.../?sandbox=hammer_ledge               # the web build
+godot --path . --resolution 1280x720 -- --autotest --sandbox=hammer_ledge --frames=150 --screenshot=docs/shots/x.png
+```
+
+An unknown or broken recipe opens the empty map, shows what is wrong on the screen and prints it. RESTART MATCH in the pause menu reads the file again.
+
+| file | role |
+|---|---|
+| `dev_tools.gd` | the switch, and the recipe asked for by argument or link |
+| `sandbox_session.gd` | `SandboxSession extends MatchSession`: no clock, limits, countdown or bots; respawns at once |
+| `sandbox_tools.gd` | `SandboxTools`, the API. `SandboxTools.of(session)`; a `SandboxSession` has it as `tools` |
+| `sandbox_bots.gd`, `sandbox_director.gd`, `sandbox_directives.gd` | `tools.bots`; the node that carries out the orders of one bot; the list of orders |
+| `sandbox_cheats.gd`, `sandbox_clock.gd`, `sandbox_log.gd`, `sandbox_kit.gd` | `tools.cheats`, `tools.clock`, `tools.log`; what a character starts a life with |
+| `sandbox_recipe.gd`, `sandbox_snapshot.gd` | the file format and its checks; live state to recipe |
+| `sandbox_map.*` | the map |
+| `sandbox_notice.gd` | title and notes of the recipe (`tools.notice`): 10 s, then with Tab (the scoreboard action) or `notes` |
+| `sandbox_freecam.gd` | `tools.freecam`: a detached camera |
+| `overlays/` | `SandboxOverlays` and one script per overlay |
+| `console/` | `DevConsole` (registry, executor, completion), `DevCommand`, `ConsoleCommands` |
+| `ui/` | `DevUi` (keys, mouse, who has the input), `ConsoleScreen`, `DevMenu` and its `DevPanel`s, `InputHold` |
+
+**Map.** Built from the tables at the top of `sandbox_map.gd` into one mesh with one material; -Z is down the lane. Markers: `start`, `lane_0`, `lane_5`, `lane_10`,
+`lane_25`, `lane_50`, `lane_80` (metres from `lane_0`), `cover` (behind the 1.35 m wall), `cover_front`, `cover_160`, `cover_205` (in front of the 1.35, 1.6 and
+2.05 m walls), `ramp_bottom`, `ramp_top`, `stairs_bottom`, `low_ceiling` (1.5 m), `open_floor`, `ledge`, `ledge_far` (the pit, deadly 4 m down), and the spawn and
+cover points. On the arena the markers are those of its GLB (`spawn_t0_01`, `cover_05`, `pickup_01`, `lighthouse_top`), and `start` is `spawn_t0_01`.
+
+**API** (`SandboxTools`). A *place* is a marker name, `[x, y, z]`, a Vector3 or `"crosshair"`. What can fail returns an error text ("" = done), or null with the
+reason in `last_error`.
+
+- Player: `give_weapon(id)`, `set_loadout(weapons, hold)`, `refill_ammo()`, `set_health(v)`, `teleport(place)`, `reset_position()`, `respawn_at` ("death" = the last safe
+  ground, "start" or a place), `cheats.god / infinite_ammo / infinite_stamina / noclip`. God mode takes hits, throws and reports as usual, but no health; the pit still kills.
+- Bots: `bots.spawn(spec)` with the fields of a recipe's bot, `bots.remove(bot)`, `remove_all()`, `find(name)`, `get_all()`, `set_directives(bot, {...})`, `get_directives(bot)`, `set_god(bot, on)`.
+  They return to their own spot after dying.
+- World: `place_pickup(weapon, place, respawn_sec)` (0 = once), `remove_pickups()`, `clock.time_scale`, `clock.frozen`, `clock.step(ticks)`, `set_overlay(flag, on)`, signal `overlay_changed`.
+- Overlay data: `log.damage_events`, `log.get_damage_taken(c)`, `log.last_shots`, `log.last_shockwave`, signals `damage_recorded`, `shockwave_recorded`, `cleared`.
+- Free camera: `freecam.active`. It works in a frozen game (a paused tree) and at any time scale, moves only while the game has the mouse, and draws the player's body meanwhile.
+  `get_look_origin()` / `get_look_direction()`, and so "crosshair", are then those of that camera.
+- State: `apply(recipe)` (sandbox only, also changes the map), `to_recipe(id, title, notes)`, `find_place(place)`, `get_markers()`.
+
+**Directives** are orders on top of the bot's brain, freely combined. `SandboxDirector` runs between brain and character and rewrites `intent`; a bot without orders has none, and a
+brain with nothing left to decide is switched off.
+
+| key | value |
+|---|---|
+| `dummy` | true: `move` still and `never_shoot`, unless those say otherwise |
+| `move` | `brain`, `still`, `walk` (from `walk_from`, else its own spot, to `walk_to`; `sprint`), `strafe` (`strafe_width`, 4 m) |
+| `vault` | true: jumps over low cover (up to a plain jump) in the way of its `walk`, and does not tire |
+| `crouch`, `jump_every` | true; seconds |
+| `never_shoot` | true: neither shoots nor swings, but for the timers |
+| `fire_every`, `fire_at` | seconds; `player` (default) or a place. Endless ammo |
+| `melee_every` | seconds |
+| `attack` | whom the brain fights: `anyone`, `player` (it always knows where), `bots` (each other) |
+| `only_weapon` | the only weapon it carries |
+| `face` | `player` or a place |
+
+Add one: a line in `TYPES` and `HELP` of `sandbox_directives.gd`, its effect in `SandboxDirector._physics_process`, a test. Recipes, console, completion and the BOTS tab of
+the menu pick it up from there.
+
+**Overlays.** `SandboxOverlays` makes the node of a flag when it is switched on and frees it when it is switched off; off costs nothing. Rule: nothing touches the crosshair.
+Labels on the screen go through `SandboxOverlays.keep_clear`, and the hitbox outlines turn with the camera so that their lines run along the edge of a shape, never across it.
+
+| flag | draws |
+|---|---|
+| `show_hitboxes` | the real shapes, through walls: head yellow, body white. The player's own only in the free camera or third person. Two shared line meshes, only transforms change |
+| `show_reach` | on the ground: reach and arc of the melee weapon in hand (amber; to the near side of a body), the coming shockwave (cyan), the last one for 3 s (red) |
+| `show_damage_numbers` | a number beside each hit (headshots yellow, with an H); over a `dummy` its last hit, total and count until `damage_reset` |
+| `show_speed` | horizontal and vertical speed and stamina, above the stamina bar |
+| `show_distance` | metres to what a bullet would hit, its name, and whether it is the head |
+
+Add one: the flag in `SandboxRecipe.OVERLAYS` and `SECTIONS`, its word in `ConsoleCommands.OVERLAY_WORDS`, a Control or Node3D that takes the `SandboxTools`, and a line in `SandboxOverlays.CLASSES`.
+
+**Recipes** are JSON: readable in a diff, writable by hand or by an agent without the engine, no resource ids or script paths, and plain text in the web build. The
+file name is the id. Everything is optional except `at` of bots and pickups and `weapon` of pickups. An unknown field, a wrong value or a marker that is not on the map is an error that names the
+recipe and the field, and nothing is set up. The complete list of fields is `FIELDS` and `SECTIONS` in `sandbox_recipe.gd`. With everything in it:
+
+```
+{
+	"title": "Example",
+	"notes": ["What to try.", "What should happen."],
+	"map": "sandbox",
+	"player": {"at": "lane_0", "yaw": 0, "team": "cyan", "avatar": "male", "health": 100,
+		"weapons": ["smg", "pistol", {"id": "hammer", "magazine": 2}], "hold": "hammer"},
+	"cheats": {"god": false, "infinite_ammo": true, "infinite_stamina": false},
+	"bots": [
+		{"name": "Target", "at": "lane_10", "god": true, "directives": {"dummy": true, "crouch": true}},
+		{"name": "Walker", "at": [4, 0, -20], "yaw": 90, "team": "amber", "avatar": "female", "weapon": "pistol", "difficulty": "hard",
+			"health": 50, "directives": {"move": "walk", "walk_to": [-4, 0, -20], "never_shoot": true}}
+	],
+	"pickups": [{"weapon": "sniper", "at": "cover", "respawn_sec": 20}, {"weapon": "hammer", "at": [2, 0, -5]}],
+	"world": {"time_scale": 1, "paused": false, "respawn": "death", "respawn_delay_sec": 0},
+	"overlays": {"show_hitboxes": true, "show_reach": false, "show_damage_numbers": true, "show_speed": false, "show_distance": false},
+	"commands": ["tp lane_5"]
+}
+```
+
+`yaw` is in degrees, 0 looks down the lane, positive turns left; a bot without it faces the player. A bot's `weapon` replaces the one in its slot. A pickup without `respawn_sec` lies there once.
+`weapons` may list several for a slot. `commands` are console lines, run last, for what the fields do not cover. `SandboxRecipe.save()` writes to `sandbox/recipes/` when run from the project
+folder, to `user://sandbox/recipes/` in an export, and returns the path. Tests can use recipes: see `SandboxTestBase`.
+
+To write one: set the situation up with the menu and save it on the RECIPES tab, or copy a file and edit it (START OVER reads it again). `notes`: one sentence a line, first what to do with which
+key, then what should happen, in plain words and with the numbers to look for; at most three lines or so, since they have to end above the crosshair. Switch on the overlays that show it.
+`test_shipped_recipes_set_up_what_they_say` and `test_notes_hide_and_return` check every file. In a file `"paused": true` runs 6 ticks first, so that everybody stands properly.
+
+**Console** (`App.console`, a `DevConsole`). `execute(line) -> Result {ok, text}` runs a line, `complete(line)` lists what its last word can become, `complete_line(line)` completes it as far as
+that is certain, `quote(word)` writes a word as it must be typed, signal `executed(line, result)` feeds the scrollback. `;` separates commands, double quotes hold words together. Commands marked C are cheats: free in the sandbox, refused in a match until `cheats 1`, which ends with the match;
+`cheats 0` ends whatever was cheated. A name in *italics* is a variable: alone it prints its value.
+
+| command | |
+|---|---|
+| `help [command]`, `directives`, `clear` | the commands; the orders for `bot_do`; empties the scrollback |
+| *`cheats`* `0/1` | allows cheats in a match |
+| `give <weapon>`, `ammo`, *`health`* `n` | C |
+| `god [0/1]`, `noclip [0/1]` | C; without a value they switch over. No shooting in noclip |
+| *`infinite_ammo`* `0/1`, *`infinite_stamina`* `0/1` | C |
+| `tp <place>`, `reset` | C; a place is a marker, `x y z` or `crosshair` |
+| `bot_add [team] [weapon] [difficulty] [avatar] [at <place>]` | C; any order, by default an enemy at the crosshair |
+| `bot_dummy [place]`, `bot_kick <name/all>`, `bot_list` | C, but for the list |
+| `bot_do <name/all> <directive...>` | C; `still`, `walk lane_0 lane_10`, `strafe`, `crouch`, `jump_every=2`, `melee`, `attack=player`; adds to earlier orders, `key=off` drops one, `clear` all. A place `crosshair` means where it is now |
+| `bot_god <name/all> [0/1]` | C; hits cost it no health |
+| `pickup <weapon> [place]`, `pad <weapon> <respawn_sec> [place]`, `pickup_clear` | C |
+| *`timescale`* `x`, `pause [0/1]`, `step [ticks]` | C |
+| `freecam [0/1]` | C; the movement keys fly, Space up, Ctrl down, Shift faster |
+| `show <hitboxes/reach/damage/speed/distance> [0/1]`, `damage_reset` | C |
+| *`respawn_delay`* `sec`, `respawn_at [death/start/place]` | C |
+| `map <sandbox/arena>`, `recipe_list`, `recipe_load <id>` | open the sandbox |
+| `recipe_save <id> [title] [note...]` | C, sandbox only; overwrites. Every further quoted text is a line of the notes |
+| `notes [0/1]` | C; shows or hides the notes |
+
+Add a command: `add` or `add_variable` in the fitting `_add_*` of `console_commands.gd`, with its arguments (`DevCommand.Arg`, with a function for the choices), help and flags. That is all:
+the menu shows it under MORE on the tab of that section (`DevCommand.section`), a bool as a switch, choices as dropdowns, everything else as text fields. A switch that is no variable needs `state`,
+a function that tells its present value. For a better place on the tab, add a `button`, `toggle`, `choice` or `slider` to `_build` of that panel; that takes it out of MORE.
+
+**On the screen** (`App.dev_ui`, a child of the console, layer 20). Two input actions, `dev_console` (the key left of 1) and `dev_menu` (G), that only `DevUi` listens to. `open(DevUi.CONSOLE / DevUi.MENU)`,
+`close()`; one at a time. While one is open the mouse is free, `controller.input_enabled` is false and the game runs on (also without focus); closing gives both back, unless a menu, the
+countdown, the end of the match or the free camera says otherwise. `InputHold` does the counting: `hold(controller, reason)`, `release(controller, reason)`. Every other place that wants the mouse for the
+game calls `App.take_mouse()`. In a browser the mouse can only be locked after a click or a key other than Escape; then CLICK TO TAKE THE MOUSE shows until it is.
+
+- `ConsoleScreen` shows every line that goes through `execute`, whoever ran it: typed, from the menu, from a recipe.
+- `DevMenu` holds no logic. Its controls run console lines and read back `DevCommand.state` four times a second. Lists come from the arguments of the commands (`words_of("give")`), orders for
+  bots from `SandboxDirectives`. Holding the right mouse button beside it turns the view, to aim the crosshair for whatever is to be put there.
+- Scripted runs: `--dev-ui=console|player|bots|pickups|world|recipes` opens one, `--exec="give sniper; show speed 1"` runs lines first.
+
+**Hooks outside the folder**: `App` (menu action, start, console and screen lifetime, `take_mouse`), the entry in `PauseMenu`, `MatchSession.spawn_at / adopt_bot / forget_character`, `Character.invulnerable`, the option and the menu entry.
 
 ## Bots
 
