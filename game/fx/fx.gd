@@ -18,11 +18,14 @@ const SHOCKWAVE_POOL: int = 4
 const SHOCKWAVE_GROW_SEC: float = 0.26
 const SHOCKWAVE_SEC: float = 0.6
 const SHOCKWAVE_WALL: float = 0.55
+## Wall and flash are this high and wide for a shockwave of this radius, and grow and shrink with it.
+const SHOCKWAVE_SIZED_FOR: float = 5.0
 const SHOCKWAVE_FLASH: float = 3.4
 const SHOCKWAVE_FLASH_SEC: float = 0.16
 ## Above the ground, which is not quite even.
 const SHOCKWAVE_LIFT: float = 0.1
 
+const SPLASH_POOL: int = 3
 const LIGHTNING_POOL: int = 12
 const CELL_POOL: int = 10
 const CELL_SEC: float = 0.9
@@ -40,9 +43,11 @@ var _impacts: Array[GPUParticles3D] = []
 var _shockwaves: Array[Shockwave] = []
 var _bolts: Array[LightningBolt] = []
 var _cells: Array[Cell] = []
+var _splashes: Array[Splash] = []
 var _next_shockwave: int = 0
 var _next_bolt: int = 0
 var _next_cell: int = 0
+var _next_splash: int = 0
 var _next_tracer: int = 0
 var _next_flash: int = 0
 var _next_impact: int = 0
@@ -106,6 +111,9 @@ func _ready() -> void:
 		add_child(_bolts[i])
 	for i: int in CELL_POOL:
 		_cells.append(_make_cell())
+	for i: int in SPLASH_POOL:
+		_splashes.append(Splash.new())
+		add_child(_splashes[i])
 	add_child(sounds)
 
 
@@ -177,8 +185,7 @@ func shockwave(at: Vector3, radius: float, color: Color) -> void:
 	_next_shockwave = (_next_shockwave + 1) % SHOCKWAVE_POOL
 	s.age = 0.0
 	s.root.position = at + Vector3.UP * SHOCKWAVE_LIFT
-	s.root.scale = Vector3(radius, 1.0, radius)
-	s.flash.scale = Vector3.ONE / s.root.scale
+	s.root.scale = Vector3(radius, radius / SHOCKWAVE_SIZED_FOR, radius)
 	var hot: Color = color.lerp(Color.WHITE, 0.25)
 	s.ring.set_shader_parameter(&"color", hot)
 	s.wall_material.set_shader_parameter(&"color", hot)
@@ -195,6 +202,12 @@ func lightning(from: Vector3, to: Vector3, color: Color, seconds: float, width: 
 	_next_bolt = (_next_bolt + 1) % LIGHTNING_POOL
 	bolt.strike(from, to, color, seconds, width, swerve, narrow)
 	return bolt
+
+
+## Somebody falls into the sea at `at`, a point on its surface.
+func splash(at: Vector3) -> void:
+	_splashes[_next_splash].burst(at)
+	_next_splash = (_next_splash + 1) % SPLASH_POOL
 
 
 ## Throws the spent cell `source` of a weapon model out from `at`, dimmed as it was in the rack. It tumbles, goes dark and is gone within a second.
@@ -337,7 +350,7 @@ func _advance_shockwave(s: Shockwave, delta: float) -> void:
 	var flash: float = 1.0 - s.age / SHOCKWAVE_FLASH_SEC
 	s.flash.visible = flash > 0.0
 	var size: float = SHOCKWAVE_FLASH * (1.0 - flash * flash * 0.5)
-	s.flash.scale = Vector3(size, size, size) / s.root.scale
+	s.flash.scale = Vector3.ONE * size * s.root.scale.y / s.root.scale
 	(s.flash.material_override as StandardMaterial3D).albedo_color.a = maxf(0.0, flash)
 
 

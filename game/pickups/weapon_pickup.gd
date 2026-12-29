@@ -42,7 +42,7 @@ static func place(marker: Node3D, weapon: WeaponDef, back_after: float = TUNING.
 
 
 ## `weapon` with the rounds left in it on the ground below `from`, moved `aside` if there is room. Returns null
-## if it is empty or there is no ground.
+## if it is empty or there is no ground above the sea.
 static func drop(from: Character, weapon: WeaponInstance, aside: Vector3 = Vector3.ZERO) -> WeaponPickup:
 	if weapon == null or (weapon.def.uses_ammo() and weapon.get_rounds() == 0):
 		return null
@@ -51,7 +51,7 @@ static func drop(from: Character, weapon: WeaponInstance, aside: Vector3 = Vecto
 	if aside != Vector3.ZERO and space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + aside * 1.5, Layers.WORLD)).is_empty():
 		start += aside
 	var ground: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + Vector3.DOWN * 40.0, Layers.WORLD))
-	if ground.is_empty():
+	if ground.is_empty() or ground.position.y < KillZone.sea_level:
 		return null
 	var drops: Array[WeaponPickup] = get_drops()
 	for i: int in drops.size() - TUNING.max_drops + 1:

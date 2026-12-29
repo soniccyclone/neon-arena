@@ -86,7 +86,8 @@ func test_spawns_land_and_can_move() -> void:
 			c.free()
 
 
-func test_boundary_holds() -> void:
+## Nothing holds a runner back at any edge, and beyond it there is only the sea: nowhere to stand, nowhere to go.
+func test_the_edges_are_open_and_end_in_the_sea() -> void:
 	# Run outwards from reachable points nearest to a ring of points beyond the map edge.
 	var targets: Array[Vector3] = []
 	for x: int in range(-48, 49, 16):
@@ -95,21 +96,17 @@ func test_boundary_holds() -> void:
 	for z: int in range(-24, 25, 12):
 		targets.append(Vector3(-70, 1, z))
 		targets.append(Vector3(70, 1, z))
-	targets.append(Vector3(0, 1, 70))
 	for target: Vector3 in targets:
 		var start: Vector3 = NavigationServer3D.map_get_closest_point(_map(), target)
 		var c: Character = spawn(start + Vector3.UP * 0.1)
 		c.intent.look_at_point(c.get_eye_position(), Vector3(target.x, c.get_eye_position().y, target.z))
 		c.intent.move = Vector2(0, 1)
 		c.intent.sprint = true
-		for hop: int in 8:
-			c.stamina.reset() # Every hop at full sprint: the worst case.
-			c.intent.jump = true
-			step([c], 8)
-			c.intent.jump = false
-			step([c], 40)
-		var p: Vector3 = c.global_position
-		check(absf(p.x) < 54.5 and p.z > -39.5 and p.z < 47.0 and p.y > 0.4, "escaped towards %s: %s" % [target, p])
+		var ticks: int = 0
+		while c.global_position.y > 0.0 and ticks < seconds(5.0):
+			step([c], 1)
+			ticks += 1
+		check(c.global_position.y <= 0.0, "not in the sea towards %s: %s" % [target, c.global_position])
 		c.free()
 
 
