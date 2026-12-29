@@ -31,7 +31,8 @@ the commands). Run the tools from the main folder. They never change its files o
 
 After a merge the main session does what the tool does not:
 
-1. `git pull --ff-only` in both main folders.
+1. `git pull --ff-only` in both main folders, then `godot --headless --path . --import` in the game folder: without it the game
+   does not start there when the ticket added scripts, because Godot's list of classes is still the old one.
 2. Update the ledger in the main folder, commit it and push. The ledger is only ever changed on `master`; `pr` and `merge` refuse a branch that touches it.
 3. Only when the owner wants it live: `gh workflow run release.yml`.
 

@@ -687,7 +687,8 @@ $(dirty "$(wt_of "$repo")")"
 	say "
 #$N is merged: $title
 Next, by the main session:
-  1. git -C '$GAME' pull --ff-only"
+  1. git -C '$GAME' pull --ff-only
+     godot --headless --path '$GAME' --import    (or the game does not start from the main folder)"
 	if [ -n "$BLENDER" ]; then say "     git -C '$BLENDER' pull --ff-only"; fi
 	say "  2. update the ledger in the main folder, commit and push it
   3. only when the owner wants it live: gh workflow run release.yml"
