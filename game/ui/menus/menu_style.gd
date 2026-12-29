@@ -87,6 +87,15 @@ static func add_sounds(node: BaseButton, sound: StringName = &"click") -> void:
 	node.pressed.connect(func() -> void: AudioHook.ui(sound))
 
 
+## Sliders have no frame for the focus of their own.
+static func add_focus_frame(node: Control) -> void:
+	node.draw.connect(func() -> void:
+		if node.has_focus():
+			node.draw_style_box(node.get_theme_stylebox("focus"), Rect2(Vector2.ZERO, node.size)))
+	node.focus_entered.connect(node.queue_redraw)
+	node.focus_exited.connect(node.queue_redraw)
+
+
 static func column(separation: int = 14) -> VBoxContainer:
 	var node: VBoxContainer = VBoxContainer.new()
 	node.add_theme_constant_override("separation", separation)

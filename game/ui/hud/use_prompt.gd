@@ -1,6 +1,6 @@
 class_name UsePrompt
 extends Control
-## "E  SWAP FOR SNIPER RIFLE", or "E  TAKE KATANA" for an empty slot, below the crosshair while `CharacterIntent.use` would take a weapon from the ground.
+## "E  SWAP FOR SNIPER RIFLE" ("X" with a gamepad), or "E  TAKE KATANA" for an empty slot, below the crosshair while `CharacterIntent.use` would take a weapon from the ground.
 
 ## Middle of the prompt, as a share of the screen height.
 const AT: float = 0.66
@@ -8,16 +8,21 @@ const HEIGHT: float = 34.0
 const FONT_SIZE: int = 17
 
 var text: String = ""
+## The key or button it names.
+var _key: String = ""
 
 var _hud: Hud
-var _key: String = ""
 
 
 func bind(hud: Hud) -> void:
 	_hud = hud
-	for event: InputEvent in InputMap.action_get_events(&"use"):
-		if event is InputEventKey:
-			_key = OS.get_keycode_string((event as InputEventKey).physical_keycode)
+	InputDevice.changed.connect(_update_key)
+	_update_key()
+
+
+func _update_key() -> void:
+	_key = InputDevice.get_prompt(&"use")
+	queue_redraw()
 
 
 func _process(_delta: float) -> void:

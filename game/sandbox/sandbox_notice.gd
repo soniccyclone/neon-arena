@@ -45,9 +45,14 @@ func _ready() -> void:
 		column.add_child(label)
 	for node: Control in [_panel, column, _title, _notes, _keys]:
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_keys.text = "%s  hide or show this      %s  developer menu      %s  console" % [
-			get_key(&"scoreboard"), get_key(&"dev_menu"), get_key(&"dev_console")]
+	InputDevice.changed.connect(_update_keys)
+	_update_keys()
 	visible = false
+
+
+func _update_keys() -> void:
+	_keys.text = "%s  hide or show this      %s  developer menu      %s  console" % [
+			InputDevice.get_prompt(&"scoreboard"), InputDevice.get_prompt(&"dev_menu"), InputDevice.get_prompt(&"dev_console")]
 
 
 func display(title: String, lines: PackedStringArray, is_error: bool = false) -> void:
@@ -107,14 +112,6 @@ static func _wrap(line: String, width: float) -> PackedStringArray:
 		else:
 			rows.append(word)
 	return rows
-
-
-static func get_key(action: StringName) -> String:
-	for event: InputEvent in InputMap.action_get_events(action):
-		if event is InputEventKey:
-			var code: Key = (event as InputEventKey).physical_keycode
-			return "`" if code == KEY_QUOTELEFT else OS.get_keycode_string(code).to_upper()
-	return ""
 
 
 func _process(delta: float) -> void:

@@ -6,7 +6,7 @@ extends RefCounted
 
 # --- Held ---
 ## x = strafe right, y = forward, relative to `yaw`. Length above 1 is clamped.
-## Below about 0.25 friction wins and the character barely creeps; use 0 or something larger.
+## On the ground shorter means proportionally slower.
 var move: Vector2 = Vector2.ZERO
 ## Radians. 0 looks along -Z; positive turns left (counter-clockwise from above).
 var yaw: float = 0.0

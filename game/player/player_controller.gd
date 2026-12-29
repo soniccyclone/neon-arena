@@ -1,6 +1,6 @@
 class_name PlayerController
 extends Node
-## Keyboard/mouse brain, first-person camera, viewmodel and HUD for one Character.
+## Keyboard, mouse and gamepad brain (see also PadInput), first-person camera, viewmodel and HUD for one Character.
 ## Instance `player_rig.tscn` and add it as a child of a Character that is already in the tree.
 ##
 ## Mouse look is raw: it is applied to the camera the moment the event arrives, with no smoothing.
@@ -9,6 +9,7 @@ extends Node
 const SELECTOR_MOVE_SOUND: AudioStream = preload("res://assets/audio/selector_move.wav")
 const SELECTOR_CONFIRM_SOUND: AudioStream = preload("res://assets/audio/selector_confirm.wav")
 const SLOT_ACTIONS: Array[StringName] = [&"slot_1", &"slot_2", &"slot_3"]
+const PAD_SLOT_ACTIONS: Array[StringName] = [&"pad_slot_1", &"pad_slot_2", &"pad_slot_3"]
 ## The lean of a dodge roll that another one cuts short is gone after this long, and after a jump.
 const CANCEL_EASE_SEC: float = 0.2
 const JUMP_EASE_SEC: float = 0.1
@@ -28,6 +29,7 @@ var third_person: bool = false: set = set_third_person
 
 var character: Character
 var selector: WeaponSelector
+var pad: PadInput
 
 var _yaw: float = 0.0
 var _pitch: float = 0.0
@@ -63,6 +65,7 @@ var _dodge_tilt_age: float = INF
 @onready var viewmodel: Viewmodel = $Camera/Viewmodel
 @onready var hud: Hud = $Hud
 var _fx: CharacterFx
+var _rumble: PadRumble
 
 
 func _ready() -> void:
@@ -70,6 +73,8 @@ func _ready() -> void:
 	character = get_parent() as Character
 	assert(character != null and character.is_node_ready(), "Add PlayerController to a ready Character")
 	selector = WeaponSelector.new(character.weapons)
+	pad = PadInput.new(character)
+	_rumble = PadRumble.new(character)
 	_yaw = character.yaw
 	Game.local_player = character
 	_fx = character.get_node("CharacterFx") as CharacterFx
@@ -111,6 +116,8 @@ func set_input_enabled(enabled: bool) -> void:
 		_crouch_toggled = false
 		_aim_toggled = false
 		_clear_latches()
+		if pad != null:
+			pad.reset()
 		if selector != null:
 			selector.close()
 		if character != null and not spectate:
@@ -149,6 +156,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_fire_latch = true
 	elif event.is_action_pressed(&"aim"):
 		_aim_latch = true
+		pad.press_aim()
 	elif event.is_action_pressed(&"jump"):
 		_jump_latch = true
 		_crouch_toggled = false  # jumping stands you up
@@ -168,11 +176,41 @@ func _unhandled_input(event: InputEvent) -> void:
 		_move_selector(1)
 	elif event.is_action_pressed(&"weapon_prev"):
 		_move_selector(-1)
+	elif event is InputEventJoypadButton:
+		_press_pad(event)
 	else:
 		for i: int in SLOT_ACTIONS.size():
 			if event.is_action_pressed(SLOT_ACTIONS[i]):
 				selector.press_slot(i + 1)
 				Fx.play_flat(SELECTOR_MOVE_SOUND, -8.0, &"UI")
+
+
+## Buttons that do something else than any key.
+func _press_pad(event: InputEvent) -> void:
+	if event.is_action_pressed(&"pad_use_or_reload"):
+		if WeaponPickup.find_usable(character) != null: # The same question the prompt on the HUD asks.
+			_use_latch = true
+		else:
+			_reload_latch = true
+	elif event.is_action_pressed(&"pad_sprint"):
+		pad.press_sprint(_crouch_toggled)
+		_crouch_toggled = false
+	elif event.is_action_pressed(&"pad_next_weapon"):
+		_draw_weapon(pad.get_next_weapon(_select_id))
+	else:
+		for i: int in PAD_SLOT_ACTIONS.size():
+			if event.is_action_pressed(PAD_SLOT_ACTIONS[i]):
+				_draw_weapon(pad.get_slot_weapon(i + 1, _select_id))
+
+
+## At once, without the selector.
+func _draw_weapon(id: StringName) -> void:
+	selector.close()
+	if id.is_empty():
+		return
+	_select_id = id
+	_select_last = false
+	Fx.play_flat(SELECTOR_CONFIRM_SOUND, -6.0, &"UI")
 
 
 ## Applies raw mouse counts to the view. In the iron sights the turn is divided by the magnification, so
@@ -181,10 +219,24 @@ func look(counts: Vector2) -> void:
 	if not character.alive:
 		return
 	var scale: float = deg_to_rad(tuning.mouse_sensitivity * tuning.degrees_per_count) / character.get_interpolated_zoom()
-	_yaw = wrapf(_yaw - counts.x * scale, -PI, PI)
 	var vertical: float = -counts.y if not tuning.invert_y else counts.y
-	_pitch = clampf(_pitch + vertical * scale, -PI * 0.494, PI * 0.494)
-	viewmodel.add_look_delta(Vector2(-counts.x, vertical) * scale)
+	_turn(counts.x * scale, vertical * scale)
+
+
+## Turns the view by the right stick: a speed, so it goes by real time, whatever the time scale of the sandbox.
+func _look_with_stick(delta: float) -> void:
+	if spectate or CmdArgs.autotest or not character.alive or not (input_enabled or look_while_disabled) or Engine.time_scale <= 0.0:
+		return
+	var turn: Vector2 = pad.get_turn(get_view(), minf(delta / Engine.time_scale, 0.1))
+	if turn != Vector2.ZERO:
+		_turn(turn.x, turn.y)
+
+
+## Radians.
+func _turn(right: float, up: float) -> void:
+	_yaw = wrapf(_yaw - right, -PI, PI)
+	_pitch = clampf(_pitch + up, -PI * 0.494, PI * 0.494)
+	viewmodel.add_look_delta(Vector2(-right, up))
 
 
 ## Where the player is looking: x = yaw, y = pitch, radians.
@@ -211,7 +263,13 @@ func _physics_process(delta: float) -> void:
 		return
 	intent.move = Input.get_vector(&"move_left", &"move_right", &"move_back", &"move_forward")
 	intent.jump = Input.is_action_pressed(&"jump") or _jump_latch
-	intent.sprint = Input.is_action_pressed(&"sprint")
+	var stick: Vector2 = pad.get_move()
+	if intent.move == Vector2.ZERO:
+		intent.move = stick
+	intent.aim = _wants_aim()
+	var gun: WeaponInstance = character.weapons.current
+	var pad_sprint: bool = pad.wants_sprint(stick, intent.aim and gun != null and gun.def.can_aim, delta) # Every tick, it keeps count.
+	intent.sprint = Input.is_action_pressed(&"sprint") or pad_sprint
 	# Starting to sprint stands you up too. Sprint that was already held does not, so that C can
 	# start a slide out of a sprint and leave you crouched after it.
 	var sprinting: bool = intent.sprint and intent.move.y > 0.0
@@ -224,7 +282,6 @@ func _physics_process(delta: float) -> void:
 		_swallow_fire = false
 	intent.fire = fire_held and not _swallow_fire
 	intent.fire_pressed = _fire_latch
-	intent.aim = _wants_aim()
 	intent.reload = _reload_latch
 	intent.dodge = _dodge_latch
 	intent.use = _use_latch
@@ -245,6 +302,7 @@ func _wants_aim() -> bool:
 
 
 func _process(delta: float) -> void:
+	_look_with_stick(delta)
 	_update_camera(delta)
 
 
@@ -315,6 +373,7 @@ func _clear_latches() -> void:
 
 
 func _on_respawned() -> void:
+	pad.reset()
 	_crouch_toggled = false
 	_aim_toggled = false
 	_was_sprinting = false

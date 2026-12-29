@@ -7,7 +7,7 @@ signal action(name: StringName)
 signal option_chosen(key: StringName, value: Variant)
 
 var body: VBoxContainer = MenuStyle.column()
-## Focused once the screen is in the tree, so the keyboard works immediately.
+## Focused once the screen is in the tree, so keyboard and gamepad work immediately. Its frame always shows.
 var first_focus: Control
 
 
@@ -20,13 +20,39 @@ func _ready() -> void:
 	add_child(center)
 	center.add_child(body)
 	_build()
+	_link_rows()
 	_focus_first.call_deferred()
+	InputDevice.changed.connect(_on_device_changed)
+
+
+## Left and right stay within a row. Left to itself Godot takes the nearest edge, which may be in the row above.
+func _link_rows() -> void:
+	for row: Node in body.find_children("*", "HBoxContainer", true, false):
+		var line: Array[Node] = row.get_children().filter(func(node: Node) -> bool: return node is BaseButton or node is Slider)
+		for i: int in line.size():
+			var control: Control = line[i]
+			control.focus_neighbor_left = control.get_path_to(line[maxi(i - 1, 0)])
+			control.focus_neighbor_right = control.get_path_to(line[mini(i + 1, line.size() - 1)])
 
 
 ## Deferred, so a screen replaced in the same frame does not try to take focus.
 func _focus_first() -> void:
 	if first_focus != null and is_inside_tree():
 		first_focus.grab_focus()
+
+
+## A pad needs a focus to start from: if a mouse click took it away, the first button gets it back.
+func _on_device_changed() -> void:
+	if InputDevice.using_pad:
+		_refocus.call_deferred() # After the event that made the change, which may move the focus itself.
+
+
+func _refocus() -> void:
+	if not is_inside_tree():
+		return
+	var owner_now: Control = get_viewport().gui_get_focus_owner()
+	if owner_now == null or not is_ancestor_of(owner_now):
+		_focus_first()
 
 
 func _add_background() -> void:

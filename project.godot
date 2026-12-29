@@ -20,6 +20,7 @@ Game="*res://game/core/game.gd"
 Fx="*res://game/fx/fx.gd"
 Audio="*res://game/audio/audio.gd"
 UserSettings="*res://game/match/user_settings.gd"
+InputDevice="*res://game/core/input_device.gd"
 
 [debug]
 

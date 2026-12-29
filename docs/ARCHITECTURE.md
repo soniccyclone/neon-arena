@@ -7,7 +7,8 @@ This describes the code as it is. `BRIEF.md` is the original brief.
 ```
 project.godot             input map, layers, autoloads, Jolt, 64 ticks/s, physics interpolation on
 game/core/                cmd_args.gd (autoload CmdArgs), game.gd (autoload Game), match_config.gd,
-                          layers.gd, spawn_points.gd, kill_zone.gd, mouse_capture.gd (the only code that captures the mouse)
+                          layers.gd, spawn_points.gd, kill_zone.gd, mouse_capture.gd (the only code that captures the mouse),
+                          input_device.gd (autoload InputDevice), pad_layout.gd (the gamepad's buttons). See Input
 game/tuning/              movement.tres, view.tres and their scripts (all documented numbers)
 game/character/           character.tscn/.gd, character_motor.gd (movement), character_stamina.gd, character_slide.gd, character_intent.gd,
                           hitbox.gd, character_visual.gd (base class), placeholder_visual.*
@@ -26,7 +27,7 @@ assets/audio, assets/fonts   sounds (tools/gen_audio.py), music, , PT Sans (OFL)
 tests/                    run_tests.gd, test_base.gd (helpers), test_*.gd, e2e/ (scripted playthrough)
 ```
 
-Autoloads: `CmdArgs`, `Game`, `Fx`, `Audio`, `UserSettings`.
+Autoloads: `CmdArgs`, `Game`, `Fx`, `Audio`, `UserSettings`, `InputDevice`.
 
 ## Physics layers (`Layers` constants)
 
@@ -54,8 +55,8 @@ Set `team`, `avatar_id` (`&"male"` / `&"female"`) and `display_name` before `add
 - one-shot, cleared every tick: `fire_pressed`, `reload`, `dodge`, `use`, `select_weapon: StringName`, `select_last`
 - helpers: `look_at_point(from, to)`, `move_towards(world_direction, amount)`, `clear()`
 
-Jump and semi-auto fire trigger on the press, so release them between uses. A `move` length under
-about 0.25 loses to friction. Set `yaw` before calling `move_towards`. Dead characters ignore intent.
+Jump and semi-auto fire trigger on the press, so release them between uses. A shorter `move` is
+a proportionally slower walk on the ground. Set `yaw` before calling `move_towards`. Dead characters ignore intent.
 
 **Methods**: `respawn`, `kill(killer, weapon_id)`, `take_damage(amount, attacker, weapon_id, headshot) -> dealt`,
 `get_eye_position`, `get_aim_direction` (includes recoil), `get_aim_point` (chest), `get_head_position`,
@@ -281,14 +282,55 @@ and `Game.kill_reported`. Hide everything with `controller.hud.visible = false`.
 flashing while exhausted, with a notch at the level where sprinting returns.
 
 `ScopeOverlay` is the first child, below all others. `PickupNotice` (above the ammo) names a weapon just picked up, or the
-rounds gained ("+24"). `UsePrompt` (below the crosshair) shows "E  SWAP FOR ..." (or "TAKE ..." for an empty slot) while `intent.use` would take something.
+rounds gained ("+24"). `UsePrompt` (below the crosshair) shows "E  SWAP FOR ..." ("X" with a pad) (or "TAKE ..." for an empty slot) while `intent.use` would take something.
 
 Selector: the wheel or 1/2/3 opens it and moves the highlight, the same number steps through a slot, fire confirms (that click
 does not shoot), it closes after `WeaponSelector.timeout_sec` (1.6), Q swaps to the last weapon.
 
+## Input
+
+Keys and mouse are in the input map of `project.godot`. The gamepad is one table, `PadLayout` (`game/core/pad_layout.gd`), which `InputDevice` adds to the input map
+at startup: where a button means the same as a key it is another event of the same action, so everything behind it is shared. Buttons go by position, with the letters of an Xbox pad.
+
+| pad | action | |
+|---|---|---|
+| left / right stick | | `PadInput.get_move()` / `get_turn()`; the sticks are read directly, not through actions |
+| RT / LT | `fire` / `aim` | `PadLayout.TRIGGERS` |
+| A, B, Y, LB | `jump`, `crouch_toggle`, `last_weapon`, `dodge` | the same as Space, C, Q, V |
+| X | `pad_use_or_reload` | takes the weapon if `WeaponPickup.find_usable` has one, which is what the prompt asks too; else reloads |
+| L3 | `pad_sprint` | toggle or hold |
+| RB, D-pad left / up / right | `pad_next_weapon`, `pad_slot_1` / `_2` / `_3` | drawn at once, without the selector. If the selector is open (wheel, 1 2 3), RT confirms |
+| Start, Back | `pause`, `scoreboard` | |
+| A, B | `ui_accept`, `ui_cancel` | Godot moves the focus with D-pad and left stick |
+
+- **`InputDevice`** (autoload) has `using_pad`, `pad_id`, `get_prompt(action)` ("E" or "X") and the signals `changed` and `pad_lost`. A pressed button, a pulled trigger or a stick
+  beyond `STICK_WAKE` makes the pad the device in use; a key, a click or `MOUSE_WAKE` counts of mouse travel within 0.3 s take it back. It only decides what is *shown* (prompts, list of
+  controls) and whether the pad vibrates; the focus frame in menus always shows: both devices always work. Unplugging the pad in use pauses the match.
+- **Triggers** send a stream of positions, and `is_action_pressed` would be true for each. `InputDevice` sends one `InputEventAction` when a trigger crosses `trigger_press` and one below
+  `trigger_release`, within the same flush of events, so it counts on the tick of the crossing. Do not bind trigger axes in the input map.
+- **Walking**: round dead zone, the rest is spread evenly over 0..1. Keys win if both ask. `CharacterMotor` lowers the wished speed by the tilt, but not the grip; keys always ask for 1.
+- **Looking**: a speed in degrees per second at full tilt, applied every rendered frame by real time (the time scale of the sandbox does not count), after dead zone and curve (`tilt ^ pad_curve`), divided by the zoom
+  of the sights as the mouse is.
+- **Aim assist** (`PadInput.get_closeness`) multiplies that speed by 1 - `pad_aim_assist` with the crosshair on a visible enemy, fading out over `assist_margin_deg` beside one. It never turns the view,
+  bends no bullets, and the mouse does not pass through it. 0 skips it altogether.
+- **Sprint toggle**: a click starts it while the stick points forward; it ends with another click, `sprint_release_sec` without forward *on the ground*, or LT. Time in the air, in a slide or in a roll does not count, so
+  the combinations that work with Shift held work here. The later of LT and L3 wins. A click while crouched stands up and sprints.
+- **Vibration**: `PadRumble` listens to the character and calls `InputDevice.rumble`, which drops it unless the pad is in use and the setting is on. A gun's strength follows its `recoil_pitch`.
+- **Menus**: every `MenuScreen` focuses its first control on opening, with the frame hidden unless the pad is in use (`grab_focus(true)`); an arrow key shows it. `_link_rows` keeps left and right within a row.
+  B is back in every menu, but not in a match, and on the results only once their buttons are armed.
+- **Developer tools** are for keyboard and mouse: `DevUi` swallows the pad while open, and B or Start closes it.
+- **Settings** are in `UserSettings` (`pad_*`, with their defaults), everything else in `game/tuning/pad.tres`.
+- An unmapped pad: Godot (SDL) knows most pads, and any that report themselves as a gamepad. For another one it passes the raw numbers through, so buttons can end up in the wrong places. `Input.add_joy_mapping`
+  or the environment variable `SDL_GAMECONTROLLERCONFIG` teaches it one.
+
+**Add an action to both devices**: the action with its key in `project.godot`; a line in `PadLayout.BUTTONS`; its handling in `PlayerController._unhandled_input` (or its polling in `_physics_process`), which
+sees no difference; a row in `ControlsPage.ROWS`. If the pad must do something else, name it `pad_...`, add it to `PAD_VERSIONS` for the prompts and handle it in `PlayerController._press_pad`.
+
+**Tests** make real pad events: `ControllerTestBase`, `test_controller*.gd`, and `tests/e2e/pad_session.gd` for a whole match. `tools/heavy.sh` hides real pads, or whoever plays meanwhile would steer the tests.
+
 ## Tunables
 
-`game/tuning/movement.tres` (speeds, stamina, slide, dodge, friction, jump, hull, steps), `game/tuning/view.tres` (sensitivity, fov, sway, bob),
+`game/tuning/movement.tres` (speeds, stamina, slide, dodge, friction, jump, hull, steps), `game/tuning/view.tres` (sensitivity, fov, sway, bob), `game/tuning/pad.tres` (gamepad),
 `game/weapons/defs/*.tres` (everything about a weapon), `game/core/match_config.gd` (match defaults),
 `Character.MAX_HEALTH`, constants at the top of `fx.gd`, `viewmodel.gd` and each HUD script.
 A `.tres` lists only some values; the rest come from the defaults in its script.
@@ -380,7 +422,7 @@ firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots
 | `match/match_session.gd` (`MatchSession`) | level, 16 characters, player rig, bots, warm-up, respawns, headshot stats, rows |
 | `match/spawn_selector.gd` | spawn choice (free, unseen, far from enemies); used instead of `SpawnPoints` |
 | `match/callsigns.gd`, `match/audio_hook.gd` | bot names; safe calls into the optional `Audio` autoload |
-| `ui/menus/*` | `MenuScreen` base, main, setup, character select (`AvatarPreview`), settings, loading, `MenuStyle` |
+| `ui/menus/*` | `MenuScreen` base, main, setup, character select (`AvatarPreview`), settings (tabs; `ControlsPage` lists the controls), loading, `MenuStyle` |
 | `ui/match/*` | `MatchHud` = `ScoreBar` (score, clock, notices, countdown), `TeammateMarkers`, `DeathOverlay`, `Scoreboard`; `PauseMenu`, `ResultsScreen` |
 
 **Signals.** `MenuScreen.action(name)` and `option_chosen(key, value)` go to `App`. `MatchSession.finished(winning_team)`

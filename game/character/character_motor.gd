@@ -107,7 +107,9 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 		if not _body.wants_sprint:
 			# Iron sights limit walking only: never the air, a slide, a roll or speed carried along.
 			wish_speed = wish.length() * _body.weapons.get_aimed_speed(_get_max_speed(intent))
-		_accelerate(wish_dir, wish_speed, wish_speed, _tuning.ground_accelerate, delta)
+		# A stick tilted a little asks for less speed, not for less grip, or friction would win at small tilts.
+		var full_speed: float = wish_speed / wish.length() if wish.length() > 0.0 else 0.0
+		_accelerate(wish_dir, wish_speed, full_speed, _tuning.ground_accelerate, delta)
 	else:
 		_body.velocity.y -= _tuning.gravity * delta * 0.5
 		_accelerate(wish_dir, minf(wish_speed, _tuning.air_wish_speed_cap), wish_speed,
