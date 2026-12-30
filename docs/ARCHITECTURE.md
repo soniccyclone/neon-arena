@@ -501,16 +501,57 @@ or the arena's sea `KillZone` sees them at the origin.
 `Game.report_kill`, which is core.
 
 **Scripted runs** (after `--`): `--autotest`, `--map=arena|rooftops`, `--kill-limit=N`, `--time-limit=SEC`, `--warmup=SEC`, `--scoreboard`,
-`--menu-shot=main|setup|settings|character|loading|pause|results`. `--max-seconds=N` (default 90)
+`--menu-shot=main|setup|settings|character|loading|pause|perf|results`. `--max-seconds=N` (default 90)
 kills an automated run that does not end. `--scripted` marks a run as driven by simulated input: no mouse capture, no saved settings.
-`--watch=fp@6,action@12,street@20` saves pictures of a running match and `--perf=12` prints frame times (`game/debug/match_watch.gd`).
-With either, `--stamina=0.5` holds the player's stamina at that share (below the recovery mark it shows as exhausted).
+`--watch=fp@6,action@12,street@20` saves pictures of a running match (`game/debug/match_watch.gd`), `--perf-run=60` measures one, see Performance report.
+With `--watch`, `--stamina=0.5` holds the player's stamina at that share (below the recovery mark it shows as exhausted).
 
 **End to end:** `tests/e2e/` plays menus, all weapons, pause, death, respawn, results and rematch through simulated input:
 `godot --headless --path . --fixed-fps 64 res://tests/e2e/e2e.tscn -- --scripted`. In a window, drop `--headless --fixed-fps 64`
 and add `--shots` to refresh `docs/shots/final_*.png`.
 
 The weapon selector row moved down (`SelectorView.TOP` = 62) to clear the score bar.
+
+## Performance report
+
+Every match is measured, in release builds too, so that a player can send numbers from their own machine.
+
+| file | role |
+|---|---|
+| `game/debug/perf_recorder.gd` (`PerfRecorder`, `App.perf`) | takes the times of every frame of a match; `snapshot()` gives them as a dictionary |
+| `game/debug/perf_stats.gd` (`PerfStats`) | sums and histograms: averages, percentiles, 1 % low |
+| `game/debug/perf_hardware.gd` (`PerfHardware`) | hardware, driver, screen, settings. **Nothing in it may name a person or a computer**; `test_perf.gd` looks for the user, host and home folder |
+| `game/debug/perf_report.gd` (`PerfReport`) | what limits the frame rate, the text with one line of JSON at its end, the files in `user://perf/` (the last 10) |
+| `game/ui/menus/perf_screen.gd`, `game/debug/perf_overlay.gd` | the screen behind PERFORMANCE REPORT (pause, results, settings); the live numbers |
+
+**Ways in.** The report of a match longer than 5 s is written when it ends or is left (not for the sandbox, headless or scripted runs), and whenever the screen is opened.
+`-- --perf-run[=60] [--map=rooftops]` plays a normal match with a bot in the player's place and the player's saved settings, writes the report, prints its
+first part and quits; `--render-height=480` tries another resolution. Live numbers: the button on the screen, `perf 1` in the console, or `--perf-overlay`.
+
+**How a frame is cut up.** The recorder runs first in every frame and tick (lowest priority number) and three small markers run after the bot brains, after the player's
+character and last of all. With `RenderingServer.frame_pre_draw` and `frame_post_draw` that gives parts that add up to the whole frame: scripts (player, others),
+deferred work (skeleton poses, HUD drawing), drawing, waiting, and the ticks (brains, characters, physics engine). A frame goes from one `_process` to the next. Brains have
+`process_physics_priority` below -1 and characters 0; keep it so, or the split between them is wrong. `Performance.TIME_PROCESS` and `TIME_PHYSICS_PROCESS`
+are not used: they are the worst value of the last second, and the first includes drawing.
+
+The first 5 s are kept apart, because shaders are compiled when something is first seen. The longest frames say what happened within 6 ticks before them
+(spawn, death, shockwave; `*` = the first shot or swing of a weapon, the first death). Paused frames are left out.
+
+**Cost.** Everything is reserved beforehand, nothing is allocated per frame and nothing written during a match. About 4 µs per frame on a Ryzen 7 5800XT; the timers of the graphics
+card made no difference that could be told from noise at 550 fps.
+
+**What cannot be measured** says "not available":
+
+| what | where not |
+|---|---|
+| graphics card time | browsers, headless, and wherever OpenGL runs without timer queries (OpenGL ES, so probably macOS, not tried) |
+| waiting for the screen | where it happens depends on the system: on Wayland and in browsers outside drawing, elsewhere it may be inside it. Both parts are in the table |
+| the engine's memory count, orphan nodes | release builds. The peak of the whole process is there on Linux |
+| power supply, processor speed and governor, cores, all graphics cards, process memory | everywhere but Linux, where they are read from `/proc` and `/sys` |
+| processor name, memory, refresh rate | browsers; Firefox also rounds times to 1 ms and gives only a rough name for the graphics card |
+| loading of sounds and other files during a match | not tagged |
+
+**Version.** `application/config/version` is `dev` in the repository; the Release workflow writes the tag and the commit into it before it exports.
 
 ## Networking
 

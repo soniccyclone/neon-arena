@@ -5,10 +5,13 @@ extends Node
 ##                         ignore the saved settings and window focus
 ##   --frames=N            quit after N rendered frames
 ##   --screenshot=PATH     save the viewport as PNG just before quitting (needs --frames)
+##   --perf-run[=SEC]      measure a match for SEC seconds (default 60) with a bot playing for the human and the saved settings, write
+##                         the performance report, print it, quit
 ##   --max-seconds=N       hard limit for any of the above (default 90); the process is killed after it
 ## Unknown `--key=value` / `--key` args are available through `extra`.
 
 const DEFAULT_MAX_SECONDS: float = 90.0
+const DEFAULT_PERF_SECONDS: float = 60.0
 
 var autotest: bool = false
 var scripted: bool = false
@@ -32,6 +35,8 @@ func _init() -> void:
 			"frames": frames = value.to_int()
 			"screenshot": screenshot_path = value
 			_: extra[key] = value
+	if is_perf_run():
+		autotest = true
 	if not screenshot_path.is_empty() and frames <= 0:
 		frames = 120
 
@@ -39,10 +44,11 @@ func _init() -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(frames > 0)
-	if is_automated() and DisplayServer.get_name() != "headless":
-		# A hidden window must never block the run.
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-		if not extra.has("perf"):
+	# A performance run is to be like playing: the player's vsync, no frame limit, and it ends by itself.
+	if is_automated() and DisplayServer.get_name() != "headless" and (not is_perf_run() or extra.has("max-seconds")):
+		if not is_perf_run():
+			# A hidden window must never block the run.
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 			Engine.max_fps = 60
 		_watchdog = Thread.new()
 		_watchdog.start(_watch.bind(extra.get("max-seconds", str(DEFAULT_MAX_SECONDS)).to_float()))
@@ -66,6 +72,18 @@ func _process(_delta: float) -> void:
 ## True in any run without a person at the controls.
 func is_automated() -> bool:
 	return autotest or scripted or frames > 0 or extra.has("menu-shot")
+
+
+func is_perf_run() -> bool:
+	return extra.has("perf-run")
+
+
+## Seconds to measure, 0 = no performance run.
+func get_perf_run_sec() -> float:
+	if not is_perf_run():
+		return 0.0
+	var sec: float = extra["perf-run"].to_float()
+	return sec if sec > 0.0 else DEFAULT_PERF_SECONDS
 
 
 ## Saves the viewport now. Renders by itself, so it works while the desktop is not presenting the
