@@ -104,7 +104,7 @@ jumping, walking and running never delay the refill. Refill starts `stamina_refi
 whoever threw the victim, else a suicide (waves in the feed, one death more, no score). `KillZone.sea_level` is the height of the surface, or -INF on maps without one.
 Going below it sets `character.in_sea` and emits `splashed(at)`, also for the dead (`Fx.splash`, `SoundBank.SPLASH`); bodies float (`CharacterMotor.tick_afloat`), weapons
 dropped into it are gone. A zone ignores what the physics server still reports about the place a character has just been moved away from (`placed_at_frame`): without that,
-everybody who died in the sea died once more on respawning. The map script guarantees that nothing between the shore and the open sea can be stood on (`shore_check` in `arena.py`, `test_sea.gd`).
+everybody whose body was still inside a zone (always in the sea, for 1.2 s below the roofs) died once more on respawning (`test_falls.gd`). The map script guarantees that nothing between the shore and the open sea can be stood on (`shore_check` in `arena.py`, `test_sea.gd`).
 
 **Crouch slide** (`CharacterSlide`, owned by the motor; `character.sliding`; the same for player and bots; numbers in the Slide group
 of `movement.tres`). While it is active the motor calls its `apply()` instead of walking friction and acceleration. The dodge
@@ -442,13 +442,13 @@ frames after loading. After changing the GLB or movement hull, run `godot --head
 
 **Rooftops** (`game/maps/rooftops/`, layout and numbers in `assets/maps/README.md`). `rooftops.gd` does the same for its GLB, makes markers of the `spot_*` empties
 (places worth climbing to, e.g. `tp spot_crane_jib`), hangs blinking halos on the `halo_*` ones and sets the moonlight. One `KillZone` lies under the whole city, its top at
-`Rooftops.KILL_TOP`: nothing outside the roofs can be stood on. `night_sky.gd` is its `SkyDome`. After changing the GLB run `tools/bake_rooftops_nav.gd`. Pictures and draw calls:
+`Rooftops.KILL_TOP`: nothing outside the roofs can be stood on. It is an `is_drop` zone: bots look out for it, but there is no water, and the cause is `world`. `night_sky.gd` is its `SkyDome`. After changing the GLB run `tools/bake_rooftops_nav.gd`. Pictures and draw calls:
 `godot --path . res://game/maps/rooftops/rooftops_shots.tscn --resolution 1280x720 -- --autotest` (writes `docs/shots/rooftops_*.png`; `--shot=NAME`, `--empty`, `--shot-dir=DIR`).
 
 **Which map a match is on** is `MatchConfig.map`, a name in `MapList.SCENES` (`game/maps/map_list.gd`); the MAP row of the match setup sets it, or `--map=rooftops` on the command line.
 
 **Add a map**: a line in `MapList` (its header names the three other places that list maps), collision on layer 1 (`-col` / `-colonly` suffixes), Marker3Ds in the three groups (-Z = facing), a baked
-`NavigationRegion3D`, and `KillZone`s. Keep KillZones below y = -0.5 around the world origin: a new Character sits at the
+`NavigationRegion3D`, and `KillZone`s. One below open edges gets `is_drop` (or `is_sea`, with water) and the height of its top as `surface`, else bots walk off. Keep KillZones below y = -0.5 around the world origin: a new Character sits at the
 origin until `respawn()` moves it.
 
 **Tunables**: exports on `AvatarVisual` (clip ground speeds, playback caps, and so on), fog in `arena.tscn`, `sea.gdshader`
@@ -766,9 +766,9 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   measured with the hull against the world layer, so it needs nothing from the map: there must be a run-up, headroom, navmesh behind the obstacle and
   ground as far as a sprint jump carries, at most 1 m lower. `BotSkill.vault_use` is the chance of taking such a jump (easy 0.15, normal 0.6, hard 1).
   Only bots on the way somewhere do it, never those that hold a position. They do not crouch-jump.
-- Water: `BotNav.keep_ashore` has the last word on every step. It looks where the bot is about to be (0.22 s ahead, or where a jump comes down) and, with only sea below,
-  turns it back or along the edge. Not while it flies from somebody's throw, rolls (`BotBrain.roll` checks the navmesh) or jumps over cover (surveyed before). A bot that a throw left on a boat jumps back to the
-  pier. One or two rays per bot and tick, only on maps with a sea.
+- Edges: `BotNav.keep_ashore` has the last word on every step, on maps with a `KillZone.drop_level` (the sea of the arena, the street below the rooftops). It looks where the bot is about
+  to be (0.22 s ahead, or where a jump comes down) and, with no ground above that level, turns it back or along the edge. A run-up to a jump over cover that strays towards an edge is given up. Not while the bot
+  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. One or two rays per bot and tick. Players are never held back.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.

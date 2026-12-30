@@ -57,6 +57,8 @@ script = ExtResource("5")
 editor_description = "Everything below the roofs, far beyond the edge of the map. Its top is at y = -5 (KILL_TOP in rooftops.gd)."
 position = Vector3(0, -25, 0)
 script = ExtResource("4")
+is_drop = true
+surface = -5.0
 
 [node name="Shape" type="CollisionShape3D" parent="KillZone"]
 shape = SubResource("kill_box")
