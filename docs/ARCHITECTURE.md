@@ -508,7 +508,7 @@ or the arena's sea `KillZone` sees them at the origin.
 
 **Net matches** go the same way with a `NetSession`: see Networking.
 
-**Add a setup option:** values in `App.CHOICES`, default in `App.options`, a row in `SetupMenu.ROWS`, apply it in
+**Add a setup option:** values in `App.CHOICES`, default in `App.options`, a row in `SetupMenu.ROWS` (`"hosting": true` for one that only HOST A MATCH has), apply it in
 `App._apply_config` (add a `MatchConfig` field if the match needs it).
 
 **Add a game mode:** subclass `MatchSession` (override `_spawn_everyone`, `_on_died` or end conditions), add a
@@ -647,9 +647,9 @@ life, and `KillZone`'s own guard (`placed_at_frame`) works on the machine where 
 somewhere without a move pushes others away (4.4 m in the test), and what is in the way would be in the past anyway. Hitboxes stay, so shots find it. In a net match people therefore run through enemies.
 
 **Bots and seats.** There are always 16 characters, 8 per team: `NetSession._add_bot(seat)` puts an ordinary character with the usual brain into every seat without a human, `_enlist(c)` has its hits and deaths told, `combat.announce(c)` its shots,
-`_send_snapshot` writes its state with that of the others, and the roster has it with `PlayerInfo.bot`. On a client it is a puppet like anybody; nothing thinks there. `--no-bots` (`MatchConfig.bot_count` 0) leaves the seats empty.
+`_send_snapshot` writes its state with that of the others, and the roster has it with `PlayerInfo.bot`. On a client it is a puppet like anybody; nothing thinks there. BOTS OFF in HOST A MATCH (`App.options.bots`, saved as `UserSettings.host_bots`; `--no-bots` and `--bots` set it for a run) makes `MatchConfig.bot_count` 0 and leaves the seats empty. The single-player setup has no such row and always has its bots. The discovery reply does not say which kind a match is: its layout has no room left for it.
 
-- *Joining*: the seat is given out with HELLO (`Net.seat_rank`, set by the session): the team wished for, else the one with fewer people, and there the bot with the fewest kills, of those the most deaths, of those one that is dead. That bot plays on until
+- *Joining*: the seat is given out with HELLO (`Net.seat_rank`, set by the session): the team wished for (the other one if 8 people are on it), without a wish the one with fewer people, and there the bot with the fewest kills, of those the most deaths, of those one that is dead. That bot plays on until
   LOADED; then it is gone and the human starts with a fresh life at a spawn point and nothing on their account. What the bot scored stays with the team.
 - *Leaving* or timing out: LEFT, then PLAYER with a new bot of another name, respawned, with nothing on its account. Not on the results. Whoever goes while still loading changes nothing.
 - *Another match*: everybody but the host starts out of the roster, so bots hold their seats until each has loaded it.
@@ -694,7 +694,7 @@ the refresh rate of its screen (64 at least), or it would take the graphics card
 **Test.** `test_net.gd`, `test_net_combat.gd` and `test_net_bots.gd` have the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (about 60 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
 bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. Last a host with 15 bots and two friends, one of whom leaves, on both maps at once: 16 characters all the time, and again one story everywhere. `--keep` keeps logs and reports. At its end it runs `tools/lan_test.py`: two hosts and three who look for them, over the list. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
 
-User args: `--host`, `--no-announce`, `--join` (first match found) or `--join=ADDRESS[:PORT]`, `--port=N`, `--discovery-port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--difficulty`, `--kill-limit`, `--time-limit`. For the host also `--no-bots`.
+User args: `--host`, `--no-announce`, `--join` (first match found) or `--join=ADDRESS[:PORT]`, `--port=N`, `--discovery-port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--difficulty`, `--kill-limit`, `--time-limit`. For the host also `--no-bots` and `--bots`.
 
 ## Sandbox
 

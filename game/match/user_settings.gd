@@ -8,7 +8,8 @@ const SECTION: String = "settings"
 const KEYS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"fov", &"master_volume",
 		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height", &"aim_toggle",
 		&"developer_tools", &"perf_overlay", &"pad_look_x", &"pad_look_y", &"pad_invert_y", &"pad_dead_zone", &"pad_curve",
-		&"pad_aim_assist", &"pad_sprint_toggle", &"pad_vibration", &"join_address"]
+		&"pad_aim_assist", &"pad_sprint_toggle", &"pad_vibration", &"join_address",
+		&"host_bots"]
 ## Buses a volume slider drives.
 const BUSES: Dictionary[StringName, Array] = {
 	&"master_volume": [&"Master"], &"sfx_volume": [&"SFX", &"UI"], &"music_volume": [&"Music"]}
@@ -49,6 +50,8 @@ var pad_sprint_toggle: bool = true
 var pad_vibration: bool = true
 ## The host joined last.
 var join_address: String = ""
+## Whether bots fill the free seats of a match we host.
+var host_bots: bool = true
 ## Not an option and not saved: `Net` sets it while a net match runs. It changes nothing for a window that is being played in. Only while
 ## the window is not focused does it stop waiting for the screen, which may never ask a covered window for another picture: the other
 ## players would see this one freeze, or with the host everybody.

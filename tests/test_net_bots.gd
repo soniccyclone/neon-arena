@@ -551,3 +551,161 @@ func test_bots_manage_without_pads() -> void:
 		check(Game.characters.all(func(c: Character) -> bool: return c.life < 40), "%s: lives count up one at a time" % map)
 		_set_speed(1)
 		await _stop()
+
+
+# --- BOTS in HOST A MATCH -----------------------------------------------------------------------
+
+func _make_app() -> App:
+	var app: App = (load("res://game/match/app.tscn") as PackedScene).instantiate() as App
+	add_child(app)
+	await get_tree().process_frame
+	return app
+
+
+func _close_app(app: App) -> void:
+	_session = null
+	app.show_main()
+	app.free()
+	CmdArgs.extra.erase("port")
+	await get_tree().physics_frame
+	check(not Net.is_active() and Game.characters.is_empty(), "nothing left")
+
+
+func _host_from_menu(app: App) -> void:
+	CmdArgs.extra["port"] = str(randi_range(30000, 60000))
+	app.start_match()
+	_session = app.session as NetSession
+	_session.set_physics_process(false)
+	await get_tree().physics_frame
+
+
+func _skill_is_active(menu: SetupMenu, active: bool) -> bool:
+	return menu.buttons[&"difficulty"].all(func(b: Button) -> bool:
+		return b.disabled != active and b.focus_mode == (Control.FOCUS_ALL if active else Control.FOCUS_NONE))
+
+
+## Leaves the choice as it was, on disk too.
+func _restore_choice(remembered: bool) -> void:
+	UserSettings.host_bots = remembered
+	UserSettings.save_settings()
+
+
+func test_the_bots_row_is_for_hosting() -> void:
+	var remembered: bool = UserSettings.host_bots
+	UserSettings.host_bots = true
+	var app: App = await _make_app()
+	app.do_action(&"host")
+	var menu: SetupMenu = app._menu as SetupMenu
+	check(menu.buttons.has(&"bots") and (menu.buttons[&"bots"][0] as Button).button_pressed and _skill_is_active(menu, true), "ON unless told otherwise")
+	(menu.buttons[&"bots"][1] as Button).pressed.emit()
+	check(app.options[&"bots"] == false and UserSettings.host_bots == false, "OFF is chosen and kept")
+	check(_skill_is_active(menu, false), "their skill is greyed out and gets no focus")
+	await get_tree().process_frame
+	var bots_off: Button = menu.buttons[&"bots"][1]
+	var team: Array = menu.buttons[&"team"]
+	check(bots_off.find_valid_focus_neighbor(SIDE_BOTTOM) in team and team[2].find_valid_focus_neighbor(SIDE_TOP) in menu.buttons[&"bots"],
+			"keys and pad go past the row, down and up")
+	app.do_action(&"back")
+	app.do_action(&"host")
+	menu = app._menu as SetupMenu
+	check((menu.buttons[&"bots"][1] as Button).button_pressed and _skill_is_active(menu, false), "the same when the screen comes back")
+	(menu.buttons[&"bots"][0] as Button).pressed.emit()
+	check(app.options[&"bots"] == true and _skill_is_active(menu, true), "and ON again")
+	app.set_option(&"bots", false)
+	app.do_action(&"back")
+	app.do_action(&"play")
+	menu = app._menu as SetupMenu
+	check(not menu.buttons.has(&"bots") and _skill_is_active(menu, true), "a match alone has no such row")
+	app.start_match()
+	await get_tree().physics_frame
+	check(Game.config.bot_count == 15 and Game.characters.size() == 16, "and has its bots")
+	_restore_choice(remembered)
+	await _close_app(app)
+
+
+func test_the_bots_choice_is_remembered_and_the_arguments_win() -> void:
+	var remembered: bool = UserSettings.host_bots
+	var app: App = await _make_app()
+	app.set_option(&"bots", false)
+	app.free()
+	UserSettings.host_bots = true
+	UserSettings.load_settings()
+	check(UserSettings.host_bots == false, "saved")
+	app = await _make_app()
+	check(app.options[&"bots"] == false, "and read at the next start")
+	app.free()
+	CmdArgs.extra["bots"] = ""
+	app = await _make_app()
+	check(app.options[&"bots"] == true and UserSettings.host_bots == false, "--bots for this run only")
+	app.free()
+	CmdArgs.extra.erase("bots")
+	UserSettings.host_bots = true
+	CmdArgs.extra["no-bots"] = ""
+	app = await _make_app()
+	check(app.options[&"bots"] == false and UserSettings.host_bots == true, "--no-bots wins over the saved choice")
+	app.net_role = &"host"
+	await _host_from_menu(app)
+	check(Game.config.bot_count == 0 and Game.characters.size() == 1, "none in the match")
+	CmdArgs.extra.erase("no-bots")
+	_restore_choice(remembered)
+	await _close_app(app)
+
+
+func test_hosting_with_bots_off_through_join_leave_and_rematch() -> void:
+	var remembered: bool = UserSettings.host_bots
+	var app: App = await _make_app()
+	app.do_action(&"host")
+	app.set_option(&"bots", false)
+	app.set_option(&"team", 0)
+	app.do_action(&"to_character")
+	await _host_from_menu(app)
+	check(Game.characters.size() == 1 and Net.roster.size() == 1, "alone")
+	var peer: int = _connect_as("Ann", 1)
+	Net._on_loaded(peer)
+	var seat: int = Net.seats.find(peer)
+	check(seat == 8 and _session.by_seat[seat].team == 1 and Game.characters.size() == 2, "the first seat of the team she wished for")
+	check(_session.get_rows(0).size() == 1 and _session.get_rows(1).size() == 1, "one a side on the scoreboard")
+	Net._on_peer_disconnected(peer)
+	await get_tree().physics_frame
+	check(not _session.by_seat.has(seat) and not Net.roster.has(seat) and Game.characters.size() == 1, "her seat stays empty")
+	peer = _connect_as("Ben", 0)
+	Net._on_loaded(peer)
+	Game.end_match()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(app.screen == &"results" and _session.get_rows(0).size() == 2 and _session.get_rows(1).is_empty(), "results with one team empty")
+	app.do_action(&"rematch")
+	for i: int in 10:
+		await get_tree().process_frame
+	_session = app.session as NetSession
+	check(app.screen == &"match" and Game.config.bot_count == 0 and Game.characters.size() == 1, "the rematch has no bots either")
+	Net._on_loaded(peer)
+	check(Game.characters.size() == 2 and _session.by_seat[Net.seats.find(peer)].team == 0, "Ben is back on his team")
+	_restore_choice(remembered)
+	await _close_app(app)
+
+
+## The team asked for is given while fewer than 8 people are on it, and otherwise the other one.
+func test_the_team_wished_for() -> void:
+	for bots: int in [15, 0]:
+		await _start_host(bots)
+		for i: int in 8:
+			var c: Character = _join("P%d" % i, 1)
+			check(c.team == 1 and c.puppet != null, "%d bots, wish %d for amber: there" % [bots, i + 1])
+		check(_join("Full", 1).team == 0, "%d bots: amber is full of people, so cyan" % bots)
+		check(_join("Cyan", 0).team == 0 and Net.seats.get_people(1) == 8, "%d bots: cyan has room" % bots)
+		check(Game.characters.size() == (16 if bots > 0 else 11), "%d bots: in the seats of bots, or in empty ones" % bots)
+		await _stop()
+
+
+## The TEAM row of the JOIN screen is what the host hears.
+func test_the_join_screen_sends_the_team() -> void:
+	var app: App = await _make_app()
+	app.do_action(&"join")
+	var menu: JoinMenu = app._menu as JoinMenu
+	check(not menu.buttons.has(&"bots"), "no BOTS row here")
+	for i: int in 3:
+		(menu.buttons[&"team"][i] as Button).pressed.emit()
+		app._introduce_ourselves()
+		check(Net.me.team == App.CHOICES[&"team"][i], "team wish %d" % Net.me.team)
+	await _close_app(app)
