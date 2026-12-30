@@ -181,7 +181,6 @@ the developer tools off:
 
 ```
 godot --path . -- --sandbox=hammer_ledge             # --sandbox alone: the empty map
-https://soniccyclone.github.io/neon-arena/?sandbox=hammer_ledge
 ```
 
 | commands (`help <command>` explains one) | |
