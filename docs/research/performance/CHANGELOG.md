@@ -1,4 +1,4 @@
-# What was changed for speed (ticket #71, stages 1 and 2)
+# What was changed for speed (ticket #71, stages 1, 2 and 4)
 
 Item by item: what the game does differently inside, what a player could notice, and what it saves.
 
@@ -45,9 +45,68 @@ The last row comes once per picture, not 64 times a second: at 150 pictures a se
 
 Ten matches per map with all three off and all three on: kills 18.1 ±0.9 and 18.1 ±0.8 (arena), 16.3 ±0.9 and 14.9 ±0.5 (rooftops); falls none; stuck 22 and 23, 39 and 34 times. No difference beyond chance.
 
+## Stage 4: moving in C++
+
+Both need the C++ library (`tools/native_build.sh`). Without it the scripts do the same as ever.
+
+| | arena, before | arena, now | rooftops, before | rooftops, now |
+|---|---|---|---|---|
+| whole tick, mean | 1.278 | 0.822 (-0.456 ±0.010, -36 %) | 1.158 | 0.846 (-0.312 ±0.010, -27 %) |
+| range of the 8 runs | 1.233 to 1.307 | 0.796 to 0.868 | 1.097 to 1.202 | 0.816 to 0.879 |
+| the dearest 5 % of the ticks begin at | 1.672 | 1.204 | 1.547 | 1.254 |
+| characters, weapons, pickups | 0.835 | 0.375 | 0.699 | 0.387 |
+
+"Before" is this version with both switches off, "now" with both on; 8 pairs in turns, on a machine that had other work as well.
+
+| switch | kind | what is different inside | a player could notice | saves per tick, arena / rooftops | default | commit |
+|---|---|---|---|---|---|---|
+| `native_motor` | no-loss, but with a switch | All rules of moving (friction, acceleration, air control, jumps, steps, slides, rolls, throws, stamina) are one call into C++ per character and tick instead of some hundred lines of script. The scripts stay, for whoever has no library. | nothing: 90 s of every move on three levels, every signal on the way, and six seeded matches are the same to the last bit | 0.094 ±0.001 / 0.098 ±0.002 ms | on | 7137a45 |
+| `native_mover` | changes places by fractions of a millimetre | A body that meets nothing new is not moved by the engine's `move_and_slide` (two to three tests of the hull against the map, each with up to four rounds of pushing out) but by one plain sweep and one ray. Walls, steps, edges, landings, take-offs and heads are left to the engine and the old rules. | see below; nothing found that is worse | 0.36 / 0.21 ms, on top of `native_motor` (the difference of two series, 8 pairs each) | on | 7137a45 |
+
+**What `native_mover` changes, in numbers.** The same inputs with both movers, 20 runs of 90 s per level (`tools/mover_proof.gd`), begun anew from a fixed place every 6 s ("stretch"):
+
+| | test level | arena | rooftops |
+|---|---|---|---|
+| stretches with the same jumps, landings, steps, rolls and slides in the very same ticks | 295 of 300 | 290 of 300 | 299 of 300 |
+| the same for the engine's mover against itself, begun 1 mm beside (10 runs) | 148 of 150 | 150 of 150 | 149 of 150 |
+| how far apart at most, over the ground: half of the stretches / 9 of 10 / the worst | 0.05 / 0.9 mm / 1.5 m | 0.7 / 16 mm / 6.3 m | 0.1 / 3 mm / 0.46 m |
+| mean speed, m/s | 6.6571 and 6.6573 | 7.6480 and 7.6489 | 6.9741 and 6.9741 |
+| jumps, and their mean speed | 1371 and 1371, 5.693 and 5.691 | 952 and 953, 5.708 and 5.718 | 899 and 899, 5.133 and 5.134 |
+| landings | 1528 and 1528 | 1115 and 1115 | 1060 and 1060 |
+| steps up / down | 32 and 33 / 7 and 7 | none / 68 and 69 | none / 60 and 60 |
+| share of the time in the air | 0.641 and 0.641 | 0.737 and 0.737 | 0.744 and 0.744 |
+
+The worst ones are one wall touched at another angle, or a landing one tick earlier or later, after which the same keys lead elsewhere.
+
+- Steps, stairs, ledges, gaps, low roofs, ramps, seams (`tools/ledge_compare.gd`, 417 tries, each from ten places a millimetre apart): snags 110 -> 101 at single steps, 12 -> 0 on stairs, 143 -> 137 under low roofs,
+  11 -> 12 in narrow gaps, the rest the same. Nothing that was reached before is missed now; the 1.5 m ledge from 0.6 m away at a sprint is now made. The fewer snags are on purpose: a step is looked at 2 cm
+  farther on if the engine overlooks its edge, and tried again 5 mm lower if the hull catches on a roof above it.
+- Slides, rolls, throws of 20 m/s, hops: the same distance to the millimetre. Slopes from 3 to 45 degrees: within 0.7 %, straight uphill 0.06 %. Steeper than 46 degrees: as before, no way up.
+- 24 bodies doing anything at all for 600 s, five times per map (`tools/mover_soak.gd`): never through a wall, on both maps, with either mover. Ticks with somebody more than 5 mm inside the map, of 4.6 million: arena 4 before
+  and 5 now, rooftops 384 and 392; they come from bodies put on top of each other and from standing up in narrow places.
+- Ten matches per map: kills 18.1 ±0.8 and 16.1 ±0.4 (arena), 15.3 ±0.5 and 17.0 ±0.9 (rooftops); hits per shot 0.157 and 0.159, 0.143 and 0.142; falls none; stuck 23 and 19, 34 and 37 times. The kills go down on one map and up on the other,
+  each by about two standard errors, so a small difference is not excluded.
+
+**Questions to the engine, and time, per tick of one character** (`tools/move_bench.gd`, a level of a few triangles; on the maps everything costs more). A "test" is the hull tried against the map with pushing out. With the engine's mover they are counted from its
+slides, so "at least".
+
+| | before | now | µs before | µs now |
+|---|---|---|---|---|
+| running or sprinting free, sliding, rolling | 2 tests | 1 sweep, 1 ray | 20 to 21 | 7 to 8 |
+| up a slope of 10 to 45 degrees | 3 tests | 1 sweep, 1 ray | 69 to 111 | 8 |
+| down it | 2 tests | 1 sweep, 1 ray | 32 to 48 | 8 |
+| along a ledge, half over it | 2 tests | 1 sweep, 1 ray, 1 contact | 28 | 10 |
+| up stairs at a sprint | 2 tests and those of the step | 1 sweep, 0.5 rays, 0.3 contacts; 4 of 10 ticks as before | 38 | 32 |
+| in the air | 1 test | 1 sweep | 5 to 7 | 5 to 7 |
+| standing still | none, but for every 32nd tick | the same | 4.5 | 4.5 |
+| at a wall, in a corner, on a head | 2 to 3 tests | as before | 45 to 56, head 8 | 45 to 56, head 9 |
+
+In a match, per move: 1.00 sweep, 0.85 rays, 0.20 contacts on the arena, 0.97, 0.91 and 0.01 on the rooftops; 96 to 97 of 100 moves need no `move_and_slide`.
+
 ## Switches that are off
 
-These make moving a body cheaper but not exactly the same. The bar for "on" was: never more than 1 mm from the recording of all moves. None passes, so all are off until somebody has felt them.
+These make moving a body cheaper but not exactly the same. The bar for "on" was: never more than 1 mm from the recording of all moves. None passes, so all are off until somebody has felt them. All numbers here are from before stage 4: with `native_mover` on most moves no longer go
+through what these switches change, so they will save less. That was not measured.
 
 | switch | what is different inside | saves per tick, arena / rooftops | one body's move, arena / rooftops (31 / 32 µs as it is) | commit |
 |---|---|---|---|---|

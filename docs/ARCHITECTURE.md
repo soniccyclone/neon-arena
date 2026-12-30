@@ -76,6 +76,18 @@ a proportionally slower walk on the ground. Set `yaw` before calling `move_towar
 acceleration with a 0.76 m/s wish cap (air-strafing works), a landing-tick jump skips friction, crouching in
 the air lifts the feet, 0.45 m step up and down, sprint only with forward input. The hull is a cylinder with zero
 margin; do not swap in a capsule, stepping depends on the sharp rim. There is no fall damage.
+
+*Who moves the body.* The rules exist twice, in script (`CharacterMotor`, `CharacterDodge`, `CharacterSlide`, `CharacterStamina`) and in C++ (`NeonMotor`), and give the same to the last
+bit. Where the library is there the C++ runs (`native_motor`): one call per tick, then the script side has only the signals and what others read (`sprinting`, `crouching`, `stamina.value`,
+`dodge_direction`, ...). **Change a rule in both**; `tests/test_native_motor.gd` compares them. To look at the motor's own variables use `motor.show()`, which fetches them.
+With `native_mover` the body is not moved by `move_and_slide` either, as long as nothing is in the way (`NeonMover`):
+
+1. The straight move is tried once, 2 mm above the floor it stands on, along that floor. In the air that is all.
+2. A ray asks whether the floor goes on in the same plane; if not, one contact test finds the next. The hull is put down onto it, at the distance `move_and_slide` keeps.
+3. If something is in the way it is tried once more 15 mm higher, for the bumps of a meadow.
+4. Anything else is left to `move_and_slide` and the step rules, as ever: a wall, a step, an edge, a landing, a take-off, a steep place, somebody's head, a body put somewhere.
+
+The questions are asked with `body_test_motion`, not `cast_motion`: that one ignores whatever the hull already touches, and a map is a few large bodies.
 A jump is 1.5 m high (`jump_height`) and lasts 0.77 s on level ground. So a plain jump gets over or onto anything up to 1.5 m, which includes the
 low cover of the arena (1.35 to 1.5 m), and a crouch-jump, which pulls the feet up by another 0.55 m, up to 2.05 m. That is on purpose, also at
 bunny-hopping speed: clearing cover costs no speed (`test_vault.gd`).
@@ -589,10 +601,11 @@ kept cheap. Bots-only match of 16, milliseconds per tick, headless on a desktop 
 | whole tick | 1.80 / 2.35 | 1.35 / 1.75 | 1.66 / 2.31 | 1.21 / 1.63 |
 
 Since the first two stages of #71 the whole tick is 1.22 / 1.60 on the arena and 1.10 / 1.46 on the rooftops (measured against 1.38 / 1.78 and 1.23 / 1.66 on the same day).
+With moving in C++ (stage 4 of #71, `native_motor` and `native_mover`) it is 0.82 / 1.20 and 0.85 / 1.25 (against 1.28 / 1.67 and 1.16 / 1.55 on that day); characters, weapons and pickups are 0.38 and 0.39 of it, the bots' brains as much again.
 
 A small laptop on battery takes about four and a half times as long.
 
-**What is left.** `move_and_slide` costs 25 to 40 µs a body, by far the most of anything, and most of it is the engine trying the hull against the map. A ray
+**What is left.** `move_and_slide` costs 25 to 40 µs a body on the maps, most of it the engine trying the hull against the map; 96 to 97 of 100 moves do without it now (see Movement). A ray
 or an overlap test costs 1 to 2 µs, a function call in GDScript 0.1 µs, a path 50 to 150 µs. The dearest single calls are bots measuring a jump
 over cover (up to about 1.5 ms) and picking a place to go (up to 1 ms); each comes a few times a second, and they make the dearest ticks.
 
@@ -634,6 +647,8 @@ godot --headless --path . -s tools/lag_trace.gd -- --slow=4.4 --frame-ms=11 --hi
 
 The first says what each part, script or function costs per tick (more with a higher level; level 2 also who asks the engine what, how often and how far) and prints a fingerprint of the match: a change that is to lose nothing must
 leave it as it is, for several seeds and on both maps. The second pretends to be a slow processor, holds up a frame now and then and shows the frames that follow.
+For the mover in C++: `tools/mover_proof.gd` plays the same inputs with both movers and sets everything a player could notice side by side, `tools/mover_soak.gd` lets a crowd do anything at
+all for as long as asked and looks for whoever is in or through the map, `tools/move_bench.gd` gives time and questions to the engine per situation.
 `tests/test_tick_cost.gd` counts what the bots ask of the engine, `tests/test_movement_record.gd` compares every move of a player with a recording.
 
 ## The C++ part
@@ -672,7 +687,7 @@ before a pull is not used if `INTERFACE` has gone up.
 2. An include `godot_cpp/classes/x.hpp` that is not found: add the class to `native/build_profile.json`.
 3. Methods added, removed or changed: `INTERFACE` up by one, in `neon_native.h` and `native.gd`.
 4. In script `Native.make(&"NeonThing")` and the same thing in script for null.
-5. A test that compares both (`tests/test_native.gd`). A script's `float` is a `double`, the parts of a `Vector3` are single: keep that in C++ and the results are the
+5. A test that compares both (`tests/test_native.gd`, `tests/test_native_motor.gd`). A script's `float` is a `double`, the parts of a `Vector3` are single: keep that in C++ and the results are the
    same to the last bit, as the profile's fingerprint wants them. `-ffp-contract=off` is set for that reason.
 6. `tools/native_build.sh`, then the tests, also after `tools/native_build.sh clean`.
 
