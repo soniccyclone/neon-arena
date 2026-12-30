@@ -400,6 +400,11 @@ godot --path . --resolution 1280x720 -- --autotest --screenshot=docs/shots/x.png
 
 Test-range extras after `--`: `--weapon=katana|pistol|smg`, `--selector`. Unknown args land in `CmdArgs.extra`.
 Tests: extend `TestBase`, name methods `test_*`. `step([chars], ticks)` runs characters by hand without real time.
+A test fails on a failed check, without any check, and on a script error logged while it runs (`tests/test_runner.gd` tests the runner itself).
+Tests with bots are repeatable: the runner calls `TestBase.seed_chance`, which seeds every brain, the spread of every weapon, the spawn choice and Godot's
+own random numbers, in matches that the game sets up too. A test that failed fails again: `--only=` it. `-- --seed=N` (default 1) gives other dice: run a new test
+with bots over some dozens of seeds, because any change to the bots makes another match of the same seed. If it fails for some, arrange the situation instead of
+looking for a better seed. For a network port use `find_free_port()`, never a random number.
 `--check-only` cannot resolve the autoloads; `test_all_scripts_compile` checks all of `game/` instead.
 
 ## Visuals and maps
