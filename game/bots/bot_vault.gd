@@ -26,7 +26,7 @@ const SLACK: float = 0.6
 ## Never lands farther below its take-off than this.
 const MAX_DROP: float = 1.0
 ## While a line is measured over several ticks the bot walks on: no jump if that took it farther than this off the line.
-const MAX_STRAY: float = 0.6
+const MAX_STRAY: float = 0.9
 
 enum Verdict { NO, YES, NOT_YET }
 
@@ -204,7 +204,7 @@ func go_on() -> bool:
 	var walked: Vector3 = me.get_global_position() - _from
 	var along: float = walked.dot(_direction)
 	walked.y = 0.0
-	if (walked - _direction * along).length() > MAX_STRAY or _near - _get_rise_sec() * me.tuning.run_speed < along + 0.3:
+	if (walked - _direction * along).length() > MAX_STRAY or _near - _get_rise_sec() * me.tuning.run_speed < along:
 		return false
 	return _decide()
 
@@ -303,10 +303,6 @@ func _begin(point: Vector3) -> void:
 func _survey(tries: int) -> Verdict:
 	var me: Character = _brain.character
 	var step: float = me.tuning.step_height
-	if _at == 0.0 and PerfSwitches.bots_take_turns: # Most lines end at something too high for a jump. One try finds that out.
-		tries -= 1
-		if _cast(_from + Vector3.UP * get_height(), _landing - _from) < 1.0:
-			return Verdict.NO
 	while _at < _limit:
 		if tries <= 0:
 			return Verdict.NOT_YET

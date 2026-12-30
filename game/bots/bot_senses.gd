@@ -179,7 +179,7 @@ func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye:
 	contact.head_only = head_only
 	if not contact.noticed and now >= contact.notice_at:
 		contact.noticed = true
-		_brain.think_soon()
+		_brain.react()
 	contact.position = c.get_global_position()
 	contact.last_seen = now
 	contact.last_known = now

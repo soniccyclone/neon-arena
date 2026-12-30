@@ -6,7 +6,7 @@ extends RefCounted
 ## Decisions (`BotBrain._think`) per tick. Sixteen bots make one per tick on average.
 const THOUGHTS: int = 2
 ## Hull tries per tick on the one jump over cover that is being measured. A line takes 5 to 40.
-const TRIES: int = 8
+const TRIES: int = 12
 
 var _tick: int = -1
 var _left: int = 0
@@ -24,6 +24,13 @@ func may_think(bot: int) -> bool:
 		return false
 	_left -= 1
 	return true
+
+
+## A decision that cannot wait, an answer to what an enemy does: it is made whether there is room or not, and takes the room of another.
+func think_at_once(bot: int) -> void:
+	_begin()
+	_thinkers.erase(bot)
+	_left -= 1
 
 
 ## The same for one of the dear searches: a place to go to, cover, a jump. One bot per tick. Whoever is refused keeps its place in the queue only
