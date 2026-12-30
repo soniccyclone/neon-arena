@@ -5,7 +5,7 @@
 #   tools/heavy.sh godot --headless --path . -s tests/run_tests.gd
 #
 # HEAVY_SLOTS    how many jobs may run at once (default 3)
-# HEAVY_DISPLAY  set to 1 to let the job see the desktop. Otherwise it cannot open a window at all.
+# The job does not see the desktop, so it cannot open a window.
 #
 # In a ticket's worktree (tools/ticket.sh) it also gives the job its own Godot user folder, because the tests
 # write settings and recipes there, and points NEON_ARENA_DIR at the worktree for the Blender scripts.
@@ -20,7 +20,7 @@ if [ -d "$root/.ticket" ]; then
 	mkdir -p "$XDG_DATA_HOME/godot"
 	[ -e "$XDG_DATA_HOME/godot/export_templates" ] || ln -sfn "$real/godot/export_templates" "$XDG_DATA_HOME/godot/export_templates"
 fi
-[ "${HEAVY_DISPLAY:-0}" = 1 ] || unset DISPLAY WAYLAND_DISPLAY
+unset DISPLAY WAYLAND_DISPLAY
 # Nor a gamepad: Godot reads it even without a window, and whoever plays meanwhile would steer the tests.
 export SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x0000/0x0000
 
