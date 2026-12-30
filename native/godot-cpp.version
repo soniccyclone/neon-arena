@@ -1,0 +1,6 @@
+# The C++ bindings of Godot's extension interface (MIT licence). tools/native_build.sh and the workflows fetch exactly this commit.
+# api_version: the oldest engine the library loads in. Raise it together with the engine.
+repository=https://github.com/godotengine/godot-cpp
+tag=10.0.1-stable
+commit=7d69bf214ce5f4bd2a75ce9047f606bdd536e679
+api_version=4.7
