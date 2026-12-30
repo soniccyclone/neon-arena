@@ -75,11 +75,10 @@ static func drop(from: Character, weapon: WeaponInstance, aside: Vector3 = Vecto
 
 ## The ground below `at`, moved `aside` if there is room. Infinite if there is none above the sea.
 static func find_ground(anyone: Character, at: Vector3, aside: Vector3 = Vector3.ZERO) -> Vector3:
-	var space: PhysicsDirectSpaceState3D = anyone.get_world_3d().get_direct_space_state()
 	var start: Vector3 = at + Vector3.UP * 0.5
-	if aside != Vector3.ZERO and space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + aside * 1.5, Layers.WORLD)).is_empty():
+	if aside != Vector3.ZERO and Hitscan.is_open(anyone, start, start + aside * 1.5):
 		start += aside
-	var ground: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + Vector3.DOWN * 40.0, Layers.WORLD))
+	var ground: Dictionary = Hitscan.cast_world(anyone, start, start + Vector3.DOWN * 40.0)
 	if ground.is_empty() or ground.position.y < KillZone.sea_level:
 		return Vector3.INF
 	return ground.position

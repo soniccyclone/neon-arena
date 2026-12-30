@@ -159,8 +159,7 @@ func _step(offset_db: float) -> void:
 ## The arena's "Ground" mesh is grass and earth; everything else counts as hard.
 func _on_soft_ground() -> bool:
 	var from: Vector3 = _character.get_global_position() + Vector3.UP * 0.3
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 0.8, Layers.WORLD)
-	var hit: Dictionary = _character.get_world_3d().get_direct_space_state().intersect_ray(query)
+	var hit: Dictionary = Hitscan.cast_world(_character, from, from + Vector3.DOWN * 0.8)
 	if hit.is_empty():
 		return false
 	var body: Node = hit.collider as Node

@@ -5,23 +5,34 @@ extends RefCounted
 ## A shockwave spreads from this far above its centre, so that kerbs and bumps do not stop it.
 const BLAST_LIFT: float = 0.4
 
+## Used again and again; whoever asks fills them in just before.
+static var _shot: PhysicsRayQueryParameters3D = _make_ray(Layers.WORLD | Layers.HITBOXES, true)
+static var _line: PhysicsRayQueryParameters3D = _make_ray(Layers.WORLD, false)
+
+
+static func _make_ray(mask: int, areas: bool) -> PhysicsRayQueryParameters3D:
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+	query.collision_mask = mask
+	query.collide_with_areas = areas
+	return query
+
 
 ## Ray from `from` along `direction`. Passes through the shooter and living teammates.
 static func shoot(shooter: Character, from: Vector3, direction: Vector3, distance: float) -> ShotResult:
 	var result: ShotResult = ShotResult.new()
 	result.from = from
 	result.end = from + direction * distance
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-			from, result.end, Layers.WORLD | Layers.HITBOXES)
-	query.collide_with_areas = true
 	var exclude: Array[RID] = []
 	for c: Character in Game.characters:
 		if c.team == shooter.team or not c.alive:
-			exclude.append_array(c.get_hitbox_rids())
+			exclude.append(c.head_hitbox.get_rid())
+			exclude.append(c.body_hitbox.get_rid())
 		else:
 			c.sync_hitboxes()
-	query.exclude = exclude
-	var hit: Dictionary = shooter.get_world_3d().get_direct_space_state().intersect_ray(query)
+	_shot.from = from
+	_shot.to = result.end
+	_shot.exclude = exclude
+	var hit: Dictionary = shooter.get_world_3d().get_direct_space_state().intersect_ray(_shot)
 	if hit.is_empty():
 		return result
 	result.end = hit.position
@@ -79,4 +90,6 @@ static func is_open(anyone: Character, from: Vector3, to: Vector3) -> bool:
 
 
 static func cast_world(anyone: Character, from: Vector3, to: Vector3) -> Dictionary:
-	return anyone.get_world_3d().get_direct_space_state().intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD))
+	_line.from = from
+	_line.to = to
+	return anyone.get_world_3d().get_direct_space_state().intersect_ray(_line)

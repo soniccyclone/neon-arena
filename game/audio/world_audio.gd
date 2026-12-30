@@ -40,6 +40,7 @@ func _ready() -> void:
 			voice.player.unit_size = spec.unit_size
 			voice.player.max_distance = spec.max_distance
 			voice.player.max_db = spec.max_db
+			voice.player.area_mask = 0 # Or it looks in every tick for areas that change its sound. There are none.
 			voice.player.attenuation_filter_cutoff_hz = spec.cutoff
 			voice.player.attenuation_filter_db = spec.filter_db
 			add_child(voice.player)

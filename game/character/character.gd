@@ -365,9 +365,7 @@ func get_horizontal_speed() -> float:
 
 ## True when no level geometry blocks the line from this character's eye to `point`.
 func has_line_of_sight(point: Vector3) -> bool:
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-			get_eye_position(), point, Layers.WORLD)
-	return get_world_3d().get_direct_space_state().intersect_ray(query).is_empty()
+	return Hitscan.cast_world(self, get_eye_position(), point).is_empty()
 
 
 func get_hitbox_rids() -> Array[RID]:
