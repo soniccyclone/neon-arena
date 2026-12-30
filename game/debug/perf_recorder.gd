@@ -124,6 +124,9 @@ var _nodes_peak: float = 0.0
 var _video_peak: float = 0.0
 var _texture_peak: float = 0.0
 var _navigation_sum: float = 0.0
+## The clock of the game's core in GHz (`PerfHardware.read_clock`): sum, lowest, highest.
+var _clock: PackedFloat64Array = [0.0, 0.0, 0.0]
+var _clock_samples: int = 0
 ## Draw calls of the 3D view, its shadows and the 2D layer.
 var _split_sums: PackedFloat64Array = [0.0, 0.0, 0.0]
 
@@ -206,6 +209,7 @@ func start(session: MatchSession) -> void:
 	_view_sums.fill(0.0)
 	_view_peaks.fill(0.0)
 	_split_sums.fill(0.0)
+	_clock.fill(0.0)
 	_step_counts.fill(0)
 	_tick_counts.fill(0)
 	_firsts.clear()
@@ -223,7 +227,7 @@ func start(session: MatchSession) -> void:
 	_texture_peak = 0.0
 	_navigation_sum = 0.0
 	_alive_sum = 0.0
-	for counter: StringName in [&"paused_frames", &"unfocused_frames", &"unwatched_frames", &"_players_peak", &"_drawn_frames", &"_max_step_hits", &"_samples", &"_alive",
+	for counter: StringName in [&"paused_frames", &"unfocused_frames", &"unwatched_frames", &"_players_peak", &"_drawn_frames", &"_max_step_hits", &"_samples", &"_alive", &"_clock_samples",
 			&"_third_person_samples"]:
 		set(counter, 0)
 	_net_mode = Net.mode
@@ -472,10 +476,21 @@ func _sample() -> void:
 	_nodes_peak = maxf(_nodes_peak, Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	_video_peak = maxf(_video_peak, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
 	_texture_peak = maxf(_texture_peak, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
+	_sample_clock(PerfHardware.read_clock())
 	_navigation_sum += Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0
 	for type: int in 3: # VIEWPORT_RENDER_INFO_TYPE_VISIBLE, _SHADOW, _CANVAS
 		_split_sums[type] += RenderingServer.viewport_get_render_info(_viewport, type as RenderingServer.ViewportRenderInfoType,
 				RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+
+
+## 0: the system does not say.
+func _sample_clock(ghz: float) -> void:
+	if ghz <= 0.0:
+		return
+	_clock[0] += ghz
+	_clock[1] = ghz if _clock_samples == 0 else minf(_clock[1], ghz)
+	_clock[2] = maxf(_clock[2], ghz)
+	_clock_samples += 1
 
 
 func _count_alive() -> void:
@@ -561,6 +576,7 @@ func snapshot() -> Dictionary:
 		"calls_3d": _split_sums[0] / samples, "calls_shadow": _split_sums[1] / samples, "calls_2d": _split_sums[2] / samples,
 		"alive": _alive_sum / samples,
 		"navigation_ms": _navigation_sum / samples,
+		"clock": {"samples": _clock_samples, "mean": _clock[0] / maxi(1, _clock_samples), "lowest": _clock[1], "highest": _clock[2]},
 		"nodes": _nodes_peak, "video_bytes": _video_peak, "texture_bytes": _texture_peak,
 		"static_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
 		"orphans": Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
