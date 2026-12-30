@@ -5,7 +5,7 @@ extends MatchSession
 ## the end of the match (`Game.authority`; `NetCombat` has the messages about all that).
 ##
 ## Nobody but the host has bots. There they are ordinary characters with a seat, one in every seat that no human holds, so that it is always
-## 8 against 8; the other machines see them as they see anybody. There are no weapons on the map so far (`_has_pads`).
+## 8 against 8; the other machines see them as they see anybody. The weapons on the map are the host's too (`NetItems`).
 
 ## How far in the past other people are shown, seconds: on a client, whose news come every `SNAPSHOT_TICKS` by way of the host, and on the
 ## host, which hears of everybody 64 times a second. Lower is more up to date, too low stutters: see `get_stats`.
@@ -18,6 +18,7 @@ const STATS_SEC: float = 2.0
 var by_seat: Dictionary[int, Character] = {}
 
 var combat: NetCombat
+var items: NetItems
 ## Client: the host has given our character its first life.
 var called_in: bool = false
 
@@ -47,6 +48,8 @@ func _ready() -> void:
 	Game.authority = Net.is_host()
 	warmup_sec = 0.0 # People drop into a running match.
 	combat = NetCombat.new(self)
+	items = NetItems.new(self)
+	WeaponPickup.net = items
 	Net.player_joined.connect(_on_player_joined)
 	Net.player_left.connect(_on_player_left)
 	Net.player_updated.connect(_on_player_updated)
@@ -67,6 +70,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Game.authority = true
+	if WeaponPickup.net == items:
+		WeaponPickup.net = null
 	Net.seat_rank = Callable()
 
 
@@ -92,18 +97,8 @@ func _physics_process(delta: float) -> void:
 
 func _load_level() -> Node3D:
 	var scene: Node3D = super()
-	if not _has_pads():
-		# Before anything can take one.
-		scene.ready.connect(func() -> void:
-			for pickup: WeaponPickup in WeaponPickup.all.duplicate():
-				pickup.queue_free())
+	scene.ready.connect(items.adopt_pads)
 	return scene
-
-
-## Whether weapons lie on the map. Nothing tells the other machines about them yet. The bots need no word about it: they fetch what
-## there is, and `BotSquad` hands out no role that nobody could arm.
-func _has_pads() -> bool:
-	return false
 
 
 func _spawn_everyone() -> void:
@@ -151,6 +146,8 @@ func begin_life(c: Character, life: int, at: Transform3D, protection_sec: float)
 	_respawns.erase(c)
 	if c.puppet != null:
 		c.puppet.restart()
+	elif not Net.is_host():
+		items.forget_wishes()
 	c.respawn(at, protection_sec)
 
 
@@ -174,9 +171,8 @@ func _on_kill_reported(killer: Character, victim: Character, weapon_id: StringNa
 			info.headshots = _headshots.get(c, 0)
 
 
-## Nothing is dropped yet. A client only counts down for its own player.
+## A client only counts down for its own player.
 func _on_died(killer: Character, weapon_id: StringName, headshot: bool, victim: Character) -> void:
-	victim.weapons.death_drops.clear()
 	if Net.is_host() or victim == player:
 		super(killer, weapon_id, headshot, victim)
 
@@ -199,6 +195,8 @@ func _on_player_joined(info: PlayerInfo) -> void:
 
 func _on_player_left(info: PlayerInfo) -> void:
 	if by_seat.has(info.seat):
+		if Net.is_host() and not _over:
+			items.drop_held(by_seat[info.seat])
 		_remove_character(info.seat)
 		_on_seat_freed(info.seat)
 
@@ -285,6 +283,7 @@ func _admit(seat: int) -> void:
 	c.life = _last_lives[seat]
 	_respawn(c, c.global_transform, Game.config.spawn_protection_sec)
 	combat.tell_match(seat)
+	items.tell_all(seat)
 
 
 ## The states of the others go out as they came in, with the clock of their owners. Passing on what this machine shows would add its delay.

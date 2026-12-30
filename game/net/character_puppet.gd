@@ -24,6 +24,8 @@ var _actions: Array[NetMessages.Action] = []
 var _vertical: float = 0.0
 var _stamp: int = -1
 var _step_distance: float = 0.0
+## What it has taken from the ground and not held yet: magazine and reserve by weapon.
+var _found: Dictionary[StringName, Vector2i] = {}
 
 
 ## `first`: the state that `c` has been placed at. Null if its owner has not sent any yet: it stands there until then.
@@ -51,6 +53,7 @@ func push_action(action: NetMessages.Action) -> void:
 func restart() -> void:
 	buffer.clear()
 	_actions.clear()
+	_found.clear()
 	_forget_way()
 
 
@@ -140,7 +143,9 @@ func _hold(c: Character, id: StringName) -> void:
 		return
 	if c.weapons.get_weapon(id) == null:
 		var def: WeaponDef = WeaponDef.find(id)
-		c.weapons.take(def, def.magazine_size, def.reserve_ammo)
+		var rounds: Vector2i = _found.get(id, Vector2i(def.magazine_size, def.reserve_ammo))
+		c.weapons.take(def, rounds.x, rounds.y)
+	_found.erase(id)
 	c.weapons.equip(id)
 
 
@@ -149,9 +154,13 @@ func _play(action: NetMessages.Action) -> void:
 	var c: Character = _character
 	if not c.alive:
 		return
+	if action.what == NetMessages.Action.What.TOOK_WEAPON or action.what == NetMessages.Action.What.TOOK_ROUNDS:
+		_take(c, action)
+		return
 	_hold(c, action.weapon)
 	var weapon: WeaponInstance = c.weapons.current
 	weapon.magazine = action.magazine
+	weapon.reserve = action.reserve
 	c.weapons.show_reload(action.reloading)
 	match action.what:
 		NetMessages.Action.What.FIRED: c.fired.emit(weapon, _get_shot(action))
@@ -162,6 +171,25 @@ func _play(action: NetMessages.Action) -> void:
 		NetMessages.Action.What.RELOAD_FINISHED: c.reload_finished.emit(weapon)
 		NetMessages.Action.What.ROUND_EJECTED: c.round_ejected.emit(weapon, action.slot)
 		NetMessages.Action.What.ROUND_LOADED: c.round_loaded.emit(weapon, action.slot)
+		NetMessages.Action.What.SHOCKWAVE:
+			var unknown: Array[Character] = []
+			c.shockwave_released.emit(weapon, action.end, unknown)
+
+
+## Something from the ground. What is in its hands comes with the states, which may be a tick ahead of this or behind.
+func _take(c: Character, action: NetMessages.Action) -> void:
+	var weapon: WeaponInstance = c.weapons.get_weapon(action.weapon)
+	if weapon != null:
+		var before: int = weapon.get_rounds()
+		weapon.magazine = action.magazine
+		weapon.reserve = action.reserve
+		if action.what == NetMessages.Action.What.TOOK_ROUNDS:
+			c.ammo_picked_up.emit(weapon, maxi(1, weapon.get_rounds() - before))
+	elif action.what == NetMessages.Action.What.TOOK_WEAPON:
+		var def: WeaponDef = WeaponDef.find(action.weapon)
+		if def != null:
+			_found[action.weapon] = Vector2i(action.magazine, action.reserve)
+			c.weapons.carry(def, action.magazine, action.reserve)
 
 
 func _get_shot(action: NetMessages.Action) -> ShotResult:

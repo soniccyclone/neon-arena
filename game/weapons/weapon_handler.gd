@@ -97,6 +97,88 @@ func take(def: WeaponDef, magazine: int, reserve: int) -> WeaponInstance:
 	return replaced
 
 
+## A weapon taken in a net match before the host has said yes, and what the hands were doing.
+class Trial:
+	var taken: WeaponInstance
+	## Null if its slot was empty.
+	var replaced: WeaponInstance
+	## In the hands before.
+	var held: WeaponInstance
+	var last: WeaponInstance
+	var magazine: int = 0
+	var reserve: int = 0
+	var ready_at: float = 0.0
+	var next_fire: float = 0.0
+	var reload_done: float = -1.0
+	var melee_hit_at: float = -1.0
+	var ran_dry: bool = false
+
+	## It had other rounds than it seemed.
+	func correct(magazine_now: int, reserve_now: int) -> void:
+		taken.magazine = maxi(0, taken.magazine + magazine_now - magazine)
+		taken.reserve = maxi(0, taken.reserve + reserve_now - reserve)
+
+
+## The same as `take`, for `undo`.
+func take_on_trial(def: WeaponDef, magazine: int, reserve: int) -> Trial:
+	var trial: Trial = Trial.new()
+	trial.held = current
+	trial.last = last
+	trial.magazine = magazine
+	trial.reserve = reserve
+	trial.ready_at = _ready_at
+	trial.next_fire = _next_fire
+	trial.reload_done = _reload_done
+	trial.melee_hit_at = _melee_hit_at
+	trial.ran_dry = _ran_dry
+	trial.replaced = take(def, magazine, reserve)
+	trial.taken = get_weapon(def.id)
+	return trial
+
+
+## Somebody else was faster: the hands go on with what they had, as if nothing had been.
+func undo(trial: Trial) -> void:
+	if not weapons.has(trial.taken):
+		return
+	weapons.erase(trial.taken)
+	if trial.replaced != null:
+		weapons.append(trial.replaced)
+		_sort()
+	if death_drops.has(trial.taken): # Died in between.
+		death_drops.erase(trial.taken)
+		if trial.replaced != null and _falls(trial.replaced):
+			death_drops.append(trial.replaced)
+	if last == trial.taken:
+		last = trial.last
+	if current == trial.taken:
+		if weapons.has(trial.held):
+			equip(trial.held.def.id)
+			_ready_at = trial.ready_at
+			_next_fire = trial.next_fire
+			_reload_done = trial.reload_done
+			_melee_hit_at = trial.melee_hit_at
+			_ran_dry = trial.ran_dry
+			last = trial.last
+		else: # A spent one, put away for good.
+			equip(_get_other().def.id)
+			last = _get_other()
+	character.weapon_refused.emit(trial.taken)
+
+
+## For a puppet: it has taken this one from the ground. In place of the one in its hands it is seen with the state that shows it there.
+func carry(def: WeaponDef, magazine: int, reserve: int) -> void:
+	var replaced: WeaponInstance = get_in_slot(def.slot)
+	if replaced == current:
+		return
+	var taken: WeaponInstance = WeaponInstance.new(def)
+	taken.magazine = magazine
+	taken.reserve = reserve
+	weapons.erase(replaced)
+	weapons.append(taken)
+	_sort()
+	character.weapon_picked_up.emit(taken)
+
+
 ## Adds rounds from the ground to the weapon of that kind, if carried. Returns how many fitted.
 func take_ammo(def: WeaponDef, rounds: int) -> int:
 	var held: WeaponInstance = get_weapon(def.id)
@@ -108,10 +190,20 @@ func take_ammo(def: WeaponDef, rounds: int) -> int:
 
 ## Decides what falls to the ground, once per death: everything but guns without a round, each with its own chance.
 func roll_death_drops() -> void:
-	death_drops = weapons.filter(func(w: WeaponInstance) -> bool:
-		if w.def.uses_ammo() and w.get_rounds() == 0:
-			return false
-		return w.def.death_drop_chance >= 1.0 or _rng.randf() < w.def.death_drop_chance)
+	death_drops = weapons.filter(_falls)
+
+
+func _falls(w: WeaponInstance) -> bool:
+	if w.def.uses_ammo() and w.get_rounds() == 0:
+		return false
+	return w.def.death_drop_chance >= 1.0 or _draw_luck(w) < w.def.death_drop_chance
+
+
+## In a net match the same number on every machine, so that nobody sees a katana in the hand of a body and beside it as well.
+func _draw_luck(w: WeaponInstance) -> float:
+	if character.seat < 0:
+		return _rng.randf()
+	return rand_from_seed(hash([character.seat, character.life, String(w.def.id)]))[0] / float(0xffffffff)
 
 
 ## Firing, aiming or reloading: a found weapon must not push itself into the hands.

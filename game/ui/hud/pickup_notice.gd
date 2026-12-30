@@ -22,6 +22,7 @@ func bind(hud: Hud) -> void:
 		_show(w.def, w.def.display_name, "%d %s" % [w.get_rounds(), "ROUNDS" if w.def.kind == WeaponDef.Kind.HITSCAN else "CHARGES"] if w.def.uses_ammo() else ""))
 	hud.character.ammo_picked_up.connect(func(w: WeaponInstance, rounds: int) -> void:
 		_show(w.def, "+%d" % rounds, w.def.display_name))
+	hud.character.weapon_refused.connect(func(_w: WeaponInstance) -> void: _left = minf(_left, 0.01))
 	hud.character.died.connect(func(_k: Character, _w: StringName, _h: bool) -> void: _left = minf(_left, 0.01))
 
 
