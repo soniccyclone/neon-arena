@@ -137,7 +137,7 @@ func _tick_crouch_steps() -> void:
 	var moved: float = Vector2(at.x - _last_position.x, at.z - _last_position.z).length()
 	_last_position = at
 	# A large jump is a teleport.
-	if not _character.crouching or _character.sliding or _character.dodging or not _character.is_on_floor() or moved > 1.0:
+	if not _character.crouching or _character.sliding or _character.dodging or not _character.on_ground or moved > 1.0:
 		return
 	_crouch_distance += moved
 	if _crouch_distance >= _character.tuning.footstep_distance * 0.75:

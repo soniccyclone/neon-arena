@@ -53,6 +53,13 @@ const MAX_HEALTH: float = 100.0
 @export var avatar_id: StringName = &"male": set = set_avatar_id
 @export var display_name: String = "Player"
 
+## Its place in a net match (`NetSeats`), the same on every machine. -1 in all other matches.
+var seat: int = -1
+## Set by `follow` on a character that another machine moves. Null for everybody who is moved here.
+var puppet: CharacterPuppet = null
+## Like `is_on_floor()`, but also right for a puppet, which never collides with anything.
+var on_ground: bool:
+	get: return puppet.on_ground if puppet != null else is_on_floor()
 var intent: CharacterIntent = CharacterIntent.new()
 var health: float = MAX_HEALTH
 var alive: bool = true
@@ -136,6 +143,11 @@ func _physics_process(delta: float) -> void:
 	_previous_recoil = weapons.recoil
 	_previous_aim = weapons.aim.progress
 	_previous_dodge = _motor.dodge.progress
+	if puppet != null:
+		puppet.tick(delta)
+		_update_sea()
+		_update_eye(delta)
+		return
 	_protection_left = maxf(0.0, _protection_left - delta)
 	if alive:
 		yaw = wrapf(intent.yaw, -PI, PI)
@@ -165,7 +177,7 @@ func _physics_process(delta: float) -> void:
 
 ## Applies damage and returns the amount dealt (0 for teammates, the dead and the spawn-protected).
 func take_damage(amount: float, attacker: Character, weapon_id: StringName, headshot: bool = false) -> float:
-	if not alive or amount <= 0.0 or is_spawn_protected():
+	if not alive or amount <= 0.0 or is_spawn_protected() or puppet != null:
 		return 0.0
 	if attacker != null and attacker != self and attacker.team == team:
 		return 0.0
@@ -185,7 +197,7 @@ func take_damage(amount: float, attacker: Character, weapon_id: StringName, head
 ## already has in that direction is added, speed against it is lost. The attack of `by` with `weapon_id` gets the
 ## credit if the world kills the character soon after.
 func apply_knockback(impulse: Vector3, by: Character = null, weapon_id: StringName = &"world") -> void:
-	if not alive:
+	if not alive or puppet != null:
 		return
 	if by != null and by != self:
 		knocked_by = by
@@ -198,7 +210,7 @@ func apply_knockback(impulse: Vector3, by: Character = null, weapon_id: StringNa
 
 ## Death by the level (the sea, a pit). Counts for whoever threw the character there.
 func kill_by_world(cause: StringName = &"world") -> void:
-	if not alive:
+	if not alive or puppet != null:
 		return
 	if is_instance_valid(knocked_by) and knocked_by.team != team:
 		knocked_by.hit_landed.emit(self, health, false, true)
@@ -237,6 +249,35 @@ func is_spawn_protected() -> bool:
 
 func end_spawn_protection() -> void:
 	_protection_left = 0.0
+
+
+func set_spawn_protection(sec: float) -> void:
+	_protection_left = sec
+
+
+# --- Net matches --------------------------------------------------------------------------------
+
+## From now on another machine moves this character, and `with` shows it. Its body is not solid any more: it is a moment behind, and
+## what is put somewhere without a move would push the people here about. The hitboxes stay.
+func follow(with: CharacterPuppet) -> void:
+	puppet = with
+	_update_collision_layers()
+
+
+func get_dodge_progress() -> float:
+	return _motor.dodge.progress
+
+
+## The dodge roll of a puppet: whether it is in one, where to, and how far (0..1). Starts and ends are announced like those of others.
+func show_dodge(rolling: bool, direction: Vector3, progress: float) -> void:
+	var another: bool = rolling and (not dodging or progress < _motor.dodge.progress)
+	_previous_dodge = 0.0 if another else _motor.dodge.progress
+	_motor.dodge.progress = progress if rolling else 1.0
+	if rolling:
+		dodge_direction = direction
+	if another or dodging != rolling:
+		dodging = rolling
+		dodge_changed.emit(rolling)
 
 
 # --- Aim and queries ----------------------------------------------------------------------------
@@ -406,7 +447,7 @@ func _die(killer: Character, weapon_id: StringName, headshot: bool) -> void:
 
 
 func _update_collision_layers() -> void:
-	collision_layer = Layers.body_layer(team) if alive else 0
+	collision_layer = Layers.body_layer(team) if alive and puppet == null else 0
 	collision_mask = Layers.body_mask(team) if alive else Layers.WORLD
 	if is_node_ready():
 		head_hitbox.collision_layer = Layers.HITBOXES if alive else 0

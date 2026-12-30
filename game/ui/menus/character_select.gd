@@ -7,18 +7,24 @@ const AVATARS: Array[StringName] = [&"male", &"female"]
 
 var _options: Dictionary[StringName, Variant]
 var _team: int
+## The host decides on the team, unless one was asked for.
+var _joining: bool
 var cards: Dictionary[StringName, Button] = {}
 
 
-func _init(options: Dictionary[StringName, Variant], team: int) -> void:
+func _init(options: Dictionary[StringName, Variant], team: int, joining: bool = false) -> void:
 	_options = options
 	_team = team
+	_joining = joining
 
 
 func _build() -> void:
 	add_heading("CHOOSE YOUR CHARACTER", 38)
 	var auto: String = "  (auto)" if _options[&"team"] < 0 else ""
-	body.add_child(MenuStyle.label("TEAM %s%s" % [Game.TEAM_NAMES[_team], auto], 20, Game.team_color(_team)))
+	if _joining and _options[&"team"] < 0:
+		body.add_child(MenuStyle.label("TEAM: THE SMALLER ONE", 20, HudStyle.DIM))
+	else:
+		body.add_child(MenuStyle.label("TEAM %s%s" % [Game.TEAM_NAMES[_team], auto], 20, Game.team_color(_team)))
 	var line: HBoxContainer = MenuStyle.row(36)
 	body.add_child(line)
 	var group: ButtonGroup = ButtonGroup.new()
@@ -27,7 +33,7 @@ func _build() -> void:
 	var actions: HBoxContainer = MenuStyle.row(16)
 	body.add_child(actions)
 	add_button("BACK", &"back", actions, 180.0, &"back")
-	var deploy: Button = add_button("DEPLOY", &"deploy", actions, 300.0, &"start")
+	var deploy: Button = add_button("JOIN" if _joining else "DEPLOY", &"deploy", actions, 300.0, &"start")
 	first_focus = deploy
 
 
