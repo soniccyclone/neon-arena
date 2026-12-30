@@ -59,10 +59,16 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _character == null or not _character.alive:
 		return
-	_tick_reload()
-	_tick_cycle(delta)
-	_tick_crouch_steps()
-	_tick_heartbeat(delta)
+	if not _mid_played:
+		_tick_reload()
+	if _cycle_in >= 0.0:
+		_tick_cycle(delta)
+	if _character.crouching:
+		_tick_crouch_steps()
+	else:
+		_last_position = _character.global_position
+	if _fx.is_local:
+		_tick_heartbeat(delta)
 
 
 func _on_fired(weapon: WeaponInstance, shot: ShotResult) -> void:
