@@ -1,7 +1,7 @@
 {
 	"title": "The mover in C++: stairs, ramp, ledges, hop lane",
 	"notes": [
-		"Open the console (backquote key): perf_switch native_mover 0 is the engine's mover, perf_switch native_mover 1 our own. It changes at once. Do the same thing with both: it must feel the same.",
+		"Open the console (backquote key): perf_switch native_mover 1 is our own mover, perf_switch native_mover 0 the engine's, which is what the game comes with. It changes at once. Do the same thing with both: it must feel the same.",
 		"In front of you: stairs up to the platform, the ramp beside them to the left. Walk, sprint and crouch up and down, along the edge, off it, and back up with a jump.",
 		"In the console, tp lane_0 is 80 m of lane for bunny hops, slides (C) and rolls (V): watch the speed at the top. tp ledge has a pit, tp low_ceiling a roof to crouch under.",
 		"Also: press along walls and into corners, jump up against edges, stand on Block's head and hop off it.",

@@ -166,12 +166,12 @@ Both need the C++ library (`tools/native_build.sh`). Without it the scripts do t
 | the dearest 5 % of the ticks begin at | 1.672 | 1.204 | 1.547 | 1.254 |
 | characters, weapons, pickups | 0.835 | 0.375 | 0.699 | 0.387 |
 
-"Before" is this version with both switches off, "now" with both on; 8 pairs in turns, on a machine that had other work as well.
+"Before" is this version (without stage 3) with both switches off, "now" with both on, though `native_mover` is off as the game comes; 8 pairs in turns, on a machine that had other work as well.
 
 | switch | kind | what is different inside | a player could notice | saves per tick, arena / rooftops | default | commit |
 |---|---|---|---|---|---|---|
 | `native_motor` | no-loss, but with a switch | All rules of moving (friction, acceleration, air control, jumps, steps, slides, rolls, throws, stamina) are one call into C++ per character and tick instead of some hundred lines of script. The scripts stay, for whoever has no library. | nothing: 90 s of every move on three levels, every signal on the way, and six seeded matches are the same to the last bit | 0.094 ±0.001 / 0.098 ±0.002 ms | on | 7137a45 |
-| `native_mover` | changes places by fractions of a millimetre | A body that meets nothing new is not moved by the engine's `move_and_slide` (two to three tests of the hull against the map, each with up to four rounds of pushing out) but by one plain sweep and one ray. Walls, steps, edges, landings, take-offs and heads are left to the engine and the old rules. | see below; nothing found that is worse | 0.36 / 0.21 ms, on top of `native_motor` (the difference of two series, 8 pairs each) | on | 7137a45 |
+| `native_mover` | changes places by fractions of a millimetre | A body that meets nothing new is not moved by the engine's `move_and_slide` (two to three tests of the hull against the map, each with up to four rounds of pushing out) but by one plain sweep and one ray. Walls, steps, edges, landings, take-offs and heads are left to the engine and the old rules. | see below; nothing found that is worse | 0.36 / 0.21 ms, on top of `native_motor` (the difference of two series, 8 pairs each) | **off** until the owner has felt it: one new snag in a gap exactly as high as the hull, and on the arena a little less often the same as the engine's mover is with itself | 7137a45, 4ab4acb |
 
 **What `native_mover` changes, in numbers.** The same inputs with both movers, 20 runs of 90 s per level (`tools/mover_proof.gd`), begun anew from a fixed place every 6 s ("stretch"):
 
