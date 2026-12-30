@@ -8,3 +8,4 @@ respawn_sec = 30.0
 dropped_life_sec = 20.0
 reach = 1.5
 auto_switch = true
+retake_delay_sec = 1.0

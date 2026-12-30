@@ -5,8 +5,10 @@ extends TestBase
 const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
 const SMG: WeaponDef = preload("res://game/weapons/defs/smg.tres")
 var katana: WeaponDef = preload("res://game/weapons/defs/katana.tres")
+const MOVEMENT: MovementTuning = preload("res://game/tuning/movement.tres")
 const SPOT: Vector3 = Vector3(0, 0, 8)
 var rules: PickupTuning = WeaponPickup.TUNING
+var _retake_delay: float = rules.retake_delay_sec
 
 
 func _pad(at: Vector3 = SPOT, def: WeaponDef = SNIPER) -> WeaponPickup:
@@ -59,6 +61,7 @@ func _primary(c: Character) -> WeaponInstance:
 func _exit_tree() -> void:
 	katana.death_drop_chance = 0.35
 	rules.auto_switch = true
+	rules.retake_delay_sec = _retake_delay
 
 
 func test_swapping_takes_a_press_of_use() -> void:
@@ -80,7 +83,7 @@ func test_swapping_takes_a_press_of_use() -> void:
 	var lying: Array[WeaponPickup] = _dropped()
 	check(lying.size() == 1 and lying[0].def == SMG and lying[0].magazine == 7 and lying[0].reserve == 31, "the machine gun lies there with its rounds")
 	check(lying[0].global_position.distance_to(SPOT) < 0.05, "at the feet")
-	_run([c], 10)
+	_run([c], seconds(rules.retake_delay_sec) + 1)
 	check(_dropped().size() == 1 and _primary(c).def == SNIPER, "and stays there")
 	c.weapons.current.magazine = 2
 	_use(c)
@@ -295,6 +298,9 @@ func test_prompt_and_notice() -> void:
 	check(c.weapons.current.def == SNIPER, "E takes it on the next tick")
 	check(not rig.selector.is_open, "and closes a selector that still shows the old one")
 	check(notice.is_showing() and notice.text == "SNIPER RIFLE", "the HUD tells")
+	prompt._process(DT)
+	check(prompt.text.is_empty(), "the one just left is not offered: %s" % prompt.text)
+	_run([c], seconds(rules.retake_delay_sec) + 1)
 	prompt._process(DT)
 	check(prompt.text == "SWAP FOR MACHINE GUN", "back again? %s" % prompt.text)
 	c.weapons.current.reserve = 2
@@ -588,3 +594,138 @@ func test_pistol_rounds_are_finite_and_restocked() -> void:
 	_run([c], 2)
 	check(pistol.reserve == 60, "walking over a dropped pistol fills the reserve, got %d" % pistol.reserve)
 	check(drop.available, "what did not fit stays on the ground")
+
+
+## Someone who wants to bring two weapons down the range as fast as it goes: ahead until the one on the ground is only just
+## in reach, `use` on every single tick. Returns how fast the pair gets ahead, in metres per second.
+func _juggle(sprint: bool) -> float:
+	var start: Vector3 = Vector3(0, 0, 18)
+	var c: Character = spawn(start)
+	_lay(SNIPER, 4, 8, start)
+	var ticks: int = seconds(4.0)
+	for i: int in ticks:
+		var gap: float = c.global_position.distance_to(_dropped()[0].global_position)
+		# Braking at the edge of the reach, and a step back after running past it.
+		var room: float = rules.reach - 0.05 - gap + c.velocity.z * 0.12
+		c.intent.move = Vector2(0, 1.0 if rules.retake_delay_sec == 0.0 else clampf(room * 4.0, -1.0, 1.0))
+		c.intent.sprint = sprint
+		c.intent.use = true
+		_run([c], 1)
+	var speed: float = (start.z - _dropped()[0].global_position.z) / (ticks * DT)
+	check(_dropped().size() == 1, "still a pair")
+	c.free()
+	for left: WeaponPickup in WeaponPickup.all.duplicate():
+		left.free()
+	return speed
+
+
+func test_juggling_two_weapons_is_slow() -> void:
+	var walking: float = MOVEMENT.run_speed
+	var run: float = _juggle(false)
+	var sprint: float = _juggle(true)
+	for speed: float in [run, sprint]:
+		check(speed > rules.reach / rules.retake_delay_sec * 0.6, "the test does juggle: %.2f m/s" % speed)
+		check(speed < walking * 0.5, "%.2f m/s, walking is %.2f" % [speed, walking])
+		check(speed <= rules.reach / rules.retake_delay_sec + 0.1, "one reach per wait at most: %.2f m/s" % speed)
+	print("      juggling: %.2f m/s running, %.2f sprinting" % [run, sprint])
+	rules.retake_delay_sec = 0.0
+	run = _juggle(false)
+	check(run > walking * 0.9, "without the wait the pair keeps up with the runner: %.2f m/s" % run)
+
+
+func test_the_one_just_left_has_to_wait() -> void:
+	_pad()
+	var c: Character = spawn(SPOT)
+	_use(c)
+	var left: WeaponPickup = _dropped()[0]
+	left.set_physics_process(false)
+	check(left.is_held_back(c) and WeaponPickup.find_usable(c) == null, "not for the one who left it")
+	_use(c)
+	check(_primary(c).def == SNIPER and left.available, "E does nothing")
+	_run([c], seconds(rules.retake_delay_sec) - 4)
+	_use(c)
+	check(_primary(c).def == SNIPER and left.available, "nor just before the time is over")
+	_run([c], 4)
+	check(_primary(c).def == SNIPER, "an early press is not remembered")
+	_use(c)
+	check(_primary(c).def == SMG, "then it can be taken back")
+	check(_dropped().size() == 1 and _dropped()[0].is_held_back(c), "and the rifle has to wait in turn")
+	var other: Character = spawn(SPOT)
+	check(not _dropped()[0].is_held_back(other) and WeaponPickup.use(other), "someone else takes it at once")
+	check(_primary(other).def == SNIPER, "the rifle")
+	rules.retake_delay_sec = 0.0
+	c.global_position = SPOT + Vector3(8, 0, 0)
+	_lay(SNIPER, 4, 8, c.global_position)
+	check(WeaponPickup.use(c) and _primary(c).def != SMG and WeaponPickup.use(c) and _primary(c).def == SMG, "0: back and forth without a wait")
+
+
+func test_another_weapon_can_be_taken_meanwhile() -> void:
+	var heavy: WeaponDef = load("res://game/weapons/defs/heavy_pistol.tres") as WeaponDef
+	_pad()
+	var c: Character = spawn(SPOT)
+	_use(c)
+	var left: WeaponPickup = _dropped()[0]
+	var far: WeaponPickup = _lay(heavy, 5, 5, SPOT + Vector3(0, 0, -rules.reach * 0.8))
+	aim(c, left.get_centre())
+	step([c], 1)
+	check(left.is_held_back(c) and WeaponPickup.find_usable(c) == far, "the other one, even when looking at the one just left")
+	_use(c)
+	check(c.weapons.get_in_slot(heavy.slot).def == heavy and _primary(c).def == SNIPER, "and E takes it")
+
+
+func test_weapons_of_the_dead_have_no_wait() -> void:
+	var c: Character = spawn(SPOT)
+	c.weapons.take(SNIPER, 4, 8)
+	c.kill()
+	var finder: Character = spawn(SPOT, 1)
+	var found: WeaponPickup = WeaponPickup.find_usable(finder)
+	check(found != null and found.def == SNIPER, "offered on the tick of the death")
+	check(_dropped().all(func(p: WeaponPickup) -> bool: return not p.is_held_back(c) and not p.is_held_back(finder)), "nobody has to wait")
+	_use(finder)
+	check(_primary(finder).def == SNIPER, "and taken")
+
+
+## Lying still and dark tells the one who has to wait; for everybody else it looks as always.
+func test_the_one_just_left_is_dark_for_who_left_it() -> void:
+	_pad()
+	var c: Character = spawn(SPOT)
+	Game.local_player = c
+	_use(c)
+	var left: WeaponPickup = _dropped()[0]
+	left._process(DT)
+	check(not left._halo.visible and left._look.visible and left._age == 0.0, "no glow, no turning, but there")
+	Game.local_player = null
+	left._process(DT)
+	check(left._halo.visible and left._age > 0.0, "as always for others")
+	Game.local_player = c
+	_run([c], seconds(rules.retake_delay_sec) + 1)
+	left._process(DT)
+	check(left._halo.visible, "and for them once they can take it")
+	Game.local_player = null
+
+
+## The worst case: a bot that wants the weapon it has only just left, because the new one is empty.
+func test_a_bot_does_not_wait_for_the_one_it_just_left() -> void:
+	await BotSim.wait_for_navigation(get_tree())
+	Game.start_match()
+	var spot: Vector3 = Vector3(-16, 0, 6)
+	var bot: Character = spawn(spot)
+	var brain: BotBrain = BotBrain.new()
+	bot.add_child(brain)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	brain.set_physics_process(false)
+	_lay(SNIPER, 4, 0, spot)
+	check(WeaponPickup.use(bot), "swapped")
+	var left: WeaponPickup = _dropped()[0]
+	left.set_physics_process(false)
+	_primary(bot).magazine = 0
+	check(brain._grab._is_better(left) and brain._grab.score() == 0.0, "wants it, but has nothing to fetch")
+	brain._grab.tick(DT)
+	check(not bot.intent.use, "and does not press")
+	for i: int in seconds(rules.retake_delay_sec) + 1:
+		left.tick(DT)
+	check(brain._grab.score() > 0.0, "goes for it once it can have it")
+	brain._grab.think()
+	brain._grab.tick(DT)
+	check(bot.intent.use, "and presses")

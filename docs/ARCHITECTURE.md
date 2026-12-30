@@ -262,6 +262,10 @@ weapons (`pickups` in `arena.tscn`) and calls `WeaponPickup.place(marker, def)`.
 - *Swapping*: only by `intent.use` (E), on its tick, with no buffer: `WeaponPickup.use(character)` takes `find_usable(character)`, the weapon in reach of another kind
   than the one carried that is nearest to the centre of the view, and leaves the old one at the feet with its rounds.
   A default melee weapon in place of a better one is only offered if nothing else is in reach. Signal `weapon_picked_up(weapon)`.
+- *No juggling*: the one who left a weapon in a swap cannot take that same one back for `retake_delay_sec` (1 s; 0 turns it off). `is_held_back(character)` says so;
+  `find_usable` skips it, and with it E, the prompt and the bots, and `BotGrab` does not go for it. Another weapon in reach can be taken meanwhile, and everybody
+  else can take the one left at once. Weapons of the dead are never held back. For the local player the weapon lies still and without its glow until the wait is over.
+  With E on every tick two weapons get ahead at about `reach / retake_delay_sec`, far below running speed; without the wait it is full sprinting speed.
 - *Death*: `WeaponPickup.drop_all(character)` lays out `weapons.death_drops`, which `roll_death_drops()` decides once per death: every weapon
   with something left in it, with the chance `WeaponDef.death_drop_chance` (katana 0.35, all others 1). Weapons left in a swap always drop.
 - An empty gun is never dropped, in a swap or by the dead: it vanishes.
