@@ -53,7 +53,8 @@ func look_at(point: Vector3) -> void:
 ## Look along a flat world direction.
 func look_along(direction: Vector3) -> void:
 	if direction.length_squared() > 0.0001:
-		look_at(_brain.character.get_eye_position() + direction.normalized() * 12.0)
+		_contact = null
+		_look_point = _brain.character.get_eye_position() + direction.normalized() * 12.0
 
 
 ## True when the crosshair is about where the bot believes the target is. `precise`: for single aimed shots.
@@ -70,29 +71,29 @@ func get_time_on_target() -> float:
 
 
 func tick(delta: float) -> void:
-	var intent: CharacterIntent = _brain.character.intent
-	var eye: Vector3 = _brain.character.get_eye_position()
-	var skill: BotSkill = _brain.skill
+	var me: Character = _brain.character
+	var intent: CharacterIntent = me.intent
 	var tracking: bool = _contact != null and is_instance_valid(_contact.who)
-	var point: Vector3 = _get_target_point() if tracking else _look_point
-	var d: Vector3 = point - eye
+	var d: Vector3 = (_get_target_point() if tracking else _look_point) - me.get_eye_position()
 	_distance = d.length()
 	if _distance < 0.05:
 		return
 	var want: Vector2 = Vector2(atan2(-d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length()))
-	var rate: float = deg_to_rad(_brain.tuning.look_turn_rate_deg)
-	var gain: float = 5.0
-	var lead: Vector2 = Vector2.ZERO
+	var rate: float
+	var turn: Vector2
 	if tracking:
+		var skill: BotSkill = _brain.skill
 		rate = deg_to_rad(skill.turn_rate_deg)
-		gain = skill.turn_gain
 		_update_target_rate(want, delta)
 		_update_error(delta)
-		lead = _target_rate * skill.tracking
 		want += _error
-		want.y -= _brain.character.weapons.recoil.y * skill.recoil_control
-	_remaining = Vector2(wrapf(want.x - intent.yaw, -PI, PI), want.y - intent.pitch)
-	var turn: Vector2 = _remaining * gain + lead
+		want.y -= me.weapons.recoil.y * skill.recoil_control
+		_remaining = Vector2(wrapf(want.x - intent.yaw, -PI, PI), want.y - intent.pitch)
+		turn = _remaining * skill.turn_gain + _target_rate * skill.tracking
+	else:
+		rate = deg_to_rad(_brain.tuning.look_turn_rate_deg)
+		_remaining = Vector2(wrapf(want.x - intent.yaw, -PI, PI), want.y - intent.pitch)
+		turn = _remaining * 5.0
 	intent.yaw = wrapf(intent.yaw + clampf(turn.x, -rate, rate) * delta, -PI, PI)
 	intent.pitch = clampf(intent.pitch + clampf(turn.y, -rate, rate) * delta, -1.4, 1.4)
 

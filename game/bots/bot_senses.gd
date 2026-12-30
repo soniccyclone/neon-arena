@@ -8,8 +8,10 @@ const TOUCH_RANGE: float = 1.6
 
 var contacts: Dictionary[int, BotContact] = {}
 
+## The next look round, on the clock of the brain.
+var due: float = 0.0
+
 var _brain: BotBrain
-var _next: float = 0.0
 var _heard: Dictionary[int, int] = {}
 var _ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
@@ -31,32 +33,49 @@ func forget(id: int) -> void:
 
 
 func delay(seconds: float) -> void:
-	_next = _brain.now + seconds
+	due = _brain.now + seconds
 
 
 func tick() -> void:
-	if _brain.now < _next:
+	var now: float = _brain.now
+	if now < due:
 		return
-	_next = _brain.now + _brain.tuning.sense_interval
+	due = now + _brain.tuning.sense_interval
 	var me: Character = _brain.character
+	var team: int = me.team
+	var world: BotWorld = _brain.world
+	var skill: BotSkill = _brain.skill
 	var eye: Vector3 = me.get_eye_position()
 	var facing: Vector3 = Basis.from_euler(Vector3(me.pitch, me.yaw, 0.0)) * Vector3.FORWARD
 	var sight_range: float = _brain.get_sight_range()
-	var half_view: float = deg_to_rad(_brain.skill.fov_deg) * 0.5
+	var half_view: float = deg_to_rad(skill.fov_deg) * 0.5
+	var steps_range: float = skill.hear_steps_range
+	var guns_range: float = skill.hear_guns_range
 	for c: Character in Game.characters:
-		if c.team == me.team:
+		if c.team == team:
 			continue
 		var id: int = c.get_instance_id()
-		var noise: BotWorld.Ear = _brain.world.noise_of(c)
+		var noise: BotWorld.Ear = world.noise_of(c)
 		var contact: BotContact = contacts.get(id)
-		if contact != null and (not c.alive or contact.life != noise.life):
+		var alive: bool = c.alive
+		if contact != null and (not alive or contact.life != noise.life):
 			contacts.erase(id)
 			contact = null
-		if not c.alive:
+		if not alive:
 			_heard[id] = noise.shots
 			continue
-		_look(c, id, contact, noise, eye, facing, sight_range, half_view)
-		_listen(c, id, noise, eye)
+		var chest: Vector3 = c.get_aim_point()
+		# Too far off to be seen, and not in view so far: nothing to look at.
+		if chest.distance_to(eye) < sight_range or (contact != null and contact.visible):
+			_look(c, id, contact, noise, eye, chest, facing, sight_range, half_view)
+		var shots: int = noise.shots
+		var heard: int = _heard.get(id, -1)
+		var fired: bool = heard >= 0 and heard != shots
+		if heard != shots:
+			_heard[id] = shots
+		var distance: float = eye.distance_to(c.get_global_position())
+		if (fired and distance < guns_range) or (distance < steps_range and (not c.crouching or c.sliding or c.dodging) and c.get_horizontal_speed() > 4.0):
+			_hear(c, distance)
 
 
 ## Damage always reveals the direction it came from.
@@ -120,9 +139,8 @@ func is_blocked(from: Vector3, to: Vector3) -> bool:
 	return not _brain.character.get_world_3d().get_direct_space_state().intersect_ray(_ray).is_empty()
 
 
-func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye: Vector3, facing: Vector3,
-		sight_range: float, half_view: float) -> void:
-	var chest: Vector3 = c.get_aim_point()
+func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye: Vector3, chest: Vector3,
+		facing: Vector3, sight_range: float, half_view: float) -> void:
 	var to: Vector3 = chest - eye
 	var distance: float = to.length()
 	var was_visible: bool = contact != null and contact.visible
@@ -162,14 +180,7 @@ func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye:
 		_brain.world.report(_brain.character.team, contact.position)
 
 
-func _listen(c: Character, id: int, noise: BotWorld.Ear, eye: Vector3) -> void:
-	var fired: bool = _heard.get(id, noise.shots) != noise.shots
-	_heard[id] = noise.shots
-	var distance: float = eye.distance_to(c.get_global_position())
-	var steps: bool = distance < _brain.skill.hear_steps_range and (not c.crouching or c.sliding or c.dodging) \
-			and c.get_horizontal_speed() > 4.0
-	if not steps and not (fired and distance < _brain.skill.hear_guns_range):
-		return
+func _hear(c: Character, distance: float) -> void:
 	var contact: BotContact = _get_or_add(c)
 	if contact.visible or _brain.now - contact.last_seen < 0.5:
 		return

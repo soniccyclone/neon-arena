@@ -115,32 +115,52 @@ func _physics_process(delta: float) -> void:
 		return
 	if nav == null:
 		_set_up()
-	if world.points.is_empty() and not world.prepare(get_tree(), nav.agent.get_navigation_map()):
-		return
 	if not _active:
+		if world.points.is_empty() and not world.prepare(get_tree(), nav.agent.get_navigation_map()):
+			return
 		_activate()
-	var began: int = Time.get_ticks_usec() if TickCost.on else 0
-	senses.tick()
-	if TickCost.on:
-		TickCost.usec[TickCost.Part.SENSES] += Time.get_ticks_usec() - began
+	if now >= senses.due:
+		var began: int = Time.get_ticks_usec() if TickCost.on else 0
+		senses.tick()
+		if TickCost.on:
+			TickCost.usec[TickCost.Part.SENSES] += Time.get_ticks_usec() - began
 	if target != null and not (target.is_engageable() and senses.contacts.has(target.who.get_instance_id())):
 		target = null
 		_next_think = minf(_next_think, now)
 	if now >= _next_think:
-		began = Time.get_ticks_usec() if TickCost.on else 0
+		var began: int = Time.get_ticks_usec() if TickCost.on else 0
 		_think()
 		if TickCost.on:
 			TickCost.usec[TickCost.Part.DECISIONS] += Time.get_ticks_usec() - began
 	move = Vector3.ZERO
 	sprint = false
 	crouch = false
-	character.intent.fire = false
-	character.intent.aim = false
+	var intent: CharacterIntent = character.intent
+	intent.fire = false
+	intent.aim = false
 	behaviour.tick(delta)
 	if target == null:
 		gun.pick_up_blade()
 	aim.tick(delta)
-	_write_movement()
+	# What all of it comes to for the body.
+	var direction: Vector3 = nav.adjust(move)
+	if Net.is_active():
+		direction = nav.keep_apart(direction)
+	direction = nav.keep_ashore(direction)
+	if _roll != Vector3.ZERO:
+		intent.dodge = true
+		direction = _roll
+		_roll = Vector3.ZERO
+	else:
+		intent.dodge = false
+	# Small pushes would only fight friction.
+	if direction.length_squared() < 0.09:
+		intent.move = Vector2.ZERO
+	else:
+		intent.move_towards(direction)
+	intent.sprint = sprint
+	intent.crouch = crouch
+	intent.jump = now < _jump_until
 
 
 # --- For behaviours -----------------------------------------------------------------------------
@@ -317,23 +337,6 @@ func _switch(next: BotBehaviour) -> void:
 	if debug:
 		_label.text = "%s\n%s" % [character.display_name, get_state_name()]
 		print("[bot] %6.1f %s -> %s" % [now, character.display_name, get_state_name()])
-
-
-func _write_movement() -> void:
-	var intent: CharacterIntent = character.intent
-	var direction: Vector3 = nav.keep_ashore(nav.keep_apart(nav.adjust(move)))
-	intent.dodge = _roll != Vector3.ZERO
-	if intent.dodge:
-		direction = _roll
-		_roll = Vector3.ZERO
-	# Small pushes would only fight friction.
-	if direction.length_squared() < 0.09:
-		intent.move = Vector2.ZERO
-	else:
-		intent.move_towards(direction)
-	intent.sprint = sprint
-	intent.crouch = crouch
-	intent.jump = now < _jump_until
 
 
 func _on_damaged(_amount: float, attacker: Character, from: Vector3, _headshot: bool) -> void:

@@ -188,15 +188,15 @@ func _measure(map: String, level: int, args: Dictionary) -> void:
 		fingerprint = _add_to(fingerprint, game.characters)
 		frame_began = Time.get_ticks_usec()
 	print("\n%s: %d ticks, seed %d, %d kills, fingerprint %08x" % [map, ticks, sim.base_seed, sim.kills, fingerprint & 0xffffffff])
-	print("  ms per tick                          mean  median     95%")
+	print("  ms per tick                          mean  median     95%     99%    most")
 	for i: int in parts.size():
 		var list: PackedFloat64Array = parts[i]
 		var sum: float = 0.0
 		for value: float in list:
 			sum += value
 		list.sort()
-		print("  %-34s %6.3f  %6.3f  %6.3f" % [["bot brains", "characters, weapons, pickups", "physics engine, navigation", "whole tick", "a frame, without its tick"][i],
-				sum / ticks / 1000.0, list[ticks / 2] / 1000.0, list[int(ticks * 0.95)] / 1000.0])
+		print("  %-34s %6.3f  %6.3f  %6.3f  %6.3f  %6.3f" % [["bot brains", "characters, weapons, pickups", "physics engine, navigation", "whole tick", "a frame, without its tick"][i],
+				sum / ticks / 1000.0, list[ticks / 2] / 1000.0, list[int(ticks * 0.95)] / 1000.0, list[int(ticks * 0.99)] / 1000.0, list[-1] / 1000.0])
 	if level > 0:
 		_print_functions(ticks, args.get("top", "45").to_int())
 	for marker: Node in markers:
