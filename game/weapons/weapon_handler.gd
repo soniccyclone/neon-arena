@@ -498,26 +498,26 @@ func _release_shockwave(def: WeaponDef, spared: Array[Character]) -> void:
 	for victim: Character in Hitscan.blast(character, centre, def.shockwave_radius):
 		if spared.has(victim) or victim.is_spawn_protected():
 			continue
-		var away: Vector3 = victim.global_position - centre
+		var away: Vector3 = victim.get_global_position() - centre
 		away.y = 0.0
 		var share: float = lerpf(1.0, def.knockback_at_edge, clampf(away.length() / def.shockwave_radius, 0.0, 1.0))
-		away = away.normalized() if away.length() > 0.05 else -character.global_basis.z
+		away = away.normalized() if away.length() > 0.05 else -character.get_global_basis().z
 		thrown.append(victim)
 		victim.apply_knockback((away * def.knockback_speed + Vector3.UP * def.knockback_lift) * share, character, def.id)
 		victim.take_damage(def.shockwave_damage, character, def.id, false)
 	if def.shockwave_self_push != Vector2.ZERO:
-		character.apply_knockback(character.global_basis.z * def.shockwave_self_push.x + Vector3.UP * def.shockwave_self_push.y)
+		character.apply_knockback(character.get_global_basis().z * def.shockwave_self_push.x + Vector3.UP * def.shockwave_self_push.y)
 	character.shockwave_released.emit(current, centre, thrown)
 
 
 ## On the ground in front of the wielder, short of a wall; level with the feet if the ground is too far down.
 func _get_smash_point(def: WeaponDef) -> Vector3:
-	var middle: Vector3 = character.global_position + Vector3.UP * character.get_hull_height() * 0.5
-	var ahead: Vector3 = -character.global_basis.z
+	var middle: Vector3 = character.get_global_position() + Vector3.UP * character.get_hull_height() * 0.5
+	var ahead: Vector3 = -character.get_global_basis().z
 	var wall: Dictionary = Hitscan.cast_world(character, middle, middle + ahead * def.shockwave_ahead)
 	var reach: float = def.shockwave_ahead if wall.is_empty() else maxf(0.0, middle.distance_to(wall.position) - 0.1)
 	var above: Vector3 = middle + ahead * reach
-	var feet: Vector3 = character.global_position + ahead * reach
+	var feet: Vector3 = character.get_global_position() + ahead * reach
 	var ground: Dictionary = Hitscan.cast_world(character, above, feet + Vector3.DOWN * def.shockwave_ground_reach)
 	return ground.position if not ground.is_empty() else feet
 

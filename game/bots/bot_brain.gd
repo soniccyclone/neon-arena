@@ -158,7 +158,7 @@ func roll(direction: Vector3) -> bool:
 	for share: float in [0.25, 0.5, 0.75, 1.0]:
 		if not nav.is_walkable(direction, distance * share):
 			return false
-	var raised: Transform3D = character.global_transform.translated(Vector3.UP * character.tuning.step_height)
+	var raised: Transform3D = character.get_global_transform().translated(Vector3.UP * character.tuning.step_height)
 	if character.test_move(raised, direction * distance):
 		return false
 	_roll = direction
@@ -198,7 +198,7 @@ func was_hurt_recently(seconds: float) -> bool:
 
 
 func flat_direction_to(point: Vector3) -> Vector3:
-	var to: Vector3 = point - character.global_position
+	var to: Vector3 = point - character.get_global_position()
 	to.y = 0.0
 	return to.normalized()
 
@@ -227,9 +227,9 @@ func get_friends_centre() -> Vector3:
 	var count: int = 0
 	for c: Character in Game.characters:
 		if c != character and c.team == character.team and c.alive:
-			sum += c.global_position
+			sum += c.get_global_position()
 			count += 1
-	return sum / count if count > 0 else character.global_position
+	return sum / count if count > 0 else character.get_global_position()
 
 
 func get_state_name() -> String:

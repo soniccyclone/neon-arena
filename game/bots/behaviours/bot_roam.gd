@@ -100,7 +100,7 @@ func tick(_delta: float) -> void:
 func _keep_watch() -> void:
 	var front: Vector3 = brain.world.get_front(brain.character.team)
 	if _flanking:
-		var me: Vector3 = brain.character.global_position
+		var me: Vector3 = brain.character.get_global_position()
 		var seen: BotWorld.Sighting = brain.world.get_sighting_ahead(brain.character.team, me, front, brain.tuning.sighting_sec)
 		brain.aim.look_along(brain.flat_direction_to(seen.position) if seen != null else front.rotated(Vector3.UP, _glance * 0.45))
 		brain.crouch = _ambush
@@ -125,7 +125,7 @@ func _keep_watch() -> void:
 func _pick_point() -> void:
 	var world: BotWorld = brain.world
 	var tuning: BotTuning = brain.tuning
-	var me: Vector3 = brain.character.global_position
+	var me: Vector3 = brain.character.get_global_position()
 	var team: int = brain.character.team
 	var friends: Vector3 = brain.get_friends_centre()
 	# Contested ground: from midfield into the enemy half, but not into the enemy spawn.
@@ -187,7 +187,7 @@ func _pick_point() -> void:
 ## The next step of the way round; once past the enemy's line, back towards the middle through the ground where they hold, then the
 ## other side.
 func _get_flank_depth() -> float:
-	var depth: float = brain.get_depth(brain.character.global_position)
+	var depth: float = brain.get_depth(brain.character.get_global_position())
 	if _turned_in:
 		if depth < FLANK_TO - FLANK_STEP:
 			_turned_in = false

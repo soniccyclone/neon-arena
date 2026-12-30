@@ -32,7 +32,7 @@ func score() -> float:
 	var threat: BotContact = _find_threat()
 	if threat == null:
 		return 0.0
-	var distance: float = brain.character.global_position.distance_to(threat.position)
+	var distance: float = brain.character.get_global_position().distance_to(threat.position)
 	var hurt: bool = brain.character.health < brain.skill.retreat_health * (1.4 - brain.personality.aggression)
 	if not hurt and not (brain.gun.is_helpless() and distance > 5.0):
 		return 0.0
@@ -102,7 +102,7 @@ func _find_threat() -> BotContact:
 ## The best few points by distance are checked with rays; the first that hides the bot wins.
 func _find_point(threat_eye: Vector3) -> int:
 	var world: BotWorld = brain.world
-	var me: Vector3 = brain.character.global_position
+	var me: Vector3 = brain.character.get_global_position()
 	var to_threat: Vector3 = brain.flat_direction_to(threat_eye)
 	var radius: float = brain.tuning.cover_search_radius
 	var found: PackedInt32Array = []

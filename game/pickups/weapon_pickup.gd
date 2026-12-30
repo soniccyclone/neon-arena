@@ -69,13 +69,13 @@ static func place(marker: Node3D, weapon: WeaponDef, back_after: float = TUNING.
 static func drop(from: Character, weapon: WeaponInstance, aside: Vector3 = Vector3.ZERO, left_by: Character = null) -> WeaponPickup:
 	if weapon == null or (weapon.def.uses_ammo() and weapon.get_rounds() == 0):
 		return null
-	var ground: Vector3 = find_ground(from, from.global_position, aside)
+	var ground: Vector3 = find_ground(from, from.get_global_position(), aside)
 	return lay(from.get_parent(), weapon.def, weapon.magazine, weapon.reserve, ground, left_by) if ground.is_finite() else null
 
 
 ## The ground below `at`, moved `aside` if there is room. Infinite if there is none above the sea.
 static func find_ground(anyone: Character, at: Vector3, aside: Vector3 = Vector3.ZERO) -> Vector3:
-	var space: PhysicsDirectSpaceState3D = anyone.get_world_3d().direct_space_state
+	var space: PhysicsDirectSpaceState3D = anyone.get_world_3d().get_direct_space_state()
 	var start: Vector3 = at + Vector3.UP * 0.5
 	if aside != Vector3.ZERO and space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + aside * 1.5, Layers.WORLD)).is_empty():
 		start += aside
@@ -120,7 +120,7 @@ static func drop_all(from: Character) -> void:
 		return
 	var weapons: Array[WeaponInstance] = from.weapons.death_drops
 	for i: int in weapons.size():
-		drop(from, weapons[i], get_aside(from.global_basis.x, i, weapons.size()))
+		drop(from, weapons[i], get_aside(from.get_global_basis().x, i, weapons.size()))
 
 
 static func get_aside(right: Vector3, index: int, count: int) -> Vector3:
@@ -208,6 +208,8 @@ func tick(delta: float) -> void:
 func _tick_clocks(delta: float) -> void:
 	if _retake_left > 0.0:
 		_retake_left = maxf(0.0, _retake_left - delta)
+	if time_left == 0.0:
+		return
 	if is_shown_only():
 		time_left = maxf(0.0, time_left - delta) # What happens then the host says.
 	elif time_left > 0.0:
@@ -220,8 +222,10 @@ func _tick_clocks(delta: float) -> void:
 
 
 func _look_underfoot() -> void:
+	var here: Vector3 = get_global_position()
 	for c: Character in Game.characters:
-		if c.alive and c.puppet == null and is_underfoot(c) and _give_ammo(c): # Other machines ask for theirs.
+		if absf(c.get_global_position().y - here.y) < TUNING.walk_over_height and c.alive and c.puppet == null and is_underfoot(c) \
+				and _give_ammo(c): # Other machines ask for theirs.
 			return
 
 
@@ -237,7 +241,7 @@ static func _measure_travel() -> void:
 		_travelled += 1000.0 # Somebody new may be anywhere.
 	var most: float = 0.0
 	for i: int in count:
-		var at: Vector3 = Game.characters[i].global_position
+		var at: Vector3 = Game.characters[i].get_global_position()
 		most = maxf(most, at.distance_squared_to(_places[i]))
 		_places[i] = at
 	_travelled += sqrt(most)
@@ -263,7 +267,7 @@ func get_centre() -> Vector3:
 
 ## Near enough for `use`.
 func is_in_reach(c: Character) -> bool:
-	return c.global_position.distance_to(global_position) < TUNING.reach
+	return c.get_global_position().distance_to(get_global_position()) < TUNING.reach
 
 
 ## Left here by `c` in a swap a moment ago: not to be taken back by them yet (`PickupTuning.retake_delay_sec`).
@@ -273,7 +277,7 @@ func is_held_back(c: Character) -> bool:
 
 ## Near enough to take its rounds by walking over it.
 func is_underfoot(c: Character) -> bool:
-	var to: Vector3 = c.global_position - global_position
+	var to: Vector3 = c.get_global_position() - get_global_position()
 	return absf(to.y) < TUNING.walk_over_height and Vector2(to.x, to.z).length() < TUNING.walk_over_reach
 
 
@@ -427,7 +431,7 @@ func _build_look() -> void:
 	var box: AABB = AABB()
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh: MeshInstance3D = node as MeshInstance3D
-		var part: AABB = _look.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+		var part: AABB = _look.get_global_transform().affine_inverse() * mesh.get_global_transform() * mesh.get_aabb()
 		box = part if box.size == Vector3.ZERO else box.merge(part)
 	model.basis = Basis(Vector3.RIGHT, deg_to_rad(12.0)).scaled(Vector3.ONE * TUNING.model_scale)
 	model.position = model.basis * -box.get_center()

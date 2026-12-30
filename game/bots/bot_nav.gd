@@ -105,7 +105,7 @@ func stop() -> void:
 
 
 func has_arrived() -> bool:
-	return has_goal and _brain.character.global_position.distance_to(goal) < _tolerance + 0.3
+	return has_goal and _brain.character.get_global_position().distance_to(goal) < _tolerance + 0.3
 
 
 ## The last check found the bot pushing without getting anywhere.
@@ -114,7 +114,7 @@ func is_stuck() -> bool:
 
 
 func distance_left() -> float:
-	return _brain.character.global_position.distance_to(goal) if has_goal else 0.0
+	return _brain.character.get_global_position().distance_to(goal) if has_goal else 0.0
 
 
 ## Flat direction towards the next path corner, or zero. Takes the jump over low cover where that is shorter.
@@ -124,7 +124,7 @@ func follow() -> Vector3:
 	_followed_at = _brain.now
 	if vault.active:
 		return vault.steer_ahead()
-	var me: Vector3 = _brain.character.global_position
+	var me: Vector3 = _brain.character.get_global_position()
 	var next: Vector3 = agent.get_next_path_position()
 	if agent.is_navigation_finished():
 		# The path ended somewhere else: the goal is off the mesh or cut off.
@@ -144,7 +144,7 @@ func adjust(wish: Vector3) -> Vector3:
 	var now: float = _brain.now
 	if _thrown_at >= 0.0:
 		_check_at = now + _brain.tuning.stuck_sec
-		_check_from = _brain.character.global_position
+		_check_from = _brain.character.get_global_position()
 		if _brain.character.is_on_floor() and now - _thrown_at > 0.1: # The floor check is a tick behind the throw.
 			_thrown_at = -1.0
 			_strikes = 0
@@ -156,14 +156,14 @@ func adjust(wish: Vector3) -> Vector3:
 		vault.cancel() # The behaviour wants something else.
 	if vault.active:
 		_check_at = now + _brain.tuning.stuck_sec
-		_check_from = _brain.character.global_position
+		_check_from = _brain.character.get_global_position()
 		var ahead: Vector3 = vault.steer()
 		if not vault.active and has_goal:
 			agent.target_position = goal # A fresh path from here.
 		return ahead
 	if wish == Vector3.ZERO:
 		_check_at = now + _brain.tuning.stuck_sec
-		_check_from = _brain.character.global_position
+		_check_from = _brain.character.get_global_position()
 		return _get_separation()
 	_check_stuck(wish)
 	if now < _sidestep_until:
@@ -183,19 +183,19 @@ func keep_apart(direction: Vector3) -> Vector3:
 		_ghost = null
 		var nearest: float = BODY_WATCH
 		for c: Character in Game.characters:
-			if c.puppet != null and c.alive and c.team != me.team and c.global_position.distance_to(me.global_position) < nearest:
-				nearest = c.global_position.distance_to(me.global_position)
+			if c.puppet != null and c.alive and c.team != me.team and c.get_global_position().distance_to(me.get_global_position()) < nearest:
+				nearest = c.get_global_position().distance_to(me.get_global_position())
 				_ghost = c
 	if not is_instance_valid(_ghost) or not _ghost.is_inside_tree() or not _ghost.alive: # It may have left the match this moment.
 		return direction
-	var to: Vector3 = _ghost.global_position - me.global_position
+	var to: Vector3 = _ghost.get_global_position() - me.get_global_position()
 	if absf(to.y) > me.get_hull_height():
 		return direction
 	to.y = 0.0
 	var distance: float = to.length()
 	if distance >= BODY_GAP:
 		return direction
-	to = to / distance if distance > 0.05 else me.global_basis.z
+	to = to / distance if distance > 0.05 else me.get_global_basis().z
 	if distance < BODY_GAP * 0.8:
 		return -to
 	return direction - to * maxf(0.0, direction.dot(to))
@@ -207,26 +207,26 @@ func keep_ashore(direction: Vector3) -> Vector3:
 	var me: Character = _brain.character
 	var grounded: bool = me.is_on_floor()
 	if grounded:
-		_ground = me.global_position.y
+		_ground = me.get_global_position().y
 		_leaping = false
 	if KillZone.drop_level == -INF or _thrown_at >= 0.0 or _leaping or me.dodging:
 		return direction
-	var way: Vector3 = Vector3(me.velocity.x, 0.0, me.velocity.z)
+	var way: Vector3 = Vector3(me.get_velocity().x, 0.0, me.get_velocity().z)
 	var ahead: Vector3 = way * EDGE_SEC + direction * EDGE_METRES
 	if not grounded: # Where it comes down, if that is as high as where it took off.
-		var up: float = me.velocity.y
-		var above: float = maxf(0.0, me.global_position.y - _ground)
+		var up: float = me.get_velocity().y
+		var above: float = maxf(0.0, me.get_global_position().y - _ground)
 		ahead = way * (up + sqrt(maxf(0.0, up * up + 2.0 * me.tuning.gravity * above))) / me.tuning.gravity
-	if not _is_drop(me.global_position + ahead, ahead):
+	if not _is_drop(me.get_global_position() + ahead, ahead):
 		return direction
 	vault.give_up() # The line it measured is safe, but the bot has strayed from it.
-	var land: Vector3 = NavigationServer3D.map_get_closest_point(agent.get_navigation_map(), me.global_position)
-	var back: Vector3 = land - me.global_position
+	var land: Vector3 = NavigationServer3D.map_get_closest_point(agent.get_navigation_map(), me.get_global_position())
+	var back: Vector3 = land - me.get_global_position()
 	back.y = 0.0
 	if grounded and back.length() > MAROONED_METRES:
 		back = back.normalized()
 		# With a run-up as long as there is room for one.
-		if _is_drop(me.global_position + back * (0.7 if way.dot(back) > LEAP_SPEED else 0.2), back):
+		if _is_drop(me.get_global_position() + back * (0.7 if way.dot(back) > LEAP_SPEED else 0.2), back):
 			_leaping = true
 			_brain.jump()
 		return back
@@ -239,7 +239,7 @@ func keep_ashore(direction: Vector3) -> Vector3:
 
 ## Nothing but the sea or the street below this place, seen from a bot that goes `way`. The face of a cliff counts as what lies at its foot.
 func _is_drop(place: Vector3, way: Vector3) -> bool:
-	var space: PhysicsDirectSpaceState3D = _brain.character.get_world_3d().direct_space_state
+	var space: PhysicsDirectSpaceState3D = _brain.character.get_world_3d().get_direct_space_state()
 	for i: int in 2:
 		var from: Vector3 = place if i == 0 else place + way.normalized() * 0.6
 		_down.from = from + Vector3.UP
@@ -254,7 +254,7 @@ func _is_drop(place: Vector3, way: Vector3) -> bool:
 
 ## True when a short move from here stays on the navmesh.
 func is_walkable(direction: Vector3, distance: float) -> bool:
-	var to: Vector3 = _brain.character.global_position + direction * distance
+	var to: Vector3 = _brain.character.get_global_position() + direction * distance
 	var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(agent.get_navigation_map(), to)
 	return absf(on_mesh.y - to.y) < 0.9 and Vector2(on_mesh.x - to.x, on_mesh.z - to.z).length_squared() < 0.09
 
@@ -263,7 +263,7 @@ func _check_stuck(wish: Vector3) -> void:
 	var now: float = _brain.now
 	if now < _check_at:
 		return
-	var me: Vector3 = _brain.character.global_position
+	var me: Vector3 = _brain.character.get_global_position()
 	var moved: float = Vector2(me.x - _check_from.x, me.z - _check_from.z).length()
 	_check_at = now + _brain.tuning.stuck_sec
 	_check_from = me
@@ -294,7 +294,7 @@ func _get_separation() -> Vector3:
 	for c: Character in Game.characters:
 		if c == me or c.team != me.team or not c.alive:
 			continue
-		var away: Vector3 = me.global_position - c.global_position
+		var away: Vector3 = me.get_global_position() - c.get_global_position()
 		if absf(away.y) > 1.5:
 			continue
 		away.y = 0.0

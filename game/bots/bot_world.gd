@@ -78,7 +78,7 @@ func prepare(tree: SceneTree, map: RID) -> bool:
 	var found: PackedVector3Array = []
 	var markers: Array[Node] = tree.get_nodes_in_group(&"cover_point")
 	for node: Node in markers:
-		var at: Vector3 = (node as Node3D).global_position
+		var at: Vector3 = (node as Node3D).get_global_position()
 		var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(map, at)
 		if on_mesh.distance_to(at) < 1.5:
 			found.append(on_mesh)
@@ -231,16 +231,16 @@ func _on_match_state_changed(_state: Game.MatchState) -> void:
 func _add_vantages(tree: SceneTree, map: RID) -> void:
 	for node: Node in tree.get_nodes_in_group(&"vantage_point"):
 		var marker: Node3D = node as Node3D
-		var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(map, marker.global_position)
-		if on_mesh.distance_to(marker.global_position) < BotVantages.OFF_MESH:
-			vantages.add(on_mesh, -marker.global_basis.z, marker.name)
+		var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(map, marker.get_global_position())
+		if on_mesh.distance_to(marker.get_global_position()) < BotVantages.OFF_MESH:
+			vantages.add(on_mesh, -marker.get_global_basis().z, marker.name)
 
 
 func _centroid(tree: SceneTree, group: StringName) -> Vector3:
 	var sum: Vector3 = Vector3.ZERO
 	var nodes: Array[Node] = tree.get_nodes_in_group(group)
 	for node: Node in nodes:
-		sum += (node as Node3D).global_position
+		sum += (node as Node3D).get_global_position()
 	return sum / maxf(1.0, nodes.size())
 
 

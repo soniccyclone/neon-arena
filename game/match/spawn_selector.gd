@@ -18,7 +18,7 @@ static func pick(tree: SceneTree, team: int, who: Character = null) -> Transform
 	for node: Node in tree.get_nodes_in_group("spawn_team%d" % team):
 		var marker: Node3D = node as Node3D
 		if marker != null:
-			var xf: Transform3D = marker.global_transform
+			var xf: Transform3D = marker.get_global_transform()
 			scored.append({"xf": xf, "score": _score(xf.origin, team, who)})
 	if scored.is_empty():
 		push_warning("No spawn markers in group spawn_team%d" % team)
@@ -44,7 +44,7 @@ static func _nudge(at: Transform3D, who: Character) -> Transform3D:
 
 static func _is_occupied(position: Vector3, who: Character) -> bool:
 	return Game.characters.any(func(c: Character) -> bool:
-		return c != who and c.alive and c.global_position.distance_to(position) < OCCUPIED_RADIUS)
+		return c != who and c.alive and c.get_global_position().distance_to(position) < OCCUPIED_RADIUS)
 
 
 static func _score(position: Vector3, team: int, who: Character) -> float:
@@ -54,7 +54,7 @@ static func _score(position: Vector3, team: int, who: Character) -> float:
 	for c: Character in Game.characters:
 		if c == who or not c.alive:
 			continue
-		var distance: float = c.global_position.distance_to(position)
+		var distance: float = c.get_global_position().distance_to(position)
 		if distance < OCCUPIED_RADIUS:
 			score -= OCCUPIED_PENALTY
 		if c.team != team:

@@ -21,7 +21,7 @@ static func shoot(shooter: Character, from: Vector3, direction: Vector3, distanc
 		else:
 			c.sync_hitboxes()
 	query.exclude = exclude
-	var hit: Dictionary = shooter.get_world_3d().direct_space_state.intersect_ray(query)
+	var hit: Dictionary = shooter.get_world_3d().get_direct_space_state().intersect_ray(query)
 	if hit.is_empty():
 		return result
 	result.end = hit.position
@@ -42,8 +42,8 @@ static func swing(attacker: Character, reach: float, arc_deg: float) -> Array[Ch
 	var aim: Vector3 = Basis(Vector3.UP, attacker.yaw) * Vector3.FORWARD
 	for enemy: Character in Game.get_living_enemies(attacker.team):
 		var radius: float = enemy.tuning.hull_radius
-		var feet: float = enemy.global_position.y
-		var point: Vector3 = enemy.global_position
+		var feet: float = enemy.get_global_position().y
+		var point: Vector3 = enemy.get_global_position()
 		point.y = clampf(eye.y, feet + 0.2, feet + enemy.get_hull_height() - 0.1)
 		var to: Vector3 = point - eye
 		if to.length() - radius > reach:
@@ -64,7 +64,7 @@ static func blast(attacker: Character, centre: Vector3, radius: float) -> Array[
 	var hits: Array[Character] = []
 	var from: Vector3 = centre + Vector3.UP * BLAST_LIFT
 	for enemy: Character in Game.get_living_enemies(attacker.team):
-		var feet: Vector3 = enemy.global_position
+		var feet: Vector3 = enemy.get_global_position()
 		var nearest: Vector3 = Vector3(feet.x, clampf(centre.y, feet.y, feet.y + enemy.get_hull_height()), feet.z)
 		if nearest.distance_to(centre) > radius:
 			continue
@@ -79,4 +79,4 @@ static func is_open(anyone: Character, from: Vector3, to: Vector3) -> bool:
 
 
 static func cast_world(anyone: Character, from: Vector3, to: Vector3) -> Dictionary:
-	return anyone.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD))
+	return anyone.get_world_3d().get_direct_space_state().intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD))

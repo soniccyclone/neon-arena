@@ -74,7 +74,7 @@ func on_damaged(attacker: Character, from: Vector3) -> void:
 func pick_target(current: BotContact) -> BotContact:
 	var best: BotContact = null
 	var best_score: float = -INF
-	var from: Vector3 = _brain.character.global_position
+	var from: Vector3 = _brain.character.get_global_position()
 	for contact: BotContact in contacts.values():
 		if not contact.is_engageable():
 			continue
@@ -95,7 +95,7 @@ func pick_target(current: BotContact) -> BotContact:
 func pick_lead() -> BotContact:
 	var best: BotContact = null
 	var best_score: float = -INF
-	var from: Vector3 = _brain.character.global_position
+	var from: Vector3 = _brain.character.get_global_position()
 	for contact: BotContact in contacts.values():
 		var age: float = _brain.now - contact.last_known
 		if contact.is_engageable() or age > _brain.skill.memory_sec:
@@ -117,7 +117,7 @@ func pick_lead() -> BotContact:
 func is_blocked(from: Vector3, to: Vector3) -> bool:
 	_ray.from = from
 	_ray.to = to
-	return not _brain.character.get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
+	return not _brain.character.get_world_3d().get_direct_space_state().intersect_ray(_ray).is_empty()
 
 
 func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye: Vector3, facing: Vector3,
@@ -155,7 +155,7 @@ func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye:
 	contact.head_only = head_only
 	if not contact.noticed and now >= contact.notice_at:
 		contact.noticed = true
-	contact.position = c.global_position
+	contact.position = c.get_global_position()
 	contact.last_seen = now
 	contact.last_known = now
 	if contact.noticed:
@@ -165,7 +165,7 @@ func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye:
 func _listen(c: Character, id: int, noise: BotWorld.Ear, eye: Vector3) -> void:
 	var fired: bool = _heard.get(id, noise.shots) != noise.shots
 	_heard[id] = noise.shots
-	var distance: float = eye.distance_to(c.global_position)
+	var distance: float = eye.distance_to(c.get_global_position())
 	var steps: bool = distance < _brain.skill.hear_steps_range and (not c.crouching or c.sliding or c.dodging) \
 			and c.get_horizontal_speed() > 4.0
 	if not steps and not (fired and distance < _brain.skill.hear_guns_range):
@@ -175,7 +175,7 @@ func _listen(c: Character, id: int, noise: BotWorld.Ear, eye: Vector3) -> void:
 		return
 	# Hearing gives a direction and a rough distance, not a position.
 	var blur: float = distance * 0.12
-	contact.position = c.global_position + Vector3(
+	contact.position = c.get_global_position() + Vector3(
 			_brain.rng.randf_range(-blur, blur), 0.0, _brain.rng.randf_range(-blur, blur))
 	contact.last_known = _brain.now
 
@@ -187,6 +187,6 @@ func _get_or_add(c: Character) -> BotContact:
 		contact = BotContact.new()
 		contact.who = c
 		contact.life = _brain.world.noise_of(c).life
-		contact.position = c.global_position
+		contact.position = c.get_global_position()
 		contacts[id] = contact
 	return contact

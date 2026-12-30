@@ -324,7 +324,7 @@ func show_dodge(rolling: bool, direction: Vector3, progress: float) -> void:
 
 ## Where shots start; equals the camera position on physics ticks.
 func get_eye_position() -> Vector3:
-	return global_position + Vector3.UP * get_view_height()
+	return get_global_position() + Vector3.UP * (eye_height + view_step_offset)
 
 
 func get_view_height() -> float:
@@ -342,11 +342,11 @@ func get_aim_direction() -> Vector3:
 
 ## Centre of the chest: the default thing for others to aim at.
 func get_aim_point() -> Vector3:
-	return global_position + Vector3.UP * get_hull_height() * 0.65
+	return get_global_position() + Vector3.UP * (tuning.crouch_height if crouching else tuning.stand_height) * 0.65
 
 
 func get_head_position() -> Vector3:
-	return head_hitbox.global_position
+	return head_hitbox.get_global_position()
 
 
 func get_hull_height() -> float:
@@ -359,14 +359,15 @@ func can_stand() -> bool:
 
 
 func get_horizontal_speed() -> float:
-	return Vector2(velocity.x, velocity.z).length()
+	var now: Vector3 = get_velocity()
+	return Vector2(now.x, now.z).length()
 
 
 ## True when no level geometry blocks the line from this character's eye to `point`.
 func has_line_of_sight(point: Vector3) -> bool:
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
 			get_eye_position(), point, Layers.WORLD)
-	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+	return get_world_3d().get_direct_space_state().intersect_ray(query).is_empty()
 
 
 func get_hitbox_rids() -> Array[RID]:
@@ -432,9 +433,9 @@ func set_crouching(value: bool) -> void:
 
 func _update_sea() -> void:
 	var was_in: bool = in_sea
-	if not was_in and velocity.y > 0.0:
+	if not was_in and get_velocity().y > 0.0:
 		return
-	in_sea = global_position.y < KillZone.sea_level + KillZone.SPLASH_HEIGHT and (in_sea or velocity.y <= 0.0)
+	in_sea = get_global_position().y < KillZone.sea_level + KillZone.SPLASH_HEIGHT
 	if in_sea and not was_in:
 		splashed.emit(Vector3(global_position.x, KillZone.sea_level, global_position.z))
 

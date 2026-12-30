@@ -95,7 +95,7 @@ func set_first_person(enabled: bool) -> void:
 
 func get_muzzle_position() -> Vector3:
 	if _muzzle != null and _muzzle.is_inside_tree():
-		return _muzzle.global_position
+		return _muzzle.get_global_position()
 	return super.get_muzzle_position()
 
 
@@ -112,7 +112,7 @@ func _process(delta: float) -> void:
 		return
 	_update_rounds()
 	var weight: float = 1.0 - exp(-blend_rate * delta)
-	var local: Vector3 = character.global_basis.inverse() * character.velocity
+	var local: Vector3 = character.get_global_basis().inverse() * character.get_velocity()
 	var planar: Vector2 = Vector2(local.x, -local.z)
 	var speed: float = planar.length()
 	var scale_factor: float = female_speed_scale if _model_id == &"female" else 1.0
@@ -155,7 +155,7 @@ func _process(delta: float) -> void:
 func _pose_dodge(delta: float) -> void:
 	if character.dodging:
 		var progress: float = character.get_interpolated_dodge_progress()
-		var local: Vector3 = character.global_basis.inverse() * character.dodge_direction
+		var local: Vector3 = character.get_global_basis().inverse() * character.dodge_direction
 		if _roll_backwards:
 			local = -local
 		_roll_turn = lerpf(_roll_turn_from, atan2(-local.x, -local.z), smoothstep(0.0, 0.15, progress))
@@ -176,7 +176,7 @@ func _pose_dodge(delta: float) -> void:
 func _on_dodge_changed(dodging: bool) -> void:
 	if not dodging:
 		return
-	_roll_backwards = (character.global_basis.inverse() * character.dodge_direction).z > 0.1
+	_roll_backwards = (character.get_global_basis().inverse() * character.dodge_direction).z > 0.1
 	_roll_to = 0.0 if _roll_backwards else 1.0
 	_roll_from = fposmod(_roll_at, 1.0) if _dodge_weight > 0.1 else 1.0 - _roll_to
 	if absf(_roll_to - _roll_from) < MIN_TUMBLE:
@@ -251,9 +251,9 @@ func _update_rounds() -> void:
 func _on_round_ejected(_weapon: WeaponInstance, slot: int) -> void:
 	if _rack == null or _first_person or not _rack.rounds[slot].is_inside_tree():
 		return
-	var right: Vector3 = character.global_basis.x
-	Fx.eject_cell(_rack.rounds[slot], _rack.rounds[slot].global_transform,
-			character.velocity * 0.5 - right * randf_range(1.2, 2.0) + Vector3.UP * randf_range(2.0, 2.8), Game.team_color(character.team))
+	var right: Vector3 = character.get_global_basis().x
+	Fx.eject_cell(_rack.rounds[slot], _rack.rounds[slot].get_global_transform(),
+			character.get_velocity() * 0.5 - right * randf_range(1.2, 2.0) + Vector3.UP * randf_range(2.0, 2.8), Game.team_color(character.team))
 
 
 func _one_shot(clip: String, speed: float = 1.0) -> void:
@@ -302,8 +302,8 @@ func _on_identity_changed() -> void:
 
 func _on_died(_killer: Character, _weapon_id: StringName, _headshot: bool) -> void:
 	# Shot from the front: fall backwards. Shot from behind: fall forwards.
-	var to_source: Vector3 = _hit_from - character.global_position
-	var from_behind: bool = _hit_from != Vector3.ZERO and to_source.dot(-character.global_basis.z) < 0.0
+	var to_source: Vector3 = _hit_from - character.get_global_position()
+	var from_behind: bool = _hit_from != Vector3.ZERO and to_source.dot(-character.get_global_basis().z) < 0.0
 	_dead_time = 0.0
 	_aim.pitch = 0.0
 	model.rotation.y = PI

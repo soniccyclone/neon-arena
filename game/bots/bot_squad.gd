@@ -235,6 +235,6 @@ func _get_load(lane: int, but: Member) -> float:
 		if member != but and member.brain.lane == lane:
 			sum += PRESENCE[member.brain.role]
 	for c: Character in _people:
-		if but.brain.world.get_lane_at(c.global_position) == lane:
+		if but.brain.world.get_lane_at(c.get_global_position()) == lane:
 			sum += PRESENCE[_get_role_of(c)]
 	return sum - minf(MAX_CALLED, CALL * but.brain.world.count_sightings(team, lane))

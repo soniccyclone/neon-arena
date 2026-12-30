@@ -107,13 +107,13 @@ func look(corners: PackedVector3Array) -> bool:
 	var landings: PackedVector2Array = [] # (metres saved, index)
 	var points: PackedVector3Array = []
 	var walked: float = 0.0
-	var at: Vector3 = me.global_position
+	var at: Vector3 = me.get_global_position()
 	for corner: Vector3 in corners:
 		var length: float = at.distance_to(corner)
 		var pieces: int = maxi(1, ceili(length / 1.5))
 		for i: int in range(1, pieces + 1):
 			var point: Vector3 = at.lerp(corner, float(i) / pieces)
-			var straight: float = _flat(me.global_position, point)
+			var straight: float = _flat(me.get_global_position(), point)
 			var saved: float = walked + length * i / pieces - straight
 			if straight < _brain.tuning.vault_range and saved >= _brain.tuning.vault_min_saving:
 				landings.append(Vector2(saved, points.size()))
@@ -146,23 +146,23 @@ func look(corners: PackedVector3Array) -> bool:
 ## The direction to move in, while `active`. Jumps when it is time and notices when it is over.
 func steer() -> Vector3:
 	var me: Character = _brain.character
-	var along: float = (me.global_position - _from).dot(_direction)
+	var along: float = (me.get_global_position() - _from).dot(_direction)
 	_brain.crouch = false
 	if jumped:
 		if _brain.now - _jumped_at > 0.1 and me.is_on_floor(): # The floor check is a tick behind the jump.
 			if along >= _end:
 				done_count += 1
 				abort()
-			elif me.global_position.y < _base + me.tuning.step_height:
+			elif me.get_global_position().y < _base + me.tuning.step_height:
 				_fail()
 	else:
-		var way: Vector3 = Vector3(me.velocity.x, 0.0, me.velocity.z)
+		var way: Vector3 = Vector3(me.get_velocity().x, 0.0, me.get_velocity().z)
 		if along > _near or me.dodging or not me.is_on_floor():
 			_rest()
 		elif _near - along < way.length() * _get_rise_sec() + SLACK and way.length() > MIN_SPEED \
 				and way.normalized().dot(_direction) > MIN_ALIGNMENT:
 			# From where the bot really is and the way it really goes, which is never quite the line.
-			var gap: float = _cast(me.global_position + Vector3.UP * me.tuning.step_height, way * _get_rise_sec())
+			var gap: float = _cast(me.get_global_position() + Vector3.UP * me.tuning.step_height, way * _get_rise_sec())
 			if gap < TOO_LATE:
 				_rest()
 			elif gap < 1.0:
@@ -176,7 +176,7 @@ func steer() -> Vector3:
 
 ## Along the line, and back to it.
 func steer_ahead() -> Vector3:
-	var me: Vector3 = _brain.character.global_position
+	var me: Vector3 = _brain.character.get_global_position()
 	var along: float = (me - _from).dot(_direction)
 	return _brain.flat_direction_to(_from + _direction * (maxf(_end, along) + 2.0))
 
@@ -200,7 +200,7 @@ func _get_rise_sec() -> float:
 
 ## Cheap first check with two rays: something in the way at knee height, nothing at the height of a jump.
 func _is_low(point: Vector3) -> bool:
-	var feet: Vector3 = _brain.character.global_position
+	var feet: Vector3 = _brain.character.get_global_position()
 	var knee: Vector3 = Vector3.UP * (_brain.character.tuning.step_height + 0.15)
 	var over: Vector3 = Vector3.UP * (get_height() + 0.2)
 	return _is_blocked(feet + knee, point + knee) and not _is_blocked(feet + over, point + over)
@@ -211,8 +211,8 @@ func _is_low(point: Vector3) -> bool:
 func _survey(point: Vector3) -> bool:
 	var me: Character = _brain.character
 	var step: float = me.tuning.step_height
-	var length: float = _flat(me.global_position, point)
-	_from = me.global_position
+	var length: float = _flat(me.get_global_position(), point)
+	_from = me.get_global_position()
 	_direction = _brain.flat_direction_to(point)
 	_near = -1.0
 	_end = -1.0
@@ -277,7 +277,7 @@ func _survey(point: Vector3) -> bool:
 func _measure(place: Vector3, top: float) -> float:
 	_sweep.transform = Transform3D(Basis.IDENTITY, Vector3(place.x, top + _hull.height * 0.5, place.z))
 	_sweep.motion = Vector3.ZERO
-	if not _brain.character.get_world_3d().direct_space_state.intersect_shape(_sweep, 1).is_empty():
+	if not _brain.character.get_world_3d().get_direct_space_state().intersect_shape(_sweep, 1).is_empty():
 		return NAN # A cast ignores what it starts in.
 	var down: float = get_height() + MAX_DROP + 0.5
 	var free: float = _cast(Vector3(place.x, top, place.z), Vector3.DOWN * down)
@@ -296,7 +296,7 @@ func _find_face(at: float, ground: float) -> float:
 func _cast(feet: Vector3, motion: Vector3) -> float:
 	_sweep.transform = Transform3D(Basis.IDENTITY, feet + Vector3.UP * _hull.height * 0.5)
 	_sweep.motion = motion
-	return _brain.character.get_world_3d().direct_space_state.cast_motion(_sweep)[0]
+	return _brain.character.get_world_3d().get_direct_space_state().cast_motion(_sweep)[0]
 
 
 ## How far past the front of the obstacle a jump at `speed` comes down.
@@ -313,7 +313,7 @@ func _is_on_mesh(place: Vector3) -> bool:
 func _is_blocked(from: Vector3, to: Vector3) -> bool:
 	_ray.from = from
 	_ray.to = to
-	return not _brain.character.get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
+	return not _brain.character.get_world_3d().get_direct_space_state().intersect_ray(_ray).is_empty()
 
 
 func _flat(a: Vector3, b: Vector3) -> float:

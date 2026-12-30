@@ -43,7 +43,7 @@ func think() -> void:
 	if _goal == null:
 		return
 	brain.world.claim_pickup(_goal, brain.character.team, brain.id)
-	brain.nav.go_to(_goal.global_position, 0.3)
+	brain.nav.go_to(_goal.get_global_position(), 0.3)
 	if brain.nav.failed:
 		_verdicts[_goal.get_instance_id()] = Vector2i(_goal.appearance, 0)
 
@@ -54,7 +54,7 @@ func tick(_delta: float) -> void:
 		brain.character.intent.use = true
 	brain.move = brain.nav.follow()
 	if there and brain.move == Vector3.ZERO and not brain.nav.failed:
-		brain.move = brain.flat_direction_to(_goal.global_position) # The last step, right onto it.
+		brain.move = brain.flat_direction_to(_goal.get_global_position()) # The last step, right onto it.
 	if there and brain.nav.distance_left() < 1.5:
 		brain.aim.look_at(_goal.get_centre()) # Of several weapons, `use` takes the one looked at.
 		return
@@ -69,15 +69,15 @@ func _find() -> WeaponPickup:
 	var me: Character = brain.character
 	var best: WeaponPickup = null
 	var best_distance: float = INF
-	var from: Vector3 = me.global_position
+	var from: Vector3 = me.get_global_position()
 	# Nothing farther away is fetched, whatever it is.
 	var farthest: float = 1.4 * maxf(maxf(brain.tuning.dropped_pickup_range, brain.skill.pickup_range),
 			maxf(brain.tuning.role_dropped_range, brain.tuning.role_pickup_range))
 	for pickup: WeaponPickup in WeaponPickup.all:
 		if not pickup.available:
 			continue
-		var distance: float = from.distance_to(pickup.global_position)
-		if distance > farthest or pickup.is_held_back(me) or not _is_better(pickup):
+		var distance: float = from.distance_to(pickup.get_global_position())
+		if distance > farthest or pickup.is_held_back(me):
 			continue
 		var limit: float = brain.tuning.dropped_pickup_range if pickup.dropped else brain.skill.pickup_range
 		var for_role: bool = _is_for_role(pickup)
@@ -89,7 +89,7 @@ func _find() -> WeaponPickup:
 			continue
 		if for_role and pickup.def.scope:
 			distance -= brain.tuning.scope_detour # Worth going past a rifle for.
-		if distance > best_distance:
+		if distance > best_distance or not _is_better(pickup): # The dearer question last.
 			continue
 		if brain.world.is_pickup_free(pickup, me.team, brain.id) and (for_role or _is_interested(pickup)) \
 				and (_is_far_out(pickup) or not brain.world.squads[me.team].is_spoken_for(pickup.def, brain)):
@@ -102,7 +102,7 @@ func _find() -> WeaponPickup:
 
 ## In the middle of the map or beyond, where whoever goes will be seen.
 func _is_far_out(pickup: WeaponPickup) -> bool:
-	return brain.get_depth(pickup.global_position) > brain.tuning.hold_line
+	return brain.get_depth(pickup.get_global_position()) > brain.tuning.hold_line
 
 
 func _is_for_role(pickup: WeaponPickup) -> bool:

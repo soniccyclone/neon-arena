@@ -38,8 +38,8 @@ func _init(body: Character) -> void:
 func reset() -> void:
 	if active:
 		# A body that dies in a roll does not keep its speed.
-		var flat: Vector2 = Vector2(_body.velocity.x, _body.velocity.z).limit_length(_tuning.run_speed)
-		_body.velocity = Vector3(flat.x, _body.velocity.y, flat.y)
+		var flat: Vector2 = Vector2(_body.get_velocity().x, _body.get_velocity().z).limit_length(_tuning.run_speed)
+		_body.velocity = Vector3(flat.x, _body.get_velocity().y, flat.y)
 	_body.dodge_cut_short = false
 	_set_active(false)
 	progress = 1.0
@@ -50,7 +50,7 @@ func reset() -> void:
 ## Ends the roll at once: the body was thrown. It keeps the speed brought in, or `limit` if that is more, not that of the roll.
 func cancel(limit: float) -> void:
 	if active:
-		_body.velocity = _body.dodge_direction * maxf(_entry_speed, limit) + Vector3.UP * _body.velocity.y
+		_body.velocity = _body.dodge_direction * maxf(_entry_speed, limit) + Vector3.UP * _body.get_velocity().y
 		_body.dodge_cut_short = true
 		progress = 1.0
 		_set_active(false)

@@ -39,11 +39,11 @@ func _process(_delta: float) -> void:
 	var feet: Vector3 = _character.get_global_transform_interpolated().origin
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	visible = false
-	if camera != null and camera.global_position.distance_squared_to(feet) > MAX_DISTANCE * MAX_DISTANCE:
+	if camera != null and camera.get_global_position().distance_squared_to(feet) > MAX_DISTANCE * MAX_DISTANCE:
 		return
 	_query.from = feet + Vector3.UP * RAY_LIFT
 	_query.to = feet + Vector3.DOWN * FADE_HEIGHT
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(_query)
+	var hit: Dictionary = get_world_3d().get_direct_space_state().intersect_ray(_query)
 	if hit.is_empty():
 		return
 	var ground: Vector3 = hit.position

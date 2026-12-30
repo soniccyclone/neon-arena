@@ -42,7 +42,7 @@ func is_threatened_by_hammer(target: BotContact) -> bool:
 	if has_blade_out() or not _has_hammer(held):
 		return false
 	var reach: float = held.def.shockwave_ahead + held.def.shockwave_radius + _brain.tuning.hammer_fear_margin
-	return _brain.character.global_position.distance_to(target.position) < reach * _brain.skill.hammer_caution
+	return _brain.character.get_global_position().distance_to(target.position) < reach * _brain.skill.hammer_caution
 
 
 ## Holding a weapon with a telescopic sight.
@@ -79,7 +79,9 @@ func tend() -> void:
 
 ## Without a melee weapon: takes one that happens to be in reach. Call every tick in peace.
 func pick_up_blade() -> void:
-	if _brain.character.weapons.get_in_slot(BLADE) != null:
+	# They are sorted by slot, and this is asked in every tick: nearly always the last one answers it.
+	var carried: Array[WeaponInstance] = _brain.character.weapons.weapons
+	if (not carried.is_empty() and carried[-1].def.slot == BLADE) or _brain.character.weapons.get_in_slot(BLADE) != null:
 		return
 	var found: WeaponPickup = WeaponPickup.find_usable(_brain.character)
 	if found != null and found.def.slot == BLADE:
@@ -88,7 +90,7 @@ func pick_up_blade() -> void:
 
 ## Shoot at (or slash) the brain's target. Call every tick of a fight.
 func engage(target: BotContact) -> void:
-	var distance: float = _brain.character.global_position.distance_to(target.position)
+	var distance: float = _brain.character.get_global_position().distance_to(target.position)
 	if _brain.now >= _next_choice:
 		_next_choice = _brain.now + 0.2
 		_choose(target, distance)
@@ -121,12 +123,12 @@ func engage(target: BotContact) -> void:
 ## that near, the shockwave has to do.
 func _is_time_to_smash(def: WeaponDef, target: BotContact) -> bool:
 	var me: Character = _brain.character
-	var to: Vector3 = target.position + target.who.velocity * def.melee_hit_delay * _brain.skill.tracking \
-			- me.global_position - me.velocity * def.melee_hit_delay
+	var to: Vector3 = target.position + target.who.get_velocity() * def.melee_hit_delay * _brain.skill.tracking \
+			- me.get_global_position() - me.get_velocity() * def.melee_hit_delay
 	if absf(to.y) > 1.5 or not target.visible:
 		return false
 	to.y = 0.0
-	var facing: Vector3 = -me.global_basis.z
+	var facing: Vector3 = -me.get_global_basis().z
 	var aligned: bool = to.length() < 0.6 or facing.angle_to(to) < deg_to_rad(def.melee_arc_deg) * 0.5
 	if aligned and to.length() < def.melee_range:
 		return true
@@ -246,7 +248,7 @@ func _wants_hammer(target: BotContact, distance: float, already: bool) -> bool:
 		reach = tuning.hammer_ambush_range
 	if _is_flanker():
 		reach *= tuning.close_reach_scale
-	if distance > reach or absf(target.position.y - _brain.character.global_position.y) > 1.5:
+	if distance > reach or absf(target.position.y - _brain.character.get_global_position().y) > 1.5:
 		return false
 	if already:
 		return _brain.now - _hammer_since < tuning.hammer_patience_sec * 2.0
@@ -281,7 +283,7 @@ func _is_flanker() -> bool:
 
 ## Looking elsewhere.
 func is_distracted(who: Character) -> bool:
-	return (-who.global_basis.z).angle_to(_brain.character.global_position - who.global_position) > 1.1
+	return (-who.get_global_basis().z).angle_to(_brain.character.get_global_position() - who.get_global_position()) > 1.1
 
 
 func _held_slot() -> int:
