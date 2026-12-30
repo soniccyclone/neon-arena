@@ -13,23 +13,32 @@ var stride: float = 1.0
 ## Travel direction in skeleton space (the model faces +Z).
 var direction: Vector3 = Vector3.BACK
 
+## Thigh, calf and foot, left then right, and where the feet are at rest.
+var _bones: PackedInt32Array = []
+var _rests: PackedVector3Array = []
+
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton: Skeleton3D = get_skeleton()
 	if skeleton == null or stride < 1.01:
 		return
-	for leg: Array in LEGS:
-		_stretch(skeleton, skeleton.find_bone(leg[0]), skeleton.find_bone(leg[1]), skeleton.find_bone(leg[2]))
+	if _bones.is_empty():
+		for leg: Array in LEGS:
+			for bone: StringName in leg:
+				_bones.append(skeleton.find_bone(bone))
+			_rests.append(skeleton.get_bone_global_rest(_bones[-1]).origin)
+	_stretch(skeleton, _bones[0], _bones[1], _bones[2], _rests[0])
+	_stretch(skeleton, _bones[3], _bones[4], _bones[5], _rests[1])
 
 
-func _stretch(skeleton: Skeleton3D, thigh: int, calf: int, foot: int) -> void:
+func _stretch(skeleton: Skeleton3D, thigh: int, calf: int, foot: int, rest: Vector3) -> void:
 	var upper: Transform3D = skeleton.get_bone_global_pose(thigh)
 	var lower: Transform3D = skeleton.get_bone_global_pose(calf)
 	var end: Transform3D = skeleton.get_bone_global_pose(foot)
 	var hip: Vector3 = upper.origin
 	var upper_length: float = hip.distance_to(lower.origin)
 	var lower_length: float = lower.origin.distance_to(end.origin)
-	var travel: float = (end.origin - skeleton.get_bone_global_rest(foot).origin).dot(direction)
+	var travel: float = (end.origin - rest).dot(direction)
 	var to_old: Vector3 = end.origin - hip
 	var to_new: Vector3 = to_old + direction * travel * (stride - 1.0)
 	to_new = to_new.limit_length(maxf(to_old.length(), (upper_length + lower_length) * MAX_REACH))

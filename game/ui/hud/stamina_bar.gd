@@ -34,7 +34,8 @@ func _process(delta: float) -> void:
 		modulate.a = move_toward(modulate.a, 1.0, delta / FADE_IN_SEC)
 	else:
 		modulate.a = move_toward(modulate.a, 0.0, delta / FADE_OUT_SEC)
-	queue_redraw()
+	if modulate.a > 0.0:
+		queue_redraw()
 
 
 func _draw() -> void:

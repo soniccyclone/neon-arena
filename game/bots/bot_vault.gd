@@ -91,10 +91,15 @@ func get_height() -> float:
 	return _brain.character.tuning.jump_height - _brain.tuning.vault_margin
 
 
+## Whether `look()` would look at all now. Handing it the path costs more than most of its looks.
+func is_due() -> bool:
+	return _brain.now >= _next_look and _brain.skill.vault_use > 0.0
+
+
 ## Looks for a jump along the path to come. `corners` starts with the next corner. True if there is one to take now.
 func look(corners: PackedVector3Array) -> bool:
 	var me: Character = _brain.character
-	if _brain.skill.vault_use <= 0.0 or _brain.now < _next_look:
+	if not is_due():
 		return false
 	_next_look = _brain.now + LOOK_SEC
 	if corners.size() < 2 or not me.is_on_floor() or me.dodging or me.sliding or me.crouching:
@@ -110,7 +115,7 @@ func look(corners: PackedVector3Array) -> bool:
 			var point: Vector3 = at.lerp(corner, float(i) / pieces)
 			var straight: float = _flat(me.global_position, point)
 			var saved: float = walked + length * i / pieces - straight
-			if straight < _brain.tuning.vault_range and saved >= _brain.tuning.vault_min_saving and _is_low(point):
+			if straight < _brain.tuning.vault_range and saved >= _brain.tuning.vault_min_saving:
 				landings.append(Vector2(saved, points.size()))
 				points.append(point)
 		walked += length
@@ -118,8 +123,15 @@ func look(corners: PackedVector3Array) -> bool:
 		if walked > _brain.tuning.vault_range * 2.0:
 			break
 	landings.sort()
-	for i: int in mini(MAX_SURVEYS, landings.size()):
-		if not _survey(points[int(landings[-1 - i].y)]):
+	var surveys: int = 0
+	for i: int in range(landings.size() - 1, -1, -1):
+		var landing: Vector3 = points[int(landings[i].y)]
+		if not _is_low(landing):
+			continue
+		if surveys == MAX_SURVEYS:
+			break
+		surveys += 1
+		if not _survey(landing):
 			continue
 		if _brain.rng.randf() >= _brain.skill.vault_use:
 			_next_look = _brain.now + REST_SEC

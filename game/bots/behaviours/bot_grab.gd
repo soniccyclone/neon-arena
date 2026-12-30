@@ -69,10 +69,16 @@ func _find() -> WeaponPickup:
 	var me: Character = brain.character
 	var best: WeaponPickup = null
 	var best_distance: float = INF
+	var from: Vector3 = me.global_position
+	# Nothing farther away is fetched, whatever it is.
+	var farthest: float = 1.4 * maxf(maxf(brain.tuning.dropped_pickup_range, brain.skill.pickup_range),
+			maxf(brain.tuning.role_dropped_range, brain.tuning.role_pickup_range))
 	for pickup: WeaponPickup in WeaponPickup.all:
-		if not pickup.available or pickup.is_held_back(me) or not _is_better(pickup):
+		if not pickup.available:
 			continue
-		var distance: float = me.global_position.distance_to(pickup.global_position)
+		var distance: float = from.distance_to(pickup.global_position)
+		if distance > farthest or pickup.is_held_back(me) or not _is_better(pickup):
+			continue
 		var limit: float = brain.tuning.dropped_pickup_range if pickup.dropped else brain.skill.pickup_range
 		var for_role: bool = _is_for_role(pickup)
 		if for_role:

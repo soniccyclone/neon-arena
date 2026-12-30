@@ -141,7 +141,7 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_previous_view_height = get_view_height()
+	_previous_view_height = eye_height + view_step_offset
 	_previous_recoil = weapons.recoil
 	_previous_aim = weapons.aim.progress
 	_previous_dodge = _motor.dodge.progress
@@ -151,20 +151,28 @@ func _physics_process(delta: float) -> void:
 		_update_sea()
 		_update_eye(delta)
 		return
-	_protection_left = maxf(0.0, _protection_left - delta)
+	if _protection_left > 0.0:
+		_protection_left = maxf(0.0, _protection_left - delta)
 	if alive:
 		yaw = wrapf(intent.yaw, -PI, PI)
 		pitch = clampf(intent.pitch, -PI * 0.494, PI * 0.494)
 		rotation.y = yaw
+		var began: int = Time.get_ticks_usec() if TickCost.on else 0
 		_motor.tick(intent, delta)
-		_tick_knock_credit(delta)
+		if TickCost.on:
+			TickCost.usec[TickCost.Part.MOVEMENT] += Time.get_ticks_usec() - began
+		if _knock_left > 0.0:
+			_tick_knock_credit(delta)
 		if _motor.dodge.progress < _previous_dodge:
 			_previous_dodge = 0.0 # A new roll.
 		elif dodge_cut_short and not dodging:
 			_previous_dodge = 1.0 # The rest is skipped, not hurried through.
 		if intent.use:
 			WeaponPickup.use(self)
+		began = Time.get_ticks_usec() if TickCost.on else 0
 		weapons.tick(intent, delta)
+		if TickCost.on:
+			TickCost.usec[TickCost.Part.WEAPONS] += Time.get_ticks_usec() - began
 	elif in_sea:
 		_motor.tick_afloat(KillZone.sea_level, delta)
 		weapons.lower_sights(delta)
@@ -419,14 +427,14 @@ func set_crouching(value: bool) -> void:
 
 func _update_sea() -> void:
 	var was_in: bool = in_sea
+	if not was_in and velocity.y > 0.0:
+		return
 	in_sea = global_position.y < KillZone.sea_level + KillZone.SPLASH_HEIGHT and (in_sea or velocity.y <= 0.0)
 	if in_sea and not was_in:
 		splashed.emit(Vector3(global_position.x, KillZone.sea_level, global_position.z))
 
 
 func _tick_knock_credit(delta: float) -> void:
-	if _knock_left <= 0.0:
-		return
 	_knock_left -= delta
 	_knock_grounded = _knock_grounded + delta if is_on_floor() else 0.0
 	if _knock_left <= 0.0 or _knock_grounded >= tuning.knockback_recover_sec:
@@ -490,6 +498,8 @@ func _update_eye(delta: float) -> void:
 			target = tuning.slide_eye_height
 		elif dodging:
 			target = tuning.dodge_eye_height
-	var rate: float = (tuning.stand_eye_height - tuning.crouch_eye_height) / tuning.crouch_time
-	eye_height = move_toward(eye_height, target, rate * delta)
-	view_step_offset = clampf(view_step_offset, -0.7, 0.7) * exp(-tuning.step_smooth_rate * delta)
+	if eye_height != target:
+		var rate: float = (tuning.stand_eye_height - tuning.crouch_eye_height) / tuning.crouch_time
+		eye_height = move_toward(eye_height, target, rate * delta)
+	if view_step_offset != 0.0:
+		view_step_offset = clampf(view_step_offset, -0.7, 0.7) * exp(-tuning.step_smooth_rate * delta)

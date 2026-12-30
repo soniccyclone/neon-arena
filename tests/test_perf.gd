@@ -124,6 +124,9 @@ func test_report_has_everything_and_nobody_in_it() -> void:
 		check(("\n" + report.text).contains("\n%s" % section), "section %s" % section)
 	for part: Array in PerfReport.PARTS:
 		check(report.text.contains(part[1]), "row %s" % part[1])
+	for part: String in TickCost.NAMES:
+		check(report.text.contains(part + " "), "tick part %s" % part)
+	check(TickCost.ticks > 0 and TickCost.usec[TickCost.Part.MOVEMENT] > 0, "parts of a tick were timed")
 	check(report.text.contains("graphics card, at the same time          not available"), "says so when the graphics card cannot be timed")
 	check(report.text.contains("nothing was drawn"), "and that nothing was drawn")
 	var json: Variant = JSON.parse_string(report.text.get_slice("\nDATA\n", 1))
@@ -172,6 +175,20 @@ func test_verdict() -> void:
 	check(_report_of(shot).limit.begins_with("the screen"), "vsync")
 	check(_report_of(shot, 0.0).limit.begins_with("the screen"), "vsync of a browser, which does not say how fast the screen is")
 	check(not _report_of(shot, 60.0, "off").limit.begins_with("the screen"), "not without vsync")
+	# A laptop on battery: more than half of the frames in time, the others so late that it made 42 of 60 pictures a second.
+	shot.main.median = 17.3
+	shot.channels.frame.mean = 23.7
+	shot.channels.gpu.mean = 7.4
+	shot.channels.draw.mean = 2.6
+	shot.channels.tick_characters.mean = 12.5
+	shot.channels.tick_bots.mean = 3.9
+	shot.channels.outside.mean = 0.3
+	report = _report_of(shot)
+	check(report.limit.begins_with("the processor"), "late frames count, not only the usual one: %s" % report.limit)
+	shot.steps = [0, 700, 200, 60, 20, 0, 0, 0, 20]
+	check(_report_of(shot).text.contains("100 frames (10.0 %) ran 3 or more ticks"), "and it says that late frames made others late")
+	shot.steps = [0, 900, 100]
+	check(_report_of(shot).text.contains("never: no frame had to run 3 ticks"), "or that they did not")
 	await _done()
 
 

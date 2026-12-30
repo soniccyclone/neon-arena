@@ -45,10 +45,12 @@ var _thrown_at: float = -1.0
 var _leaping: bool = false
 ## Height of the ground it last stood on.
 var _ground: float = 0.0
+var _down: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
 
 func _init(brain: BotBrain) -> void:
 	_brain = brain
+	_down.collision_mask = Layers.WORLD
 	agent = NavigationAgent3D.new()
 	agent.name = "BotNavAgent"
 	agent.path_desired_distance = 0.55
@@ -129,7 +131,7 @@ func follow() -> Vector3:
 		if not has_arrived():
 			failed = true
 		return Vector3.ZERO
-	if _thrown_at < 0.0 and _brain.now >= _sidestep_until \
+	if _thrown_at < 0.0 and vault.is_due() and _brain.now >= _sidestep_until \
 			and vault.look(agent.get_current_navigation_path().slice(agent.get_current_navigation_path_index())):
 		return vault.steer_ahead()
 	var to: Vector3 = next - me
@@ -238,9 +240,11 @@ func keep_ashore(direction: Vector3) -> Vector3:
 ## Nothing but the sea or the street below this place, seen from a bot that goes `way`. The face of a cliff counts as what lies at its foot.
 func _is_drop(place: Vector3, way: Vector3) -> bool:
 	var space: PhysicsDirectSpaceState3D = _brain.character.get_world_3d().direct_space_state
-	for further: float in [0.0, 0.6]:
-		var from: Vector3 = place + way.normalized() * further
-		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3.UP, from + Vector3.DOWN * 40.0, Layers.WORLD))
+	for i: int in 2:
+		var from: Vector3 = place if i == 0 else place + way.normalized() * 0.6
+		_down.from = from + Vector3.UP
+		_down.to = from + Vector3.DOWN * 40.0
+		var hit: Dictionary = space.intersect_ray(_down)
 		if hit.is_empty() or hit.position.y < KillZone.drop_level:
 			return true
 		if hit.position.y > _ground - 1.0 or hit.normal.y > 0.7:

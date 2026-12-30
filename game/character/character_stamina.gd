@@ -49,7 +49,7 @@ func tick(sprinting: bool, delta: float) -> void:
 		_drain(_tuning.stamina_sprint_drain * delta)
 	elif _refill_wait > 0.0:
 		_refill_wait -= delta
-	else:
+	elif value < _tuning.stamina_max or exhausted:
 		value = minf(_tuning.stamina_max, value + _tuning.stamina_refill * delta)
 		if value >= minf(_tuning.stamina_recover_min, _tuning.stamina_max):
 			_set_exhausted(false)

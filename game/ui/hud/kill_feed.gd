@@ -25,10 +25,13 @@ func bind(hud: Hud) -> void:
 func _process(delta: float) -> void:
 	if _rows.is_empty():
 		return
+	var fading: bool = false
 	for row: Dictionary in _rows:
 		row.left -= delta
-	_rows = _rows.filter(func(row: Dictionary) -> bool: return row.left > 0.0)
-	queue_redraw()
+		fading = fading or row.left < FADE_SEC
+	if fading: # Until then it looks the same in every frame.
+		_rows = _rows.filter(func(row: Dictionary) -> bool: return row.left > 0.0)
+		queue_redraw()
 
 
 func _draw() -> void:
