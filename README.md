@@ -142,6 +142,24 @@ For a weapon with a shockwave set the Shockwave group (`shockwave_radius` above 
 
 Pressing the slot number again steps through several weapons in one slot.
 
+## Performance report
+
+Is the game too slow on your computer? Every match is measured. **Esc > PERFORMANCE REPORT** (also on the results screen and under Settings) shows the frame rate, what limits it
+and what costs the most. COPY puts the whole report on the clipboard to paste into a message or an issue; OPEN FOLDER shows the saved files, one for each of the last 10 matches (in a browser DOWNLOAD
+saves the file). It lists your hardware, driver, screen and video settings, and nothing that names you or your computer. LIVE NUMBERS shows a few of them during the match.
+
+For a run that can be repeated, start the download from a terminal in its folder. A bot plays for you for 60 seconds with your own settings, then the game prints a summary and
+the place of the full report, and closes:
+
+```
+./neon-arena.x86_64 -- --perf-run --map=rooftops                               # Linux
+.\neon-arena.exe -- --perf-run --map=rooftops                                  # Windows; prints nothing, the report is in %APPDATA%\Godot\app_userdata\Neon Arena\perf
+"Neon Arena.app/Contents/MacOS/Neon Arena" -- --perf-run --map=rooftops        # macOS
+godot --path . -- --perf-run --map=rooftops                                    # from this folder
+```
+
+`--perf-run=30` measures for 30 seconds; without `--map` it is the lighthouse arena.
+
 ## Developer tools
 
 For trying things out without playing a match until the right moment comes up. Switch them on under Settings > DEVELOPER TOOLS; they are off by default,
@@ -172,7 +190,7 @@ https://soniccyclone.github.io/neon-arena/?sandbox=hammer_ledge
 | weapons on the ground | `pickup`, `pad`, `pickup_clear` |
 | world | `timescale`, `pause`, `step`, `freecam`, `show`, `damage_reset`, `respawn_at`, `respawn_delay` |
 | recipes | `recipe_load`, `recipe_save`, `recipe_list`, `notes`, `map` |
-| console | `help`, `clear`, `cheats` |
+| console | `help`, `clear`, `cheats`, `perf` |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section Sandbox, has the details, the format of recipes and how to add commands.
 

@@ -30,4 +30,5 @@ func _build() -> void:
 		add_button("DEVELOPER MENU", &"dev_menu")
 	if not Net.is_active() or Net.is_host():
 		add_button("RESTART MATCH", &"restart")
+	add_button("PERFORMANCE REPORT", &"perf")
 	add_button("QUIT TO MENU", &"menu", null, 300.0, &"back")

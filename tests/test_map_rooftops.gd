@@ -12,6 +12,16 @@ const PICKUPS: Dictionary[String, StringName] = {"pickup_07": &"sniper", "pickup
 const LOWEST_ROOF: float = 4.0
 const EDGE: Vector2 = Vector2(54.6, 39.0)
 const TIME_SCALE: int = 8
+## Name -> where a bot starts, and the way over the edge.
+const RIMS: Dictionary[String, Array] = {
+	"home": [Vector3(-50.6, 6.05, -16.0), Vector3.LEFT],
+	"high roof": [Vector3(-27.0, 8.55, -21.8), Vector3.LEFT],
+	"helipad": [Vector3(-5.8, 8.55, -16.5), Vector3.LEFT],
+	"middle roof": [Vector3(-15.7, 6.05, 6.8), Vector3.RIGHT],
+	"hotel": [Vector3(-4.4, 6.05, 4.0), Vector3.LEFT],
+	"low roof": [Vector3(-26.6, 4.05, 28.6), Vector3.BACK],
+	"site floor": [Vector3(-4.6, 7.25, 30.5), Vector3.BACK],
+}
 
 var map: Rooftops
 
@@ -218,6 +228,70 @@ func test_a_throw_over_the_edge_is_a_kill() -> void:
 	check(not enemy.alive and c.kills == 1 and Game.scores[0] == 1, "a kill for whoever swung it (enemy at %s)" % enemy.global_position)
 
 
+func _make_bot(at: Vector3) -> BotBrain:
+	var bot: Character = _live(at, 1)
+	var brain: BotBrain = BotBrain.new()
+	brain.difficulty = MatchConfig.Difficulty.HARD
+	brain.seed_value = 3
+	bot.add_child(brain)
+	return brain
+
+
+## Whatever a behaviour asks for, bots stop at the edge of a roof: sprinting, and with a jump in between.
+func test_bots_stop_at_the_edge() -> void:
+	check(KillZone.drop_level == Rooftops.KILL_TOP and KillZone.sea_level == -INF, "a drop, but no sea")
+	Game.start_match()
+	_fast(true)
+	for rim: String in RIMS:
+		for hop: bool in [false, true]:
+			var out: Vector3 = RIMS[rim][1]
+			var brain: BotBrain = _make_bot(RIMS[rim][0])
+			await _frames(5)
+			brain.set_physics_process(false)
+			var bot: Character = brain.character
+			var start: Vector3 = bot.global_position
+			var farthest: float = 0.0
+			for i: int in seconds(2.5):
+				bot.intent.move_towards(brain.nav.keep_ashore(out))
+				bot.intent.sprint = true
+				bot.intent.jump = hop and i >= 12 and i < 16
+				await get_tree().physics_frame
+				farthest = maxf(farthest, (bot.global_position - start).dot(out))
+			check(bot.alive and bot.global_position.y > LOWEST_ROOF - 0.1, "%s%s: %s" % [rim, " with a jump" if hop else "", bot.global_position])
+			check(farthest > 1.0, "%s: goes up to it (%.1f m)" % [rim, farthest])
+			bot.free()
+
+
+## Their care does not save them from the hammer.
+func test_bots_are_thrown_off() -> void:
+	var hammer: WeaponDef = load("res://game/weapons/defs/hammer.tres") as WeaponDef
+	var c: Character = spawn(Vector3(-26.0, 4.05, 27.8), 0, 180.0)
+	c.weapons.take(hammer, 5, 0)
+	step([c], seconds(hammer.draw_time) + 1)
+	Game.start_match()
+	var bot: Character = _make_bot(Vector3(-26.0, 4.05, 31.0)).character
+	await _frames(2)
+	bot.global_position = Vector3(-26.0, 4.05, 31.0)
+	c.intent.fire_pressed = true
+	step([c], ceili(hammer.melee_hit_delay / DT) + 1)
+	await _frames(seconds(3.0))
+	check(not bot.alive and c.kills == 1 and Game.scores[0] == 1, "a kill for whoever swung it (bot at %s)" % bot.global_position)
+
+
+## A player goes where they like: nothing turns them back.
+func test_players_are_not_held_back() -> void:
+	Game.start_match()
+	for rim: String in RIMS:
+		var out: Vector3 = RIMS[rim][1]
+		var c: Character = spawn(RIMS[rim][0], 0, rad_to_deg(atan2(-out.x, -out.z)))
+		c.intent.move = Vector2(0, 1)
+		c.intent.sprint = true
+		step([c], seconds(1.8))
+		# From the high roof a sprint carries over to the home below it.
+		check(c.global_position.y < RIMS[rim][0].y - 1.5, "%s: over the edge, not at %s" % [rim, c.global_position])
+		c.free()
+
+
 ## A cover point must also hide a crouched head behind whatever covers it at waist height.
 func test_cover_hides_a_crouched_player() -> void:
 	var tuning: MovementTuning = load("res://game/tuning/movement.tres") as MovementTuning
@@ -259,8 +333,8 @@ func test_match_8v8() -> void:
 	_fast(false)
 	print("      " + sim.get_report().get_slice("\n", 0))
 	check(Game.scores[0] > 0 and Game.scores[1] > 0, "both sides score: %s" % [Game.scores])
-	# Bots do not look out for edges yet; they fall now and then.
-	check(sim.world_deaths <= 5, "%d of 16 fall in a minute" % sim.world_deaths)
+	# Bots look out for the edges (BotNav.keep_ashore): none fell in 30 minutes of six seeds. One is left to chance.
+	check(sim.world_deaths <= 1, "%d of 16 fall in a minute" % sim.world_deaths)
 	var worst: BotSim.Track = sim.get_worst_still()
 	check(worst.worst_still_sec < 7.0, "nobody stands still for long: %.1f s at %s" % [worst.worst_still_sec, worst.worst_at])
 	var world: BotWorld = sim.tracks[0].brain.world

@@ -4,10 +4,10 @@ extends RefCounted
 ## Produces a wish direction; the brain writes it into the intent.
 
 const SIDESTEP_SEC: float = 0.45
-## Walking bots look this far ahead of themselves for the sea: seconds at their speed, plus metres in the wished direction.
+## Walking bots look this far ahead of themselves for the edge of the map: seconds at their speed, plus metres in the wished direction.
 const EDGE_SEC: float = 0.22
 const EDGE_METRES: float = 0.35
-## Farther than this from the navmesh, with water in the way, a bot has to jump to get back: it was thrown onto a boat, say.
+## Farther than this from the navmesh, with a deadly drop in the way, a bot has to jump to get back: it was thrown onto a boat, say.
 const MAROONED_METRES: float = 1.0
 const LEAP_SPEED: float = 4.5
 
@@ -33,7 +33,7 @@ var _next_separation: float = 0.0
 var _followed_at: float = -1.0
 ## Thrown by a shockwave at this time and not yet back on the ground, or negative.
 var _thrown_at: float = -1.0
-## Jumping across water to get back to the navmesh.
+## Jumping across a drop to get back to the navmesh.
 var _leaping: bool = false
 ## Height of the ground it last stood on.
 var _ground: float = 0.0
@@ -162,15 +162,15 @@ func adjust(wish: Vector3) -> Vector3:
 	return (wish + push).normalized()
 
 
-## Last word on the direction: a bot that would walk, slide or jump into the sea brakes and turns back to the land, at every
-## edge of the map. Somebody else's throw is not its doing and stays as it is, and jumps over cover have checked their landing.
+## Last word on the direction: a bot that would walk, slide or jump into the sea or off a roof brakes and turns back, at every
+## edge of the map (`KillZone.drop_level`). Somebody else's throw is not its doing and stays as it is.
 func keep_ashore(direction: Vector3) -> Vector3:
 	var me: Character = _brain.character
 	var grounded: bool = me.is_on_floor()
 	if grounded:
 		_ground = me.global_position.y
 		_leaping = false
-	if KillZone.sea_level == -INF or _thrown_at >= 0.0 or _leaping or vault.active or me.dodging:
+	if KillZone.drop_level == -INF or _thrown_at >= 0.0 or _leaping or me.dodging:
 		return direction
 	var way: Vector3 = Vector3(me.velocity.x, 0.0, me.velocity.z)
 	var ahead: Vector3 = way * EDGE_SEC + direction * EDGE_METRES
@@ -178,32 +178,33 @@ func keep_ashore(direction: Vector3) -> Vector3:
 		var up: float = me.velocity.y
 		var above: float = maxf(0.0, me.global_position.y - _ground)
 		ahead = way * (up + sqrt(maxf(0.0, up * up + 2.0 * me.tuning.gravity * above))) / me.tuning.gravity
-	if not _is_sea(me.global_position + ahead, ahead):
+	if not _is_drop(me.global_position + ahead, ahead):
 		return direction
+	vault.give_up() # The line it measured is safe, but the bot has strayed from it.
 	var land: Vector3 = NavigationServer3D.map_get_closest_point(agent.get_navigation_map(), me.global_position)
 	var back: Vector3 = land - me.global_position
 	back.y = 0.0
 	if grounded and back.length() > MAROONED_METRES:
 		back = back.normalized()
 		# With a run-up as long as there is room for one.
-		if _is_sea(me.global_position + back * (0.7 if way.dot(back) > LEAP_SPEED else 0.2), back):
+		if _is_drop(me.global_position + back * (0.7 if way.dot(back) > LEAP_SPEED else 0.2), back):
 			_leaping = true
 			_brain.jump()
 		return back
-	if back.length() < 0.1: # On the navmesh: straight away from the water.
+	if back.length() < 0.1: # On the navmesh: straight away from the edge.
 		back = -ahead
 	back = back.normalized()
 	# Along the edge it may go on.
 	return (direction - back * minf(0.0, direction.dot(back)) + back).normalized()
 
 
-## Nothing but water below this place, seen from a bot that goes `way`. The face of a cliff counts as what lies at its foot.
-func _is_sea(place: Vector3, way: Vector3) -> bool:
+## Nothing but the sea or the street below this place, seen from a bot that goes `way`. The face of a cliff counts as what lies at its foot.
+func _is_drop(place: Vector3, way: Vector3) -> bool:
 	var space: PhysicsDirectSpaceState3D = _brain.character.get_world_3d().direct_space_state
 	for further: float in [0.0, 0.6]:
 		var from: Vector3 = place + way.normalized() * further
 		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3.UP, from + Vector3.DOWN * 40.0, Layers.WORLD))
-		if hit.is_empty() or hit.position.y < KillZone.sea_level:
+		if hit.is_empty() or hit.position.y < KillZone.drop_level:
 			return true
 		if hit.position.y > _ground - 1.0 or hit.normal.y > 0.7:
 			return false

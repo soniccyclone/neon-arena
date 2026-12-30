@@ -75,6 +75,12 @@ func cancel() -> void:
 		active = false
 
 
+## The same, and for a while no other: otherwise it would pick the same one again on the next look.
+func give_up() -> void:
+	if active and not jumped:
+		_rest()
+
+
 func abort() -> void:
 	active = false
 	jumped = false

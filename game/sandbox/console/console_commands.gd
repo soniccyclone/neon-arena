@@ -45,6 +45,8 @@ func _add_general() -> void:
 	_console.add("help", [_arg("[command]", _names)], "lists the commands, or explains one", NONE, _help)
 	_console.add_variable("cheats", "bool", "1 allows cheats in a normal match, until it ends", ["game"],
 			func() -> bool: return _console.cheats, _set_cheats)
+	_console.add_variable("perf", "bool", "1 shows live numbers about the frame rate during a match", NONE,
+			func() -> bool: return UserSettings.perf_overlay, func(on: bool) -> void: UserSettings.set_value(&"perf_overlay", on))
 	_console.add("net_stats", [], "in a net match: ping, and how smoothly the news of the others arrive", ["game"],
 			func(_args: Array) -> Variant:
 				return (_console.session as NetSession).get_stats() if _console.session is NetSession else DevConsole.fail("this is no net match"))

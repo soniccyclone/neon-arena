@@ -104,7 +104,7 @@ jumping, walking and running never delay the refill. Refill starts `stamina_refi
 whoever threw the victim, else a suicide (waves in the feed, one death more, no score). `KillZone.sea_level` is the height of the surface, or -INF on maps without one.
 Going below it sets `character.in_sea` and emits `splashed(at)`, also for the dead (`Fx.splash`, `SoundBank.SPLASH`); bodies float (`CharacterMotor.tick_afloat`), weapons
 dropped into it are gone. A zone ignores what the physics server still reports about the place a character has just been moved away from (`placed_at_frame`): without that,
-everybody who died in the sea died once more on respawning. The map script guarantees that nothing between the shore and the open sea can be stood on (`shore_check` in `arena.py`, `test_sea.gd`).
+everybody whose body was still inside a zone (always in the sea, for 1.2 s below the roofs) died once more on respawning (`test_falls.gd`). The map script guarantees that nothing between the shore and the open sea can be stood on (`shore_check` in `arena.py`, `test_sea.gd`).
 
 **Crouch slide** (`CharacterSlide`, owned by the motor; `character.sliding`; the same for player and bots; numbers in the Slide group
 of `movement.tres`). While it is active the motor calls its `apply()` instead of walking friction and acceleration. The dodge
@@ -443,13 +443,13 @@ frames after loading. After changing the GLB or movement hull, run `godot --head
 
 **Rooftops** (`game/maps/rooftops/`, layout and numbers in `assets/maps/README.md`). `rooftops.gd` does the same for its GLB, makes markers of the `spot_*` empties
 (places worth climbing to, e.g. `tp spot_crane_jib`), hangs blinking halos on the `halo_*` ones and sets the moonlight. One `KillZone` lies under the whole city, its top at
-`Rooftops.KILL_TOP`: nothing outside the roofs can be stood on. `night_sky.gd` is its `SkyDome`. After changing the GLB run `tools/bake_rooftops_nav.gd`. Pictures and draw calls:
+`Rooftops.KILL_TOP`: nothing outside the roofs can be stood on. It is an `is_drop` zone: bots look out for it, but there is no water, and the cause is `world`. `night_sky.gd` is its `SkyDome`. After changing the GLB run `tools/bake_rooftops_nav.gd`. Pictures and draw calls:
 `godot --path . res://game/maps/rooftops/rooftops_shots.tscn --resolution 1280x720 -- --autotest` (writes `docs/shots/rooftops_*.png`; `--shot=NAME`, `--empty`, `--shot-dir=DIR`).
 
 **Which map a match is on** is `MatchConfig.map`, a name in `MapList.SCENES` (`game/maps/map_list.gd`); the MAP row of the match setup sets it, or `--map=rooftops` on the command line.
 
 **Add a map**: a line in `MapList` (its header names the three other places that list maps), collision on layer 1 (`-col` / `-colonly` suffixes), Marker3Ds in the three groups (-Z = facing), a baked
-`NavigationRegion3D`, and `KillZone`s. Keep KillZones below y = -0.5 around the world origin: a new Character sits at the
+`NavigationRegion3D`, and `KillZone`s. One below open edges gets `is_drop` (or `is_sea`, with water) and the height of its top as `surface`, else bots walk off. Keep KillZones below y = -0.5 around the world origin: a new Character sits at the
 origin until `respawn()` moves it.
 
 **Tunables**: exports on `AvatarVisual` (clip ground speeds, playback caps, and so on), fog in `arena.tscn`, `sea.gdshader`
@@ -502,16 +502,57 @@ or the arena's sea `KillZone` sees them at the origin.
 `Game.report_kill`, which is core.
 
 **Scripted runs** (after `--`): `--autotest`, `--map=arena|rooftops`, `--kill-limit=N`, `--time-limit=SEC`, `--warmup=SEC`, `--scoreboard`,
-`--menu-shot=main|setup|settings|character|loading|pause|results`. `--max-seconds=N` (default 90)
+`--menu-shot=main|setup|settings|character|loading|pause|perf|results`. `--max-seconds=N` (default 90)
 kills an automated run that does not end. `--scripted` marks a run as driven by simulated input: no mouse capture, no saved settings.
-`--watch=fp@6,action@12,street@20` saves pictures of a running match and `--perf=12` prints frame times (`game/debug/match_watch.gd`).
-With either, `--stamina=0.5` holds the player's stamina at that share (below the recovery mark it shows as exhausted).
+`--watch=fp@6,action@12,street@20` saves pictures of a running match (`game/debug/match_watch.gd`), `--perf-run=60` measures one, see Performance report.
+With `--watch`, `--stamina=0.5` holds the player's stamina at that share (below the recovery mark it shows as exhausted).
 
 **End to end:** `tests/e2e/` plays menus, all weapons, pause, death, respawn, results and rematch through simulated input:
 `godot --headless --path . --fixed-fps 64 res://tests/e2e/e2e.tscn -- --scripted`. In a window, drop `--headless --fixed-fps 64`
 and add `--shots` to refresh `docs/shots/final_*.png`.
 
 The weapon selector row moved down (`SelectorView.TOP` = 62) to clear the score bar.
+
+## Performance report
+
+Every match is measured, in release builds too, so that a player can send numbers from their own machine.
+
+| file | role |
+|---|---|
+| `game/debug/perf_recorder.gd` (`PerfRecorder`, `App.perf`) | takes the times of every frame of a match; `snapshot()` gives them as a dictionary |
+| `game/debug/perf_stats.gd` (`PerfStats`) | sums and histograms: averages, percentiles, 1 % low |
+| `game/debug/perf_hardware.gd` (`PerfHardware`) | hardware, driver, screen, settings. **Nothing in it may name a person or a computer**; `test_perf.gd` looks for the user, host and home folder |
+| `game/debug/perf_report.gd` (`PerfReport`) | what limits the frame rate, the text with one line of JSON at its end, the files in `user://perf/` (the last 10) |
+| `game/ui/menus/perf_screen.gd`, `game/debug/perf_overlay.gd` | the screen behind PERFORMANCE REPORT (pause, results, settings); the live numbers |
+
+**Ways in.** The report of a match longer than 5 s is written when it ends or is left (not for the sandbox, headless or scripted runs), and whenever the screen is opened.
+`-- --perf-run[=60] [--map=rooftops]` plays a normal match with a bot in the player's place and the player's saved settings, writes the report, prints its
+first part and quits; `--render-height=480` tries another resolution. Live numbers: the button on the screen, `perf 1` in the console, or `--perf-overlay`.
+
+**How a frame is cut up.** The recorder runs first in every frame and tick (lowest priority number) and three small markers run after the bot brains, after the player's
+character and last of all. With `RenderingServer.frame_pre_draw` and `frame_post_draw` that gives parts that add up to the whole frame: scripts (player, others),
+deferred work (skeleton poses, HUD drawing), drawing, waiting, and the ticks (brains, characters, physics engine). A frame goes from one `_process` to the next. Brains have
+`process_physics_priority` below -1 and characters 0; keep it so, or the split between them is wrong. `Performance.TIME_PROCESS` and `TIME_PHYSICS_PROCESS`
+are not used: they are the worst value of the last second, and the first includes drawing.
+
+The first 5 s are kept apart, because shaders are compiled when something is first seen. The longest frames say what happened within 6 ticks before them
+(spawn, death, shockwave; `*` = the first shot or swing of a weapon, the first death). Paused frames are left out.
+
+**Cost.** Everything is reserved beforehand, nothing is allocated per frame and nothing written during a match. About 4 µs per frame on a Ryzen 7 5800XT; the timers of the graphics
+card made no difference that could be told from noise at 550 fps.
+
+**What cannot be measured** says "not available":
+
+| what | where not |
+|---|---|
+| graphics card time | browsers, headless, and wherever OpenGL runs without timer queries (OpenGL ES, so probably macOS, not tried) |
+| waiting for the screen | where it happens depends on the system: on Wayland and in browsers outside drawing, elsewhere it may be inside it. Both parts are in the table |
+| the engine's memory count, orphan nodes | release builds. The peak of the whole process is there on Linux |
+| power supply, processor speed and governor, cores, all graphics cards, process memory | everywhere but Linux, where they are read from `/proc` and `/sys` |
+| processor name, memory, refresh rate | browsers; Firefox also rounds times to 1 ms and gives only a rough name for the graphics card |
+| loading of sounds and other files during a match | not tagged |
+
+**Version.** `application/config/version` is `dev` in the repository; the Release workflow writes the tag and the commit into it before it exports.
 
 ## Networking
 
@@ -806,9 +847,9 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   measured with the hull against the world layer, so it needs nothing from the map: there must be a run-up, headroom, navmesh behind the obstacle and
   ground as far as a sprint jump carries, at most 1 m lower. `BotSkill.vault_use` is the chance of taking such a jump (easy 0.15, normal 0.6, hard 1).
   Only bots on the way somewhere do it, never those that hold a position. They do not crouch-jump.
-- Water: `BotNav.keep_ashore` has the last word on every step. It looks where the bot is about to be (0.22 s ahead, or where a jump comes down) and, with only sea below,
-  turns it back or along the edge. Not while it flies from somebody's throw, rolls (`BotBrain.roll` checks the navmesh) or jumps over cover (surveyed before). A bot that a throw left on a boat jumps back to the
-  pier. One or two rays per bot and tick, only on maps with a sea.
+- Edges: `BotNav.keep_ashore` has the last word on every step, on maps with a `KillZone.drop_level` (the sea of the arena, the street below the rooftops). It looks where the bot is about
+  to be (0.22 s ahead, or where a jump comes down) and, with no ground above that level, turns it back or along the edge. A run-up to a jump over cover that strays towards an edge is given up. Not while the bot
+  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. One or two rays per bot and tick. Players are never held back.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.

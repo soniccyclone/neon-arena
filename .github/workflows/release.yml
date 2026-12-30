@@ -83,6 +83,12 @@ jobs:
           [ -n "$tag" ] || tag="v$(date -u +%Y.%m.%d)-${{ github.run_number }}"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
+      # So that a performance report says which build it is about.
+      - name: Write the version into the game
+        run: |
+          sed -i "s|^config/version=.*|config/version=\"${{ steps.tag.outputs.tag }} ($(git rev-parse --short HEAD))\"|" project.godot
+          grep "^config/version=" project.godot
+
       - name: Build the browser version
         if: inputs.web
         run: |
