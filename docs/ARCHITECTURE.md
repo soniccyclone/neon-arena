@@ -605,9 +605,9 @@ With moving in C++ (stage 4 of #71, `native_motor` and `native_mover`) it is 0.8
 
 A small laptop on battery takes about four and a half times as long.
 
-**What is left.** `move_and_slide` costs 25 to 40 µs a body on the maps, most of it the engine trying the hull against the map; 96 to 97 of 100 moves do without it now (see Movement). A ray
-or an overlap test costs 1 to 2 µs, a function call in GDScript 0.1 µs, a path 50 to 150 µs. The dearest single calls are bots measuring a jump
-over cover (up to about 1.5 ms) and picking a place to go (up to 1 ms); each comes a few times a second, and they make the dearest ticks.
+**What is left.** `move_and_slide` costs 25 to 40 µs a body on the maps, most of it the engine trying the hull against the map; with `native_mover` on 96 to 97 of 100 moves do without it (see Movement). A ray
+or an overlap test costs 1 to 2 µs, a function call in GDScript 0.1 µs, a path 50 to 150 µs. The dearest single calls of bots are measuring a jump
+over cover (up to about 0.5 ms, cut into pieces) and picking a place to go (up to 0.4 ms); no two of them come in the same tick (`BotTurns`).
 
 **Switches.** Whatever was done for speed and somebody might see or feel has a switch in `game/perf/perf_switches.gd`: `-- --perf-off=NAME,NAME --perf-on=NAME` (or `all`) on the
 command line, `perf_switch NAME 0|1` in the console, at any time and without a restart. The performance report names those that are not as they come. What each does, saves and changes, and what was
@@ -1018,7 +1018,15 @@ game calls `App.take_mouse()`.
 ## Bots
 
 `game/bots/`. `BotBrain` (child of a Character, `difficulty` set before adding) owns the helpers and runs a
-utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins, and its `tick()` steers each physics tick.
+utility selector: at every decision the `BotBehaviour` with the highest `score()` wins, and its `tick()` steers each physics tick.
+
+- **When a bot thinks.** Aiming, steering, pressing keys and shooting run in every tick; looking about every 0.11 s (`sense_interval`); decisions (`_think`) every 0.2 s (`think_interval`). A target that dies or
+  goes out of sight makes it think in the same tick. With the switch `bots_think_when_due` (off) behaviours that say `is_calm()` decide every 0.4 s (`calm_think_interval`), and whatever happens to a bot calls
+  `BotBrain.think_soon()`: an enemy noticed or heard, a hit, the goal reached or out of reach. A new kind of event has to call it too, or calm bots notice it up to 0.4 s late.
+- **Turns** (`BotTurns`, one in `BotWorld`). At most 2 decisions per tick, and one dear search: a place to go to, cover, a jump over cover (24 hull tries per tick, so measuring a long line takes several ticks), a review of a squad. Whoever finds no
+  room waits for the next tick, first come, first served. Only the answer to an enemy who has been noticed or lost waits for nobody (`BotBrain.react`), so reactions do not depend on how much the others think. It counts thoughts and not time, so a seeded match stays the same on every machine. Ask `brain.may_search()` before a new dear search and
+  return if it says no: the brain decides again when it is its turn. Do not have a refused bot ask again only at its next ordinary decision: it loses its place in the queue, and with many waiting nobody gets anywhere.
+- Switches: `bots_take_turns` (on), `bots_think_when_due` and `bots_share_sight` (off). `tools/bot_compare.gd` plays sets of seeded matches and compares how bots do in them: kills, hits, reactions, roles, weapons, stuck and still time.
 
 | behaviour | score | when |
 |---|---|---|
@@ -1076,7 +1084,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   Only bots on the way somewhere do it, never those that hold a position. They do not crouch-jump.
 - Edges: `BotNav.keep_ashore` has the last word on every step, on maps with a `KillZone.drop_level` (the sea of the arena, the street below the rooftops). It looks where the bot is about
   to be (0.22 s ahead, or where a jump comes down) and, with no ground above that level, turns it back or along the edge. A run-up to a jump over cover that strays towards an edge is given up. Not while the bot
-  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. `BotGround`, a chart of the navmesh in half-metre squares made once per map on a worker thread, answers for the middle of the map; only near edges, walls and stairs it takes a ray or two. Players are never held back.
+  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. `BotGround`, a chart of the ground in half-metre squares, made once per map on a worker thread from the navmesh and from the faces of the map that a ray from above meets, answers nearly everywhere; only at edges it takes a ray or two, and where there is floor for 3.5 m all around, the bot looks only every 0.1 s. Players are never held back.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.

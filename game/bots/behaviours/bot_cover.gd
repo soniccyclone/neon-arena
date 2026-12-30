@@ -36,6 +36,8 @@ func score() -> float:
 	var hurt: bool = brain.character.health < brain.skill.retreat_health * (1.4 - brain.personality.aggression)
 	if not hurt and not (brain.gun.is_helpless() and distance > 5.0):
 		return 0.0
+	if not brain.may_search():
+		return 0.0
 	_threat = threat
 	_point = _find_point(threat.position + Vector3.UP * 1.6)
 	if _point < 0:

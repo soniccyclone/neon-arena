@@ -1,4 +1,4 @@
-# What was changed for speed (ticket #71, stages 1, 2 and 4)
+# What was changed for speed (ticket #71, stages 1 to 4)
 
 Item by item: what the game does differently inside, what a player could notice, and what it saves.
 
@@ -45,7 +45,117 @@ The last row comes once per picture, not 64 times a second: at 150 pictures a se
 
 Ten matches per map with all three off and all three on: kills 18.1 ±0.9 and 18.1 ±0.8 (arena), 16.3 ±0.9 and 14.9 ±0.5 (rooftops); falls none; stuck 22 and 23, 39 and 34 times. No difference beyond chance.
 
-## Stage 4: moving in C++
+## Switches that are off
+
+These make moving a body cheaper but not exactly the same. The bar for "on" was: never more than 1 mm from the recording of all moves. None passes, so all are off until somebody has felt them. All numbers here are from before stage 4: with `native_mover` on most moves no longer go
+through what these switches change, so they will save less. That was not measured.
+
+| switch | what is different inside | saves per tick, arena / rooftops | one body's move, arena / rooftops (31 / 32 µs as it is) | commit |
+|---|---|---|---|---|
+| `hull_margin` | The rim of the hull is rounded by 4 cm, which the engine tries against the map faster. The size stays. **Snags on stairs, see below.** | **0.090 ±0.006 / 0.064 ±0.015 ms** | 26 / 27 µs | aa061f6 |
+| `fewer_pushouts` | The engine pushes a body out of walls in up to 2 rounds, not 4. | 0.047 ±0.004 / 0.040 ±0.015 ms | 28.5 / 29 µs | 55df3c9 |
+| `no_edge_removal` | The engine does not smooth over the seams between the triangles of the map. | not measurable (0.002 ±0.014 / 0.015 ±0.018 ms) | 30 / 32 µs | 187e7a2 |
+
+How far a player ends up from the recording (15 stretches of 6 s with the same inputs; a stretch is long and an early millimetre grows):
+
+| | test level | arena | rooftops |
+|---|---|---|---|
+| `hull_margin` | 6.5 cm, 2 of 15 over 1 mm | 38 cm, 13 of 15 | 1.4 cm, 4 of 15 |
+| `fewer_pushouts` | 12 cm, 7 of 15 | 38 cm, 11 of 15 | 0.6 cm, 6 of 15 |
+| `no_edge_removal` | the same | 12 cm, 11 of 15 | 1.9 m, 4 of 15 |
+
+The mean speed stays within 0.05 % for each alone.
+
+One by one (`tools/ledge_compare.gd`, 417 tries at steps of 5 to 50 cm, stairs, ledges, edges, gaps, low roofs, ramps and seams, at three speeds and several angles):
+
+- **`hull_margin` snags on stairs.** There are 8 snags in 27 runs up stairs, down to a dead stop for a moment, and none as it is (single steps: 16 instead of 13 in 168 tries). The test
+  "climbs stairs without losing the floor" fails with it as well. A snag is a tick that takes more than half of the speed.
+- With `fewer_pushouts` there are no new snags anywhere. With `no_edge_removal` there is one more, at a single step.
+- With all three everybody gets up, through and across wherever they did before, and nobody falls off an edge.
+- One try of 90 at jumping onto a ledge ends otherwise with each of the three, in the player's favour: a ledge of 1.5 m from 0.6 m away, sprinting, is now reached. With 1 round of pushing out instead of 2, five
+  such jumps were lost, so the switch uses 2.
+- `test_movement`, `test_dodge` and `test_slide` with a switch on: besides the stairs with `hull_margin` only the recording of all moves on the test level fails, with `hull_margin` and `fewer_pushouts`; with `no_edge_removal` all pass.
+
+Ten matches per map: `hull_margin` 16.6 ±1.0 kills and 17 times stuck (arena), 17.3 ±0.7 and 36 (rooftops); `fewer_pushouts` 15.7 ±0.8 and 18, 16.8 ±0.7 and 41, one fall in the ten rooftop matches; `no_edge_removal` 15.6 ±1.0 and 22, 16.7 ±1.0 and 38. As it comes: 18.1 ±0.8 and 23, 14.9 ±0.5 and 34.
+No clear difference.
+
+**Advice.** Leave `hull_margin` off: it saves the most, but not at the price of snagging on stairs. It is worth another look once the mover is written in C++ and its step-up can be made to fit.
+`fewer_pushouts` is the one to try. `no_edge_removal` is not worth having: it saves nothing that can be measured and strays the most.
+
+## Looked at and left alone
+
+- Changing weapons, dropping them and respawning cost 0.05 to 0.2 ms when it is not the first time. Keeping models in store would save less than 0.02 ms of that.
+- Sound: a voice that plays costs 0.6 µs per tick, a silent one nothing. In a real match few play at once.
+- A bot that measures a jump tries the hull some 20 times along the line. All of these are needed for the answer; only spreading them helped.
+
+# Stage 3: bots
+
+What bots do in a tick, on top of everything above. "Before" is the branch as stage 2 left it. No-loss items were proven with six seeded matches of 60 s (3 per map) that go the same way to the last bit
+with all three switches of this stage off (`tools/match_fingerprint.gd`).
+
+**How it was measured.** As above: 9 pairs of runs of 30 s per map, old and new in turns, nothing else running. "±" is the standard error of the difference.
+How bots play: `tools/bot_compare.gd`, seeded matches of 4 minutes, 8 against 8.
+
+| ms per tick | arena, before | arena, now | rooftops, before | rooftops, now |
+|---|---|---|---|---|
+| bot brains, mean | 0.355 | 0.316 (-0.039 ±0.004, -11 %) | 0.367 | 0.329 (-0.038 ±0.002, -10 %) |
+| bot brains, the dearest 5 % begin at | 0.581 | 0.511 | 0.625 | 0.525 |
+| bot brains, the dearest 1 % begin at | 0.812 | 0.605 (-0.207 ±0.016) | 0.828 | 0.627 (-0.201 ±0.011) |
+| bot brains, dearest tick of a run | 1.180 | 0.774 | 1.246 | 0.756 |
+| whole tick, mean | 1.217 | 1.189 (-0.028 ±0.010, -2 %) | 1.096 | 1.065 (-0.032 ±0.008, -3 %) |
+| whole tick, range of the 9 runs | 1.174 to 1.262 | 1.135 to 1.224 | 1.044 to 1.137 | 1.029 to 1.102 |
+| whole tick, the dearest 5 % begin at | 1.582 | 1.522 | 1.460 | 1.378 |
+| whole tick, the dearest 1 % begin at | 1.801 | 1.695 (-0.105 ±0.013) | 1.683 | 1.566 (-0.117 ±0.016) |
+
+So the mean gains little; what is gained is the peaks. One run of 60 s with every function timed: the dearest single call is still measuring a jump, 0.51 / 0.54 ms instead of 1.02 / 0.94; the dearest tick of one bot
+0.68 / 0.62 ms instead of 1.42 / 1.31; rays asked by bots 5.4 / 4.9 per tick instead of 8.8 / 8.9.
+
+## No-loss items (always on)
+
+| what is different inside | a player could notice | saves per tick, arena / rooftops | commit |
+|---|---|---|---|
+| **The chart of the ground knows the real floor**, from the faces of the map and not only the navmesh, and also whether there is floor everywhere within 3.5 m. In the middle of the map a bot then does not look for an edge for a tenth of a second. Rays for edges: 0.2 / 0.7 per tick instead of 4.1 / 4.9. | nothing | all items of this table together: 0.048 ±0.003 / 0.049 ±0.005 ms (5 pairs) | 5f2653c |
+| **Cheap questions first**: too far away before out of view before a ray; is there anything to fetch before where it is. | nothing | see above | 5f2653c |
+| **Picking a spawn place stops** at the fourth that nobody sees, since only four can win. | nothing | rare; not measurable in the mean | 5f2653c |
+| **Leaving a match no longer waits for the chart.** It takes longer to make now (0.8 / 0.4 s instead of 0.2 to 0.3, on another core), and whoever left or restarted a match within that time stood still until it was done. Now it is dropped, in about 1 ms. | a quick restart does not hang | nothing per tick | 865f979 |
+
+## Switch that is on
+
+| switch | what is different inside | a player could notice | saves | commit |
+|---|---|---|---|---|
+| `bots_take_turns` | Per tick at most 2 decisions and one dear search: a place to go to, cover, a jump over cover (24 tries of the hull per tick, a long line takes several ticks), a review of a squad. The others wait for the next tick, first come, first served. The answer to an enemy who has been noticed or lost waits for nobody. | A bot may set out for its next place some hundredths of a second later. | Costs 0.008 ±0.005 / 0.008 ±0.003 ms in the mean. The dearest 1 % of the ticks of the brains begin 0.159 ±0.017 / 0.140 ±0.013 ms lower, the dearest tick is 0.35 / 0.40 ms cheaper | b2ac2f7, fbafb24, 319a3d3 |
+
+60 matches per map before, 30 with the switch on (as it comes):
+
+| | arena, before | arena, now | rooftops, before | rooftops, now |
+|---|---|---|---|---|
+| kills a minute | 18.1 ±0.2 | 17.8 ±0.2 | 17.9 ±0.2 | 18.1 ±0.2 |
+| shots that hit, % | 15.8 ±0.2 | 15.5 ±0.2 | 14.1 ±0.1 | 13.9 ±0.1 |
+| from coming into view to being the target, s | 0.640 ±0.003 | 0.635 ±0.003 | 0.650 ±0.002 | 0.643 ±0.004 |
+| from coming into view to the first shot, s | 0.955 ±0.004 | 0.948 ±0.006 | 0.936 ±0.005 | 0.937 ±0.005 |
+| falls per match | 0.03 | 0 | 0.17 ±0.05 | 0.07 ±0.05 |
+| times stuck | 77.7 ±1.8 | 73.9 ±2.1 | 131.1 ±2.2 | 137.1 ±2.7 |
+| jumps over cover | 30.6 ±0.7 | 29.2 ±1.0 | 54.8 ±1.0 | 52.5 ±1.6 |
+| time on vantage points, % | 12.7 ±0.2 | 12.9 ±0.2 | 16.8 ±0.2 | 16.9 ±0.3 |
+| weapons fetched | 75.8 ±1.0 | 73.6 ±1.3 | 35.4 ±0.8 | 36.4 ±0.9 |
+
+Of 62 figures compared 4 differ by 2 to 2.4 standard errors, the rest by less; chance alone makes about 3. With 12 tries per tick instead of 24 bots made 11 % fewer jumps on the rooftops (3.6 standard errors): the answer came when the run-up was over.
+
+## Switches that are off
+
+| switch | what is different inside | a player could notice | saves | commit |
+|---|---|---|---|---|
+| `bots_think_when_due` | Bots with nobody to fight decide every 0.4 s instead of 0.2, and at once when something happens. | Nothing that can be seen, but measured on 30 matches on the rooftops: an enemy who comes into view is taken on 0.009 s later (2.2 standard errors), and bots walk 1.3 % less (3.4). An earlier version with both switches on was 0.008 / 0.012 s later over 60 matches per map. Slower is slower, so it is off. | 0.016 ±0.003 / 0.016 ±0.006 ms of the brains, next to nothing of the peaks | b2ac2f7 |
+| `bots_share_sight` | If a bot sees nothing of an enemy, the enemy does not look for it either for a tenth of a second. | An enemy may be noticed up to 0.1 s late. How bots play with it was not compared. | nothing: +0.001 ±0.003 / +0.004 ±0.003 ms. A quarter fewer rays, but keeping the books costs more than a ray | b2ac2f7 |
+
+## Looked at and left alone
+
+- **A table of what can be seen from where.** Built, tested against some 186,000 rays on both maps without one mistake, and thrown away. What can be proven hidden (pairs of boxes with one solid block between them) is 3 to 4 % of the lines
+  bots ask about. A lookup in script costs 1.5 µs, the ray 2.1. At best it would save 0.002 ms per tick, for half a megabyte and 4 to 8 s of work per map. A table from samples would catch 15 to 24 %, but hide up to 1.3 % of enemies who can be seen.
+- **Fewer sight rays.** There are about 3 to 4 per tick, some 200 a second for all 16 bots, 0.01 ms per tick. There is nothing left to gain.
+- **A budget in milliseconds.** The turns count decisions instead: a clock would make the same match go differently on every machine.
+
+# Stage 4: moving in C++
 
 Both need the C++ library (`tools/native_build.sh`). Without it the scripts do the same as ever.
 
@@ -102,46 +212,3 @@ slides, so "at least".
 | at a wall, in a corner, on a head | 2 to 3 tests | as before | 45 to 56, head 8 | 45 to 56, head 9 |
 
 In a match, per move: 1.00 sweep, 0.85 rays, 0.20 contacts on the arena, 0.97, 0.91 and 0.01 on the rooftops; 96 to 97 of 100 moves need no `move_and_slide`.
-
-## Switches that are off
-
-These make moving a body cheaper but not exactly the same. The bar for "on" was: never more than 1 mm from the recording of all moves. None passes, so all are off until somebody has felt them. All numbers here are from before stage 4: with `native_mover` on most moves no longer go
-through what these switches change, so they will save less. That was not measured.
-
-| switch | what is different inside | saves per tick, arena / rooftops | one body's move, arena / rooftops (31 / 32 µs as it is) | commit |
-|---|---|---|---|---|
-| `hull_margin` | The rim of the hull is rounded by 4 cm, which the engine tries against the map faster. The size stays. **Snags on stairs, see below.** | **0.090 ±0.006 / 0.064 ±0.015 ms** | 26 / 27 µs | aa061f6 |
-| `fewer_pushouts` | The engine pushes a body out of walls in up to 2 rounds, not 4. | 0.047 ±0.004 / 0.040 ±0.015 ms | 28.5 / 29 µs | 55df3c9 |
-| `no_edge_removal` | The engine does not smooth over the seams between the triangles of the map. | not measurable (0.002 ±0.014 / 0.015 ±0.018 ms) | 30 / 32 µs | 187e7a2 |
-
-How far a player ends up from the recording (15 stretches of 6 s with the same inputs; a stretch is long and an early millimetre grows):
-
-| | test level | arena | rooftops |
-|---|---|---|---|
-| `hull_margin` | 6.5 cm, 2 of 15 over 1 mm | 38 cm, 13 of 15 | 1.4 cm, 4 of 15 |
-| `fewer_pushouts` | 12 cm, 7 of 15 | 38 cm, 11 of 15 | 0.6 cm, 6 of 15 |
-| `no_edge_removal` | the same | 12 cm, 11 of 15 | 1.9 m, 4 of 15 |
-
-The mean speed stays within 0.05 % for each alone.
-
-One by one (`tools/ledge_compare.gd`, 417 tries at steps of 5 to 50 cm, stairs, ledges, edges, gaps, low roofs, ramps and seams, at three speeds and several angles):
-
-- **`hull_margin` snags on stairs.** There are 8 snags in 27 runs up stairs, down to a dead stop for a moment, and none as it is (single steps: 16 instead of 13 in 168 tries). The test
-  "climbs stairs without losing the floor" fails with it as well. A snag is a tick that takes more than half of the speed.
-- With `fewer_pushouts` there are no new snags anywhere. With `no_edge_removal` there is one more, at a single step.
-- With all three everybody gets up, through and across wherever they did before, and nobody falls off an edge.
-- One try of 90 at jumping onto a ledge ends otherwise with each of the three, in the player's favour: a ledge of 1.5 m from 0.6 m away, sprinting, is now reached. With 1 round of pushing out instead of 2, five
-  such jumps were lost, so the switch uses 2.
-- `test_movement`, `test_dodge` and `test_slide` with a switch on: besides the stairs with `hull_margin` only the recording of all moves on the test level fails, with `hull_margin` and `fewer_pushouts`; with `no_edge_removal` all pass.
-
-Ten matches per map: `hull_margin` 16.6 ±1.0 kills and 17 times stuck (arena), 17.3 ±0.7 and 36 (rooftops); `fewer_pushouts` 15.7 ±0.8 and 18, 16.8 ±0.7 and 41, one fall in the ten rooftop matches; `no_edge_removal` 15.6 ±1.0 and 22, 16.7 ±1.0 and 38. As it comes: 18.1 ±0.8 and 23, 14.9 ±0.5 and 34.
-No clear difference.
-
-**Advice.** Leave `hull_margin` off: it saves the most, but not at the price of snagging on stairs. It is worth another look once the mover is written in C++ and its step-up can be made to fit.
-`fewer_pushouts` is the one to try. `no_edge_removal` is not worth having: it saves nothing that can be measured and strays the most.
-
-## Looked at and left alone
-
-- Changing weapons, dropping them and respawning cost 0.05 to 0.2 ms when it is not the first time. Keeping models in store would save less than 0.02 ms of that.
-- Sound: a voice that plays costs 0.6 µs per tick, a silent one nothing. In a real match few play at once.
-- A bot that measures a jump tries the hull some 20 times along the line. All of these are needed for the answer; only spreading them helped.

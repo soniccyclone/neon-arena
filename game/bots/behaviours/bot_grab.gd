@@ -15,6 +15,10 @@ func get_label() -> String:
 	return "grab"
 
 
+func is_calm() -> bool:
+	return true
+
+
 func reset() -> void:
 	_goal = null
 	_verdicts.clear()
@@ -73,19 +77,22 @@ func _find() -> WeaponPickup:
 	# Nothing farther away is fetched, whatever it is.
 	var farthest: float = 1.4 * maxf(maxf(brain.tuning.dropped_pickup_range, brain.skill.pickup_range),
 			maxf(brain.tuning.role_dropped_range, brain.tuning.role_pickup_range))
+	var has_role: bool = brain.role != BotRole.Kind.MID
+	var dropped_range: float = brain.tuning.dropped_pickup_range
+	var pad_range: float = brain.skill.pickup_range
 	for pickup: WeaponPickup in WeaponPickup.all:
 		if not pickup.available:
 			continue
 		var distance: float = from.distance_to(pickup.get_global_position())
-		if distance > farthest or pickup.is_held_back(me):
+		if distance > farthest:
 			continue
-		var limit: float = brain.tuning.dropped_pickup_range if pickup.dropped else brain.skill.pickup_range
-		var for_role: bool = _is_for_role(pickup)
+		var limit: float = dropped_range if pickup.dropped else pad_range
+		var for_role: bool = has_role and _is_for_role(pickup)
 		if for_role:
 			limit = brain.tuning.role_dropped_range if pickup.dropped else brain.tuning.role_pickup_range
 		if pickup == _goal:
 			limit *= 1.4 # The way there may lead round a corner.
-		if distance > limit:
+		if distance > limit or pickup.is_held_back(me):
 			continue
 		if for_role and pickup.def.scope:
 			distance -= brain.tuning.scope_detour # Worth going past a rifle for.

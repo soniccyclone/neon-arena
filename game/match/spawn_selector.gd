@@ -22,7 +22,9 @@ static func pick(tree: SceneTree, team: int, who: Character = null) -> Transform
 		if marker != null:
 			var xf: Transform3D = marker.get_global_transform()
 			scored.append({"xf": xf, "score": _score(xf.origin, team, who)})
-	# Whether enemies see a marker takes up to eight rays. Being seen only makes it worse, so there is no need to know of those that are out anyway.
+	# Whether enemies see a marker takes up to eight rays. Being seen only makes it worse, so there is no need to know of those that are out anyway,
+	# nor of those that come after as many as there are to choose from.
+	var unseen: int = 0
 	for s: Dictionary in _by_score(scored):
 		if s.score <= best_unseen - AS_GOOD:
 			break
@@ -30,6 +32,9 @@ static func pick(tree: SceneTree, team: int, who: Character = null) -> Transform
 			s.score -= SEEN_PENALTY
 		else:
 			best_unseen = maxf(best_unseen, s.score)
+			unseen += 1
+			if unseen == CHOICES:
+				break
 	if scored.is_empty():
 		push_warning("No spawn markers in group spawn_team%d" % team)
 		return Transform3D.IDENTITY

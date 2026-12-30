@@ -34,6 +34,10 @@ func get_label() -> String:
 	return "perch"
 
 
+func is_calm() -> bool:
+	return true
+
+
 func reset() -> void:
 	_drop()
 	_next_search = 0.0

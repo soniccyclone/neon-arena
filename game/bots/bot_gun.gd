@@ -5,6 +5,11 @@ extends RefCounted
 const PRIMARY: int = WeaponDef.Slot.PRIMARY
 const SIDEARM: int = WeaponDef.Slot.SECONDARY
 const BLADE: int = WeaponDef.Slot.MELEE
+## A bot that has a melee weapon asks itself this often whether it still does.
+const BLADE_CHECK_SEC: float = 0.1
+
+## When `pick_up_blade` is due again. Only while it has nothing to pick up one for.
+var next_blade_check: float = 0.0
 
 var _brain: BotBrain
 var _next_choice: float = 0.0
@@ -23,6 +28,7 @@ func _init(brain: BotBrain) -> void:
 
 
 func reset() -> void:
+	next_blade_check = 0.0
 	_next_choice = 0.0
 	_burst_until = 0.0
 	_pause_until = 0.0
@@ -77,11 +83,13 @@ func tend() -> void:
 		_brain.character.intent.reload = true
 
 
-## Without a melee weapon: takes one that happens to be in reach. Call every tick in peace.
+## Without a melee weapon: takes one that happens to be in reach. Call in peace whenever `next_blade_check` has come.
 func pick_up_blade() -> void:
 	# They are sorted by slot, and this is asked in every tick: nearly always the last one answers it.
 	var carried: Array[WeaponInstance] = _brain.character.weapons.weapons
 	if (not carried.is_empty() and carried[-1].def.slot == BLADE) or _brain.character.weapons.get_in_slot(BLADE) != null:
+		if PerfSwitches.bots_think_when_due:
+			next_blade_check = _brain.now + BLADE_CHECK_SEC
 		return
 	var found: WeaponPickup = WeaponPickup.find_usable(_brain.character)
 	if found != null and found.def.slot == BLADE:

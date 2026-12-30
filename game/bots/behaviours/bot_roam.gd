@@ -32,6 +32,10 @@ func get_label() -> String:
 	return "roam"
 
 
+func is_calm() -> bool:
+	return true
+
+
 func score() -> float:
 	return 1.0
 
@@ -66,7 +70,8 @@ func think() -> void:
 			brain.world.bad_points[_point] = true
 		_point = -1
 	if _point < 0:
-		_pick_point()
+		if brain.may_search():
+			_pick_point()
 		return
 	if brain.nav.has_arrived() and not _arrived:
 		_arrived = true
@@ -76,7 +81,7 @@ func think() -> void:
 		if _flanking:
 			_ambush = brain.rng.randf() < brain.tuning.ambush_chance
 			_linger_until = brain.now + (brain.rng.randf_range(0.5, 1.0) * brain.tuning.ambush_sec if _ambush else 0.0)
-	if _arrived and (brain.now >= _linger_until or (_flanking and brain.was_hurt_recently(0.5))):
+	if _arrived and (brain.now >= _linger_until or (_flanking and brain.was_hurt_recently(0.5))) and brain.may_search():
 		_pick_point()
 
 
@@ -164,10 +169,12 @@ func _pick_point() -> void:
 	for s: BotWorld.Sighting in fresh:
 		seen_at.append(s.position)
 		freshness.append(1.0 - (Game.time_elapsed - s.time) / tuning.sighting_sec)
+	var claims: Dictionary[int, int] = world.claims
+	var bad_points: Dictionary[int, bool] = world.bad_points
 	for i: int in points.size():
 		var p: Vector3 = points[i]
 		var distance: float = me.distance_to(p)
-		if distance < nearest * 0.4 or not world.is_free(i, id) or _recent.has(i):
+		if distance < nearest * 0.4 or claims.get(i, id) != id or bad_points.has(i) or _recent.has(i):
 			continue
 		var depth: float = depths[i] if team == 0 else 1.0 - depths[i]
 		var value: float = rng.randf() * 1.2

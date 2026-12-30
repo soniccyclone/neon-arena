@@ -17,6 +17,10 @@ const LIST: Dictionary[String, Array] = {
 	"hull_margin": [false, "the rim of the hull is rounded by 4 cm: cheaper to try against the map"],
 	"fewer_pushouts": [false, "the engine pushes a body out of walls in up to 2 rounds per move, not 4"],
 	"no_edge_removal": [false, "the engine does not smooth over the seams between triangles"],
+	# Bots.
+	"bots_think_when_due": [false, "bots with nobody to fight decide half as often, and at once when something happens"],
+	"bots_take_turns": [true, "so many decisions of bots per tick, one search for a place or a jump; the others wait for the next tick"],
+	"bots_share_sight": [false, "a bot that sees nothing of an enemy answers for a tenth of a second whether the enemy sees it"],
 }
 const JOLT: String = "physics/jolt_physics_3d/motion_queries/"
 
@@ -28,6 +32,10 @@ static var native_mover: bool = LIST["native_mover"][0]
 static var hull_margin: bool = LIST["hull_margin"][0]
 static var fewer_pushouts: bool = LIST["fewer_pushouts"][0]
 static var no_edge_removal: bool = LIST["no_edge_removal"][0]
+# Bots.
+static var bots_think_when_due: bool = LIST["bots_think_when_due"][0]
+static var bots_take_turns: bool = LIST["bots_take_turns"][0]
+static var bots_share_sight: bool = LIST["bots_share_sight"][0]
 
 
 ## From the command line, before anything else happens.
