@@ -13,6 +13,14 @@ const TUNING: PickupTuning = preload("res://game/pickups/pickup_tuning.tres")
 ## Every pickup in the tree, also those waiting to come back.
 static var all: Array[WeaponPickup] = []
 
+## Characters may have moved this far on the tick on which a pickup looks, but not have been measured yet.
+const ALONE_MARGIN: float = 1.0
+## Where everybody was in the last tick, and the longest way anybody can have gone since the start. A pickup with the nearest character ten metres away need
+## not look again before that has grown by almost ten.
+static var _places: PackedVector3Array = []
+static var _travelled: float = 0.0
+static var _measured_at: int = -1
+
 var def: WeaponDef
 var magazine: int = 0
 var reserve: int = 0
@@ -34,6 +42,8 @@ var _halo: MeshInstance3D
 ## Null if the model does not show its rounds.
 var _rack: CellRack
 var _age: float = 0.0
+## Nobody is underfoot before `_travelled` gets here.
+var _alone_until: float = 0.0
 
 
 ## A map pickup at `marker`, full, that comes back after `back_after` seconds.
@@ -133,23 +143,67 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	tick(delta)
+	_tick_clocks(delta)
+	if not available:
+		return
+	_measure_travel()
+	if _travelled < _alone_until:
+		return # Nobody can be here yet.
+	_alone_until = _travelled + _get_nearest() - TUNING.walk_over_reach - ALONE_MARGIN
+	if _travelled >= _alone_until:
+		_look_underfoot()
 
 
+## Everything of one tick, whether somebody can be near or not.
 func tick(delta: float) -> void:
-	_retake_left = maxf(0.0, _retake_left - delta)
+	_tick_clocks(delta)
+	if available:
+		_look_underfoot()
+
+
+func _tick_clocks(delta: float) -> void:
+	if _retake_left > 0.0:
+		_retake_left = maxf(0.0, _retake_left - delta)
 	if time_left > 0.0:
 		time_left -= delta
 		if time_left <= 0.0:
 			if dropped:
 				_remove()
-				return
-			_appear()
-	if not available:
-		return
+			else:
+				_appear()
+
+
+func _look_underfoot() -> void:
 	for c: Character in Game.characters:
 		if c.alive and is_underfoot(c) and _give_ammo(c):
 			return
+
+
+## Once per tick, by whichever pickup comes first: how far the fastest character has moved since the last one, teleports included.
+static func _measure_travel() -> void:
+	var tick_now: int = Engine.get_physics_frames()
+	if tick_now == _measured_at:
+		return
+	_measured_at = tick_now
+	var count: int = Game.characters.size()
+	if _places.size() != count:
+		_places.resize(count)
+		_travelled += 1000.0 # Somebody new may be anywhere.
+	var most: float = 0.0
+	for i: int in count:
+		var at: Vector3 = Game.characters[i].global_position
+		most = maxf(most, at.distance_squared_to(_places[i]))
+		_places[i] = at
+	_travelled += sqrt(most)
+
+
+## Metres to the nearest character, dead or alive, across the ground.
+func _get_nearest() -> float:
+	var here: Vector3 = global_position
+	var nearest: float = INF
+	for at: Vector3 in _places:
+		nearest = minf(nearest, Vector2(at.x - here.x, at.z - here.z).length_squared())
+	return sqrt(nearest)
 
 
 func get_rounds() -> int:
