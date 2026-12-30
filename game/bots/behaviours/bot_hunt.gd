@@ -15,7 +15,17 @@ func get_label() -> String:
 
 
 func score() -> float:
-	return 2.0 if brain.senses.pick_lead() != null else 0.0
+	var lead: BotContact = brain.senses.pick_lead()
+	if lead == null:
+		return 0.0
+	# From a vantage point, or on the way to one, only whoever is close is worth it.
+	if brain.perch.get_point() >= 0 and lead.position.distance_to(brain.character.global_position) > brain.tuning.vantage_flank_range:
+		return 0.0
+	# Those who hold the line let go of whoever has gone back over it, unless it has just hit them.
+	if brain.now - lead.last_hurt_me > 3.0 and brain.get_depth(lead.position) > brain.tuning.hold_line \
+			and brain.world.squads[brain.character.team].members.size() > 2 and brain.personality.aggression < 0.7:
+		return 0.0
+	return 2.0
 
 
 func enter() -> void:

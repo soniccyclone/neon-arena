@@ -84,6 +84,56 @@ extends Resource
 ## Keeps this much further than the shockwave reaches from enemies with one in their hands, all of it times `BotSkill.hammer_caution`.
 @export var hammer_fear_margin: float = 1.15
 
+@export_group("Roles")
+## Share of a team in the LONG and the CLOSE role; the rest is MID. Rounded down from a quarter below: 2 of 8 with 0.25.
+@export_range(0.0, 1.0) var long_share: float = 0.25
+@export_range(0.0, 1.0) var close_share: float = 0.25
+## Seconds between two looks at a team's roles and lanes, besides the one after each spawn.
+@export var squad_review_sec: float = 4.0
+## Share of the way to the enemy's spawn beyond which a team lets one bot at a time go, and holders do not chase anybody out of sight.
+@export var hold_line: float = 0.42
+## A weapon that belongs to a bot's role is fetched from this far, or a dropped one from the second.
+@export var role_pickup_range: float = 45.0
+@export var role_dropped_range: float = 15.0
+## A LONG bot goes this much farther for a telescopic sight than for a rifle without one.
+@export var scope_detour: float = 25.0
+## Bots on their way to a vantage point or round a flank sprint if it is farther than this.
+@export var role_sprint_distance: float = 16.0
+
+@export_group("Vantage points")
+## Longest stay on one, for the least and the most patient bot.
+@export var vantage_hold_min_sec: float = 16.0
+@export var vantage_hold_max_sec: float = 32.0
+## Leaves after this long without anybody to shoot at.
+@export var vantage_idle_sec: float = 10.0
+## An enemy known to be this near has found it.
+@export var vantage_flank_range: float = 9.0
+## The team stays away from a point this long after one of them left it or died there.
+@export var vantage_rest_sec: float = 25.0
+## How much the height of a point counts when a bot picks one.
+@export var vantage_height_pull: float = 0.8
+## Points farther than this share of the way to the enemy's spawn are for the bold.
+@export var vantage_depth: float = 0.42
+## Times the sight range with a long-range weapon on a vantage point.
+@export var vantage_sight_scale: float = 1.0
+
+@export_group("Flanking")
+## Times the preferred fighting range, the reach at which the melee weapon comes out, and the hops while closing in.
+@export var close_range_scale: float = 0.4
+@export var close_reach_scale: float = 1.8
+@export var close_hop_scale: float = 2.5
+## Beyond this it may hold its fire and stalk (`BotSkill.stalk_chance`).
+@export var stalk_range: float = 7.0
+## Enemies farther away than this do not stop it: it neither shoots at them nor goes after them.
+@export var flank_ignore_range: float = 20.0
+## How strongly it keeps to the outer edge of the map.
+@export var flank_discipline: float = 6.0
+## Seconds from one flanker of a team setting out to the next, and from one bot fetching a weapon of its role from the middle to the next. The main control of how often the teams meet, next to `push_chance`.
+@export var raid_interval_sec: float = 28.0
+## Chance of lying in wait at a point it reaches, and for how long at most.
+@export_range(0.0, 1.0) var ambush_chance: float = 0.7
+@export var ambush_sec: float = 5.5
+
 @export_group("Roaming")
 @export var roam_min_distance: float = 10.0
 @export var roam_max_distance: float = 45.0

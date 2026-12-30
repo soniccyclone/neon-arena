@@ -32,6 +32,9 @@ class Track:
 	var still_sec: float = 0.0
 	var worst_still_sec: float = 0.0
 	var worst_at: Vector3
+	## The same for a bot that holds a vantage point, which is allowed to wait there (`BotPerch.is_holding`). Not in `worst_still_sec`.
+	var perched_sec: float = 0.0
+	var worst_perched_sec: float = 0.0
 	var worst_state: String = ""
 	var travelled: float = 0.0
 	var last: Vector3
@@ -68,6 +71,8 @@ var brain_usec: int = 0
 var worst_tick_usec: int = 0
 var ticks: int = 0
 var elapsed: float = 0.0
+## How the map is used.
+var census: BotCensus = BotCensus.new()
 
 ## Kills by the victim's lane.
 var lane_kills: Array[int] = [0, 0, 0]
@@ -126,8 +131,11 @@ func start(per_team: int, difficulty_0: int = 1, difficulty_1: int = 1) -> void:
 		seed(base_seed)
 		SpawnSelector.rng.seed = base_seed
 	Game.kill_reported.connect(_on_kill)
+	census.survey(get_tree())
 	for pickup: WeaponPickup in WeaponPickup.all:
-		pickup.taken.connect(func(_by: Character) -> void: pickups["map"] += 1)
+		pickup.taken.connect(func(_by: Character) -> void:
+			pickups["map"] += 1
+			census.add_pad(pickup.def.id))
 	for i: int in per_team * 2:
 		var track: Track = Track.new()
 		var c: Character = CHARACTER.instantiate() as Character
@@ -185,6 +193,7 @@ func _physics_process(delta: float) -> void:
 				t.last = t.character.global_position
 				t.anchor = t.last
 				t.still_sec = 0.0
+				t.perched_sec = 0.0
 	var began: int = Time.get_ticks_usec()
 	for t: Track in tracks:
 		t.brain._physics_process(delta)
@@ -212,6 +221,10 @@ func get_worst_still() -> Track:
 		if t.worst_still_sec > worst.worst_still_sec:
 			worst = t
 	return worst
+
+
+func get_worst_perched_sec() -> float:
+	return tracks.map(func(t: Track) -> float: return t.worst_perched_sec).max()
 
 
 func get_mean_tick_ms() -> float:
@@ -252,9 +265,11 @@ func get_report() -> String:
 		lines.append("HUMAN %d kills, %d deaths, hit rate %.0f %%" % [h.character.kills, h.character.deaths, 100.0 * h.hits / maxi(1, h.shots)])
 	var worst: Track = get_worst_still()
 	lines.append("STILL %.1f s, %s at %s (%s)" % [worst.worst_still_sec, worst.character.display_name, worst.worst_at.snappedf(0.1), worst.worst_state])
+	lines.append("STILL on a vantage point %.1f s" % get_worst_perched_sec())
 	kill_distances.sort()
 	if not kill_distances.is_empty():
 		lines.append("kill distance median %.1f m, max %.1f m" % [kill_distances[kill_distances.size() / 2], kill_distances[-1]])
+	lines.append(census.get_report())
 	lines.append("brains: mean %.3f ms, worst %.3f ms per tick for %d bots" % [
 			get_mean_tick_ms(), worst_tick_usec / 1000.0, tracks.size()])
 	var total: float = 0.0
@@ -274,6 +289,8 @@ func get_report() -> String:
 		lines.append("  stuck x%d near %s" % [stuck_spots[spot], spot])
 	if not tracks.is_empty() and tracks[0].brain.world != null:
 		var world: BotWorld = tracks[0].brain.world
+		for i: int in world.vantages.bad_points:
+			lines.append("  unreachable vantage point %s" % world.vantages.names[i])
 		for i: int in world.bad_points:
 			lines.append("  unreachable point %s" % world.points[i])
 	return "\n".join(lines)
@@ -316,6 +333,8 @@ func _sample() -> void:
 		state_ticks[state] = state_ticks.get(state, 0) + 1
 		if t.brain.world != null and not t.brain.world.points.is_empty():
 			lane_ticks[t.brain.world.get_lane_at(c.global_position)] += 1
+		census.add(c)
+		census.add_role(t.brain)
 		stamina_ticks[0] += 1
 		stamina_ticks[1] += int(c.sprinting)
 		stamina_ticks[2] += int(c.stamina.exhausted)
@@ -328,6 +347,11 @@ func _sample() -> void:
 		if c.global_position.distance_to(t.anchor) > STILL_RADIUS:
 			t.anchor = c.global_position
 			t.still_sec = 0.0
+			t.perched_sec = 0.0
+			continue
+		if t.brain.role == BotRole.Kind.LONG and t.brain.perch.is_holding():
+			t.perched_sec += SAMPLE_SEC
+			t.worst_perched_sec = maxf(t.worst_perched_sec, t.perched_sec)
 			continue
 		t.still_sec += SAMPLE_SEC
 		if fmod(t.still_sec, 4.0) == 0.0:
@@ -363,4 +387,10 @@ func _on_kill(killer: Character, victim: Character, weapon_id: StringName, heads
 	hammer["sea"] += int(weapon_id == &"hammer" and (victim.in_sea or victim.global_position.y < KillZone.drop_level))
 	kills_by_weapon[weapon_id] = kills_by_weapon.get(weapon_id, 0) + 1
 	kill_distances.append(killer.global_position.distance_to(victim.global_position))
+	census.add_kill(kill_distances[-1])
+	for t: Track in tracks:
+		if t.character == killer:
+			census.add_role_kill(t.brain.role, weapon_id)
+		elif t.character == victim:
+			census.add_death(t.brain)
 	(_get_use(weapon_id)["distances"] as Array).append(kill_distances[-1])

@@ -1,7 +1,7 @@
 class_name BotWorld
 extends RefCounted
 ## Knowledge shared by all bots of a map: tactical points sorted into three lanes, who has claimed
-## which point, gunfire bookkeeping, and per-team sightings. Lives as long as any brain holds it.
+## which point, vantage points, the two squads, gunfire bookkeeping, and per-team sightings. Lives as long as any brain holds it.
 
 const LANES: int = 3
 ## With fewer cover markers than this, random navmesh points are added.
@@ -26,6 +26,10 @@ var points: PackedVector3Array = []
 var lane_of: PackedInt32Array = []
 ## 0 at team 0's spawn, 1 at team 1's.
 var depth_of: PackedFloat32Array = []
+## Across the map: 0 at the outer edge of lane 0, 1 at that of the last lane.
+var across_of: PackedFloat32Array = []
+var vantages: BotVantages = BotVantages.new()
+var squads: Array[BotSquad] = [BotSquad.new(0), BotSquad.new(1)]
 ## Point index -> instance id of the bot using it.
 var claims: Dictionary[int, int] = {}
 ## Points that turned out to be unreachable.
@@ -34,10 +38,11 @@ var bad_points: Dictionary[int, bool] = {}
 ## Which bot is on its way to a pickup, one per team: see `_pickup_key`.
 var _pickup_claims: Dictionary[int, int] = {}
 var _noise: Dictionary[int, Ear] = {}
-var _lane_votes: Dictionary[int, Vector2i] = {}
 var _sightings: Array[Array] = [[], []]
 var _across: Vector3 = Vector3.FORWARD
 var _axis: Vector3 = Vector3.RIGHT
+var _axis_from: float = 0.0
+var _axis_size: float = 1.0
 var _across_from: float = 0.0
 var _across_size: float = 1.0
 var _nav_iteration: int = -1
@@ -82,6 +87,7 @@ func prepare(tree: SceneTree, map: RID) -> bool:
 	if found.size() < MIN_POINTS:
 		_add_random_points(map, found, home[0])
 	_classify(found, home)
+	_add_vantages(tree, map)
 	return not points.is_empty()
 
 
@@ -96,6 +102,11 @@ func noise_of(c: Character) -> Ear:
 
 func get_lane_at(position: Vector3) -> int:
 	return clampi(int((position.dot(_across) - _across_from) / _across_size * LANES), 0, LANES - 1)
+
+
+## 0 at team 0's spawn, 1 at team 1's.
+func get_depth_at(position: Vector3) -> float:
+	return clampf((position.dot(_axis) - _axis_from) / _axis_size, 0.0, 1.0)
 
 
 ## Flat direction from `team`'s spawn towards the enemy's.
@@ -138,26 +149,12 @@ func _pickup_key(pickup: WeaponPickup, team: int) -> int:
 	return pickup.get_instance_id() * Game.TEAM_COUNT + team
 
 
-## The lane with the fewest teammates; ties are broken at random.
-func join_lane(bot: int, team: int, rng: RandomNumberGenerator) -> int:
-	_lane_votes.erase(bot)
-	var counts: Array[float] = [0.0, 0.0, 0.0]
-	for vote: Vector2i in _lane_votes.values():
-		if vote.x == team:
-			counts[vote.y] += 1.0
-	var best: int = 0
-	for lane: int in LANES:
-		counts[lane] += rng.randf()
-		if counts[lane] < counts[best]:
-			best = lane
-	_lane_votes[bot] = Vector2i(team, best)
-	return best
-
-
 func leave(bot: int) -> void:
 	release(bot)
 	release_pickups(bot)
-	_lane_votes.erase(bot)
+	for team: int in Game.TEAM_COUNT:
+		vantages.release(team, bot, BotBrain.TUNING.vantage_rest_sec)
+		squads[team].leave(bot)
 
 
 # --- Team radio ---------------------------------------------------------------------------------
@@ -178,6 +175,25 @@ func report(team: int, position: Vector3) -> void:
 
 func get_sightings(team: int) -> Array:
 	return _sightings[team]
+
+
+## Enemies that the team has seen in a lane lately.
+func count_sightings(team: int, lane: int) -> int:
+	var sum: int = 0
+	for s: Sighting in _sightings[team]:
+		sum += int(Game.time_elapsed - s.time < BotBrain.TUNING.sighting_sec and get_lane_at(s.position) == lane)
+	return sum
+
+
+## The freshest sighting that somebody at `from` who looks along `facing` could see, or null.
+func get_sighting_ahead(team: int, from: Vector3, facing: Vector3, max_age: float) -> Sighting:
+	var best: Sighting = null
+	for s: Sighting in _sightings[team]:
+		var to: Vector3 = s.position - from
+		to.y = 0.0
+		if Game.time_elapsed - s.time < max_age and to.dot(facing) > 0.2 * to.length() and (best == null or s.time > best.time):
+			best = s
+	return best
 
 
 # --- Internals ----------------------------------------------------------------------------------
@@ -207,6 +223,17 @@ func _forget(c: Character) -> void:
 
 func _on_match_state_changed(_state: Game.MatchState) -> void:
 	_sightings = [[], []]
+	vantages.reset()
+	for squad: BotSquad in squads:
+		squad.reset()
+
+
+func _add_vantages(tree: SceneTree, map: RID) -> void:
+	for node: Node in tree.get_nodes_in_group(&"vantage_point"):
+		var marker: Node3D = node as Node3D
+		var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(map, marker.global_position)
+		if on_mesh.distance_to(marker.global_position) < BotVantages.OFF_MESH:
+			vantages.add(on_mesh, -marker.global_basis.z, marker.name)
 
 
 func _centroid(tree: SceneTree, group: StringName) -> Vector3:
@@ -231,6 +258,8 @@ func _classify(found: PackedVector3Array, home: Array[Vector3]) -> void:
 	var length: float = axis.length()
 	axis = axis / length if length > 1.0 else Vector3.RIGHT
 	_axis = axis
+	_axis_from = home[0].dot(axis)
+	_axis_size = maxf(1.0, length)
 	_across = Vector3(-axis.z, 0.0, axis.x)
 	var low: float = INF
 	var high: float = -INF
@@ -242,4 +271,5 @@ func _classify(found: PackedVector3Array, home: Array[Vector3]) -> void:
 	for p: Vector3 in found:
 		points.append(p)
 		lane_of.append(get_lane_at(p))
-		depth_of.append(clampf((p - home[0]).dot(axis) / maxf(1.0, length), 0.0, 1.0))
+		across_of.append((p.dot(_across) - _across_from) / _across_size)
+		depth_of.append(get_depth_at(p))

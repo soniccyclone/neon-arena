@@ -22,3 +22,11 @@ func _init(seed_value: int, skill: BotSkill) -> void:
 	error_scale = rng.randf_range(0.88, 1.15)
 	blade = rng.randf()
 	patience = rng.randf()
+
+
+## 0..1: how much a role suits it (see `BotSquad`). Never 0, so that everybody can be given any.
+func get_fit(kind: BotRole.Kind) -> float:
+	match kind:
+		BotRole.Kind.LONG: return 0.1 + 0.45 * patience + 0.45 * clampf(inverse_lerp(0.65, 1.4, range_scale), 0.0, 1.0)
+		BotRole.Kind.CLOSE: return 0.1 + 0.5 * blade + 0.4 * aggression
+	return 0.5

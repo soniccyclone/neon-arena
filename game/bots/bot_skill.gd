@@ -67,6 +67,11 @@ extends Resource
 @export_range(0.0, 1.0) var hammer_caution: float = 0.8
 
 @export_group("Tactics")
+## Seconds until a bot on a vantage point leaves it once it has been shot at from somewhere it does not see; half of that once an
+## enemy has come close.
+@export var relocate_sec: float = 2.0
+## Chance that a flanker holds its fire and comes closer to an enemy who looks elsewhere, drawn once per enemy.
+@export_range(0.0, 1.0) var stalk_chance: float = 0.6
 ## 0 = holds back, 1 = always pushes.
 @export_range(0.0, 1.0) var aggression: float = 0.5
 ## Chance that a trip is a push into contested ground; otherwise the bot holds its own half. Bold

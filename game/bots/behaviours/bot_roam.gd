@@ -2,9 +2,14 @@ class_name BotRoam
 extends BotBehaviour
 ## Nobody in sight: travel between points in the bot's lane, either holding its own half or pushing
 ## into contested ground, and keep watch at each. Drawn to places where teammates reported enemies
-## and, for the less bold, to company.
+## and, for the less bold, to company. In the CLOSE role it goes round instead: up an outer lane, step by step past the enemy's line, then
+## in from the side, lying in wait at some of the points.
 
 const SIDESTEP_SEC: float = 0.6
+## Steps of a flanker, as a share of the way between the spawns; where it starts, and where it turns in.
+const FLANK_STEP: float = 0.17
+const FLANK_FROM: float = 0.3
+const FLANK_TO: float = 0.72
 ## How far sidesteps may take a bot on watch from its point before it walks back.
 const WATCH_RADIUS: float = 2.5
 
@@ -17,6 +22,10 @@ var _next_glance: float = 0.0
 var _next_sidestep: float = 0.0
 var _side: float = 1.0
 var _sidestep: Vector3 = Vector3.ZERO
+## A flanker that has got round: comes in from behind.
+var _turned_in: bool = false
+var _ambush: bool = false
+var _flanking: bool = false
 
 
 func get_label() -> String:
@@ -38,6 +47,18 @@ func exit() -> void:
 	brain.world.release(brain.id)
 
 
+## On its way round, not just waiting for its turn.
+func is_flanking() -> bool:
+	return _flanking
+
+
+## Where it was going no longer matters: the next decision picks another place.
+func forget_trip() -> void:
+	_point = -1
+	_turned_in = false
+	_flanking = false
+
+
 func think() -> void:
 	brain.gun.tend()
 	if brain.nav.failed:
@@ -51,7 +72,11 @@ func think() -> void:
 		_arrived = true
 		_next_sidestep = 0.0
 		_linger_until = brain.now + brain.personality.patience * brain.rng.randf() * brain.tuning.roam_linger_sec
-	if _arrived and brain.now >= _linger_until:
+		_ambush = false
+		if _flanking:
+			_ambush = brain.rng.randf() < brain.tuning.ambush_chance
+			_linger_until = brain.now + (brain.rng.randf_range(0.5, 1.0) * brain.tuning.ambush_sec if _ambush else 0.0)
+	if _arrived and (brain.now >= _linger_until or (_flanking and brain.was_hurt_recently(0.5))):
 		_pick_point()
 
 
@@ -64,14 +89,22 @@ func tick(_delta: float) -> void:
 	if brain.move == Vector3.ZERO:
 		_keep_watch()
 		return
-	if brain.nav.distance_left() > brain.tuning.sprint_min_distance:
+	if brain.nav.distance_left() > (brain.tuning.role_sprint_distance if _flanking else brain.tuning.sprint_min_distance):
 		brain.sprint_to_travel()
+	if _flanking and brain.was_hurt_recently(1.5):
+		brain.sprint = true
 	brain.aim.look_along(brain.move.rotated(Vector3.UP, _glance * (0.5 if brain.sprint else 1.0)))
 
 
 ## Face the enemy side, looking about, and shift now and then so as not to be a statue.
 func _keep_watch() -> void:
 	var front: Vector3 = brain.world.get_front(brain.character.team)
+	if _flanking:
+		var me: Vector3 = brain.character.global_position
+		var seen: BotWorld.Sighting = brain.world.get_sighting_ahead(brain.character.team, me, front, brain.tuning.sighting_sec)
+		brain.aim.look_along(brain.flat_direction_to(seen.position) if seen != null else front.rotated(Vector3.UP, _glance * 0.45))
+		brain.crouch = _ambush
+		return
 	brain.aim.look_along(front.rotated(Vector3.UP, _glance * 0.45))
 	if brain.now >= _next_sidestep:
 		_next_sidestep = brain.now + brain.rng.randf_range(1.8, 3.6)
@@ -99,6 +132,14 @@ func _pick_point() -> void:
 	var wanted_depth: float = 0.42 + 0.25 * brain.personality.aggression
 	if brain.rng.randf() > brain.skill.push_chance * (0.6 + 0.8 * brain.personality.aggression):
 		wanted_depth = brain.rng.randf_range(tuning.hold_depth_min, tuning.hold_depth_max)
+	# A flanker whose turn it is not holds its outer lane like the others.
+	var flanking: bool = brain.role == BotRole.Kind.CLOSE and world.squads[team].may_raid(brain)
+	var edge: float = 0.08 if brain.lane == 0 else 0.92
+	_flanking = flanking
+	if flanking:
+		wanted_depth = _get_flank_depth()
+	else:
+		_turned_in = false
 	var best: int = -1
 	var best_score: float = -INF
 	for i: int in world.points.size():
@@ -110,17 +151,21 @@ func _pick_point() -> void:
 			continue
 		var depth: float = world.depth_of[i] if team == 0 else 1.0 - world.depth_of[i]
 		var value: float = brain.rng.randf() * 1.2
-		value -= absf(world.lane_of[i] - brain.lane) * tuning.lane_discipline
-		value -= absf(depth - wanted_depth) * 4.0
+		if not flanking:
+			value -= absf(world.lane_of[i] - brain.lane) * tuning.lane_discipline
+		elif not _turned_in:
+			value -= absf(world.across_of[i] - edge) * tuning.flank_discipline
+		value -= absf(depth - wanted_depth) * (8.0 if flanking else 4.0)
 		if depth > 0.85:
 			value -= 3.0
 		value -= maxf(0.0, distance - tuning.roam_max_distance) * 0.05
 		value -= maxf(0.0, tuning.roam_min_distance - distance) * 0.15
 		for s: BotWorld.Sighting in world.get_sightings(team):
 			var age: float = Game.time_elapsed - s.time
-			if age < tuning.sighting_sec and world.get_lane_at(s.position) == brain.lane:
+			if age < tuning.sighting_sec and (_turned_in or world.get_lane_at(s.position) == brain.lane):
 				value += tuning.sighting_pull * maxf(0.0, 1.0 - s.position.distance_to(p) / 18.0) * (1.0 - age / tuning.sighting_sec)
-		value += (1.0 - brain.personality.aggression) * maxf(0.0, 1.0 - friends.distance_to(p) / 20.0)
+		if not flanking:
+			value += (1.0 - brain.personality.aggression) * maxf(0.0, 1.0 - friends.distance_to(p) / 20.0)
 		if value > best_score:
 			best_score = value
 			best = i
@@ -134,3 +179,18 @@ func _pick_point() -> void:
 		_recent.remove_at(0)
 	world.claim(best, brain.id)
 	brain.nav.go_to(world.points[best])
+
+
+## The next step of the way round; once past the enemy's line, back towards the middle through the ground where they hold, then the
+## other side.
+func _get_flank_depth() -> float:
+	var depth: float = brain.get_depth(brain.character.global_position)
+	if _turned_in:
+		if depth < FLANK_TO - FLANK_STEP:
+			_turned_in = false
+			brain.lane = brain.world.squads[brain.character.team].pick_flank(brain)
+	elif depth > FLANK_TO - 0.04:
+		_turned_in = true
+	if _turned_in:
+		return depth - FLANK_STEP
+	return clampf(depth + FLANK_STEP, FLANK_FROM, FLANK_TO)

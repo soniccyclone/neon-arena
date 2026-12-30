@@ -35,6 +35,9 @@ var id: int = 0
 ## The enemy being fought, or null. Always in view and noticed.
 var target: BotContact = null
 var lane: int = 0
+## For this life, given out by `BotSquad`.
+var role: BotRole.Kind = BotRole.Kind.MID
+var perch: BotPerch
 var behaviour: BotBehaviour
 
 # --- Written by the behaviour each tick ---
@@ -71,6 +74,7 @@ func _enter_tree() -> void:
 	character.damaged.connect(_on_damaged)
 	character.respawned.connect(_on_respawned)
 	character.knocked_back.connect(_on_knocked_back)
+	character.weapon_picked_up.connect(_on_weapon_picked_up)
 	Game.character_unregistered.connect(_on_character_unregistered)
 	Game.match_state_changed.connect(_on_match_state_changed)
 
@@ -81,6 +85,7 @@ func _exit_tree() -> void:
 	character.damaged.disconnect(_on_damaged)
 	character.respawned.disconnect(_on_respawned)
 	character.knocked_back.disconnect(_on_knocked_back)
+	character.weapon_picked_up.disconnect(_on_weapon_picked_up)
 	Game.character_unregistered.disconnect(_on_character_unregistered)
 	Game.match_state_changed.disconnect(_on_match_state_changed)
 	character.intent.clear()
@@ -164,9 +169,22 @@ func sprint_to_travel() -> void:
 	sprint = not _saving_stamina
 
 
-## A scope in the hands shows enemies farther away.
+## A scope in the hands shows enemies farther away, and so does time to look from a vantage point.
 func get_sight_range() -> float:
-	return skill.sight_range * (tuning.scope_sight_scale if gun.is_sniping() else 1.0)
+	var scale: float = tuning.scope_sight_scale if gun.is_sniping() else 1.0
+	if role == BotRole.Kind.LONG and perch.is_holding() and (gun.is_sniping() or gun.is_on_rifle()):
+		scale *= tuning.vantage_sight_scale
+	return skill.sight_range * scale
+
+
+## Another role, or none in particular: `BotSquad` decides.
+func set_role(kind: BotRole.Kind) -> void:
+	if kind == role:
+		return
+	role = kind
+	_roam.forget_trip()
+	_grab.think_again()
+	_next_think = minf(_next_think, now)
 
 
 func was_hurt_recently(seconds: float) -> bool:
@@ -184,6 +202,17 @@ func get_strafe(point: Vector3, side: float) -> Vector3:
 	var ahead: Vector3 = flat_direction_to(point)
 	var direction: Vector3 = Vector3(-ahead.z, 0.0, ahead.x) * side
 	return direction if nav.is_walkable(direction, 0.9) else Vector3.ZERO
+
+
+## 0 at the own spawn, 1 at the enemy's.
+func get_depth(position: Vector3) -> float:
+	var depth: float = world.get_depth_at(position)
+	return depth if character.team == 0 else 1.0 - depth
+
+
+## Going round by an outer lane, not just holding one.
+func is_flanking() -> bool:
+	return role == BotRole.Kind.CLOSE and _roam.is_flanking()
 
 
 ## Middle of the living teammates (or the bot's own position without any).
@@ -218,7 +247,8 @@ func _set_up() -> void:
 	_roam = BotRoam.new(self)
 	_cover = BotCover.new(self)
 	_grab = BotGrab.new(self)
-	_behaviours = [_roam, _grab, BotHunt.new(self), BotFight.new(self), _cover]
+	perch = BotPerch.new(self)
+	_behaviours = [_roam, perch, _grab, BotHunt.new(self), BotFight.new(self), _cover]
 	if debug:
 		_label = Label3D.new()
 		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -238,7 +268,8 @@ func _activate() -> void:
 	nav.reset()
 	_cover.reset()
 	_grab.reset()
-	lane = world.join_lane(id, character.team, rng)
+	perch.reset()
+	world.squads[character.team].join(self)
 	# Random phases keep the expensive work of many bots on different ticks.
 	senses.delay(rng.randf() * tuning.sense_interval)
 	_next_think = now + rng.randf() * tuning.think_interval
@@ -257,6 +288,7 @@ func _deactivate() -> void:
 
 func _think() -> void:
 	_next_think = now + tuning.think_interval * rng.randf_range(0.9, 1.1)
+	world.squads[character.team].review_when_due(tuning)
 	target = senses.pick_target(target)
 	var best: BotBehaviour = _roam
 	var best_score: float = 0.0
@@ -300,13 +332,23 @@ func _write_movement() -> void:
 
 func _on_damaged(_amount: float, attacker: Character, from: Vector3, _headshot: bool) -> void:
 	_last_hurt = now
-	if _active:
-		senses.on_damaged(attacker, from)
+	if not _active:
+		return
+	senses.on_damaged(attacker, from)
+	var contact: BotContact = senses.contacts.get(attacker.get_instance_id()) if attacker != null else null
+	if contact != null and not contact.visible:
+		perch.on_hurt_unseen()
 
 
 func _on_knocked_back(_by: Character) -> void:
 	if _active:
 		nav.on_thrown()
+
+
+## A weapon that belongs to a role may change the role.
+func _on_weapon_picked_up(weapon: WeaponInstance) -> void:
+	if _active and BotRole.of_weapon(weapon.def) != BotRole.Kind.MID:
+		world.squads[character.team].review(tuning)
 
 
 func _on_respawned() -> void:

@@ -513,6 +513,24 @@ func test_overlays_come_and_go() -> void:
 	await _close()
 
 
+func test_roles_overlay() -> void:
+	var tools: SandboxTools = await _open({"map": "arena", "player": {"at": "spawn_t0_01"}, "bots": [{"name": "Scout", "at": "spawn_t1_01", "weapon": "sniper"}]})
+	_good("show roles 1")
+	for i: int in 60:
+		await _frames()
+	var overlay: Node3D = _overlay(&"show_roles")
+	var bot: Character = tools.bots.find("Scout")
+	check(overlay.labels.size() == 1 and overlay.labels.has(bot), "a label for the bot, none for the player")
+	check(overlay.labels[bot].text.begins_with("MID"), "it says the role: " + overlay.labels[bot].text)
+	check(overlay.points.has(&"vantage_01"), "and the vantage points have theirs")
+	var brain: BotBrain = bot.get_children().filter(func(n: Node) -> bool: return n is BotBrain)[0]
+	brain.world.vantages.claim(1, bot.team, brain.id)
+	overlay._refresh()
+	check(overlay.points[&"vantage_02"].text.contains("Scout") and overlay.labels[bot].text.contains("vantage_02"), "with who has them")
+	_good("show roles 0")
+	await _close()
+
+
 func test_hitbox_overlay_fits_the_shapes() -> void:
 	var tools: SandboxTools = await _open(DUMMY)
 	_good("show hitboxes 1; bot_do all crouch")
