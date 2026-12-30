@@ -6,7 +6,7 @@ extends RefCounted
 ## A change to any layout needs a new PROTOCOL. The start of HELLO (kind, protocol) must stay as it is for good, and so must REFUSED:
 ## they are how a host tells an older or newer build why it cannot play.
 
-const PROTOCOL: int = 2
+const PROTOCOL: int = 3
 
 ## BATCH holds several of the others. From ACTION on they are about the running match: `NetMessages` packs them, `NetCombat` acts on them.
 enum Kind { HELLO = 1, WELCOME, LOADED, REFUSED, PLAYER, LEFT, BATCH, ACTION, CLAIM, WORLD_DEATH, DAMAGE, DEATH, RESPAWN, MATCH }
@@ -180,6 +180,7 @@ static func pack_welcome(welcome: Welcome) -> PackedByteArray:
 	out.put_float(config.time_limit_sec)
 	out.put_float(config.respawn_delay_sec)
 	out.put_float(config.spawn_protection_sec)
+	out.put_u8(config.difficulty)
 	out.put_u8(welcome.players.size())
 	for player: PlayerInfo in welcome.players:
 		_put_player(out, player)
@@ -194,13 +195,14 @@ static func unpack_welcome(bytes: PackedByteArray) -> Welcome:
 	var welcome: Welcome = Welcome.new()
 	welcome.seat = from.get_u8()
 	welcome.config.map = StringName(get_text(from))
-	if from.get_available_bytes() < 15 or welcome.seat >= NetSeats.COUNT or not MapList.SCENES.has(welcome.config.map):
+	if from.get_available_bytes() < 16 or welcome.seat >= NetSeats.COUNT or not MapList.SCENES.has(welcome.config.map):
 		return null
 	welcome.config.kill_limit = from.get_u16()
 	welcome.config.time_limit_sec = from.get_float()
 	welcome.config.respawn_delay_sec = from.get_float()
 	welcome.config.spawn_protection_sec = from.get_float()
-	welcome.config.bot_count = 0
+	welcome.config.difficulty = mini(from.get_u8(), MatchConfig.Difficulty.size() - 1) as MatchConfig.Difficulty
+	welcome.config.bot_count = 0 # They run on the host.
 	for i: int in from.get_u8():
 		var player: PlayerInfo = _get_player(from)
 		if player == null:

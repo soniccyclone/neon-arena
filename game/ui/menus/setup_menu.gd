@@ -12,7 +12,7 @@ const ROWS: Array[Dictionary] = [
 ]
 
 var _options: Dictionary[StringName, Variant]
-## For a net match, which has no bots yet.
+## For a net match.
 var _hosting: bool
 ## key -> buttons, in the order of App.CHOICES[key].
 var buttons: Dictionary[StringName, Array] = {}
@@ -27,8 +27,7 @@ func _build() -> void:
 	add_heading("HOST A MATCH" if _hosting else "MATCH SETUP")
 	add_gap(10)
 	for spec: Dictionary in ROWS:
-		if not (_hosting and spec.key == &"difficulty"):
-			body.add_child(_option_row(spec))
+		body.add_child(_option_row(spec))
 	add_gap(20)
 	var actions: HBoxContainer = MenuStyle.row(16)
 	body.add_child(actions)

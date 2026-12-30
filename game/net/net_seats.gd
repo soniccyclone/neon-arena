@@ -1,7 +1,7 @@
 class_name NetSeats
 extends RefCounted
 ## The 16 places of a net match and which machine plays in them: 0..7 cyan, 8..15 amber. Kept by the host.
-## A free seat is empty for now; later a bot plays there until somebody takes it.
+## In a free seat a bot plays until somebody takes it.
 
 const PER_TEAM: int = 8
 const TEAMS: int = 2
@@ -22,15 +22,24 @@ static func team_of(seat: int) -> int:
 
 
 ## Gives `peer` a seat on the team it wishes for, else (or if that is full) on the one with fewer people. NONE if all are taken.
-func take(peer: int, wish: int = -1) -> int:
+## Which one of the free seats there: the first with the lowest `rank.call(seat)`, or just the first.
+func take(peer: int, wish: int = -1, rank: Callable = Callable()) -> int:
 	var team: int = wish
 	if wish < 0 or wish >= TEAMS:
 		team = 0 if get_people(0) <= get_people(1) else 1
 	for of_team: int in [team, 1 - team]:
-		for i: int in PER_TEAM:
-			if _peers[of_team * PER_TEAM + i] == 0:
-				_peers[of_team * PER_TEAM + i] = peer
-				return of_team * PER_TEAM + i
+		var best: int = NONE
+		var best_rank: float = INF
+		for seat: int in range(of_team * PER_TEAM, (of_team + 1) * PER_TEAM):
+			if _peers[seat] != 0:
+				continue
+			var value: float = rank.call(seat) if rank.is_valid() else 0.0
+			if value < best_rank:
+				best = seat
+				best_rank = value
+		if best != NONE:
+			_peers[best] = peer
+			return best
 	return NONE
 
 

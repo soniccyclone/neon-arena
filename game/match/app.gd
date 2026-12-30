@@ -483,7 +483,8 @@ func _apply_config() -> void:
 	config.player_avatar = options[&"avatar"]
 	config.map = options[&"map"]
 	if Net.is_host():
-		config.bot_count = 0
+		if CmdArgs.extra.has("no-bots"):
+			config.bot_count = 0
 		config.player_team = NetSeats.team_of(Net.seat)
 	Game.config = config
 
@@ -493,6 +494,9 @@ func _read_args() -> void:
 		options[&"kill_limit"] = CmdArgs.extra["kill-limit"].to_int()
 	if MapList.SCENES.has(StringName(CmdArgs.extra.get("map", ""))):
 		options[&"map"] = StringName(CmdArgs.extra["map"])
+	var difficulty: int = ["easy", "normal", "hard"].find(CmdArgs.extra.get("difficulty", "").to_lower())
+	if difficulty >= 0:
+		options[&"difficulty"] = difficulty
 	var team: int = ["cyan", "amber"].find(CmdArgs.extra.get("team", "").to_lower())
 	if team >= 0:
 		options[&"team"] = team

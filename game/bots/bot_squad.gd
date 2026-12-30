@@ -6,6 +6,8 @@ extends RefCounted
 ## Roles: a share of the team is LONG and CLOSE, the rest MID. A place is filled from the bots that have just spawned, by their
 ## personality, so that a role lasts for a life. A weapon from the map can change it: whoever holds one that belongs to a role takes
 ## that role, up to one bot more than its share.
+## A role that needs a weapon which is nowhere to be had on this map is not given to anybody: without rifles there is no LONG.
+## In a net match the people of the team count as well: each has the role that their weapon is for, and is company in the lane they are in.
 ## Lanes: MID bots go where the fewest teammates are for the enemies seen there; CLOSE bots take turns on the outer lanes.
 
 ## Time for all bots of a fresh match to join before the roles are handed out.
@@ -29,6 +31,8 @@ class Member:
 var team: int
 var members: Dictionary[int, Member] = {}
 
+## The living people of the team. Only in a net match; a player on their own is not counted.
+var _people: Array[Character] = []
 var _next_review: float = 0.0
 ## The outer lane that the last flanker was given.
 var _last_flank: int = 0
@@ -46,6 +50,7 @@ func join(brain: BotBrain) -> void:
 	var member: Member = Member.new()
 	member.brain = brain
 	members[brain.id] = member
+	_find_people()
 	brain.role = BotRole.Kind.MID
 	brain.lane = _find_lane(member)
 	_next_review = minf(_next_review, Game.time_elapsed + SETTLE_SEC)
@@ -72,6 +77,7 @@ func review_when_due(tuning: BotTuning) -> void:
 
 
 func review(tuning: BotTuning) -> void:
+	_find_people()
 	for kind: BotRole.Kind in [BotRole.Kind.LONG, BotRole.Kind.CLOSE]:
 		_fill(kind, tuning)
 	for member: Member in members.values():
@@ -83,13 +89,17 @@ func count(kind: BotRole.Kind) -> int:
 	var sum: int = 0
 	for member: Member in members.values():
 		sum += int(member.brain.role == kind)
+	for c: Character in _people:
+		sum += int(_get_role_of(c) == kind)
 	return sum
 
 
-## How many bots of a team this size should have the role. None in a team of one or two.
+## How many of a team this size should have the role. None in a team of one or two.
 func get_share(kind: BotRole.Kind, tuning: BotTuning) -> int:
+	if kind == BotRole.Kind.LONG and not _has_rifles():
+		return 0
 	var share: float = tuning.long_share if kind == BotRole.Kind.LONG else tuning.close_share
-	return floori(members.size() * share + 0.25)
+	return floori((members.size() + _people.size()) * share + 0.25)
 
 
 ## A weapon from the map is better left to a teammate who has the role for it but not the weapon.
@@ -128,6 +138,31 @@ func end_raid(bot: int) -> void:
 
 
 # --- Internals ----------------------------------------------------------------------------------
+
+func _find_people() -> void:
+	_people.clear()
+	if not Net.is_active():
+		return
+	for c: Character in Game.characters:
+		var info: PlayerInfo = Net.roster.get(c.seat)
+		if c.team == team and c.alive and info != null and not info.bot and not members.has(c.get_instance_id()):
+			_people.append(c)
+
+
+static func _get_role_of(c: Character) -> BotRole.Kind:
+	for kind: BotRole.Kind in [BotRole.Kind.LONG, BotRole.Kind.CLOSE]:
+		if BotRole.is_armed_for(kind, c.weapons):
+			return kind
+	return BotRole.Kind.MID
+
+
+## Somewhere on the map, or in the hands of a bot of the team, is a weapon for shooting far.
+func _has_rifles() -> bool:
+	for pickup: WeaponPickup in WeaponPickup.all:
+		if BotRole.is_long_range(pickup.def):
+			return true
+	return members.values().any(func(m: Member) -> bool: return BotRole.is_armed_for(BotRole.Kind.LONG, m.brain.character.weapons))
+
 
 func _fill(kind: BotRole.Kind, tuning: BotTuning) -> void:
 	var share: int = get_share(kind, tuning)
@@ -199,4 +234,7 @@ func _get_load(lane: int, but: Member) -> float:
 	for member: Member in members.values():
 		if member != but and member.brain.lane == lane:
 			sum += PRESENCE[member.brain.role]
+	for c: Character in _people:
+		if but.brain.world.get_lane_at(c.global_position) == lane:
+			sum += PRESENCE[_get_role_of(c)]
 	return sum - minf(MAX_CALLED, CALL * but.brain.world.count_sightings(team, lane))
