@@ -147,6 +147,8 @@ func _physics_process(delta: float) -> void:
 	if not available:
 		return
 	_measure_travel()
+	if _places.is_empty():
+		return # Whoever comes first may come from anywhere: no telling how long that takes.
 	if _travelled < _alone_until:
 		return # Nobody can be here yet.
 	_alone_until = _travelled + _get_nearest() - TUNING.walk_over_reach - ALONE_MARGIN
