@@ -4,6 +4,7 @@ extends TestBase
 
 const SPEED: int = 8
 const ANN: int = 9
+const SILENT: int = 1 << 40
 
 var _session: NetSession
 var _next_peer: int = 100
@@ -52,7 +53,7 @@ func _start_host(bots: int = 15, frozen: bool = true, map: StringName = &"arena"
 	Net.me = NetCodec.Hello.new()
 	Net.me.name = "Hal"
 	Net.me.team = 0
-	Net.host(randi_range(30000, 60000))
+	Net.host(find_free_port())
 	_session = NetSession.new()
 	add_child(_session)
 	if frozen:
@@ -405,22 +406,27 @@ func test_bots_notice_and_fight_a_human_of_another_machine() -> void:
 	check(bot.has_line_of_sight(behind + Vector3.UP * 1.2), "an open place")
 	var tick: Array[int] = [0]
 	var side: Vector3 = bot.global_basis.x
-	# Ann's machine sends where she is: behind it, going from side to side.
+	var shot: NetMessages.Action = NetMessages.Action.new()
+	shot.what = NetMessages.Action.What.FIRED
+	shot.weapon = &"smg"
+	shot.end = Vector3(0, 90, 0)
+	var next_shot: Array[int] = [SILENT]
+	# Ann's machine sends where she is: behind it, going from side to side. Once she shoots she goes on, twice a second, up into the air: a bot
+	# goes where it thinks it heard one shot, may walk past her with its back to her, and then rightly forgets about it.
 	var play: Callable = func() -> void:
 		tick[0] += 1
 		var s: NetState = _state(ann.seat, tick[0], ann.life, behind + side * sin(tick[0] * 0.04) * 1.0)
 		s.velocity = side * cos(tick[0] * 0.04) * 0.04 * 64.0
 		Net.own_state_received.emit(ann.seat, s)
+		if tick[0] >= next_shot[0]:
+			next_shot[0] = tick[0] + 32
+			shot.stamp = tick[0]
+			Net.match_message_received.emit(ann.seat, shot.pack())
 	var brain: BotBrain = _brain(bot)
 	await _run(0.6, play)
 	check(ann.puppet != null and ann.global_position.distance_to(behind) < 1.5, "Ann is behind it, quietly")
 	check(brain.target == null and brain.senses.contacts.is_empty(), "it does not know")
-	var shot: NetMessages.Action = NetMessages.Action.new()
-	shot.what = NetMessages.Action.What.FIRED
-	shot.stamp = tick[0]
-	shot.weapon = &"smg"
-	shot.end = Vector3(0, 90, 0)
-	Net.match_message_received.emit(ann.seat, shot.pack())
+	next_shot[0] = tick[0]
 	check(await _run_until(func() -> bool: return brain.senses.contacts.has(ann.get_instance_id()), 1.0, play), "it hears her shot")
 	check(await _run_until(func() -> bool: return brain.target != null and brain.target.who == ann, 6.0, play), "it turns and notices her")
 	check(await _run_until(func() -> bool: return ann.health < 100.0 or not ann.alive, 10.0, play), "and hits her")
@@ -572,7 +578,7 @@ func _close_app(app: App) -> void:
 
 
 func _host_from_menu(app: App) -> void:
-	CmdArgs.extra["port"] = str(randi_range(30000, 60000))
+	CmdArgs.extra["port"] = str(find_free_port())
 	app.start_match()
 	_session = app.session as NetSession
 	_session.set_physics_process(false)

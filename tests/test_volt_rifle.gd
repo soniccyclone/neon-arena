@@ -817,6 +817,8 @@ func test_bot_shoots_before_it_is_full_again() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	brain.set_physics_process(false)
+	# Nowhere to hide: with an empty rifle it might run for cover and load all of it there, as it should. This is about the bot that stays.
+	brain._behaviours.assign(brain._behaviours.filter(func(b: BotBehaviour) -> bool: return b is not BotCover))
 	enemy.health = 10000.0
 	var left: Array[int] = []
 	bot.fired.connect(func(w: WeaponInstance, _s: ShotResult) -> void:

@@ -443,7 +443,7 @@ func _host(app: App) -> NetSession:
 	app.set_option(&"team", 1)
 	app.set_option(&"avatar", &"female")
 	app.do_action(&"to_character")
-	CmdArgs.extra["port"] = str(randi_range(30000, 60000))
+	CmdArgs.extra["port"] = str(find_free_port())
 	app.start_match()
 	for i: int in 3:
 		await get_tree().physics_frame
@@ -497,7 +497,7 @@ func test_frame_pacing_is_the_players_own() -> void:
 			_tell_focus(false)
 			check(UserSettings.get_vsync_mode() == own and Engine.max_fps == limit, what + ": without a net match focus changes nothing")
 			_tell_focus(true)
-			Net.host(randi_range(30000, 60000))
+			Net.host(find_free_port())
 			check(UserSettings.get_vsync_mode() == own and Engine.max_fps == limit, what + ": as set, in a net match")
 			_tell_focus(false)
 			check(UserSettings.get_vsync_mode() == DisplayServer.VSYNC_DISABLED, what + ": no waiting in the background")
@@ -675,7 +675,7 @@ func test_discovery_list() -> void:
 
 func test_a_reply_says_nothing_personal() -> void:
 	CmdArgs.extra.erase("no-announce")
-	CmdArgs.extra["discovery-port"] = str(randi_range(20000, 29000))
+	CmdArgs.extra["discovery-port"] = str(find_free_port())
 	var app: App = await _make_app()
 	await _host(app)
 	var entry: LanBeacon.Entry = Net.beacon._describe() if Net.beacon != null else null
@@ -697,7 +697,7 @@ func test_a_reply_says_nothing_personal() -> void:
 
 
 func test_join_menu_lists_matches() -> void:
-	CmdArgs.extra["discovery-port"] = str(randi_range(20000, 29000)) # Where nobody is.
+	CmdArgs.extra["discovery-port"] = str(find_free_port()) # Where nobody is.
 	var remembered: String = UserSettings.join_address
 	UserSettings.join_address = ""
 	var app: App = await _make_app()

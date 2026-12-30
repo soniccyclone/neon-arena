@@ -253,7 +253,7 @@ func test_screen_from_pause_results_and_settings() -> void:
 func test_net_match() -> void:
 	await _open_app()
 	app.net_role = &"host"
-	CmdArgs.extra["port"] = str(randi_range(30000, 60000))
+	CmdArgs.extra["port"] = str(find_free_port())
 	CmdArgs.extra["name"] = "Zebulon"
 	app.start_match()
 	await _frames(20)

@@ -39,7 +39,7 @@ func _start_host(kill_limit: int = 50) -> void:
 	Net.me = NetCodec.Hello.new()
 	Net.me.name = "Hal"
 	Net.me.team = 0
-	Net.host(randi_range(30000, 60000))
+	Net.host(find_free_port())
 	Game.config.player_team = 0
 	await _start_session()
 
@@ -567,7 +567,7 @@ func test_paused_host_is_killed() -> void:
 	await get_tree().process_frame
 	app.net_role = &"host"
 	app.set_option(&"team", 0)
-	CmdArgs.extra["port"] = str(randi_range(30000, 60000))
+	CmdArgs.extra["port"] = str(find_free_port())
 	app.options[&"bots"] = false
 	app.start_match()
 	CmdArgs.extra.erase("port")
