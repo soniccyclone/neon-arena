@@ -20,14 +20,14 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
-| 1 | claude-opus-5-6 | subagents | 3,436 | 24,335,667 | 317,293,678 | 3,508,111 | $258.35 |
-| 1 | claude-fable-5-2 | main | 2,492 | 2,641,494 | 192,628,317 | 856,023 | $115.05 |
+| 1 | claude-opus-5-6 | subagents | 3,468 | 24,507,386 | 319,099,645 | 3,540,754 | $260.22 |
+| 1 | claude-fable-5-2 | main | 2,504 | 2,650,512 | 193,619,763 | 861,151 | $115.60 |
 | 1 | claude-sonnet-5-6 | subagents | 418 | 1,634,695 | 21,272,368 | 373,332 | $9.95 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 54 | 127,572 | 1,477,255 | 19,899 | $3.13 |
 | 3 | claude-fable-5-2 | main | 8 | 135,884 | 218,052 | 539 | $2.24 |
-| **All** | | | **6,448** | **29,032,645** | **532,977,155** | **4,797,035** | **$388.76** |
+| **All** | | | **6,492** | **29,213,382** | **535,774,568** | **4,834,806** | **$391.18** |
 
 ## Session 1 · 2026-12-26
 
@@ -16899,9 +16899,74 @@ Stage 0 needs a build with the clock line. I can merge those two small report co
 > 
 > Go as far as you can unattended on this performance work because I am leaving to go shopping. I'd prefer if you just finish all the stages of this ticket in a feature branch for me to come back to to do performance checking on the finished feature branch later today.
 
-<details><summary>1 tool call</summary>
+<details><summary>3 tool calls</summary>
 
 - `Bash` Bring the two report commits to master, update and scan the ledger, push, open ticket 70's pull request
+- `Bash` Merge ticket 70 through the harness, which re-runs all tests
+- `Bash` Create a side worktree for the C++ toolchain work and see which build tools exist
+
+</details>
+
+<details><summary>Subagent brief: GDExtension toolchain (#71 native) (opus)</summary>
+
+````text
+You set up the C++ (GDExtension) toolchain for the Godot 4.7.1 game "Neon Arena" (ticket #71, performance round 2, stage 4 groundwork). The owner has approved C++ through GDExtension. You do NOT port game logic; you build the road it will drive on and prove it works on every target we ship, above all the browser build.
+
+Folder: ~/code-stuff/godot/neon-arena-wt/71-native (a git worktree on branch ticket/71-native, branched from the ticket's branch). Work and commit only there. Another agent works at the same time in ../71 on GDScript changes; never touch that folder, the main folders, master, CLAUDE.md or the ledger. Do not push, do not run `ticket.sh pr` or `preview`, do not publish anything anywhere.
+
+Read first, in your folder: docs/HARNESS.md section "Text for an agent's brief" (follow it, including the rule about other games' source), docs/BRIEF.md, docs/ARCHITECTURE.md, docs/research/performance/PROPOSAL.md (stage 4) and docs/research/performance/godot.md (questions 5 and 6: GDExtension in practice, the web build), .github/workflows/release.yml and preview.yml, tools/ (ticket.sh, heavy.sh, play.sh, deploy_web.sh, web_boot_test.py), export_presets.cfg.
+Before any godot/harness command: `export PATH=$(echo $PATH | tr ':' '\n' | grep -v "blender-mcp/.venv" | paste -sd:) SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x0000/0x0000; unset VIRTUAL_ENV`. Heavy jobs through tools/heavy.sh. Never open a game window on the desktop (headless; Firefox headless via tools/web_boot_test.py with HEAVY_DISPLAY=1 as the harness doc says).
+
+## Facts about this machine
+- Installed engine: Godot 4.7.1 stable (Fedora package, hash a13da4feb). NO C++ compiler, scons, cmake or emscripten is installed, and you have no root: do not try sudo. `podman` is installed and rootless: build inside containers. Python user-level installs (pip --user / a venv outside the repo) are fine.
+- Keep downloaded toolchains and container build caches OUT of the repo, in a durable user cache folder (e.g. ~/.cache/neon-arena-native/), not in /tmp, so that later agents and the owner can rebuild quickly. Never write this machine's user name, home path, host name or LAN address into committed files, scripts or commit messages: use $HOME and relative paths.
+
+## What to deliver
+1. **A `native/` folder** with godot-cpp pinned to the version matching 4.7.1 (submodule or pinned fetch — choose and say why; a submodule changes how worktrees and CI check out, so weigh that), a build script, and a tiny extension `neon_native` exposing one class with one static method (e.g. a function that sums a PackedVector3Array, or integrates N points) plus a GDScript test that calls it and compares with the GDScript result. Its `.gdextension` file lists libraries for linux x86_64, windows x86_64, macos (universal), and web wasm32 (the dlink no-threads variant the game exports; check export_presets.cfg for thread support and variant).
+2. **One command to build locally**: `tools/native_build.sh [linux|web|all] [debug|release]` that runs the build in podman, caches, and puts the libraries where the `.gdextension` expects them. It must be quick on a second run. Document how long a cold and a warm build take.
+3. **The game must still run when the library is missing or not yet built** (fresh clone, a worktree before its first build, a platform we failed to build): the GDScript side must detect the class (`ClassDB.class_exists`) and fall back. Godot prints errors for a missing library listed in a `.gdextension` — find the cleanest way to stay quiet and green (the test runner now FAILS a test on any script error, and prints engine errors). Decide and document whether built libraries are committed (binary churn, but every worktree and the owner's `tools/play.sh` just work) or built on demand (ticket.sh start / play.sh / heavy.sh would need to trigger a build). Recommend one; implement the on-demand hook only inside tools/ if you choose it, minimal and safe.
+4. **Prove the browser build**: export the web build with the extension (needs the dlink no-threads web export template for 4.7.1; find out whether the installed templates include it, fetch the official ones to the user templates folder if not), serve it locally from a plain static server that sends NO cross-origin isolation headers (this imitates GitHub Pages, where the game is published), and run the headless-browser boot test to show the game starts AND the native function is actually called in the browser and returns the right value. Report the size change of the web build. The research found the docs and the engine's features check disagree on whether such a build needs COOP/COEP headers: settle it by this test and say what you saw.
+5. **Prove Linux**: headless test passes calling the native method; also from an exported Linux release build if export templates are available.
+6. **CI**: change .github/workflows/release.yml (and preview.yml if previews export the web build) so that the extension is built for Linux, Windows, macOS and web before export, with caching. You cannot run the workflows (no pushing): write them carefully from the official godot-cpp CI examples, validate YAML syntax locally, and list exactly what is unverified. Windows/macOS: cross-compiling in podman for a local check is welcome if cheap (mingw for Windows is usually easy; macOS is not — say so), otherwise CI-only.
+7. **A micro-benchmark** in the test or a tool script: the same small loop (e.g. 16 "characters" × friction/acceleration/clamp maths, 100 000 turns) in GDScript and in the extension, on this machine, so we have a first real number for script-versus-native here; and the cost of one call from GDScript into the extension (ns) and of the extension calling an engine method such as PhysicsDirectSpaceState3D.intersect_ray or PhysicsServer3D.body_test_motion through godot-cpp (ns per call versus the same call from GDScript). The stage that follows will write a character mover in C++ that issues such queries, so the call overhead matters.
+8. **docs**: a short section in docs/ARCHITECTURE.md: how to build, where things live, the fallback rule, how a new native class is added, what CI does. Add the build to tools/generators.txt only if that is really what that file is for (read it first).
+
+## Tests and report
+- Full suite through heavy.sh at the end (expect about 557 passed, 0 failed, 0 `SCRIPT ERROR` lines), with the library built AND with it absent. Keep logs in `.ticket/logs/` in your worktree (create the folder; it is git-ignored). Do not run two suites at once from one worktree.
+- Commit in sensible steps on your branch; end commit messages with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. Working tree clean at the end.
+- Final report (plain words, short labelled bullets): what works, measured numbers (build times, web size change, benchmark), the web/Pages verdict with what you observed, the decision on committed-versus-built libraries, exact commands for the next agent ("to add a class do X; to build do Y; to test do Z"), everything unverified (CI above all), commit hashes.
+````
+
+</details>
+
+**Claude:**
+
+Understood. Here is what's in motion while you're out.
+
+**Stage 4 of multiplayer (#70) and the release**
+
+- The merge is running now (it re-runs the suite, playthrough and network test first). When it lands I'll pull, reimport, update the ledger, push and cut the release, then confirm the tag.
+- I also brought the two small performance-report commits onto master so this release records the laptop's real clock speed while playing. That is stage 0 of the performance plan. They change only the report and a profiling tool, and they came with a test.
+
+**Performance (#71), unattended, on the ticket's feature branch**
+
+- **Not doing:** the capsule body. The body stays a cylinder.
+- **Order:** stage 1 (stop needless work), the stage 2 move settings that don't change the body, stage 3 (bots think when needed), stage 4 (the per-step core in C++ with one mover for everyone), stage 5 (other cores).
+- **Already started:** an agent is setting up the C++ toolchain in a side branch. This PC has no C++ compiler and I have no root, so it builds inside Podman containers. It must prove the browser build works with the native library when served the way GitHub Pages serves it, and keep the game running when the library is missing.
+- **Starting once #70 is merged:** stage 1, so that it builds on the merged multiplayer code. The stages touch the same files, so they run one after another, and I re-run the tests between each.
+
+**How I'll keep it safe to come back to**
+
+- Everything stays on the feature branch; nothing from #71 merges or releases without you.
+- Every change that could alter what you see or feel gets its own commit and its own switch.
+- The old script mover stays in the game as a switch next to the new C++ one.
+- You'll get one change log, item by item, with what I measured, what agents reported and what nobody verified, plus the one-liners to run the branch and its benchmark.
+
+One thing I can't finish unattended: the release workflow's Windows and macOS builds of the native library can only be proven by running the workflow, which needs the branch pushed. I'll leave that for your word.
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Read the merge result, pull, reimport, update and scan the ledger, push, start the release
 
 </details>
 
