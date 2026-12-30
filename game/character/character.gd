@@ -15,6 +15,8 @@ signal hit_landed(victim: Character, amount: float, headshot: bool, killed: bool
 signal weapon_changed(weapon: WeaponInstance, previous: WeaponInstance)
 ## Took a weapon from the ground, in place of the one in its slot.
 signal weapon_picked_up(weapon: WeaponInstance)
+## Only on a client of a net match: the weapon just picked up went to somebody else, and the old one is back.
+signal weapon_refused(weapon: WeaponInstance)
 ## Took rounds from the ground for a weapon already carried.
 signal ammo_picked_up(weapon: WeaponInstance, rounds: int)
 signal fired(weapon: WeaponInstance, shot: ShotResult)
@@ -213,7 +215,10 @@ func take_damage(amount: float, attacker: Character, weapon_id: StringName, head
 ## first moment (`MovementTuning.knockback_hold_sec`). Speed it already has in that direction is added, speed against it is lost.
 ## The attack of `by` with `weapon_id` gets the credit if the world kills the character soon after.
 func apply_knockback(impulse: Vector3, by: Character = null, weapon_id: StringName = &"world") -> void:
-	if not alive or puppet != null:
+	if not alive:
+		return
+	if puppet != null:
+		Game.knock_claimed.emit(self, impulse, by, weapon_id)
 		return
 	if by != null and by != self:
 		knocked_by = by

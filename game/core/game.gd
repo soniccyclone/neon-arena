@@ -16,6 +16,8 @@ signal character_unregistered(character: Character)
 signal damage_claimed(victim: Character, amount: float, attacker: Character, weapon_id: StringName, headshot: bool)
 ## Only without `authority`: a character that is moved here fell into the sea or a pit, and the host is to say so.
 signal world_death_claimed(victim: Character, cause: StringName)
+## Something here has thrown a character that another machine moves: that one is to be told.
+signal knock_claimed(victim: Character, impulse: Vector3, by: Character, weapon_id: StringName)
 
 const TEAM_COUNT: int = 2
 const TEAM_NAMES: Array[String] = ["CYAN", "AMBER"]

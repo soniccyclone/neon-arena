@@ -12,6 +12,8 @@ const TUNING: PickupTuning = preload("res://game/pickups/pickup_tuning.tres")
 
 ## Every pickup in the tree, also those waiting to come back.
 static var all: Array[WeaponPickup] = []
+## In a net match: tells the others, or on a client asks the host. Null otherwise.
+static var net: NetItems = null
 
 ## Characters may have moved this far on the tick on which a pickup looks, but not have been measured yet.
 const ALONE_MARGIN: float = 1.0
@@ -32,10 +34,16 @@ var respawn_sec: float = TUNING.respawn_sec
 var time_left: float = 0.0
 ## Goes up each time it appears, so that bots can make up their minds once per appearance.
 var appearance: int = 0
+## Its number in a net match, the same on every machine.
+var net_id: int = -1
 
 ## Who left it here in a swap (instance id), and the seconds until they may take it back.
 var _left_by: int = 0
 var _retake_left: float = 0.0
+
+## On a client: what the host says, and whether our own `use` has taken it in advance (`set_hidden`).
+var _offered: bool = true
+var _hidden: bool = false
 
 var _look: Node3D
 var _halo: MeshInstance3D
@@ -57,38 +65,71 @@ static func place(marker: Node3D, weapon: WeaponDef, back_after: float = TUNING.
 
 
 ## `weapon` with the rounds left in it on the ground below `from`, moved `aside` if there is room. Returns null
-## if it is empty or there is no ground above the sea.
-static func drop(from: Character, weapon: WeaponInstance, aside: Vector3 = Vector3.ZERO) -> WeaponPickup:
+## if it is empty or there is no ground above the sea. `left_by` left it in a swap and has to wait for it.
+static func drop(from: Character, weapon: WeaponInstance, aside: Vector3 = Vector3.ZERO, left_by: Character = null) -> WeaponPickup:
 	if weapon == null or (weapon.def.uses_ammo() and weapon.get_rounds() == 0):
 		return null
-	var space: PhysicsDirectSpaceState3D = from.get_world_3d().direct_space_state
-	var start: Vector3 = from.global_position + Vector3.UP * 0.5
+	var ground: Vector3 = find_ground(from, from.global_position, aside)
+	return lay(from.get_parent(), weapon.def, weapon.magazine, weapon.reserve, ground, left_by) if ground.is_finite() else null
+
+
+## The ground below `at`, moved `aside` if there is room. Infinite if there is none above the sea.
+static func find_ground(anyone: Character, at: Vector3, aside: Vector3 = Vector3.ZERO) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = anyone.get_world_3d().direct_space_state
+	var start: Vector3 = at + Vector3.UP * 0.5
 	if aside != Vector3.ZERO and space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + aside * 1.5, Layers.WORLD)).is_empty():
 		start += aside
 	var ground: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + Vector3.DOWN * 40.0, Layers.WORLD))
 	if ground.is_empty() or ground.position.y < KillZone.sea_level:
-		return null
+		return Vector3.INF
+	return ground.position
+
+
+## A dropped weapon at a place on the ground, next to the characters: whoever removes `parent` removes it too. `left_by` left it in a swap.
+static func lay(parent: Node, weapon: WeaponDef, rounds_in: int, rounds_left: int, at: Vector3, left_by: Character = null) -> WeaponPickup:
 	var drops: Array[WeaponPickup] = get_drops()
 	for i: int in drops.size() - TUNING.max_drops + 1:
 		drops[i]._remove()
+	var pickup: WeaponPickup = make_drop(parent, weapon, rounds_in, rounds_left, at)
+	if left_by != null:
+		pickup._hold_back(left_by)
+	if net != null:
+		net.tell(pickup)
+	return pickup
+
+
+static func make_drop(parent: Node, weapon: WeaponDef, rounds_in: int, rounds_left: int, at: Vector3) -> WeaponPickup:
 	var pickup: WeaponPickup = WeaponPickup.new()
-	pickup.def = weapon.def
-	pickup.magazine = weapon.magazine
-	pickup.reserve = weapon.reserve
+	pickup.def = weapon
+	pickup.magazine = rounds_in
+	pickup.reserve = rounds_left
 	pickup.dropped = true
 	pickup.time_left = TUNING.dropped_life_sec
-	# Next to the characters: whoever removes them removes this too.
-	from.get_parent().add_child(pickup)
-	pickup.global_position = ground.position
+	parent.add_child(pickup)
+	pickup.global_position = at
 	pickup.reset_physics_interpolation()
 	return pickup
 
 
-## What someone who just died leaves behind (`WeaponHandler.death_drops`), side by side.
+## What someone who just died leaves behind (`WeaponHandler.death_drops`), side by side. In a net match their own machine says what that is.
 static func drop_all(from: Character) -> void:
+	if from.puppet != null:
+		return
+	if is_shown_only():
+		net.drop_all(from)
+		return
 	var weapons: Array[WeaponInstance] = from.weapons.death_drops
 	for i: int in weapons.size():
-		drop(from, weapons[i], from.global_basis.x * TUNING.drop_spacing * (i - (weapons.size() - 1) * 0.5))
+		drop(from, weapons[i], get_aside(from.global_basis.x, i, weapons.size()))
+
+
+static func get_aside(right: Vector3, index: int, count: int) -> Vector3:
+	return right * TUNING.drop_spacing * (index - (count - 1) * 0.5)
+
+
+## On a client of a net match: the pickups here are pictures of those of the host.
+static func is_shown_only() -> bool:
+	return net != null and not Game.authority
 
 
 ## Dropped weapons lying around now, oldest first.
@@ -101,6 +142,8 @@ static func get_drops() -> Array[WeaponPickup]:
 ## nearest to the centre of the view, but a plain katana in place of a better melee weapon only if there is nothing else.
 ## Null if there is none.
 static func find_usable(c: Character) -> WeaponPickup:
+	if net != null and net.is_waiting():
+		return null
 	var best: WeaponPickup = null
 	var best_angle: float = INF
 	for pickup: WeaponPickup in all:
@@ -120,13 +163,12 @@ static func use(c: Character) -> bool:
 	var pickup: WeaponPickup = find_usable(c)
 	if pickup == null:
 		return false
+	if is_shown_only():
+		net.ask_for(c, pickup)
+		return true
 	var old: WeaponInstance = c.weapons.take(pickup.def, pickup.magazine, pickup.reserve)
 	pickup._on_taken(c)
-	var left: WeaponPickup = drop(c, old)
-	if left != null:
-		var rules: PickupTuning = TUNING # `TUNING.x` is fixed when the script is compiled; this reads the value of now.
-		left._left_by = c.get_instance_id()
-		left._retake_left = rules.retake_delay_sec
+	drop(c, old, Vector3.ZERO, c)
 	return true
 
 
@@ -166,7 +208,9 @@ func tick(delta: float) -> void:
 func _tick_clocks(delta: float) -> void:
 	if _retake_left > 0.0:
 		_retake_left = maxf(0.0, _retake_left - delta)
-	if time_left > 0.0:
+	if is_shown_only():
+		time_left = maxf(0.0, time_left - delta) # What happens then the host says.
+	elif time_left > 0.0:
 		time_left -= delta
 		if time_left <= 0.0:
 			if dropped:
@@ -177,7 +221,7 @@ func _tick_clocks(delta: float) -> void:
 
 func _look_underfoot() -> void:
 	for c: Character in Game.characters:
-		if c.alive and is_underfoot(c) and _give_ammo(c):
+		if c.alive and c.puppet == null and is_underfoot(c) and _give_ammo(c): # Other machines ask for theirs.
 			return
 
 
@@ -248,11 +292,17 @@ func _process(delta: float) -> void:
 
 ## Rounds for someone who carries this weapon. What does not fit stays. True once nothing is left.
 func _give_ammo(c: Character) -> bool:
-	var given: int = c.weapons.take_ammo(def, get_rounds())
-	if given == 0:
+	if is_shown_only():
+		net.ask_for_rounds(c, self)
 		return false
+	var given: int = c.weapons.take_ammo(def, get_rounds())
+	return given > 0 and _take_out(c, given)
+
+
+## So many rounds less. True once nothing is left.
+func _take_out(by: Character, given: int) -> bool:
 	if given == get_rounds():
-		_on_taken(c)
+		_on_taken(by)
 		return true
 	var from_reserve: int = mini(given, reserve)
 	reserve -= from_reserve
@@ -260,8 +310,66 @@ func _give_ammo(c: Character) -> bool:
 	_show_rounds()
 	if not dropped and time_left <= 0.0:
 		time_left = respawn_sec # Full again after this, even if nobody takes the rest.
-	taken.emit(c)
+	if net != null:
+		net.tell(self)
+	taken.emit(by)
 	return false
+
+
+# --- Net matches --------------------------------------------------------------------------------
+
+## On the host, for somebody on another machine who has asked: the weapon itself. Their machine has put it into their hands.
+func give(to: Character) -> void:
+	_on_taken(to)
+
+
+## The same for up to `wanted` rounds. Returns how many there were.
+func give_rounds(to: Character, wanted: int) -> int:
+	var given: int = clampi(wanted, 0, get_rounds())
+	if given > 0:
+		_take_out(to, given)
+	return given
+
+
+## On a client: taken by our own `use`, before the host has said so, or not any more.
+func set_hidden(hidden: bool) -> void:
+	_hidden = hidden
+	_show_available()
+
+
+## On a client: how it is with the host.
+func show_state(item: NetItemMessages.Item, left_by: Character) -> void:
+	magazine = item.magazine
+	reserve = item.reserve
+	time_left = item.time_left
+	_left_by = left_by.get_instance_id() if left_by != null else 0
+	_retake_left = item.retake_left if left_by != null else 0.0
+	if item.available and not _offered:
+		appearance += 1
+		Fx.play_at(SoundBank.PICKUP_RESPAWN, global_position + Vector3.UP, -4.0)
+	_offered = item.available
+	_show_available()
+	_show_rounds()
+
+
+func _show_available() -> void:
+	available = _offered and not _hidden
+	_look.visible = available
+
+
+## Who has to wait for it now, or null.
+func get_left_by() -> Character:
+	return instance_from_id(_left_by) as Character if _retake_left > 0.0 and is_instance_id_valid(_left_by) else null
+
+
+func get_retake_left() -> float:
+	return _retake_left
+
+
+func _hold_back(from: Character) -> void:
+	var rules: PickupTuning = TUNING # `TUNING.x` is fixed when the script is compiled; this reads the value of now.
+	_left_by = from.get_instance_id()
+	_retake_left = rules.retake_delay_sec
 
 
 func _fill() -> void:
@@ -276,6 +384,8 @@ func _appear() -> void:
 	_look.visible = true
 	_show_rounds()
 	Fx.play_at(SoundBank.PICKUP_RESPAWN, global_position + Vector3.UP, -4.0)
+	if net != null:
+		net.tell(self)
 
 
 func _on_taken(by: Character) -> void:
@@ -286,10 +396,14 @@ func _on_taken(by: Character) -> void:
 		_remove()
 	else:
 		time_left = respawn_sec
+		if net != null:
+			net.tell(self)
 
 
 func _remove() -> void:
 	available = false
+	if net != null:
+		net.tell_gone(self)
 	queue_free()
 
 

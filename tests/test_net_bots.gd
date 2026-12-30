@@ -514,7 +514,7 @@ func test_people_count_in_the_balance_of_a_team() -> void:
 	var squad: BotSquad = brains[0].world.squads[0]
 	check(brains.size() == 5 and squad.members.size() == 5 and squad._people.size() == 3, "5 bots, 3 people: %d, %d, %d" % [brains.size(), squad.members.size(), squad._people.size()])
 	check(squad.get_share(BotRole.Kind.CLOSE, BotBrain.TUNING) == 2, "as many flankers as in any team of 8")
-	check(squad.count(BotRole.Kind.CLOSE) <= 2 and squad.count(BotRole.Kind.LONG) == 0, "and nobody waits with a machine gun for enemies far away")
+	check(squad.count(BotRole.Kind.CLOSE) <= 2 and squad.count(BotRole.Kind.LONG) <= squad.get_share(BotRole.Kind.LONG, BotBrain.TUNING), "and no more for the rifles")
 	# All three people in one lane: the bots take the others.
 	var world: BotWorld = brains[0].world
 	var lane: int = world.get_lane_at(ann.global_position)
@@ -531,28 +531,27 @@ func test_people_count_in_the_balance_of_a_team() -> void:
 	check(squad._people.is_empty(), "alone nobody is counted")
 
 
-## Without weapons on the map nobody goes for one, no role waits for one, and the bots fight: on both maps, without an error.
-func test_bots_manage_without_pads() -> void:
+## The host's bots fetch what lies on the map and use it, the roles follow from that: on both maps, without an error.
+func test_bots_use_the_weapons_on_the_map() -> void:
 	for map: StringName in [&"arena", &"rooftops"]:
 		await _start_host(15, false, map)
 		_set_speed(SPEED)
 		_session.player.add_child(BotBrain.new())
-		var bad: Dictionary = {}
-		var far: Array[float] = [0.0]
-		var from: Dictionary = {}
+		var taken: Dictionary = {}
+		var used: Dictionary = {}
+		var roles: Dictionary = {}
 		for c: Character in Game.characters:
-			from[c] = c.global_position
-		var look: Callable = func() -> void:
+			c.weapon_picked_up.connect(func(w: WeaponInstance) -> void: taken[w.def.id] = taken.get(w.def.id, 0) + 1)
+			c.fired.connect(func(w: WeaponInstance, _s: ShotResult) -> void: used[w.def.id] = used.get(w.def.id, 0) + 1)
+		await _run(40.0, func() -> void:
 			for c: Character in Game.characters:
 				var brain: BotBrain = _brain(c)
-				far[0] = maxf(far[0], c.global_position.distance_to(from[c]))
-				if brain != null and (brain.get_state_name() in ["grab", "perch"] or brain.role == BotRole.Kind.LONG):
-					bad[c.display_name] = brain.get_state_name()
-		await _run(40.0, look)
-		check(bad.is_empty(), "%s: nobody waits for weapons that are not there: %s" % [map, bad])
-		check(far[0] > 25.0, "%s: they are about" % map)
-		check(_session.player.life >= 0 and WeaponPickup.all.is_empty(), "%s: nothing is dropped" % map)
-		print("      %s: %d kills in 40 s with 16 bots and no pads" % [map, Game.scores[0] + Game.scores[1]])
+				if brain != null:
+					roles[brain.role] = true)
+		print("      %s: %d kills in 40 s, taken %s" % [map, Game.scores[0] + Game.scores[1], taken])
+		var special: Callable = func(from: Dictionary) -> bool: return [&"sniper", &"volt_rifle", &"heavy_pistol"].any(func(id: StringName) -> bool: return from.has(id))
+		check(special.call(taken) and special.call(used), "%s: taken and used" % map)
+		check(roles.has(BotRole.Kind.LONG), "%s: some look for the long view" % map)
 		check(Game.scores[0] + Game.scores[1] > 0, "%s: and they fight" % map)
 		check(Game.characters.all(func(c: Character) -> bool: return c.life < 40), "%s: lives count up one at a time" % map)
 		_set_speed(1)
