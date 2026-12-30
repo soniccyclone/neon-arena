@@ -233,6 +233,56 @@ func test_screen_from_pause_results_and_settings() -> void:
 	await _done()
 
 
+func test_net_match() -> void:
+	await _open_app()
+	app.net_role = &"host"
+	CmdArgs.extra["port"] = str(randi_range(30000, 60000))
+	CmdArgs.extra["name"] = "Zebulon"
+	app.start_match()
+	await _frames(20)
+	check(app.session is NetSession and app.perf.recording, "a net match is measured")
+	var report: PerfReport = PerfReport.from_recorder(app.perf)
+	check(report.text.contains("host, players at most: 1"), "says which side this is: %s" % report.data.match.net)
+	check(report.text.contains("no bots"), "and that there are no bots")
+	check(not report.text.contains("Zebulon"), "not what the player is called")
+	for address: String in Net.get_addresses():
+		check(not report.text.contains(address), "nor the address")
+	app.pause()
+	await _frames()
+	await _press_button("PERFORMANCE REPORT")
+	check(app.screen == &"perf" and not get_tree().paused, "the report opens and the match goes on")
+	app.do_action(&"back")
+	check(app.screen == &"pause", "back to the menu of the match")
+	# The connection goes first and the session after it.
+	Net.close()
+	app.show_main()
+	check(app.perf.snapshot().match.net.begins_with("host"), "still known when the connection is gone")
+	CmdArgs.extra.erase("port")
+	CmdArgs.extra.erase("name")
+	_clean()
+	await _done()
+
+
+func test_pacing_is_that_of_the_match() -> void:
+	await _play(6)
+	var perf: PerfRecorder = app.perf
+	var limit: int = Engine.max_fps
+	Engine.max_fps = 50
+	perf._sample()
+	Engine.max_fps = limit
+	check(perf.snapshot().max_fps == 50, "the limit during the match, not the one afterwards")
+	UserSettings._unwatched = true
+	Engine.max_fps = 64
+	perf._sample()
+	Engine.max_fps = limit
+	UserSettings._unwatched = false
+	check(perf.snapshot().max_fps == 50, "a moment in the background does not count")
+	perf.unwatched_frames = perf.banks[0].frames
+	check(perf.snapshot().max_fps == 64, "most of the match does")
+	check(PerfReport.from_recorder(perf).text.contains("without vsync, because a net match"), "and the report says so")
+	await _done()
+
+
 func test_overlay_text_and_console() -> void:
 	UserSettings.developer_tools = true
 	await _open_app()

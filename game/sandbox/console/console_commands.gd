@@ -47,16 +47,21 @@ func _add_general() -> void:
 			func() -> bool: return _console.cheats, _set_cheats)
 	_console.add_variable("perf", "bool", "1 shows live numbers about the frame rate during a match", NONE,
 			func() -> bool: return UserSettings.perf_overlay, func(on: bool) -> void: UserSettings.set_value(&"perf_overlay", on))
-
+	_console.add("net_stats", [], "in a net match: ping, and how smoothly the news of the others arrive", ["game"],
+			func(_args: Array) -> Variant:
+				return (_console.session as NetSession).get_stats() if _console.session is NetSession else DevConsole.fail("this is no net match"))
 	_console.add("clear", [], "empties the console", NONE, func(_args: Array) -> String:
 		_console.clear_requested.emit()
 		return "")
 
 
-func _set_cheats(on: bool) -> void:
+func _set_cheats(on: bool) -> Variant:
+	if on and Net.is_active():
+		return DevConsole.fail("no cheats in a net match")
 	if not on and _console.cheats and not _console.session is SandboxSession:
 		_tools().free() # Ends whatever was cheated.
 	_console.cheats = on
+	return null
 
 
 func _names() -> PackedStringArray:

@@ -74,9 +74,9 @@ func add_variable(variable: String, type: String, help: String, flags: Array[Str
 	return command
 
 
-## Whether cheats run now: always in the sandbox, after `cheats 1` in a match.
+## Whether cheats run now: always in the sandbox, after `cheats 1` in a match, never in a net match.
 func may_cheat() -> bool:
-	return session is SandboxSession or (session != null and cheats)
+	return not Net.is_active() and (session is SandboxSession or (session != null and cheats))
 
 
 ## `word` as it has to be typed. There is no way to write a double quote inside a word.

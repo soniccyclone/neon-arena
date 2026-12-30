@@ -34,6 +34,10 @@ static func theme() -> Theme:
 		_theme.set_color("font_pressed_color", type, Color.WHITE)
 		_theme.set_color("font_hover_pressed_color", type, Color.WHITE)
 		_theme.set_color("font_disabled_color", type, HudStyle.DIM)
+	_theme.set_stylebox("normal", "LineEdit", normal)
+	_theme.set_stylebox("focus", "LineEdit", focus)
+	_theme.set_color("font_color", "LineEdit", Color.WHITE)
+	_theme.set_color("font_placeholder_color", "LineEdit", HudStyle.DIM)
 	_theme.set_color("font_color", "Label", HudStyle.TEXT)
 	var track: StyleBoxFlat = box(Color(0.1, 0.16, 0.22), Color(CYAN, 0.25), 1)
 	track.content_margin_top = 3.0

@@ -62,6 +62,8 @@ var values: PackedFloat64Array = []
 var recorded_sec: float = 0.0
 var paused_frames: int = 0
 var unfocused_frames: int = 0
+## Drawn while `UserSettings` had lifted vsync for a net match in the background.
+var unwatched_frames: int = 0
 ## Milliseconds, -1 = not measured.
 var launch_ms: float = -1.0
 var load_ms: float = -1.0
@@ -106,6 +108,12 @@ var _load_sums: PackedFloat64Array = []
 ## Sum and peak of draw calls, primitives and objects.
 var _view_sums: PackedFloat64Array = [0.0, 0.0, 0.0]
 var _view_peaks: PackedFloat64Array = [0.0, 0.0, 0.0]
+## How frames were paced: [while played in, while unwatched]. Looked at during the match, because afterwards it may be another.
+var _vsync_modes: PackedInt32Array = [0, 0]
+var _frame_limits: PackedInt32Array = [0, 0]
+## The connection may be gone before the match is described.
+var _net_mode: Net.Mode = Net.Mode.OFF
+var _players_peak: int = 0
 # Looked at once a second.
 var _next_sample: float = 0.0
 var _samples: int = 0
@@ -214,9 +222,10 @@ func start(session: MatchSession) -> void:
 	_texture_peak = 0.0
 	_navigation_sum = 0.0
 	_alive_sum = 0.0
-	for counter: StringName in [&"paused_frames", &"unfocused_frames", &"_drawn_frames", &"_max_step_hits", &"_samples", &"_alive",
+	for counter: StringName in [&"paused_frames", &"unfocused_frames", &"unwatched_frames", &"_players_peak", &"_drawn_frames", &"_max_step_hits", &"_samples", &"_alive",
 			&"_third_person_samples"]:
 		set(counter, 0)
+	_net_mode = Net.mode
 	_frame_began = -1
 	_clear_ticks()
 	_add_markers()
@@ -373,6 +382,8 @@ func _record() -> void:
 		_max_step_hits += 1
 	if not _focused:
 		unfocused_frames += 1
+	if UserSettings.is_unwatched():
+		unwatched_frames += 1
 
 	var calls: float = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 	var primitives: float = Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
@@ -446,6 +457,10 @@ func _keep_moment(bank: int, calls: float, primitives: float) -> void:
 
 func _sample() -> void:
 	_samples += 1
+	var pacing: int = int(UserSettings.is_unwatched())
+	_vsync_modes[pacing] = DisplayServer.window_get_vsync_mode()
+	_frame_limits[pacing] = Engine.max_fps
+	_players_peak = maxi(_players_peak, Net.roster.size())
 	_count_alive()
 	_alive_sum += _alive
 	if _session != null and _session.controller != null and _session.controller.third_person:
@@ -469,6 +484,8 @@ func _count_alive() -> void:
 # --- Events -------------------------------------------------------------------------------------
 
 func _watch(c: Character) -> void:
+	if c.died.is_connected(_on_death):
+		return
 	c.died.connect(_on_death)
 	c.respawned.connect(_on_spawn)
 	c.shockwave_released.connect(_on_shockwave)
@@ -514,6 +531,7 @@ func snapshot() -> Dictionary:
 	for steps: int in _step_counts.size():
 		ticks += steps * _step_counts[steps]
 	var samples: float = maxf(1.0, _samples)
+	var pacing: int = 1 if unwatched_frames * 2 > all_frames else 0
 	return {
 		"match": info,
 		"recorded_sec": recorded_sec,
@@ -526,7 +544,9 @@ func snapshot() -> Dictionary:
 		"opening": _summarise(banks[0]),
 		"channels": _summarise_channels(main),
 		"steps": Array(_step_counts),
-		"max_fps": Engine.max_fps,
+		"max_fps": _frame_limits[pacing],
+		"vsync_mode": _vsync_modes[pacing],
+		"unwatched_frames": unwatched_frames,
 		"max_steps": Engine.max_physics_steps_per_frame,
 		"max_step_hits": _max_step_hits,
 		"ticks": ticks,
@@ -546,10 +566,9 @@ func snapshot() -> Dictionary:
 
 
 func _describe_session() -> Dictionary:
-	var peer: MultiplayerPeer = multiplayer.multiplayer_peer if is_inside_tree() else null
 	var role: String = "none, played alone"
-	if peer != null and not peer is OfflineMultiplayerPeer:
-		role = "host" if multiplayer.is_server() else "client"
+	if _net_mode != Net.Mode.OFF:
+		role = "%s, players at most: %d" % ["host" if _net_mode == Net.Mode.HOST else "client", maxi(_players_peak, Net.roster.size())]
 	return {
 		"map": String(Game.config.map),
 		"kind": "sandbox" if _session is SandboxSession else "match",

@@ -43,8 +43,8 @@ static func get_rows() -> Array[Array]:
 	return rows
 
 
-## The options that cost or save frame time, and what they come to on this screen.
-static func get_settings(window: Window) -> Array[Array]:
+## The options that cost or save frame time, and what they come to on this screen. `vsync_mode` and `max_fps`: as they were in the match.
+static func get_settings(window: Window, vsync_mode: int, max_fps: int) -> Array[Array]:
 	var headless: bool = DisplayServer.get_name() == "headless"
 	var scale: float = window.scaling_3d_scale
 	var size: Vector2i = window.size
@@ -53,8 +53,8 @@ static func get_settings(window: Window) -> Array[Array]:
 		["window", NOT_AVAILABLE if headless else "%d x %d, %s" % [size.x, size.y, WINDOW_MODES.get(DisplayServer.window_get_mode(), "?")]],
 		["render scale option", "native" if height == 0 else "%dp" % height],
 		["3D view drawn at", "%d x %d (scale %.2f)" % [roundi(size.x * scale), roundi(size.y * scale), scale]],
-		["vsync", NOT_AVAILABLE if headless else str(VSYNC_MODES.get(DisplayServer.window_get_vsync_mode(), "?"))],
-		["frame limit", "none" if Engine.max_fps == 0 else "%d fps" % Engine.max_fps],
+		["vsync", NOT_AVAILABLE if headless else str(VSYNC_MODES.get(vsync_mode, "?"))],
+		["frame limit", "none" if max_fps == 0 else "%d fps" % max_fps],
 		["field of view", "%.0f" % UserSettings.fov],
 		["antialiasing (MSAA)", ["off", "2x", "4x", "8x"][window.msaa_3d]],
 		["ticks", "%d a second, at most %d per frame" % [Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame]],

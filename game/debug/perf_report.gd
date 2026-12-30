@@ -53,8 +53,9 @@ func _init(snapshot: Dictionary, hardware: Array[Array], settings: Array[Array],
 
 
 static func from_recorder(recorder: PerfRecorder) -> PerfReport:
-	return PerfReport.new(recorder.snapshot(), PerfHardware.get_rows(), PerfHardware.get_settings(recorder.get_window()),
-			PerfHardware.get_refresh_rate())
+	var measured: Dictionary = recorder.snapshot()
+	return PerfReport.new(measured, PerfHardware.get_rows(),
+			PerfHardware.get_settings(recorder.get_window(), measured.vsync_mode, measured.max_fps), PerfHardware.get_refresh_rate())
 
 
 # --- Files --------------------------------------------------------------------------------------
@@ -197,10 +198,12 @@ func _get_hitch_line() -> String:
 func _write_match() -> void:
 	var info: Dictionary = data.match
 	_section("MATCH")
-	_row("map", "%s (%s, %s bots)" % [info.map, info.kind, str(info.difficulty).to_lower()])
+	_row("map", "%s (%s, %s)" % [info.map, info.kind, str(info.difficulty).to_lower() + " bots" if info.bots > 0 else "no bots"])
 	_row("characters", "%d, %.1f alive on average, %d bots%s" % [info.characters, data.alive, info.bots,
 			", and a bot plays for the player" if info.played_by_bot else ""])
 	_row("measured", "%.0f s, %d frames while paused left out, %d frames without the focus" % [data.recorded_sec, data.paused_frames, data.unfocused_frames])
+	if data.unwatched_frames > 0:
+		_row("in the background", "%d of these frames without vsync, because a net match has to go on" % data.unwatched_frames)
 	_row("view", "third person %.0f %% of the time" % (100.0 * info.third_person_share))
 	_row("network", info.net)
 

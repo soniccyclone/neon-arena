@@ -2,6 +2,13 @@ class_name MainMenu
 extends MenuScreen
 ## Title screen.
 
+## Why the player is back here, if it was not their wish.
+var _notice: String
+
+
+func _init(notice: String = "") -> void:
+	_notice = notice
+
 
 func _build() -> void:
 	var title: Label = MenuStyle.label("NEON ARENA", 96)
@@ -12,7 +19,14 @@ func _build() -> void:
 	body.add_child(title)
 	body.add_child(MenuStyle.label("8 v 8  TEAM DEATHMATCH", 20, MenuStyle.AMBER))
 	add_gap(34)
+	if not _notice.is_empty():
+		body.add_child(MenuStyle.label(_notice, 22, MenuStyle.AMBER))
 	add_button("PLAY", &"play")
+	if Net.is_available():
+		var line: HBoxContainer = MenuStyle.row(12)
+		body.add_child(line)
+		add_button("HOST", &"host", line, 144.0)
+		add_button("JOIN", &"join", line, 144.0)
 	if DevTools.is_enabled():
 		add_button("SANDBOX", &"sandbox")
 	add_button("SETTINGS", &"settings")

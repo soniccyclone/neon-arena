@@ -20,6 +20,18 @@ After a fresh clone, or after deleting `.godot/`, run `godot --headless --path .
 Play > choose kill limit, time limit, bot skill and team > pick a character > Deploy.
 Defaults: first to 50 kills or 10 minutes, normal bots.
 
+### With friends on one network (LAN)
+
+Desktop build only, and so far a first stage: you see each other run, jump, slide and roll on the map, without bots, damage or weapons to pick up.
+
+- **Host**: main menu > HOST > choose the match > pick a character. The address to type is in the top left corner until the first friend is there, and in the menu (Esc).
+- **Friends**: main menu > JOIN > the host's address > pick a character. They drop into the running match. Up to 16 people, all with the same version of the game.
+- Or from the command line: `godot --path . -- --host` and `godot --path . -- --join=192.168.1.20`. Also `--port=N` (default 24680), `--name=Ann`, `--team=cyan`
+  or `amber`, `--map=rooftops` (host), `--net-stats` (prints ping and smoothness every 2 s).
+- **It does not connect?** Only the host has to be reachable, on **UDP port 24680**. Windows asks on the first start: allow it on private networks. On Linux open the port if a firewall runs,
+  e.g. `sudo firewall-cmd --add-port=24680/udp`. Guest Wi-Fi often keeps devices from talking to each other: use the normal network or a cable.
+- The menu never stops a net match, and only the host can restart it. When the host leaves, it is over for all.
+
 ## Controls
 
 | | |
@@ -67,7 +79,7 @@ Buttons are named as on an Xbox pad; on others it is the button in the same plac
 Settings > CONTROLLER has the turn speeds, dead zone, stick curve, inverted Y, aim assist (the view turns a little slower over an enemy; 0 is off), sprint as toggle or hold, and vibration.
 Settings > CONTROLS lists the controls for the device in use. The developer console and menu need a keyboard and a mouse.
 
-The game also pauses when its window loses focus. Sensitivity, field of view, volumes and more are under Settings.
+The game also pauses when its window loses focus (a net match goes on, with the menu open). Sensitivity, field of view, volumes and more are under Settings.
 
 ## What is in it
 
@@ -208,9 +220,11 @@ python tools/gen_audio.py                             # sound effects (needs num
 ```
 godot --headless --path . -s tests/run_tests.gd
 godot --headless --path . --fixed-fps 64 res://tests/e2e/e2e.tscn -- --scripted
+python3 tools/net_test.py
 ```
 
-The second command plays the whole game through simulated keyboard and mouse input, from the menu to a rematch, and then a match by simulated gamepad.
+The second command plays the whole game through simulated keyboard and mouse input, from the menu to a rematch, and then a match by simulated gamepad. The third one starts a host and two
+clients without windows on this machine and compares what they saw of each other.
 
 ## Credits
 

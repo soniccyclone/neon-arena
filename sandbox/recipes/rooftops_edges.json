@@ -1,0 +1,21 @@
+{
+	"title": "Rooftops: bots at the edge",
+	"notes": [
+		"Watch: the bots fight each other on and around this roof. They run, strafe and jump close to its edges and do not go over by themselves.",
+		"You hold the shock hammer: smash (left mouse button) near a bot at the edge and it still flies off. That is your kill.",
+		"Then walk or jump off yourself: nothing holds you back. One line in the feed, one death more on the scoreboard (Tab), and a second later you are back on the roof, alive."
+	],
+	"map": "rooftops",
+	"player": {"at": [-21, 4.05, 24], "yaw": 180, "team": "cyan", "weapons": ["smg", "pistol", "hammer"], "hold": "hammer"},
+	"cheats": {"infinite_ammo": true},
+	"bots": [
+		{"name": "Cyan 1", "at": "cover_67", "yaw": 180, "team": "cyan", "avatar": "female", "directives": {"attack": "bots"}},
+		{"name": "Cyan 2", "at": "cover_76", "yaw": -90, "team": "cyan", "directives": {"attack": "bots"}},
+		{"name": "Cyan 3", "at": "cover_77", "yaw": -90, "team": "cyan", "avatar": "female", "directives": {"attack": "bots"}},
+		{"name": "Amber 1", "at": "cover_66", "yaw": 90, "team": "amber", "directives": {"attack": "bots"}},
+		{"name": "Amber 2", "at": "cover_73", "yaw": 90, "team": "amber", "avatar": "female", "directives": {"attack": "bots"}},
+		{"name": "Amber 3", "at": "cover_81", "yaw": 90, "team": "amber", "directives": {"attack": "bots"}},
+		{"name": "Amber 4", "at": "cover_83", "yaw": 90, "team": "amber", "avatar": "female", "directives": {"attack": "bots"}}
+	],
+	"world": {"respawn": [-21, 4.05, 24], "respawn_delay_sec": 1}
+}

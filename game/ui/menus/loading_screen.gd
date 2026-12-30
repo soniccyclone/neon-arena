@@ -5,4 +5,4 @@ extends MenuScreen
 
 func _build() -> void:
 	add_heading("LOADING", 56)
-	body.add_child(MenuStyle.label("Deploying 16 combatants", 20, HudStyle.DIM))
+	body.add_child(MenuStyle.label("Joining the match" if Net.mode == Net.Mode.CLIENT else "Deploying 16 combatants", 20, HudStyle.DIM))

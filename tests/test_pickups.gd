@@ -91,7 +91,7 @@ func test_swapping_takes_a_press_of_use() -> void:
 ## A pad and a dropped weapon, each approached along the floor, from above and below, and both at once: `use` and the
 ## prompt work up to `reach` in a straight line and no further.
 func test_reach_of_use_and_prompt() -> void:
-	check_near(rules.reach, 2.2, 0.001, "reach")
+	check_near(rules.reach, 1.5, 0.001, "reach")
 	for kind: String in ["pad", "dropped"]:
 		var pickup: WeaponPickup = _pad() if kind == "pad" else _lay(SNIPER, 4, 8, SPOT)
 		var c: Character = spawn(SPOT + Vector3(0, 0, 4))
@@ -142,7 +142,7 @@ func test_the_one_looked_at_beats_the_nearer_one() -> void:
 	var other: WeaponDef = SNIPER.duplicate() as WeaponDef
 	other.id = &"other"
 	var near: WeaponPickup = _lay(SNIPER, 4, 8, SPOT + Vector3(-0.7, 0, -0.3))
-	var far: WeaponPickup = _lay(other, 4, 8, SPOT + Vector3(0.7, 0, -1.8))
+	var far: WeaponPickup = _lay(other, 4, 8, SPOT + Vector3(0.6, 0, -1.2))
 	var c: Character = spawn(SPOT)
 	aim(c, far.get_centre())
 	step([c], 1)

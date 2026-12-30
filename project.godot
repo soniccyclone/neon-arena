@@ -22,6 +22,7 @@ Fx="*res://game/fx/fx.gd"
 Audio="*res://game/audio/audio.gd"
 UserSettings="*res://game/match/user_settings.gd"
 InputDevice="*res://game/core/input_device.gd"
+Net="*res://game/net/net.gd"
 
 [debug]
 

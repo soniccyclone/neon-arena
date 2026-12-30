@@ -9,25 +9,32 @@ const PLACED_TICKS: int = 3
 ## Height of the surface of the sea around the map, or -INF without one. Whoever gets below it makes a splash,
 ## the dead float on it, and weapons that fall in are gone.
 static var sea_level: float = -INF
-## The zone that set it: the next map may arrive before the last one has left.
-static var _sea: KillZone = null
+## Where there is no ground above this height, a step over the edge is the end: the sea, or the street below the roofs. -INF on
+## maps without such edges. Bots look out for it (`BotNav.keep_ashore`).
+static var drop_level: float = -INF
+## The zone that set them: the next map may arrive before the last one has left.
+static var _edge: KillZone = null
 
 @export var cause: StringName = &"world"
-## The zone is the sea of its map, with its surface at `surface` (global height).
+## The zone lies below the open edges of its map, with its top at `surface` (global height).
+@export var is_drop: bool = false
+## The same with water in it: splashes, and bodies that float at `surface`.
 @export var is_sea: bool = false
 @export var surface: float = 0.0
 
 
 func _enter_tree() -> void:
-	if is_sea:
-		sea_level = surface
-		_sea = self
+	if is_sea or is_drop:
+		sea_level = surface if is_sea else -INF
+		drop_level = surface
+		_edge = self
 
 
 func _exit_tree() -> void:
-	if _sea == self:
+	if _edge == self:
 		sea_level = -INF
-		_sea = null
+		drop_level = -INF
+		_edge = null
 
 
 func _ready() -> void:
