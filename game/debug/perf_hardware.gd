@@ -39,6 +39,7 @@ static func get_rows() -> Array[Array]:
 		["screen", _get_screen()],
 		["game", "Neon Arena %s, %s" % [get_version(), "debug build" if OS.is_debug_build() else "release build"]],
 		["engine", "Godot %s, %s" % [version.string, RenderingServer.get_current_rendering_method()]],
+		["C++ part", Native.describe()],
 	]
 	return rows
 

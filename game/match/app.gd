@@ -46,6 +46,7 @@ var _welcome: NetCodec.Welcome
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	print("C++ part: ", Native.describe())
 	_ui.layer = 10
 	add_child(_ui)
 	_read_args()
