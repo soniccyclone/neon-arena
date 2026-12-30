@@ -7,7 +7,7 @@ const CHEAT: Array[String] = ["cheat"]
 const NONE: Array[String] = []
 const OVERLAY_WORDS: Dictionary[String, StringName] = {
 	"hitboxes": &"show_hitboxes", "reach": &"show_reach", "damage": &"show_damage_numbers", "speed": &"show_speed",
-	"distance": &"show_distance",
+	"distance": &"show_distance", "roles": &"show_roles",
 }
 
 ## The words of a place start here in `bot_add`, `pickup` and so on.

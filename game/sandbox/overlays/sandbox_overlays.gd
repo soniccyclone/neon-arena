@@ -9,6 +9,7 @@ const CLASSES: Dictionary[StringName, GDScript] = {
 	&"show_damage_numbers": preload("res://game/sandbox/overlays/damage_overlay.gd"),
 	&"show_speed": preload("res://game/sandbox/overlays/speed_overlay.gd"),
 	&"show_distance": preload("res://game/sandbox/overlays/distance_overlay.gd"),
+	&"show_roles": preload("res://game/sandbox/overlays/roles_overlay.gd"),
 }
 ## Half the size of the square in the middle of the screen that stays free, in pixels of a screen 720 high.
 const CLEAR: float = 34.0
