@@ -418,7 +418,7 @@ func set_avatar_id(value: StringName) -> void:
 ## Jolt rounds hull edges by the margin. A sharp rim is what the step-ups and the floor snap were made with; a round one is cheaper to try
 ## against the map (`PerfSwitches`). The size stays the same.
 func update_hull_rim() -> void:
-	_hull.margin = 0.0
+	_hull.margin = 0.04 if PerfSwitches.hull_margin else 0.0
 
 
 ## Resizes the hull and hitboxes. Call through the motor; it checks for headroom.

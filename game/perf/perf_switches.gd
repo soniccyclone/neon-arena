@@ -12,11 +12,13 @@ const LIST: Dictionary[String, Array] = {
 	"rest_while_turning": [true, "bodies that stand still are not tried against the map again while they only turn"],
 	"pose_only_seen": [true, "characters out of the picture are not animated, nor are their shadows on the ground looked for"],
 	"one_dear_thought": [true, "one bot per tick measures a jump over cover; others wait for the next tick"],
+	"hull_margin": [false, "the rim of the hull is rounded by 4 cm: cheaper to try against the map"],
 }
 
 static var rest_while_turning: bool = LIST["rest_while_turning"][0]
 static var pose_only_seen: bool = LIST["pose_only_seen"][0]
 static var one_dear_thought: bool = LIST["one_dear_thought"][0]
+static var hull_margin: bool = LIST["hull_margin"][0]
 
 
 ## From the command line, before anything else happens.
@@ -33,6 +35,10 @@ static func turn(name: String, on: bool) -> bool:
 	if not LIST.has(name):
 		return false
 	(load("res://game/perf/perf_switches.gd") as GDScript).set(name, on)
+	match name:
+		"hull_margin":
+			if Engine.get_main_loop() is SceneTree:
+				(Engine.get_main_loop() as SceneTree).call_group(&"characters", &"update_hull_rim")
 	return true
 
 
