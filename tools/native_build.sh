@@ -22,6 +22,8 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 bin=$root/game/native/bin
 cache=${NATIVE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/neon-arena-native}
 listed=res://game/native/bin/neon_native.gdextension
+# heavy.sh gives its jobs a user folder of their own. Podman would keep a second set of images there.
+[ -z "${HEAVY_REAL_DATA:-}" ] || export XDG_DATA_HOME=$HEAVY_REAL_DATA
 say() { echo "native: $*"; }
 die() { say "$*" >&2; exit 1; }
 usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
