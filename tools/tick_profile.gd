@@ -22,7 +22,7 @@ const FILES: Array[String] = [
 	"res://game/bots/bot_nav.gd", "res://game/bots/bot_vault.gd", "res://game/bots/bot_world.gd", "res://game/bots/bot_squad.gd",
 	"res://game/bots/behaviours/bot_roam.gd", "res://game/bots/behaviours/bot_fight.gd", "res://game/bots/behaviours/bot_hunt.gd",
 	"res://game/bots/behaviours/bot_cover.gd", "res://game/bots/behaviours/bot_grab.gd", "res://game/bots/behaviours/bot_perch.gd",
-	"res://game/visuals/avatar_visual.gd",
+	"res://game/visuals/avatar_visual.gd", "res://game/match/spawn_selector.gd", "res://game/fx/fx.gd",
 ]
 const MAPS: Dictionary[String, String] = {"arena": "res://game/maps/arena/arena.tscn", "rooftops": "res://game/maps/rooftops/rooftops.tscn"}
 
@@ -191,7 +191,7 @@ func _add_to(fingerprint: int, characters: Array) -> int:
 ## What a pair of stamps adds to the function itself, and to the one that calls it, microseconds.
 func _calibrate() -> Vector2:
 	const TURNS: int = 20000
-	var kept: Array = [_probe.totals.duplicate(), _probe.own.duplicate(), _probe.calls.duplicate(), _probe.inner_calls.duplicate()]
+	var kept: Array = [_probe.worst.duplicate(), _probe.totals.duplicate(), _probe.own.duplicate(), _probe.calls.duplicate(), _probe.inner_calls.duplicate()]
 	_probe.clear()
 	var began: int = Time.get_ticks_usec()
 	for i: int in TURNS:
@@ -199,10 +199,11 @@ func _calibrate() -> Vector2:
 		_probe.leave()
 	var all: float = float(Time.get_ticks_usec() - began) / TURNS
 	var inside: float = float(_probe.totals[0]) / TURNS
-	_probe.totals = kept[0]
-	_probe.own = kept[1]
-	_probe.calls = kept[2]
-	_probe.inner_calls = kept[3]
+	_probe.worst = kept[0]
+	_probe.totals = kept[1]
+	_probe.own = kept[2]
+	_probe.calls = kept[3]
+	_probe.inner_calls = kept[4]
 	return Vector2(inside, all - inside + 0.05) # And the call of the wrapper.
 
 
@@ -212,9 +213,13 @@ func _print_functions(ticks: int, top: int) -> void:
 	for id: int in range(1, _probe.names.size()):
 		if _probe.calls[id] > 0:
 			var own: float = _probe.own[id] - _probe.calls[id] * cost.x - _probe.inner_calls[id] * cost.y
-			rows.append([_probe.names[id], maxf(0.0, own) / ticks / 1000.0, _probe.totals[id] / 1000.0 / ticks, float(_probe.calls[id]) / ticks])
+			rows.append([_probe.names[id], maxf(0.0, own) / ticks / 1000.0, _probe.totals[id] / 1000.0 / ticks, float(_probe.calls[id]) / ticks, _probe.worst[id] / 1000.0])
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
 	print("  stamps: %.2f us inside, %.2f us outside of each call, taken off the first column" % [cost.x, cost.y])
-	print("  ms per tick                              own  with what it calls  calls")
+	print("  ms per tick                              own  with what it calls   calls  longest call")
 	for row: Array in rows.slice(0, top):
-		print("  %-38s %6.4f              %6.4f %6.1f" % row)
+		print("  %-38s %6.4f              %6.4f %7.2f        %6.3f" % row)
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[4] > b[4])
+	print("  longest single calls, ms, with what they call: ")
+	for row: Array in rows.slice(0, 24):
+		print("    %-38s %6.3f, %.3f calls a tick" % [row[0], row[4], row[3]])

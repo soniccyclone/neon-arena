@@ -6,6 +6,8 @@ static var names: PackedStringArray = []
 static var totals: PackedInt64Array = []
 static var own: PackedInt64Array = []
 static var calls: PackedInt32Array = []
+## The longest single call.
+static var worst: PackedInt64Array = []
 ## Measured calls made directly by each.
 static var inner_calls: PackedInt32Array = []
 
@@ -30,6 +32,8 @@ static func clear() -> void:
 	totals.fill(0)
 	own.resize(names.size())
 	own.fill(0)
+	worst.resize(names.size())
+	worst.fill(0)
 	calls.resize(names.size())
 	calls.fill(0)
 	inner_calls.resize(names.size())
@@ -50,6 +54,8 @@ static func leave() -> void:
 	totals[id] += spent
 	own[id] += spent - _inner[_depth]
 	calls[id] += 1
+	if spent > worst[id]:
+		worst[id] = spent
 	_depth -= 1
 	_inner[_depth] += spent
 
