@@ -11,13 +11,14 @@ const CHOICES: Dictionary[StringName, Array] = {
 	&"time_limit_min": [5, 10, 15, 20],
 	&"difficulty": [MatchConfig.Difficulty.EASY, MatchConfig.Difficulty.NORMAL, MatchConfig.Difficulty.HARD],
 	&"team": [0, 1, -1],
+	&"bots": [true, false],
 	&"map": [&"arena", &"rooftops"],
 }
 
-## What the menus have chosen. team -1 = auto.
+## What the menus have chosen. team -1 = auto. bots: of a net match that we host; kept in `UserSettings.host_bots`.
 var options: Dictionary[StringName, Variant] = {
 	&"kill_limit": 50, &"time_limit_min": 10, &"difficulty": MatchConfig.Difficulty.NORMAL,
-	&"team": -1, &"avatar": &"male", &"map": MapList.DEFAULT}
+	&"team": -1, &"avatar": &"male", &"map": MapList.DEFAULT, &"bots": true}
 ## What the menus lead to: a match alone (""), or a net match as its &"host" or to &"join" one.
 var net_role: StringName = &""
 ## main, setup, join, settings, character, connecting, loading, match, pause, pause_settings, results
@@ -141,6 +142,9 @@ func set_option(key: StringName, value: Variant) -> void:
 		UserSettings.save_settings()
 		return
 	options[key] = value
+	if key == &"bots":
+		UserSettings.set_value(&"host_bots", value)
+		UserSettings.save_settings()
 
 
 func _back() -> void:
@@ -511,13 +515,18 @@ func _apply_config() -> void:
 	config.player_avatar = options[&"avatar"]
 	config.map = options[&"map"]
 	if Net.is_host():
-		if CmdArgs.extra.has("no-bots"):
+		if not options[&"bots"]:
 			config.bot_count = 0
 		config.player_team = NetSeats.team_of(Net.seat)
 	Game.config = config
 
 
 func _read_args() -> void:
+	options[&"bots"] = UserSettings.host_bots
+	if CmdArgs.extra.has("no-bots"): # For this run only, like the others here.
+		options[&"bots"] = false
+	elif CmdArgs.extra.has("bots"):
+		options[&"bots"] = true
 	if CmdArgs.extra.has("kill-limit"):
 		options[&"kill_limit"] = CmdArgs.extra["kill-limit"].to_int()
 	if MapList.SCENES.has(StringName(CmdArgs.extra.get("map", ""))):

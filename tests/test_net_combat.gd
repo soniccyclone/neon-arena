@@ -568,10 +568,9 @@ func test_paused_host_is_killed() -> void:
 	app.net_role = &"host"
 	app.set_option(&"team", 0)
 	CmdArgs.extra["port"] = str(randi_range(30000, 60000))
-	CmdArgs.extra["no-bots"] = ""
+	app.options[&"bots"] = false
 	app.start_match()
 	CmdArgs.extra.erase("port")
-	CmdArgs.extra.erase("no-bots")
 	_session = app.session as NetSession
 	_session.set_physics_process(false)
 	var ann: Character = _join_host("Ann", 1)
