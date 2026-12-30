@@ -36,8 +36,6 @@ var _menu: Control
 var _team: int = 0
 ## A sandbox is running or being loaded: the console is there even with the option off.
 var _in_sandbox: bool = false
-## The sandbox opens straight from a link or argument, not from the menu.
-var _by_link: bool = false
 ## Where the performance report was opened from.
 var _perf_from: StringName = &""
 ## Client: the match that the host has called us into.
@@ -60,7 +58,6 @@ func _ready() -> void:
 	if not shot.is_empty():
 		_show_for_screenshot(StringName(shot))
 	elif recipe != null:
-		_by_link = true
 		launch_sandbox(SandboxRecipe.load_id(recipe))
 	elif CmdArgs.extra.has("host") or CmdArgs.extra.has("join"):
 		net_role = &"host" if CmdArgs.extra.has("host") else &"join"
@@ -279,10 +276,7 @@ func start_sandbox(recipe: SandboxRecipe) -> void:
 	add_child(sandbox)
 	AudioHook.music(&"match")
 	perf.start(session)
-	# A browser refuses the mouse to a page nobody has clicked yet; the first click takes it.
-	if not (_by_link and OS.has_feature("web")):
-		take_mouse()
-	_by_link = false
+	take_mouse()
 	dev_ui.on_session_started()
 
 
@@ -422,16 +416,12 @@ func save_perf_report() -> PerfReport:
 	return report
 
 
-## `--perf-run`: the report is out, the game closes. A browser tab stays, with the report to copy.
+## `--perf-run`: the report is out, the game closes.
 func _on_perf_run_ended() -> void:
 	perf.stop()
 	var report: PerfReport = save_perf_report()
 	print("\n%s\n\nfull report: %s" % [report.text.get_slice("\nMATCH\n", 0).strip_edges(), ProjectSettings.globalize_path(report.file_path)])
-	if OS.has_feature("web"):
-		show_main()
-		show_perf()
-	else:
-		get_tree().quit()
+	get_tree().quit()
 
 
 # --- Net matches --------------------------------------------------------------------------------

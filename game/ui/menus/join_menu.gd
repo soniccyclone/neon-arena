@@ -11,7 +11,7 @@ const ROW_GAP: int = 8
 const PHASES: PackedStringArray = ["warm-up", "playing", "results"]
 
 var address: LineEdit
-## Null where there is no looking, such as in a browser.
+## Null where there is no looking (`LanBeacon.is_available`).
 var finder: LanBeacon
 ## The buttons of the list, by the key of `LanBeacon.entries`.
 var found: Dictionary[String, Button] = {}

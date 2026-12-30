@@ -9,7 +9,8 @@ const NOBODY: int = 255
 
 ## Something that others see or hear a character do with its weapon.
 class Action:
-	enum What { FIRED, SWUNG, LANDED, DRY_FIRED, RELOAD_STARTED, RELOAD_FINISHED, ROUND_EJECTED, ROUND_LOADED }
+	enum What { FIRED, SWUNG, LANDED, DRY_FIRED, RELOAD_STARTED, RELOAD_FINISHED, ROUND_EJECTED, ROUND_LOADED,
+			SHOCKWAVE, TOOK_WEAPON, TOOK_ROUNDS }
 
 	var seat: int = 0
 	var what: What = What.FIRED
@@ -18,9 +19,10 @@ class Action:
 	var weapon: StringName = &""
 	## After it.
 	var magazine: int = 0
+	var reserve: int = 0
 	## A reload is under way after it.
 	var reloading: bool = false
-	## FIRED, LANDED: what it hit. `victim` is a seat.
+	## FIRED, LANDED: what it hit. `victim` is a seat. SHOCKWAVE: `end` is its centre.
 	var end: Vector3 = Vector3.ZERO
 	var normal: Vector3 = Vector3.UP
 	var victim: int = NOBODY
@@ -30,7 +32,7 @@ class Action:
 	var slot: int = 0
 
 	func has_shot() -> bool:
-		return what == What.FIRED or what == What.LANDED
+		return what == What.FIRED or what == What.LANDED or what == What.SHOCKWAVE
 
 	func pack() -> PackedByteArray:
 		var out: StreamPeerBuffer = NetCodec.start(NetCodec.Kind.ACTION)
@@ -39,6 +41,7 @@ class Action:
 		out.put_u32(stamp)
 		out.put_u8(NetCodec.pack_weapon(weapon))
 		out.put_u8(clampi(magazine, 0, 255))
+		out.put_u16(clampi(reserve, 0, 65535))
 		out.put_u8(int(reloading) | int(headshot) << 1 | int(hit_world) << 2)
 		out.put_u8(slot)
 		if has_shot():
@@ -50,7 +53,7 @@ class Action:
 		return out.data_array
 
 	static func unpack(bytes: PackedByteArray) -> Action:
-		var from: StreamPeerBuffer = NetCodec.open(bytes, 10)
+		var from: StreamPeerBuffer = NetCodec.open(bytes, 12)
 		if from == null:
 			return null
 		var a: Action = Action.new()
@@ -62,6 +65,7 @@ class Action:
 		a.stamp = from.get_u32()
 		a.weapon = NetCodec.unpack_weapon(from.get_u8())
 		a.magazine = from.get_u8()
+		a.reserve = from.get_u16()
 		var flags: int = from.get_u8()
 		a.reloading = flags & 1 != 0
 		a.headshot = flags & 2 != 0
@@ -114,23 +118,59 @@ class Claim:
 		return c if is_finite(c.amount) else null
 
 
-## A client to the host: my character fell into the sea or a pit.
+## Somebody has been thrown by a shockwave: a client to the host, and the host to the machine that moves the victim, which alone can do it.
+class Knock:
+	var victim: int = 0
+	var life: int = 0
+	var by: int = NOBODY
+	var weapon: StringName = &""
+	var impulse: Vector3 = Vector3.ZERO
+
+	func pack() -> PackedByteArray:
+		var out: StreamPeerBuffer = NetCodec.start(NetCodec.Kind.KNOCK)
+		out.put_u8(victim)
+		out.put_u8(life)
+		out.put_u8(by)
+		out.put_u8(NetCodec.pack_weapon(weapon))
+		NetMessages.put_vector(out, impulse)
+		return out.data_array
+
+	static func unpack(bytes: PackedByteArray) -> Knock:
+		var from: StreamPeerBuffer = NetCodec.open(bytes, 16)
+		if from == null:
+			return null
+		var k: Knock = Knock.new()
+		k.victim = from.get_u8()
+		k.life = from.get_u8()
+		k.by = from.get_u8()
+		k.weapon = NetCodec.unpack_weapon(from.get_u8())
+		k.impulse = NetMessages.get_vector(from)
+		return k if k.impulse.is_finite() else null
+
+
+## A client to the host: my character fell into the sea or a pit. `by`: who had thrown it there, by the clock of the machine that moved it.
 class WorldDeath:
 	var life: int = 0
+	var by: int = NOBODY
+	var weapon: StringName = &""
 	var cause: StringName = &"world"
 
 	func pack() -> PackedByteArray:
 		var out: StreamPeerBuffer = NetCodec.start(NetCodec.Kind.WORLD_DEATH)
 		out.put_u8(life)
+		out.put_u8(by)
+		out.put_u8(NetCodec.pack_weapon(weapon))
 		out.put_utf8_string(String(cause))
 		return out.data_array
 
 	static func unpack(bytes: PackedByteArray) -> WorldDeath:
-		var from: StreamPeerBuffer = NetCodec.open(bytes, 1)
+		var from: StreamPeerBuffer = NetCodec.open(bytes, 3)
 		if from == null:
 			return null
 		var d: WorldDeath = WorldDeath.new()
 		d.life = from.get_u8()
+		d.by = from.get_u8()
+		d.weapon = NetCodec.unpack_weapon(from.get_u8())
 		d.cause = StringName(NetCodec.get_text(from))
 		return d
 
@@ -174,6 +214,8 @@ class Death:
 	var life: int = 0
 	var killer: int = NOBODY
 	var headshot: bool = false
+	## The world finished what `killer` began: no DAMAGE has told of it.
+	var fell: bool = false
 	var scores: Array[int] = [0, 0]
 	## A weapon, or what else it was: &"sea", &"world".
 	var cause: StringName = &"world"
@@ -183,7 +225,7 @@ class Death:
 		out.put_u8(victim)
 		out.put_u8(life)
 		out.put_u8(killer)
-		out.put_u8(int(headshot))
+		out.put_u8(int(headshot) | int(fell) << 1)
 		out.put_u16(scores[0])
 		out.put_u16(scores[1])
 		out.put_utf8_string(String(cause))
@@ -197,7 +239,9 @@ class Death:
 		d.victim = from.get_u8()
 		d.life = from.get_u8()
 		d.killer = from.get_u8()
-		d.headshot = from.get_u8() != 0
+		var flags: int = from.get_u8()
+		d.headshot = flags & 1 != 0
+		d.fell = flags & 2 != 0
 		d.scores = [from.get_u16(), from.get_u16()]
 		d.cause = StringName(NetCodec.get_text(from))
 		return d

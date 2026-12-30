@@ -40,7 +40,7 @@ func _build() -> void:
 		_line("LIMITED BY", _find("limited by"))
 		_line("BIGGEST COST", _find("biggest cost"))
 		_line("HARDWARE", "%s\n%s" % [_find("processor"), _find("graphics card")])
-		if not _path.is_empty() and not OS.has_feature("web"):
+		if not _path.is_empty():
 			_line("SAVED AS", ProjectSettings.globalize_path(_path))
 	_said = MenuStyle.label("Nothing in it names you or your computer.", 18, HudStyle.DIM)
 	body.add_child(_said)
@@ -48,9 +48,7 @@ func _build() -> void:
 		var actions: HBoxContainer = MenuStyle.row(16)
 		body.add_child(actions)
 		first_focus = _add(actions, "COPY", _copy)
-		if OS.has_feature("web"):
-			_add(actions, "DOWNLOAD", _download)
-		elif OS.has_feature("pc"):
+		if OS.has_feature("pc"):
 			_add(actions, "OPEN FOLDER", _open_folder)
 	var last: HBoxContainer = MenuStyle.row(16)
 	body.add_child(last)
@@ -101,11 +99,6 @@ func _open_last() -> void:
 func _copy() -> void:
 	DisplayServer.clipboard_set(text)
 	_said.text = "COPIED: paste it where you want to send it"
-
-
-func _download() -> void:
-	JavaScriptBridge.download_buffer(text.to_utf8_buffer(), _path.get_file() if not _path.is_empty() else "neon-arena-performance.txt", "text/plain")
-	_said.text = "Your browser saves it with your downloads"
 
 
 func _open_folder() -> void:

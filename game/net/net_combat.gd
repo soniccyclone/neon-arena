@@ -9,11 +9,14 @@ extends RefCounted
 var _session: NetSession
 ## Where the last shot or cut of the own character ended: the claim that follows in the same moment is about it.
 var _last_end: Vector3 = Vector3.ZERO
+## Host: whom the last hit brought down to nothing. A death that does not follow one is the world's doing.
+var _struck: Character = null
 
 
 func _init(session: NetSession) -> void:
 	_session = session
 	Net.match_message_received.connect(_on_message)
+	Game.knock_claimed.connect(_tell_knock)
 	if Net.is_host():
 		Game.kill_reported.connect(_tell_death)
 	else:
@@ -29,10 +32,12 @@ func _on_message(from_seat: int, bytes: PackedByteArray) -> void:
 	elif Net.is_host():
 		match kind:
 			NetCodec.Kind.CLAIM: _on_claim(from_seat, NetMessages.Claim.unpack(bytes))
+			NetCodec.Kind.KNOCK: _on_knock_claim(from_seat, NetMessages.Knock.unpack(bytes))
 			NetCodec.Kind.WORLD_DEATH: _on_world_death(from_seat, NetMessages.WorldDeath.unpack(bytes))
 	else:
 		match kind:
 			NetCodec.Kind.DAMAGE: _on_damage(NetMessages.Damage.unpack(bytes))
+			NetCodec.Kind.KNOCK: _on_knock(NetMessages.Knock.unpack(bytes))
 			NetCodec.Kind.DEATH: _on_death(NetMessages.Death.unpack(bytes))
 			NetCodec.Kind.RESPAWN: _on_respawn(NetMessages.Respawn.unpack(bytes))
 			NetCodec.Kind.MATCH: _on_match_news(NetMessages.MatchNews.unpack(bytes))
@@ -50,6 +55,12 @@ func announce(c: Character) -> void:
 	c.reload_finished.connect(func(w: WeaponInstance) -> void: _tell(c, w, NetMessages.Action.What.RELOAD_FINISHED))
 	c.round_ejected.connect(func(w: WeaponInstance, slot: int) -> void: _tell(c, w, NetMessages.Action.What.ROUND_EJECTED, null, slot))
 	c.round_loaded.connect(func(w: WeaponInstance, slot: int) -> void: _tell(c, w, NetMessages.Action.What.ROUND_LOADED, null, slot))
+	c.weapon_picked_up.connect(func(w: WeaponInstance) -> void: _tell(c, w, NetMessages.Action.What.TOOK_WEAPON))
+	c.ammo_picked_up.connect(func(w: WeaponInstance, _n: int) -> void: _tell(c, w, NetMessages.Action.What.TOOK_ROUNDS))
+	c.shockwave_released.connect(func(w: WeaponInstance, centre: Vector3, _v: Array[Character]) -> void:
+		var wave: ShotResult = ShotResult.new()
+		wave.end = centre
+		_tell(c, w, NetMessages.Action.What.SHOCKWAVE, wave))
 
 
 func _tell(c: Character, weapon: WeaponInstance, what: NetMessages.Action.What, shot: ShotResult = null, slot: int = 0) -> void:
@@ -61,6 +72,7 @@ func _tell(c: Character, weapon: WeaponInstance, what: NetMessages.Action.What, 
 	a.stamp = Engine.get_physics_frames()
 	a.weapon = weapon.def.id
 	a.magazine = weapon.magazine
+	a.reserve = weapon.reserve
 	a.reloading = c.weapons.is_reloading()
 	a.slot = slot
 	if shot != null:
@@ -111,10 +123,46 @@ func _on_claim(from_seat: int, claim: NetMessages.Claim) -> void:
 func _on_world_death(from_seat: int, death: NetMessages.WorldDeath) -> void:
 	var c: Character = _session.by_seat.get(from_seat)
 	if c != null and death != null and death.life == c.life:
+		c.knocked_by = _session.by_seat.get(death.by) # Its own machine knows when it was thrown and whether that is over.
+		c.knocked_with = death.weapon
 		c.kill_by_world(death.cause)
 
 
+# --- Throws ---------------------------------------------------------------------------------------
+
+## Only the machine that moves the victim can throw it: from a client by way of the host.
+func _tell_knock(victim: Character, impulse: Vector3, by: Character, weapon_id: StringName) -> void:
+	var k: NetMessages.Knock = NetMessages.Knock.new()
+	k.victim = victim.seat
+	k.life = victim.life
+	k.by = _get_seat(by)
+	k.weapon = weapon_id
+	k.impulse = impulse
+	if Net.is_host():
+		Net.post_to(victim.seat, k.pack())
+	else:
+		Net.post(k.pack())
+
+
+## Host: the same rules as for a hit. The bots and the host's player are thrown here, others are passed on (`_tell_knock`).
+func _on_knock_claim(from_seat: int, k: NetMessages.Knock) -> void:
+	var by: Character = _session.by_seat.get(from_seat)
+	var victim: Character = _session.by_seat.get(k.victim) if k != null else null
+	if by == null or victim == null or k.life != victim.life or victim.team == by.team or victim.is_spawn_protected() \
+			or Game.state != Game.MatchState.PLAYING:
+		return
+	victim.apply_knockback(k.impulse, by, k.weapon)
+
+
+## Client: on the tick it comes, before the character moves.
+func _on_knock(k: NetMessages.Knock) -> void:
+	var me: Character = _session.player
+	if k != null and k.victim == me.seat and k.life == me.life and me.puppet == null:
+		me.apply_knockback(k.impulse, _session.by_seat.get(k.by), k.weapon)
+
+
 func _tell_damage(amount: float, attacker: Character, _from: Vector3, headshot: bool, victim: Character) -> void:
+	_struck = victim if victim.health <= 0.0 else null
 	var d: NetMessages.Damage = NetMessages.Damage.new()
 	d.victim = victim.seat
 	d.life = victim.life
@@ -131,6 +179,8 @@ func _tell_death(killer: Character, victim: Character, weapon_id: StringName, he
 	d.life = victim.life
 	d.killer = _get_seat(killer)
 	d.headshot = headshot
+	d.fell = killer != null and killer != victim and victim != _struck
+	_struck = null
 	d.scores.assign(Game.scores)
 	d.cause = weapon_id
 	Net.post(d.pack())
@@ -180,6 +230,9 @@ func _claim_world_death(c: Character, cause: StringName) -> void:
 	var death: NetMessages.WorldDeath = NetMessages.WorldDeath.new()
 	death.life = c.life
 	death.cause = cause
+	if is_instance_valid(c.knocked_by):
+		death.by = c.knocked_by.seat
+		death.weapon = c.knocked_with
 	Net.post(death.pack())
 
 
@@ -203,6 +256,8 @@ func _on_death(d: NetMessages.Death) -> void:
 	_session.count_unseen(d)
 	if victim == null:
 		return
+	if d.fell and killer != null: # The hit marker of whoever threw them there.
+		killer.hit_landed.emit(victim, victim.health, false, true)
 	if victim.alive and victim.life == d.life:
 		if victim.puppet != null:
 			victim.puppet.finish_actions()

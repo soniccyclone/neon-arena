@@ -5,7 +5,6 @@
 #   ticket.sh blender <issue>                        adds a worktree of the Blender repo to it
 #   ticket.sh reserve <issue> <kind> [count]         numbers nobody else will use, e.g. `pickup 2`: pickup_04 pickup_05
 #   ticket.sh status [--review]                      every ticket in flight (or those waiting for the owner)
-#   ticket.sh preview <issue> [recipe]               builds the browser version and puts it at /preview/<issue>/
 #   ticket.sh pr <issue>                             pushes the branch, opens or updates the pull request(s)
 #   ticket.sh changes <issue> <text>                 the owner wants something different: note it, back to building
 #   ticket.sh merge <issue> [--continue | --abort]   approved: brings it up to date, tests, merges, cleans up
@@ -43,7 +42,7 @@ FLAKY=" test_kill_speed_follows_difficulty "
 
 die() { echo "ticket: $*" >&2; exit 1; }
 say() { echo "$*"; }
-usage() { sed -n '4,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '4,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 # --- What is known about a ticket: one small file per fact in .git/tickets/<issue>/, empty = not known -----
 
@@ -124,12 +123,6 @@ import() {
 list_recipes() { (cd "$(wt_of game)/sandbox/recipes" && ls -- *.json) | sed 's#\.json$##' | tr '\n' ' '; }
 recipe_exists() { [ -f "$(wt_of game)/sandbox/recipes/$1.json" ] || die "ticket #$N has no recipe '$1'. There are: $(list_recipes)"; }
 default_recipe() { head -n 1 "$(wt_of game)/.ticket/recipe" 2>/dev/null | tr -d '[:space:]' || true; }
-
-site() {
-	local slug; slug=$(slug_of game)
-	echo "${PAGES_BASE_URL:-https://${slug%%/*}.github.io/${slug##*/}}"
-}
-preview_link() { local r; r=$(get preview_recipe); echo "$(site)/preview/$N/${r:+?sandbox=$r}"; }
 
 # --- start, blender, reserve -------------------------------------------------------------------------------
 
@@ -249,11 +242,6 @@ cmd_status() {
 		if [ ! -d "$wt" ]; then say "    its worktree $wt is gone; 'ticket.sh drop $N' tidies up"; continue; fi
 		r=$(default_recipe)
 		if [ "$(get state)" != building ]; then say "    play     tools/play.sh $N${r:+   (opens $r)}"; fi
-		if has preview_commit; then
-			note=""
-			[ "$(get preview_commit)" = "$(git -C "$wt" rev-parse HEAD)" ] || note="   (not the latest state of the branch)"
-			say "    preview  $(preview_link)$note"
-		fi
 		if has pr_game; then say "    pull     $(get url_game)  $(get url_blender)"; fi
 		if [ "$only" != --review ]; then
 			say "    folder   $wt  $(wt_of blender)"
@@ -282,40 +270,6 @@ cmd_play() {
 	fi
 	if dry; then say "DRY RUN: godot --path $wt${recipe:+ -- --sandbox=$recipe}"; return; fi
 	if [ -n "$recipe" ]; then exec godot --path "$wt" -- "--sandbox=$recipe"; else exec godot --path "$wt"; fi
-}
-
-# --- preview -----------------------------------------------------------------------------------------------
-
-cmd_preview() {
-	local wt recipe src out n me
-	known "${1:-}"
-	wt=$(wt_of game)
-	recipe=${2:-$(default_recipe)}
-	[ -z "$recipe" ] || recipe_exists "$recipe"
-	src=$(git -C "$wt" rev-parse --short HEAD)
-	if [ -n "$(dirty "$wt")" ]; then
-		say "note: the preview contains changes that are not committed"
-		src+=+
-	fi
-	import
-	mkdir -p "$wt/build/web"
-	touch "$wt/build/.gdignore" "$STATE/$N/log/export.start"
-	heavy export "$wt" godot --headless --path . --export-release Web build/web/index.html || die "the export failed: $STATE/$N/log/export.log"
-	[ "$wt/build/web/index.pck" -nt "$STATE/$N/log/export.start" ] || die "the export wrote nothing: $STATE/$N/log/export.log"
-	out=$(PAGES_URL=$(url_of game) PAGES_SRC=$src "$TOOLS/publish_pages.sh" "$wt/build/web" "preview/$N" --title "$(get title)" --recipe "$recipe") || die "publishing failed"
-	say "$out"
-	if dry && ! is_local game; then return; fi
-	put preview_recipe "$recipe"
-	if [ -z "$recipe" ]; then forget preview_recipe; fi
-	put preview_commit "$(git -C "$wt" rev-parse HEAD)$([ "${src%+}" = "$src" ] || echo +)"
-	me=$N
-	for n in $(sed -nE 's/^removed the oldest preview, #([0-9]+).*/\1/p' <<< "$out"); do
-		N=$n
-		if has branch; then forget preview_commit preview_recipe; fi
-	done
-	N=$me
-	say "preview: $(preview_link)   (GitHub needs a minute or two to show it)"
-	say "all of them: $(site)/preview/"
 }
 
 # --- pr, changes -------------------------------------------------------------------------------------------
@@ -366,7 +320,6 @@ write_game_body() {
 	local r; r=$(default_recipe)
 	cat "$(wt_of game)/.ticket/handover.md"
 	printf '\n## Play it\n'
-	if has preview_commit; then printf -- '- Browser: %s\n' "$(preview_link)"; fi
 	printf -- '- Desktop: `tools/play.sh %s`%s\n' "$N" "${r:+ (opens the recipe \`$r\`)}"
 	if has url_blender; then printf '\nGoes together with %s\n' "$(get url_blender)"; fi
 	printf '\nCloses #%s\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n' "$N"
@@ -401,7 +354,6 @@ cmd_pr() {
 		ensure_pr blender "$body"
 	fi
 	put state review
-	has preview_commit || say "note: there is no preview yet (ticket.sh preview $N)"
 	say "#$N waits for review: $(get url_game)  $(get url_blender)"
 }
 
@@ -412,7 +364,7 @@ cmd_changes() {
 	put state changes
 	printf -- '- %s\n' "$*" >> "$(wt_of game)/.ticket/changes.md"
 	if has pr_game; then gh_do pr comment "$(get pr_game)" -R "$(slug_of game)" --body "Changes requested: $*" > /dev/null; fi
-	say "#$N: noted in $(wt_of game)/.ticket/changes.md. When done: ticket.sh preview $N, ticket.sh pr $N"
+	say "#$N: noted in $(wt_of game)/.ticket/changes.md. When done: ticket.sh pr $N"
 }
 
 # --- merge -------------------------------------------------------------------------------------------------
@@ -710,13 +662,12 @@ Next, by the main session:
 
 # --- drop, clean -------------------------------------------------------------------------------------------
 
-# Removes ticket N's worktrees, branches and preview. The callers have made sure it may go. What was known
+# Removes ticket N's worktrees and branches. The callers have made sure it may go. What was known
 # about it, with the logs, moves to .git/tickets-done/.
 remove_ticket() {
 	local repo wt main branch
 	branch=$(get branch)
 	[[ $branch == ticket/"$N"-* ]] || die "odd branch name '$branch', nothing removed"
-	PAGES_URL=$(url_of game) "$TOOLS/publish_pages.sh" --remove "$N" || say "note: could not take the preview down; later: tools/publish_pages.sh --remove $N"
 	lock
 	for repo in $(repos); do
 		wt=$(wt_of "$repo") main=$(main_of "$repo")
@@ -749,7 +700,6 @@ cmd_drop() {
 		fi
 		if has "pr_$repo"; then say "  closes $(get "url_$repo")"; fi
 	done
-	if has preview_commit; then say "  preview $(preview_link)"; fi
 	say "Issue #$N stays open."
 	if has merged_blender; then die "its Blender half is already merged; finish with ticket.sh merge $N --continue"; fi
 	if [ "${2:-}" != --yes ]; then say "Nothing done yet. To go ahead: ticket.sh drop $N --yes"; return; fi
@@ -801,7 +751,7 @@ N=""
 cmd=${1:-help}
 [ $# = 0 ] || shift
 case $cmd in
-	start|blender|reserve|status|preview|pr|changes|merge|drop|clean|play) "cmd_$cmd" "$@" ;;
+	start|blender|reserve|status|pr|changes|merge|drop|clean|play) "cmd_$cmd" "$@" ;;
 	help|-h|--help) usage ;;
 	*) usage >&2; exit 2 ;;
 esac

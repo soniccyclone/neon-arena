@@ -1,7 +1,5 @@
 # Neon Arena
 
-**[Play it in your browser](https://soniccyclone.github.io/neon-arena/)** (desktop Chrome, Edge or Firefox; click the page to capture the mouse).
-
 A single-player first-person arena shooter: 8 v 8 team deathmatch against bots on a lighthouse island,
 with Source-style movement. Built with Godot 4.7.1.
 
@@ -22,8 +20,8 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 
 ### With friends on one network (LAN)
 
-Desktop build only. The same 8 v 8 as alone, with your friends in it: bots play in every seat that nobody has taken, on both teams. Whoever joins takes the seat of a bot, and when they leave a bot takes it back. Shooting, health,
-kills, respawns, the clock, the score and the results are the same on every machine. Not there yet: weapons to pick up, so everybody fights with the machine gun, the pistol and the katana.
+The same 8 v 8 as alone, with your friends in it: bots play in every seat that nobody has taken, on both teams. Whoever joins takes the seat of a bot, and when they leave a bot takes it back. Shooting, health,
+kills, respawns, the clock, the score and the results are the same on every machine. So are the weapons on the map: a weapon goes to whoever is first, what the dead and the leaving drop lies there for all, and the hammer throws people on other machines too.
 
 - **Host**: main menu > HOST > choose map, limits, bots, bot skill and team > pick a character. With BOTS off the match has people only: seats that nobody has taken stay empty, so the teams can be uneven, and a friend who leaves is not replaced. The game remembers the choice. The address to type is in the top left corner until the first friend is there, and in the menu (Esc).
 - **Friends**: main menu > JOIN > pick the match from the list > pick a character. They drop into the running match, at a spawn point of their team, with a fresh account. Friends who want to play together pick the same team in JOIN; they get it unless 8 people are on it already, and then the other one. Up to 16 people, all with the same version of the game.
@@ -45,7 +43,7 @@ kills, respawns, the clock, the score and the results are the same on every mach
 | Space / Shift | jump / sprint (forward only, uses stamina) |
 | Space at low cover | a jump clears it (crates, barrels, stone walls), at any speed; crouch in the air (Ctrl) to pull up your feet and reach about half a metre higher |
 | C | crouch on/off (jumping or a new press of sprint stands you up) |
-| Ctrl | crouch while held (avoid in a browser: Ctrl+W closes the tab) |
+| Ctrl | crouch while held |
 | C or Ctrl while sprinting | slide (costs no stamina); A / D steer a little, jump out of it to keep the speed |
 | V | dodge roll along the held direction, backwards without one (uses stamina; guns cannot fire during it, the katana and the hammer can swing). Also in the air, out of a slide, and in the middle of another roll to change direction, while stamina lasts; you keep the speed you had |
 | Space during a dodge roll | bullet jump: ends the roll and takes its speed into the jump. The earlier, the faster |
@@ -63,7 +61,7 @@ kills, respawns, the clock, the score and the results are the same on every mach
 
 ### Controller
 
-Plug in a gamepad and use it at any time; keyboard and mouse go on working, and prompts and menus follow whichever was used last. In a browser it appears after the first press of a button.
+Plug in a gamepad and use it at any time; keyboard and mouse go on working, and prompts and menus follow whichever was used last.
 Buttons are named as on an Xbox pad; on others it is the button in the same place.
 
 | | |
@@ -149,8 +147,7 @@ Pressing the slot number again steps through several weapons in one slot.
 ## Performance report
 
 Is the game too slow on your computer? Every match is measured. **Esc > PERFORMANCE REPORT** (also on the results screen and under Settings) shows the frame rate, what limits it
-and what costs the most. COPY puts the whole report on the clipboard to paste into a message or an issue; OPEN FOLDER shows the saved files, one for each of the last 10 matches (in a browser DOWNLOAD
-saves the file). It lists your hardware, driver, screen and video settings, and nothing that names you or your computer. LIVE NUMBERS shows a few of them during the match.
+and what costs the most. COPY puts the whole report on the clipboard to paste into a message or an issue; OPEN FOLDER shows the saved files, one for each of the last 10 matches. It lists your hardware, driver, screen and video settings, and nothing that names you or your computer. LIVE NUMBERS shows a few of them during the match.
 
 For a run that can be repeated, start the download from a terminal in its folder. A bot plays for you for 60 seconds with your own settings, then the game prints a summary and
 the place of the full report, and closes:
@@ -184,7 +181,6 @@ the developer tools off:
 
 ```
 godot --path . -- --sandbox=hammer_ledge             # --sandbox alone: the empty map
-https://soniccyclone.github.io/neon-arena/?sandbox=hammer_ledge
 ```
 
 | commands (`help <command>` explains one) | |
@@ -241,23 +237,17 @@ clients without windows on this machine and compares what they saw of each other
 
 ## Builds and releases
 
-The browser version is a Godot web export (Compatibility renderer, single-threaded) served from the
-`gh-pages` branch. Downloads for Windows, Linux and macOS are attached to the GitHub releases.
-
-Both are made by the `Release` workflow (`.github/workflows/release.yml`), which only runs when
-started by hand: the "Run workflow" button on the Actions page, or `gh workflow run release.yml`.
-It runs the tests, publishes the browser build and creates a release with the three downloads;
-its options switch each part off (`-f web=false`, `-f downloads=false`) or name the release
-(`-f tag=v0.2`). The macOS build is not signed with an Apple developer account.
-
-With Godot's web export templates installed, `tools/deploy_web.sh` still republishes the browser
-build from a local checkout.
+Downloads for Windows, Linux and macOS are attached to the GitHub releases. They are made by the
+`Release` workflow (`.github/workflows/release.yml`), which only runs when started by hand: the
+"Run workflow" button on the Actions page, or `gh workflow run release.yml`. It runs the tests and
+creates a release with the three downloads; its options switch each part off (`-f tests=false`,
+`-f downloads=false`) or name the release (`-f tag=v0.2`). The macOS build is not signed with an
+Apple developer account.
 
 ## Several changes at once
 
 Tickets are built in parallel, each in its own git worktree, and can be played before they are merged: `tools/play.sh` lists those waiting for review,
-`tools/play.sh <issue>` starts one, and the open browser previews are listed at
-[/preview/](https://soniccyclone.github.io/neon-arena/preview/). [docs/HARNESS.md](docs/HARNESS.md) describes how it works.
+`tools/play.sh <issue>` starts one. [docs/HARNESS.md](docs/HARNESS.md) describes how it works.
 
 ## Licence
 

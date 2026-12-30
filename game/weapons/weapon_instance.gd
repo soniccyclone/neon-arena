@@ -22,16 +22,20 @@ func get_rounds() -> int:
 	return magazine + reserve
 
 
-## Puts as many of `rounds` into the reserve, or the magazine of a weapon without one, as fit and returns how many did.
-func add_ammo(rounds: int) -> int:
+## Rounds from the ground that fit: into the reserve, or the magazine of a weapon without one.
+func get_room() -> int:
 	if not def.uses_ammo() or def.infinite_reserve:
 		return 0
-	if not def.has_reserve():
-		var fitted: int = clampi(def.magazine_size - magazine, 0, rounds)
-		magazine += fitted
-		return fitted
-	var added: int = clampi(def.get_max_reserve() - reserve, 0, rounds)
-	reserve += added
+	return maxi(0, def.get_max_reserve() - reserve if def.has_reserve() else def.magazine_size - magazine)
+
+
+## Puts in as many of `rounds` as fit and returns how many did.
+func add_ammo(rounds: int) -> int:
+	var added: int = clampi(rounds, 0, get_room())
+	if def.has_reserve():
+		reserve += added
+	else:
+		magazine += added
 	return added
 
 

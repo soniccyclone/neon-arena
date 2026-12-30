@@ -330,7 +330,7 @@ back; during a cut it lets go of the hilt. Grips are numbers in `WeaponDef`, gro
 | `bolt_hand_offset`, `bolt_hand_rotation_deg`, `bolt_hand_curl` | where the right hand goes after a shot, for weapons with a `cycle_sound` |
 
 Shoulders, elbow directions and the reload path are constants at the top of `first_person_arms.gd`. The mesh has a
-`custom_aabb` around the camera: without it the Compatibility renderer (web build) culled the arms.
+`custom_aabb` around the camera: without it the Compatibility renderer culled the arms.
 
 HUD widgets are full-screen Controls bound by `Hud.bind(controller)`. They read the Character, `controller.selector`
 and `Game.kill_reported`. Hide everything with `controller.hud.visible = false`. New widgets: use `HudStyle`.
@@ -568,11 +568,10 @@ card made no difference that could be told from noise at 550 fps.
 
 | what | where not |
 |---|---|
-| graphics card time | browsers, headless, and wherever OpenGL runs without timer queries (OpenGL ES, so probably macOS, not tried) |
-| waiting for the screen | where it happens depends on the system: on Wayland and in browsers outside drawing, elsewhere it may be inside it. Both parts are in the table |
+| graphics card time | headless, and wherever OpenGL runs without timer queries (OpenGL ES, so probably macOS, not tried) |
+| waiting for the screen | where it happens depends on the system: on Wayland outside drawing, elsewhere it may be inside it. Both parts are in the table |
 | the engine's memory count, orphan nodes | release builds. The peak of the whole process is there on Linux |
 | power supply, processor speed (what it could do, and once a second what it really does on the core of the game) and governor, cores, all graphics cards, process memory | everywhere but Linux, where they are read from `/proc` and `/sys` |
-| processor name, memory, refresh rate | browsers; Firefox also rounds times to 1 ms and gives only a rough name for the graphics card |
 | loading of sounds and other files during a match | not tagged |
 
 **Version.** `application/config/version` is `dev` in the repository; the Release workflow writes the tag and the commit into it before it exports.
@@ -679,7 +678,7 @@ its own, and puts all three into `game/native/bin` before the import. It stops i
 ## Networking
 
 LAN multiplayer over ENet (UDP 24680), desktop only. Done: 1 people join a running match and see each other move, 2 shooting, death, respawn and score between them, 3 bots in the
-empty seats. Planned: 4 pickups, drops, hammer and knockback, 5 polish.
+empty seats, 4 weapons on the map, drops and the hammer. Planned: 5 polish.
 
 **Who decides what.** Every machine loads the level and plays its own character with the usual code: no input delay, no prediction, no corrections. All others are *puppets* that show what their
 owner's machine reported a moment ago. Nothing is protected against cheating.
@@ -689,7 +688,10 @@ owner's machine reported a moment ago. Nothing is protected against cheating.
 | movement, weapon timing, ammo, recoil, spread, reloads, weapon in hand | the machine of that player |
 | whether a shot or a cut hit, and with what damage (distance, head) | the machine of the shooter, on what it saw |
 | whether that hit counts (team, protection, dead already, earlier life), health, death, a lethal blow | host |
-| having fallen into the sea or a pit | the machine of that player reports it, the host makes it a death |
+| having fallen into the sea or a pit, and who had thrown them there | the machine of that player reports it, the host makes it a death |
+| the weapons on the map: pads, their timers, what lies on the ground, who gets one | host |
+| what the dead leave, and with how many rounds | the machine of that player says it, the host lays it down |
+| a throw by the hammer: whom and how hard | the machine of the wielder; the host checks it as a hit; the machine of the thrown one flies |
 | respawn: when, where, how long protected | host |
 | kills, score, clock, end of the match, another match | host |
 | the bots: brains, movement, whether their shots hit, who has which seat | host |
@@ -706,7 +708,8 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 | `snapshot_buffer.gd` | the last states of one puppet, read `delay` seconds back |
 | `character_puppet.gd` | puts a Character where the buffer says; stance, steps, jumps, landings, rolls, and its shots and reloads at their moment |
 | `net_messages.gd` (`NetMessages`) | the reliable messages about the fight, one class each |
-| `net_combat.gd` (`NetCombat`) | sends and acts on them: actions, claims, damage, deaths, respawns, end of the match |
+| `net_combat.gd` (`NetCombat`) | sends and acts on them: actions, claims, throws, damage, deaths, respawns, end of the match |
+| `net_item_messages.gd` (`NetItemMessages`), `net_items.gd` (`NetItems`) | the same for the weapons on the map |
 | `net_session.gd` (`NetSession extends MatchSession`) | the match: makes puppets and the host's bots, sends and takes in states, begins lives |
 | `lan_beacon.gd` (`LanBeacon`) | finding matches on the local network: see Discovery |
 
@@ -720,13 +723,19 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 | `LOADED` | client, host | the map is up | |
 | `PLAYER`, `LEFT` | host, clients | somebody, human or bot, takes a seat (another name than before: in place of the bot there); a human leaves one | `PlayerInfo`; seat |
 | `BATCH` | both ways | end of a tick with more than one of the following | those messages, each with its length |
-| `ACTION` | owner, host, other clients | a shot, swing, landed cut, dry click, reload begun or over, cell out or in | seat, tick of the owner, weapon, rounds left, reloading; for a shot its end, normal, victim |
+| `ACTION` | owner, host, other clients | a shot, swing, landed cut, dry click, reload begun or over, cell out or in, shockwave, weapon or rounds taken | seat, tick of the owner, weapon, magazine and reserve, reloading; for a shot or shockwave its end, normal, victim |
 | `CLAIM` | client, host | own shot or cut hit somebody | victim, their life, damage, weapon, head, place |
-| `WORLD_DEATH` | client, host | own character fell into the sea | life, cause |
+| `WORLD_DEATH` | client, host | own character fell into the sea | life, cause, who had thrown it (the credit of `apply_knockback`, by the clock of that machine) and with what |
+| `KNOCK` | client, host; host, owner of the victim | a shockwave throws somebody whom another machine moves | victim, life, by, weapon, impulse (17 bytes) |
 | `DAMAGE` | host, clients | a hit counted | victim, life, attacker, damage, health left, head |
-| `DEATH` | host, clients | | victim, life, killer, weapon or cause, head, the score after it |
+| `DEATH` | host, clients | | victim, life, killer, weapon or cause, head, whether the world finished it, the score after it |
 | `RESPAWN` | host, clients | also the first life of who has just joined | seat, new life, place, protection |
 | `MATCH` | host, clients | to who has just joined; to all at the end | phase, clock, score |
+| `ITEM` | host, clients | a pickup changed: taken, back, fewer rounds, new on the ground. All of them to who has just joined | number, weapon, there or not, rounds, clock, who left it and their wait; for a dropped one the place (13 bytes, dropped 25) |
+| `ITEM_GONE` | host, clients | a dropped weapon was taken or its time is over | number (3 bytes) |
+| `ASK` | client, host | `use`, or standing on rounds that fit | number of the question, life, pickup, rounds wanted; for a weapon what is left in its place and where (23 bytes, rounds 7) |
+| `ANSWER` | host, who asked | always | number of the question, granted or not, the rounds in it (7 bytes) |
+| `DROPS` | client, host | own character died | life, weapons with rounds and places (3 bytes and 16 each) |
 | own state | client, host | every tick (64 Hz) | one `NetState`, 36 bytes |
 | snapshot | host, clients | every 2nd tick | tick, phase, clock, a `NetState` for everybody (590 bytes with 16), with health, alive and protected as the host has them |
 
@@ -751,7 +760,7 @@ life, and `KillZone`'s own guard (`placed_at_frame`) works on the machine where 
 `CharacterFx`, `CharacterAudio` and `AvatarVisual` do the rest; so a tracer starts at the drawn muzzle. Damage and deaths are not delayed. What was still waiting when somebody dies is shown first. The weapon in hand and the sights come with the states;
 `WeaponHandler.tick_remote` only runs their clock.
 
-**Puppets.** `Character.follow(puppet)`: no motor, no firing, no intent; `_physics_process` only asks the puppet. `apply_knockback` does nothing on one. Its body is **not solid**: being put
+**Puppets.** `Character.follow(puppet)`: no motor, no firing, no intent; `_physics_process` only asks the puppet. `apply_knockback` on one goes to its owner's machine. Its body is **not solid**: being put
 somewhere without a move pushes others away (4.4 m in the test), and what is in the way would be in the past anyway. Hitboxes stay, so shots find it. In a net match people therefore run through enemies.
 
 **Bots and seats.** There are always 16 characters, 8 per team: `NetSession._add_bot(seat)` puts an ordinary character with the usual brain into every seat without a human, `_enlist(c)` has its hits and deaths told, `combat.announce(c)` its shots,
@@ -765,8 +774,7 @@ somewhere without a move pushes others away (4.4 m in the test), and what is in 
 - *What bots notice of people*: the puppet on the host, 40 ms and the way through the network behind. Sight, hearing (its shots are played there), leading and who hit them work on it as on anybody.
 - *Bodies*: puppets are not solid, so `BotNav.keep_apart` stands in for that: no step into an enemy puppet nearer than 0.9 m, and a step away from one who has run into the bot. From inside each other neither could hit with a gun. The host's own player and
   its bots are solid to each other, as in a match alone.
-- *Roles*: the living people of the team count in `BotSquad`, by the weapon they carry and the lane they are in. Without rifles on the map there is no LONG, those bots are MID; CLOSE stays, with the katana. Such a match is slower than one with
-  weapons on the map: 10 to 12 kills a minute among bots in place of 16 to 20 (`bot_sim -- --no-pads`).
+- *Roles*: the living people of the team count in `BotSquad`, by the weapon they carry and the lane they are in. The rest follows from the weapons on the map as in a match alone.
 - *Cost*: a tick of the host's scripts takes as long as in a match alone, 1.8 ms on average with 0 to 3 friends (`net_probe.tscn -- --autotest --probe-cost=30`, with and without `--host`).
 
 **Discovery** (`LanBeacon`, desktop only). Query and reply over plain UDP, beside ENet. The JOIN screen (and `--join` without an address, for `FIND_SEC`) broadcasts a query every second to
@@ -785,8 +793,23 @@ used to flood somebody; it answers only private and VPN-style IPv4 addresses (`i
 answer and includes a frame or so of each side. A host reachable over two networks at once is listed twice. A friend whose firewall drops answers to broadcasts sees an empty list: the address
 field remains.
 
-**For stage 4**: `NetSession._has_pads()` is the switch that keeps weapons on the map; bots and roles follow by themselves from what lies there. `apply_knockback` on a puppet has to go to its owner, `shockwave_released` and pickups have no message yet, `kill_by_world` on the host already credits `knocked_by` once
-that is set there, `_on_died` throws the drops away, and `ACTION` carries the rounds of the weapon in use.
+**Weapons on the map.** `WeaponPickup` is the same class as alone. `WeaponPickup.net` (`NetItems`, null outside net matches) is told of every change on the host and sends it; on a client (`is_shown_only()`) a pickup does nothing by itself:
+its clock brings nothing back and removes nothing, and only the host's `ITEM` and `ITEM_GONE` do. Pads have the numbers 0.. in the order of their marker names, the same on every machine since all have the same map; dropped weapons count from 256.
+Snapshots do not carry any of it. Joining costs one message per pickup, about 150 bytes on the arena.
+
+- *Who gets it*: the host, first come, first served, in the order in which the questions arrive; its own player and its bots take theirs at once. As in Quake 3 (`Touch_Item`) and Half-Life 2 deathmatch (`DefaultTouch` is server code). It does not ask whether the one who asks is near enough: that is known best where they are moved.
+- *A press of `use` acts on its tick* on a client too, as Quake 3 predicts pickups (`CG_TouchItem`): `WeaponHandler.take_on_trial` puts the weapon into the hands, the pickup hides, and ASK goes out in the same tick. On a no `undo` gives the old weapon back with its
+  rounds, its reload and its readiness, and `weapon_refused` takes the notice off the HUD. No shot can come from a weapon that is taken back as long as the answer is faster than its `draw_time` (0.25 s and more). Until the answer nothing else can be taken. What is left in the
+  old one's place appears with the answer. On a yes the rounds are those the host found in it.
+- *Rounds* under the feet come with the answer, without a guess: nobody presses a key for them. One question at a time.
+- *Retake delay*: the host refuses the one who left it for `retake_delay_sec`, their own machine does not offer it for that long after the news.
+- *Death*: only the machine of the dead knows the rounds, so it sends DROPS, after an open question has been answered, or a weapon could lie there twice. The host takes one per life. Whether a katana falls is drawn from seat and life, alike on all machines, since the others hide it from the hand of the body.
+- *Leaving*: whoever leaves alive leaves the weapon in their hands, unless everybody starts with one (Quake 3 does the same). A bot that makes room for a human leaves nothing.
+- *What others see*: the weapon in hand comes with the states. TOOK_WEAPON brings its rounds, the sound, and what is not in the hands (`BotSquad` counts the rifles of people). A spent hammer vanishes from a puppet when its last SHOCKWAVE has said 0 charges and the next state shows another weapon.
+
+**The hammer.** The wielder's machine finds whom the wave reaches, on what it sees, as with a shot. `apply_knockback` on a puppet only emits `Game.knock_claimed`; `NetCombat` sends KNOCK. The host refuses it for team-mates, the protected and earlier lives, throws its own people itself and passes the
+others on; there `apply_knockback` runs on the tick on which it arrives, before the character moves, so hold and fade are those of `movement.tres`. The damage is a CLAIM as for any hit. Everybody shows the wave at the wielder's moment (`ACTION`), so the thrown one flies up to `CLIENT_DELAY` before seeing it.
+A fall into the sea is credited by the thrown one's machine, which knows whether the throw is over; DEATH then says `fell`, and the one who threw gets the hit marker that no DAMAGE has brought.
 
 **Flow.** `App.net_role` is `&"host"`, `&"join"` or empty. The host's `launch_match` opens the port and starts a `NetSession`; REMATCH and RESTART do the same with the connection kept, and `Net.open_match` sends everybody a WELCOME, which
 makes their `App` load the match. The client's character enters its own match at once; the host gives it a place as soon as it says LOADED (`_admit`), and the other clients see it with the `RESPAWN` that follows.
@@ -799,8 +822,8 @@ of the others even out; at 300 fps it sends no more than that, and the engine dr
 Only while the window has no focus (`UserSettings.run_in_background`) is the wait for vsync lifted, since a covered window can wait for ever and would stop its ticks. Meanwhile it is limited to
 the refresh rate of its screen (64 at least), or it would take the graphics card from the window in front. On focus the player's settings are back at once. With vsync off in the settings nothing is touched at all.
 
-**Test.** `test_net.gd`, `test_net_combat.gd` and `test_net_bots.gd` have the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (about 60 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
-bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. Last a host with 15 bots and two friends, one of whom leaves, on both maps at once: 16 characters all the time, and again one story everywhere. `--keep` keeps logs and reports. At its end it runs `tools/lan_test.py`: two hosts and three who look for them, over the list. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
+**Test.** `test_net.gd`, `test_net_combat.gd`, `test_net_items.gd` and `test_net_bots.gd` have the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (about 90 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
+bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. Then two reach for every weapon on the map in the same moment, one throws the other with the hammer, and one comes late; all must agree on what lies where. Last a host with 15 bots and two friends, one of whom leaves, on both maps at once: 16 characters all the time, and again one story everywhere. `--keep` keeps logs and reports. At its end it runs `tools/lan_test.py`: two hosts and three who look for them, over the list. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
 
 User args: `--host`, `--no-announce`, `--join` (first match found) or `--join=ADDRESS[:PORT]`, `--port=N`, `--discovery-port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--difficulty`, `--kill-limit`, `--time-limit`. For the host also `--no-bots` and `--bots`.
 
@@ -809,13 +832,11 @@ User args: `--host`, `--no-announce`, `--join` (first match found) or `--join=AD
 `game/sandbox/`: a level without match rules, tools to set situations up, recipes that describe them, a developer console and a menu on top of it.
 With the option off none of it exists in a normal match. With it on a match has the console and the menu, and the tools only after `cheats 1`.
 
-**The switch** is the saved option Settings > DEVELOPER TOOLS (`UserSettings.developer_tools`, in `user://settings.cfg`, off by default; the same in the
-web build). `DevTools.is_enabled()` is the only place that reads it. On: the main menu has SANDBOX, and `App.console` and `App.dev_ui` exist. A recipe can also be opened
+**The switch** is the saved option Settings > DEVELOPER TOOLS (`UserSettings.developer_tools`, in `user://settings.cfg`, off by default). `DevTools.is_enabled()` is the only place that reads it. On: the main menu has SANDBOX, and `App.console` and `App.dev_ui` exist. A recipe can also be opened
 directly, whatever the option says; that opens the sandbox and its console until it is left and never changes the option:
 
 ```
 godot --path . -- --sandbox=hammer_ledge        # --sandbox alone: the empty map
-https://.../?sandbox=hammer_ledge               # the web build
 godot --path . --resolution 1280x720 -- --autotest --sandbox=hammer_ledge --frames=150 --screenshot=docs/shots/x.png
 ```
 
@@ -887,7 +908,7 @@ Labels on the screen go through `SandboxOverlays.keep_clear`, and the hitbox out
 
 Add one: the flag in `SandboxRecipe.OVERLAYS` and `SECTIONS`, its word in `ConsoleCommands.OVERLAY_WORDS`, a Control or Node3D that takes the `SandboxTools`, and a line in `SandboxOverlays.CLASSES`.
 
-**Recipes** are JSON: readable in a diff, writable by hand or by an agent without the engine, no resource ids or script paths, and plain text in the web build. The
+**Recipes** are JSON: readable in a diff, writable by hand or by an agent without the engine, no resource ids or script paths. The
 file name is the id. Everything is optional except `at` of bots and pickups and `weapon` of pickups. An unknown field, a wrong value or a marker that is not on the map is an error that names the
 recipe and the field, and nothing is set up. The complete list of fields is `FIELDS` and `SECTIONS` in `sandbox_recipe.gd`. With everything in it:
 
@@ -953,7 +974,7 @@ a function that tells its present value. For a better place on the tab, add a `b
 **On the screen** (`App.dev_ui`, a child of the console, layer 20). Two input actions, `dev_console` (the key left of 1) and `dev_menu` (G), that only `DevUi` listens to. `open(DevUi.CONSOLE / DevUi.MENU)`,
 `close()`; one at a time. While one is open the mouse is free, `controller.input_enabled` is false and the game runs on (also without focus); closing gives both back, unless a menu, the
 countdown, the end of the match or the free camera says otherwise. `InputHold` does the counting: `hold(controller, reason)`, `release(controller, reason)`. Every other place that wants the mouse for the
-game calls `App.take_mouse()`. In a browser the mouse can only be locked after a click or a key other than Escape; then CLICK TO TAKE THE MOUSE shows until it is.
+game calls `App.take_mouse()`.
 
 - `ConsoleScreen` shows every line that goes through `execute`, whoever ran it: typed, from the menu, from a recipe.
 - `DevMenu` holds no logic. Its controls run console lines and read back `DevCommand.state` four times a second. Lists come from the arguments of the commands (`words_of("give")`), orders for

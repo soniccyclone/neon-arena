@@ -30,5 +30,4 @@ func _build() -> void:
 	if DevTools.is_enabled():
 		add_button("SANDBOX", &"sandbox")
 	add_button("SETTINGS", &"settings")
-	if not OS.has_feature("web"):  # a browser tab cannot be quit from inside
-		add_button("QUIT", &"quit", null, 300.0, &"back")
+	add_button("QUIT", &"quit", null, 300.0, &"back")

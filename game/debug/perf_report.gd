@@ -114,7 +114,7 @@ func _judge() -> void:
 	var busy: float = frame - _wait_ms() - _mean("outside")
 	var interval: float = 1000.0 / data.refresh_rate if data.refresh_rate > 0.0 else 0.0
 	var synced: bool = data.settings.get("vsync", "off") not in ["off", MISSING]
-	if interval == 0.0: # Browsers do not tell. A screen gives itself away: frames take just as long as one of its pictures.
+	if interval == 0.0: # Not every system tells. A screen gives itself away: frames take just as long as one of its pictures.
 		for rate: float in USUAL_REFRESH_RATES:
 			if absf(data.main.median * rate / 1000.0 - 1.0) < 0.04:
 				interval = 1000.0 / rate
