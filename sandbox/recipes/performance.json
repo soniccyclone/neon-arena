@@ -1,0 +1,29 @@
+{
+	"title": "Performance: the same match with and without each switch",
+	"notes": [
+		"Open the console (backquote key) and type perf_switch: a list of what was changed for speed and might show. perf_switch pose_only_seen 0 turns one off, 1 on again, at once.",
+		"Turn round fast, step into third person (P), kill somebody and look away and back: every body must have a proper pose from the first moment you see it.",
+		"hull_margin, fewer_pushouts, no_edge_removal are off: they make moving bodies cheaper but not exactly the same. Turn one on, then run up steps, along walls, jump onto ledges, hop.",
+		"perf 1 shows the live numbers."
+	],
+	"map": "rooftops",
+	"player": {"at": "spawn_t0_01", "yaw": -90, "team": "cyan"},
+	"bots": [
+		{"name": "Cyan 1", "at": "spawn_t0_02", "yaw": -90, "team": "cyan", "avatar": "female"},
+		{"name": "Cyan 2", "at": "spawn_t0_03", "yaw": -90, "team": "cyan", "avatar": "male"},
+		{"name": "Cyan 3", "at": "spawn_t0_04", "yaw": -90, "team": "cyan", "avatar": "female"},
+		{"name": "Cyan 4", "at": "spawn_t0_05", "yaw": -90, "team": "cyan", "avatar": "male"},
+		{"name": "Cyan 5", "at": "spawn_t0_06", "yaw": -90, "team": "cyan", "avatar": "female"},
+		{"name": "Cyan 6", "at": "spawn_t0_07", "yaw": -90, "team": "cyan", "avatar": "male"},
+		{"name": "Cyan 7", "at": "spawn_t0_08", "yaw": -90, "team": "cyan", "avatar": "female"},
+		{"name": "Amber 1", "at": "spawn_t1_01", "yaw": 90, "team": "amber", "avatar": "female"},
+		{"name": "Amber 2", "at": "spawn_t1_02", "yaw": 90, "team": "amber", "avatar": "male"},
+		{"name": "Amber 3", "at": "spawn_t1_03", "yaw": 90, "team": "amber", "avatar": "female"},
+		{"name": "Amber 4", "at": "spawn_t1_04", "yaw": 90, "team": "amber", "avatar": "male"},
+		{"name": "Amber 5", "at": "spawn_t1_05", "yaw": 90, "team": "amber", "avatar": "female"},
+		{"name": "Amber 6", "at": "spawn_t1_06", "yaw": 90, "team": "amber", "avatar": "male"},
+		{"name": "Amber 7", "at": "spawn_t1_07", "yaw": 90, "team": "amber", "avatar": "female"},
+		{"name": "Amber 8", "at": "spawn_t1_08", "yaw": 90, "team": "amber", "avatar": "male"}
+	],
+	"world": {"respawn": "spawn_t0_01", "respawn_delay_sec": 3}
+}
