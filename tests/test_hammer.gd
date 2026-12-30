@@ -146,6 +146,124 @@ func test_the_thrown_keep_control() -> void:
 	check(still.velocity.y > 4.0, "and is a jump")
 
 
+## A large empty floor, so that nothing is in the way of a throw.
+func _floor() -> Vector3:
+	await _wall(Vector3(0, 59.5, 0), Vector3(90, 1, 90))
+	return Vector3(0, 60, 0)
+
+
+## Throws a victim `distance` from the centre of a shockwave and runs a second with `hold(intent, tick)`. It faces the wielder.
+## Returns [farthest it got along the throw, speed along the throw at the end, sideways way].
+func _throw(at: Vector3, distance: float, hold: Callable) -> Array[float]:
+	var c: Character = _armed(at)
+	var enemy: Character = spawn(at + Vector3(0, 0, -HAMMER.shockwave_ahead - distance), 1, 180.0)
+	c.weapons._release_shockwave(HAMMER, [])
+	var from: Vector3 = enemy.global_position
+	var farthest: float = 0.0
+	for i: int in seconds(1.0):
+		hold.call(enemy.intent, i)
+		step([enemy], 1)
+		farthest = maxf(farthest, from.z - enemy.global_position.z)
+	var result: Array[float] = [farthest, -enemy.velocity.z, absf(enemy.global_position.x - from.x)]
+	c.free()
+	enemy.free()
+	return result
+
+
+func _hold(move: Vector2, dodge_at: int = -1) -> Callable:
+	return func(intent: CharacterIntent, tick: int) -> void:
+		intent.move = move
+		intent.sprint = true
+		intent.dodge = tick == dodge_at
+
+
+func test_nobody_resists_the_throw() -> void:
+	var at: Vector3 = await _floor()
+	for distance: float in [1.5, 4.0, 7.4]:
+		var still: float = _throw(at, distance, _hold(Vector2.ZERO))[0]
+		check(still > 2.0, "%.1f m: thrown %.1f m" % [distance, still])
+		for move: Vector2 in [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, -1)]:
+			var held: Array[float] = _throw(at, distance, _hold(move))
+			check(held[0] > still * 0.88, "%.1f m, holding %s: %.1f of %.1f m" % [distance, move, held[0], still])
+		check(_throw(at, distance, _hold(Vector2(0, 1)))[1] < 1.0, "%.1f m: but nobody slides on after a second" % distance)
+		check(_throw(at, distance, _hold(Vector2(1, 0)))[2] > 2.0, "%.1f m: steering sideways works" % distance)
+		check(_throw(at, distance, _hold(Vector2(0, -1)))[0] > still + 1.0, "%.1f m: running along adds to it" % distance)
+		for tick: int in [0, 3, 16]:
+			var back: Array[float] = _throw(at, distance, _hold(Vector2(0, 1), tick))
+			check(back[0] > still * 0.88, "%.1f m, dodging back at %d: %.1f of %.1f m" % [distance, tick, back[0], still])
+		var across: Array[float] = _throw(at, distance, _hold(Vector2(1, 0), 3))
+		check(across[0] > still * 0.88 and across[2] > 5.0, "%.1f m: a dodge goes across, on top of the throw: %s" % [distance, across])
+
+
+func test_control_comes_back() -> void:
+	var at: Vector3 = await _floor()
+	var c: Character = spawn(at)
+	c.apply_knockback(Vector3(0, 5.5, 11)) # Looks and runs against it.
+	c.intent.move = Vector2(0, 1)
+	c.intent.sprint = true
+	step([c], seconds(c.tuning.knockback_hold_sec) - 1)
+	check(c.velocity.z > 8.0, "held: %s" % c.velocity)
+	var most: float = 0.0
+	for i: int in seconds(c.tuning.knockback_fade_sec):
+		var before: float = c.velocity.z
+		step([c], 1)
+		most = maxf(most, before - c.velocity.z)
+	check(most < 2.5, "not with a jolt: %.1f m/s in one tick" % most)
+	step([c], seconds(0.2))
+	check_near(-c.velocity.z, c.tuning.sprint_speed, 0.3, "and runs as always")
+	# A wall ends it early: no waiting for the time.
+	await _wall(at + Vector3(0, 2, 3), Vector3(20, 6, 0.4))
+	c.respawn(Transform3D(Basis.IDENTITY, at + Vector3(0, 0, 1.5)))
+	step([c], 4)
+	c.apply_knockback(Vector3(0, 5.5, 11))
+	c.intent.move = Vector2(0, 1)
+	step([c], seconds(0.3))
+	check(c.velocity.z < 0.0 and c.global_position.z < at.z + 2.4, "off the wall at once: %s" % c.velocity)
+
+
+func test_the_hold_can_be_switched_off() -> void:
+	var at: Vector3 = await _floor()
+	var tuning: MovementTuning = load("res://game/tuning/movement.tres")
+	var hold: float = tuning.knockback_hold_sec
+	tuning.knockback_hold_sec = 0.0
+	check(_throw(at, 1.5, _hold(Vector2(0, 1)))[0] < 1.0, "0: running into it cancels the throw")
+	tuning.knockback_hold_sec = hold
+	tuning.knockback_dodge_escapes = true
+	check(_throw(at, 1.5, _hold(Vector2(0, 1), 3))[0] < 1.0, "a dodge that may escape does")
+	tuning.knockback_dodge_escapes = false
+	check(_throw(at, 1.5, _hold(Vector2(0, 1), 3))[0] > 5.0, "and does not by default")
+
+
+## Hops, slides, dodges, turns and steers at random: exactly the same places with the hold on and off.
+func test_nothing_changes_without_a_throw() -> void:
+	var at: Vector3 = await _floor()
+	var tuning: MovementTuning = load("res://game/tuning/movement.tres")
+	var hold: float = tuning.knockback_hold_sec
+	var ways: Array[PackedVector3Array] = []
+	for value: float in [hold, 0.0]:
+		tuning.knockback_hold_sec = value
+		var c: Character = spawn(at)
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = 48
+		var way: PackedVector3Array = []
+		for i: int in seconds(12.0):
+			if i % 12 == 0:
+				c.intent.move = Vector2(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
+				c.intent.sprint = rng.randf() < 0.7
+				c.intent.crouch = rng.randf() < 0.3
+			c.intent.yaw += rng.randf_range(-0.05, 0.08)
+			c.intent.jump = rng.randf() < 0.4
+			c.intent.dodge = rng.randf() < 0.03
+			step([c], 1)
+			way.append(c.global_position)
+			way.append(c.velocity)
+		ways.append(way)
+		c.free()
+	tuning.knockback_hold_sec = hold
+	check(ways[0] == ways[1], "the same to the last bit")
+	check(ways[0][-2].distance_to(at) > 1.0, "and it did move")
+
+
 func test_a_throw_ends_slides_and_rolls() -> void:
 	var c: Character = spawn(Vector3(0, 0, 18))
 	c.intent.move = Vector2(0, 1)
@@ -209,6 +327,9 @@ func test_the_world_finishes_it_for_the_wielder() -> void:
 	_smash(c)
 	enemy.set_physics_process(true)
 	for i: int in 90:
+		enemy.intent.yaw = PI # Running for the wielder does not save it.
+		enemy.intent.move = Vector2(0, 1)
+		enemy.intent.sprint = true
 		await get_tree().physics_frame
 		if not enemy.alive:
 			break
@@ -674,6 +795,54 @@ func test_bots_keep_away_from_it() -> void:
 	check(tuning.easy.hammer_caution < tuning.normal.hammer_caution and tuning.normal.hammer_caution < tuning.hard.hammer_caution, "and respected more")
 
 
+## Nothing else on its mind than running to a place.
+class Runner extends BotBehaviour:
+	var to: Vector3
+
+	func score() -> float:
+		return 99.0
+
+	func tick(_delta: float) -> void:
+		brain.nav.go_to(to)
+		brain.move = brain.nav.follow()
+		brain.sprint = true
+
+
+func test_bots_running_into_it_are_thrown() -> void:
+	await BotSim.wait_for_navigation(get_tree())
+	Game.config.time_limit_sec = 0.0
+	Game.start_match()
+	var centre: Vector3 = Vector3(16, 0, 12.0 - HAMMER.shockwave_ahead)
+	for distance: float in [1.5, 4.0, 7.0]:
+		var way: Array[float] = []
+		for running: bool in [false, true]:
+			var c: Character = _armed(Vector3(16, 0, 12))
+			var bot: Character = spawn(centre + Vector3(0, 0, -distance - (4.0 if running else 0.0)), 1, 180.0)
+			if running:
+				var runner: Runner = Runner.new(_brain(bot, MatchConfig.Difficulty.NORMAL, 5))
+				runner.to = Vector3(16, 0, 16)
+				bot.set_physics_process(true)
+				for i: int in 3:
+					await get_tree().physics_frame
+				runner.brain._behaviours.append(runner)
+				for i: int in seconds(3.0):
+					await get_tree().physics_frame
+					if centre.z - bot.global_position.z <= distance:
+						break
+				check(bot.velocity.z > 5.0, "runs at it: %s" % bot.velocity)
+			bot.set_physics_process(true)
+			c.weapons._release_shockwave(HAMMER, [])
+			var from: float = bot.global_position.z
+			var farthest: float = 0.0
+			for i: int in seconds(1.0):
+				await get_tree().physics_frame
+				farthest = maxf(farthest, from - bot.global_position.z)
+			way.append(farthest)
+			c.free()
+			bot.free()
+		check(way[1] > way[0] * 0.88, "from %.1f m: %.1f m, one standing there %.1f m" % [distance, way[1], way[0]])
+
+
 func test_thrown_bots_find_their_way() -> void:
 	await BotSim.wait_for_navigation(get_tree())
 	Game.config.time_limit_sec = 0.0
@@ -687,9 +856,11 @@ func test_thrown_bots_find_their_way() -> void:
 	for push: Vector3 in [Vector3(10, 5.5, 0), Vector3(-10, 5.5, 0), Vector3(0, 5.5, 10)]:
 		bot.apply_knockback(push)
 		check(brain.nav._thrown_at >= 0.0, "knows it was thrown")
-		for i: int in seconds(1.5):
+		var landed: bool = false
+		for i: int in seconds(1.5): # It may well jump again within that time.
 			await get_tree().physics_frame
-		check(brain.nav._thrown_at < 0.0 and bot.is_on_floor(), "and that it has landed")
+			landed = landed or (brain.nav._thrown_at < 0.0 and bot.is_on_floor())
+		check(landed and brain.nav._thrown_at < 0.0, "and that it has landed")
 		var from: Vector3 = bot.global_position
 		var travelled: float = 0.0
 		for i: int in seconds(12.0): # It may linger at a point for a while.

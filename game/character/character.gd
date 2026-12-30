@@ -201,9 +201,9 @@ func take_damage(amount: float, attacker: Character, weapon_id: StringName, head
 	return amount
 
 
-## Throws the character: off the ground, out of a slide or a dodge roll, with full control in the air afterwards. Speed it
-## already has in that direction is added, speed against it is lost. The attack of `by` with `weapon_id` gets the
-## credit if the world kills the character soon after.
+## Throws the character: off the ground, out of a slide or a dodge roll. It can act at once, but not brake the throw for the
+## first moment (`MovementTuning.knockback_hold_sec`). Speed it already has in that direction is added, speed against it is lost.
+## The attack of `by` with `weapon_id` gets the credit if the world kills the character soon after.
 func apply_knockback(impulse: Vector3, by: Character = null, weapon_id: StringName = &"world") -> void:
 	if not alive or puppet != null:
 		return

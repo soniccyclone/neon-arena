@@ -82,6 +82,13 @@ extends Resource
 @export_group("Knockback")
 ## A throw never leaves the body faster than this, horizontally, m/s. It may exceed `max_horizontal_speed`; see `CharacterMotor`.
 @export var knockback_max_speed: float = 20.0
+## For this long after a throw the body's own movement cannot take away the speed the throw gave it, only bend it or add to it.
+## Friction and walls still do. Over once the throw has been stopped. 0 = off: movement can cancel a throw at once.
+@export var knockback_hold_sec: float = 0.6
+## After that, control against the throw comes back evenly over this long.
+@export var knockback_fade_sec: float = 0.3
+## True: a dodge roll during that time goes exactly where it is aimed, also back against the throw. False: it is bent by the throw too.
+@export var knockback_dodge_escapes: bool = false
 ## If the world kills a thrown character within this time, whoever threw them gets the kill ...
 @export var knockback_credit_sec: float = 6.0
 ## ... unless they have stood on the ground again for this long.
