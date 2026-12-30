@@ -451,11 +451,14 @@ func test_swap_restock_and_drop() -> void:
 	check(c.weapons.get_in_slot(3).def == HAMMER and c.weapons.get_weapon(&"hammer").magazine == 5, "E takes it")
 	var lying: Array[WeaponPickup] = WeaponPickup.get_drops()
 	check(lying.size() == 1 and lying[0].def == KATANA, "the katana is left there")
+	lying[0].tick(WeaponPickup.TUNING.retake_delay_sec)
 	c.intent.use = true
 	step([c], 1)
-	check(c.weapons.get_in_slot(3).def == KATANA, "and can be taken back")
+	check(c.weapons.get_in_slot(3).def == KATANA, "and can be taken back after the wait")
+	WeaponPickup.get_drops()[0].tick(WeaponPickup.TUNING.retake_delay_sec)
 	c.intent.use = true
 	step([c], 1)
+	check(c.weapons.get_in_slot(3).def == HAMMER, "and the hammer again")
 	pad.tick(44.9)
 	check(not pad.available, "not back after 44.9 s")
 	pad.tick(0.2)

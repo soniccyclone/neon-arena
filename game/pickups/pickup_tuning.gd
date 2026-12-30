@@ -26,6 +26,9 @@ extends Resource
 @export var auto_switch: bool = true
 ## Counts as firing for this long after a shot or a cut.
 @export var busy_after_shot_sec: float = 0.5
+## After a swap the one who left a weapon behind cannot take that same one back for this long, so that two weapons cannot
+## be juggled across the map. Everybody else can, at once, and so can everybody after a death. 0 = no wait.
+@export var retake_delay_sec: float = 1.0
 
 @export_group("Look")
 @export var hover_height: float = 1.0

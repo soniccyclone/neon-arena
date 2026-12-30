@@ -25,7 +25,12 @@ var time_left: float = 0.0
 ## Goes up each time it appears, so that bots can make up their minds once per appearance.
 var appearance: int = 0
 
+## Who left it here in a swap (instance id), and the seconds until they may take it back.
+var _left_by: int = 0
+var _retake_left: float = 0.0
+
 var _look: Node3D
+var _halo: MeshInstance3D
 ## Null if the model does not show its rounds.
 var _rack: CellRack
 var _age: float = 0.0
@@ -81,14 +86,15 @@ static func get_drops() -> Array[WeaponPickup]:
 	return all.filter(func(p: WeaponPickup) -> bool: return p.dropped and p.available)
 
 
-## The weapon that `use` would take: in reach and of another kind than the one in its slot. Of several, the one
+## The weapon that `use` would take: in reach, of another kind than the one in its slot, and not one that `c` has only just left
+## in a swap (`is_held_back`). Of several, the one
 ## nearest to the centre of the view, but a plain katana in place of a better melee weapon only if there is nothing else.
 ## Null if there is none.
 static func find_usable(c: Character) -> WeaponPickup:
 	var best: WeaponPickup = null
 	var best_angle: float = INF
 	for pickup: WeaponPickup in all:
-		if not pickup.available or not pickup.is_in_reach(c) or c.weapons.get_weapon(pickup.def.id) != null:
+		if not pickup.available or not pickup.is_in_reach(c) or pickup.is_held_back(c) or c.weapons.get_weapon(pickup.def.id) != null:
 			continue
 		var angle: float = c.get_aim_direction().angle_to(pickup.get_centre() - c.get_eye_position())
 		if pickup.def.slot == WeaponDef.Slot.MELEE and c.weapons.loadout.weapons.has(pickup.def) and c.weapons.get_in_slot(pickup.def.slot) != null:
@@ -106,7 +112,11 @@ static func use(c: Character) -> bool:
 		return false
 	var old: WeaponInstance = c.weapons.take(pickup.def, pickup.magazine, pickup.reserve)
 	pickup._on_taken(c)
-	drop(c, old)
+	var left: WeaponPickup = drop(c, old)
+	if left != null:
+		var rules: PickupTuning = TUNING # `TUNING.x` is fixed when the script is compiled; this reads the value of now.
+		left._left_by = c.get_instance_id()
+		left._retake_left = rules.retake_delay_sec
 	return true
 
 
@@ -127,6 +137,7 @@ func _physics_process(delta: float) -> void:
 
 
 func tick(delta: float) -> void:
+	_retake_left = maxf(0.0, _retake_left - delta)
 	if time_left > 0.0:
 		time_left -= delta
 		if time_left <= 0.0:
@@ -155,6 +166,11 @@ func is_in_reach(c: Character) -> bool:
 	return c.global_position.distance_to(global_position) < TUNING.reach
 
 
+## Left here by `c` in a swap a moment ago: not to be taken back by them yet (`PickupTuning.retake_delay_sec`).
+func is_held_back(c: Character) -> bool:
+	return _retake_left > 0.0 and c != null and c.get_instance_id() == _left_by
+
+
 ## Near enough to take its rounds by walking over it.
 func is_underfoot(c: Character) -> bool:
 	var to: Vector3 = c.global_position - global_position
@@ -164,7 +180,11 @@ func is_underfoot(c: Character) -> bool:
 func _process(delta: float) -> void:
 	if not _look.visible:
 		return
-	_age += delta
+	# For the one who has to wait it lies still and without its glow until they can take it back.
+	var waiting: bool = is_held_back(Game.local_player)
+	_halo.visible = not waiting
+	if not waiting:
+		_age += delta
 	var height: float = TUNING.dropped_hover_height if dropped else TUNING.hover_height
 	_look.position.y = height + sin(_age * 2.0) * TUNING.bob_height
 	_look.rotation.y = _age * deg_to_rad(TUNING.turn_deg_per_sec)
@@ -241,10 +261,10 @@ func _build_look() -> void:
 		box = part if box.size == Vector3.ZERO else box.merge(part)
 	model.basis = Basis(Vector3.RIGHT, deg_to_rad(12.0)).scaled(Vector3.ONE * TUNING.model_scale)
 	model.position = model.basis * -box.get_center()
-	var halo: MeshInstance3D = Fx.make_halo(TUNING.dropped_halo_size if dropped else TUNING.halo_size,
+	_halo = Fx.make_halo(TUNING.dropped_halo_size if dropped else TUNING.halo_size,
 			Color(TUNING.color, TUNING.dropped_halo_strength if dropped else TUNING.halo_strength))
-	(halo.material_override as ShaderMaterial).set_shader_parameter(&"pull_metres", 0.0)
-	_look.add_child(halo)
+	(_halo.material_override as ShaderMaterial).set_shader_parameter(&"pull_metres", 0.0)
+	_look.add_child(_halo)
 	if dropped:
 		for node: Node in _look.find_children("*", "GeometryInstance3D", true, false):
 			(node as GeometryInstance3D).visibility_range_end = TUNING.dropped_visible_range
