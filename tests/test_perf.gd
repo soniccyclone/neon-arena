@@ -193,7 +193,7 @@ func test_verdict() -> void:
 	shot.main.median = 16.7
 	shot.channels.frame.mean = 16.7
 	check(_report_of(shot).limit.begins_with("the screen"), "vsync")
-	check(_report_of(shot, 0.0).limit.begins_with("the screen"), "vsync of a browser, which does not say how fast the screen is")
+	check(_report_of(shot, 0.0).limit.begins_with("the screen"), "vsync where the system does not say how fast the screen is")
 	check(not _report_of(shot, 60.0, "off").limit.begins_with("the screen"), "not without vsync")
 	# A laptop on battery: more than half of the frames in time, the others so late that it made 42 of 60 pictures a second.
 	shot.main.median = 17.3

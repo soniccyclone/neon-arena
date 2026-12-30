@@ -12,25 +12,18 @@ const WINDOW_MODES: Dictionary[DisplayServer.WindowMode, String] = {
 const VSYNC_MODES: Dictionary[DisplayServer.VSyncMode, String] = {
 	DisplayServer.VSYNC_DISABLED: "off", DisplayServer.VSYNC_ENABLED: "on", DisplayServer.VSYNC_ADAPTIVE: "adaptive",
 	DisplayServer.VSYNC_MAILBOX: "mailbox"}
-## The graphics rows of a browser: what WebGL admits to.
-const WEB_GPU: String = """(() => { const gl = document.createElement('canvas').getContext('webgl2');
-	const more = gl && gl.getExtension('WEBGL_debug_renderer_info');
-	return gl ? String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : ''; })()"""
-
 static var _driver: PackedStringArray = []
 static var _driver_read: bool = false
 
 
 static func get_rows() -> Array[Array]:
-	var web: bool = OS.has_feature("web")
 	var version: Dictionary = Engine.get_version_info()
-	var gpu: String = str(JavaScriptBridge.eval(WEB_GPU, true)) if web else RenderingServer.get_video_adapter_name()
 	var rows: Array[Array] = [
 		["system", _get_system()],
 		["processor", "%s, %s threads%s" % [_or_missing(OS.get_processor_name()), OS.get_processor_count(), _get_cores()]],
 		["processor speed", _get_cpu_policy()],
 		["memory", _get_memory()],
-		["graphics card", _or_missing(gpu)],
+		["graphics card", _or_missing(RenderingServer.get_video_adapter_name())],
 		["graphics maker", _or_missing(RenderingServer.get_video_adapter_vendor())],
 		["all graphics cards", _get_cards()],
 		["graphics driver", _get_driver()],
@@ -71,8 +64,6 @@ static func get_version() -> String:
 
 
 static func _get_system() -> String:
-	if OS.has_feature("web"):
-		return "browser: %s" % JavaScriptBridge.eval("navigator.userAgent", true)
 	var name: String = OS.get_name()
 	if name == "Linux":
 		return "%s, kernel %s, %s" % [OS.get_distribution_name() + " " + OS.get_version(), _or_missing(_read("/proc/sys/kernel/osrelease")), DisplayServer.get_name()]
@@ -113,9 +104,6 @@ static func read_clock() -> float:
 
 
 static func _get_memory() -> String:
-	if OS.has_feature("web"):
-		var gigabytes: Variant = JavaScriptBridge.eval("navigator.deviceMemory || 0", true)
-		return "about %s GB or more" % gigabytes if gigabytes else NOT_AVAILABLE
 	var info: Dictionary = OS.get_memory_info()
 	if info.physical <= 0:
 		return NOT_AVAILABLE
