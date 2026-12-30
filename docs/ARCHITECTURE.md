@@ -424,7 +424,7 @@ material name are in `CheapMaterials.FINISH`. Sun and ambient are the global sha
 the light baked into the map. In this renderer shaders see display (sRGB) colours, while glTF `COLOR_0` is linear, so
 the shaders convert it. Culling is forced on because the GLBs mark everything double-sided.
 
-- `BlobShadow` (child of every `AvatarVisual`): one ray down per frame, a disc on the ground's slope, faded by height.
+- `BlobShadow` (child of every `AvatarVisual`): one ray down per frame while it is in the picture and the feet move, a disc on the ground's slope, faded by height.
 - `Fx.make_halo(size, color)`: additive camera-facing glow (`halo.gdshader`), used by the lighthouse lamp in `beacon.gd`.
 - `Fx.shockwave(at, radius, color)`: a flash and a ring that runs out to `radius` (`shockwave.gdshader`; the height of its wall and the size of the flash grow with the radius), from a pool of four, without lights.
 - `Fx.splash(at)`: a burst of drops and a ring on the water (`splash.gd`), from a pool of three, two draw calls each.
@@ -593,7 +593,18 @@ A small laptop on battery takes about four and a half times as long.
 or an overlap test costs 1 to 2 µs, a function call in GDScript 0.1 µs, a path 50 to 150 µs. The dearest single calls are bots measuring a jump
 over cover (up to about 1.5 ms) and picking a place to go (up to 1 ms); each comes a few times a second, and they make the dearest ticks.
 
+**Switches.** Whatever was done for speed and somebody might see or feel has a switch in `game/perf/perf_switches.gd`: `-- --perf-off=NAME,NAME --perf-on=NAME` (or `all`) on the
+command line, `perf_switch NAME 0|1` in the console, at any time and without a restart. The performance report names those that are not as they come. What each does, saves and changes, and what was
+done without a switch because it changes nothing: [research/performance/CHANGELOG.md](research/performance/CHANGELOG.md).
+
 **What keeps it cheap.**
+
+- In code that runs per tick or frame, engine properties are read through their getters (`get_global_position()`, `get_velocity()`) and once per function. By name (`global_position`) a read costs two to four times as much.
+- A body that stands still is not tried against the map again (`CharacterMotor._is_at_rest`): after two moves that left it exactly as it was, with no enemy within 1.6 m, and for at most
+  half a second, then it is tried once more. Any speed, a new place, another hull (`wake()`) ends it. Dead bodies too.
+- A body out of the picture, or the own one in first person, is not animated (`AvatarVisual._is_seen`, `InView`). What happens to it meanwhile is kept (`_request`) and caught up with in the
+  frame that shows it again. So whatever starts something in the animation tree has to go through `_request`, `visual.posed` is not emitted for a body nobody sees, and code that asks `InView` runs after the camera
+  (`process_priority` of at least `InView.AFTER_CAMERA`).
 
 - Bots think and look at random moments (`BotBrain._activate`), so that they do not all do it in the same tick. Anything new that is dear goes there, not into `tick()`.
 - Ask first whether anybody wants the answer, then work it out: `BotVault.is_due`, `BotGrab._find`, `WeaponPickup._physics_process`.
@@ -614,6 +625,9 @@ bots run slower for everybody.
 godot --headless --path . --fixed-fps 64 -s tools/tick_profile.gd -- --level=0|1|2 --map=arena|rooftops|both --seed=1
 godot --headless --path . -s tools/lag_trace.gd -- --slow=4.4 --frame-ms=11 --hitch-ms=100 --limit=3
 ```
+
+`tools/match_fingerprint.gd` plays seeded matches and prints hashes over everything that happens, sounds and looks in them; `tools/move_compare.gd` compares every move of a player and
+`tools/ledge_compare.gd` steps, ledges, gaps and seams, with other switches or another version. Use them to prove that a change changes nothing. `--view` gives the profile a camera in the head of a bot.
 
 The first says what each part, script or function costs per tick (more with a higher level; level 2 also who asks the engine what, how often and how far) and prints a fingerprint of the match: a change that is to lose nothing must
 leave it as it is, for several seeds and on both maps. The second pretends to be a slow processor, holds up a frame now and then and shows the frames that follow.
@@ -905,6 +919,7 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `pickup <weapon> [place]`, `pad <weapon> <respawn_sec> [place]`, `pickup_clear` | C |
 | *`timescale`* `x`, `pause [0/1]`, `step [ticks]` | C |
 | `net_stats` | in a net match: ping and how smoothly the others' states arrive; no cheat |
+| `perf_switch [name] [0/1]` | what was done for speed and might show, one by one (`PerfSwitches`); alone it lists them; no cheat |
 | `third_person [0/1]` | the view over the shoulder, like P; no cheat |
 | `freecam [0/1]` | C; the movement keys fly, Space up, Ctrl down, Shift faster |
 | `show <hitboxes/reach/damage/speed/distance/roles> [0/1]`, `damage_reset` | C |
@@ -990,7 +1005,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   Only bots on the way somewhere do it, never those that hold a position. They do not crouch-jump.
 - Edges: `BotNav.keep_ashore` has the last word on every step, on maps with a `KillZone.drop_level` (the sea of the arena, the street below the rooftops). It looks where the bot is about
   to be (0.22 s ahead, or where a jump comes down) and, with no ground above that level, turns it back or along the edge. A run-up to a jump over cover that strays towards an edge is given up. Not while the bot
-  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. One or two rays per bot and tick. Players are never held back.
+  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. `BotGround`, a chart of the navmesh in half-metre squares made once per map on a worker thread, answers for the middle of the map; only near edges, walls and stairs it takes a ray or two. Players are never held back.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.
