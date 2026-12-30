@@ -12,16 +12,21 @@ const FADE_HEIGHT: float = 3.0
 const MAX_DISTANCE: float = 60.0
 ## The ray starts this far above the feet, so that uneven ground is not missed.
 const RAY_LIFT: float = 0.5
+const SAME_GROUND_FRAMES: int = 30
 
 static var _quad: PlaneMesh
 
 var _character: Character
 var _material: ShaderMaterial = ShaderMaterial.new()
+## Where the feet were at the last ray, and for how many frames its answer may still be used: whoever stands still stands on the same ground.
+var _feet: Vector3 = Vector3.INF
+var _good_for: int = 0
 var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
 
 func _init(character: Character) -> void:
 	_character = character
+	process_priority = InView.AFTER_CAMERA + 1
 	if _quad == null:
 		_quad = PlaneMesh.new()
 		_quad.size = Vector2.ONE * SIZE
@@ -37,10 +42,22 @@ func _init(character: Character) -> void:
 
 func _process(_delta: float) -> void:
 	var feet: Vector3 = _character.get_global_transform_interpolated().origin
-	var camera: Camera3D = get_viewport().get_camera_3d()
-	visible = false
-	if camera != null and camera.get_global_position().distance_squared_to(feet) > MAX_DISTANCE * MAX_DISTANCE:
+	var viewport: Viewport = get_viewport()
+	if PerfSwitches.pose_only_seen and not InView.has_ball(viewport, feet + Vector3.DOWN * (FADE_HEIGHT * 0.5), FADE_HEIGHT * 0.5 + SIZE):
+		visible = false
+		_good_for = 0
 		return
+	var camera: Camera3D = viewport.get_camera_3d()
+	if camera != null and camera.get_global_position().distance_squared_to(feet) > MAX_DISTANCE * MAX_DISTANCE:
+		visible = false
+		_good_for = 0
+		return
+	if feet == _feet and _good_for > 0:
+		_good_for -= 1
+		return
+	_feet = feet
+	_good_for = SAME_GROUND_FRAMES
+	visible = false
 	_query.from = feet + Vector3.UP * RAY_LIFT
 	_query.to = feet + Vector3.DOWN * FADE_HEIGHT
 	var hit: Dictionary = get_world_3d().get_direct_space_state().intersect_ray(_query)

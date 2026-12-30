@@ -10,10 +10,12 @@ extends RefCounted
 ## Name -> [on by default, what it does].
 const LIST: Dictionary[String, Array] = {
 	"rest_while_turning": [true, "bodies that stand still are not tried against the map again while they only turn"],
+	"pose_only_seen": [true, "characters out of the picture are not animated, nor are their shadows on the ground looked for"],
 	"one_dear_thought": [true, "one bot per tick measures a jump over cover; others wait for the next tick"],
 }
 
 static var rest_while_turning: bool = LIST["rest_while_turning"][0]
+static var pose_only_seen: bool = LIST["pose_only_seen"][0]
 static var one_dear_thought: bool = LIST["one_dear_thought"][0]
 
 
