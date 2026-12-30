@@ -3,7 +3,8 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 64 -s tools/tick_profile.gd -- [--map=arena|rooftops|both] [--seconds=40] [--seed=1]
 ##       [--level=0|1|2]     0: only the four parts of a tick, as undisturbed as it gets (these are the numbers to compare)
 ##                           1: every `_physics_process` as well (default)
-##                           2: every function in FILES and the engine calls in `tick_probe.gd`, with their number per tick
+##                           2: every function in FILES and the engine calls in `tick_probe.gd`, with their number per tick, and who
+##                              asks the engine what, how far and with which collision mask
 ##       [--top=45]          rows of the table
 ## Each map also gets a fingerprint: a hash over the place, view, health and rounds of everybody after every single tick. Two versions of the game
 ## with the same one have played the very same match, to the last bit: that is how a change that must lose nothing is checked.
@@ -23,6 +24,7 @@ const FILES: Array[String] = [
 	"res://game/bots/behaviours/bot_roam.gd", "res://game/bots/behaviours/bot_fight.gd", "res://game/bots/behaviours/bot_hunt.gd",
 	"res://game/bots/behaviours/bot_cover.gd", "res://game/bots/behaviours/bot_grab.gd", "res://game/bots/behaviours/bot_perch.gd",
 	"res://game/visuals/avatar_visual.gd", "res://game/match/spawn_selector.gd", "res://game/fx/fx.gd",
+	"res://game/visuals/blob_shadow.gd", "res://game/visuals/stride_modifier.gd", "res://game/visuals/aim_pitch_modifier.gd",
 ]
 const MAPS: Dictionary[String, String] = {"arena": "res://game/maps/arena/arena.tscn", "rooftops": "res://game/maps/rooftops/rooftops.tscn"}
 
@@ -191,7 +193,7 @@ func _add_to(fingerprint: int, characters: Array) -> int:
 ## What a pair of stamps adds to the function itself, and to the one that calls it, microseconds.
 func _calibrate() -> Vector2:
 	const TURNS: int = 20000
-	var kept: Array = [_probe.worst.duplicate(), _probe.totals.duplicate(), _probe.own.duplicate(), _probe.calls.duplicate(), _probe.inner_calls.duplicate()]
+	var kept: Array = [_probe.worst.duplicate(), _probe.totals.duplicate(), _probe.own.duplicate(), _probe.calls.duplicate(), _probe.inner_calls.duplicate(), _probe.asked.duplicate()]
 	_probe.clear()
 	var began: int = Time.get_ticks_usec()
 	for i: int in TURNS:
@@ -204,6 +206,7 @@ func _calibrate() -> Vector2:
 	_probe.own = kept[2]
 	_probe.calls = kept[3]
 	_probe.inner_calls = kept[4]
+	_probe.asked = kept[5]
 	return Vector2(inside, all - inside + 0.05) # And the call of the wrapper.
 
 
@@ -223,3 +226,16 @@ func _print_functions(ticks: int, top: int) -> void:
 	print("  longest single calls, ms, with what they call: ")
 	for row: Array in rows.slice(0, 24):
 		print("    %-38s %6.3f, %.3f calls a tick" % [row[0], row[4], row[3]])
+	_print_asked(ticks)
+
+
+func _print_asked(ticks: int) -> void:
+	if _probe.asked.is_empty():
+		return
+	var keys: Array = _probe.asked.keys()
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _probe.asked[a][1] > _probe.asked[b][1])
+	print("  who asks the engine                                              calls a tick  us each  metres    hits  mask")
+	for key: Vector2i in keys:
+		var sums: PackedFloat64Array = _probe.asked[key]
+		print("    %-36s %-24s %8.2f %8.2f %7.2f %6.0f%%  %4d" % [_probe.names[key.x], (_probe.names[key.y] as String).trim_prefix("engine: "),
+				sums[0] / ticks, sums[1] / sums[0], sums[2] / sums[0], 100.0 * sums[3] / sums[0], int(sums[4])])
