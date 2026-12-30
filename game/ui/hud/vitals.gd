@@ -9,6 +9,8 @@ const AMMO_WIDTH: float = 230.0
 
 var _hud: Hud
 var _pulse: float = 0.0
+## Everything the picture depends on, as it was drawn last.
+var _drawn: Array = []
 
 
 func bind(hud: Hud) -> void:
@@ -18,7 +20,17 @@ func bind(hud: Hud) -> void:
 
 func _process(delta: float) -> void:
 	_pulse = maxf(0.0, _pulse - delta * 3.0)
-	queue_redraw()
+	if _hud == null:
+		return
+	var character: Character = _hud.character
+	var weapon: WeaponInstance = character.weapons.current
+	var now: Array = [character.alive, character.health, character.team, _pulse]
+	if weapon != null:
+		now.append_array([weapon.def, weapon.def.magazine_size, weapon.def.infinite_reserve, weapon.magazine, weapon.reserve,
+				character.weapons.get_reload_progress() if character.weapons.is_reloading() else -1.0])
+	if now != _drawn:
+		_drawn = now
+		queue_redraw()
 
 
 func _draw() -> void:

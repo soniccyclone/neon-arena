@@ -264,6 +264,23 @@ func test_rounds_are_taken_by_walking_over_them() -> void:
 	check(pistol.available, "nothing to gain from a pistol: its reserve never ends")
 
 
+## A pickup with nobody near sleeps until somebody can be. The match may put its weapons down long before the first character.
+func test_rounds_from_a_pad_that_was_there_first() -> void:
+	var pad: WeaponPickup = _pad(SPOT, SMG)
+	pad.set_physics_process(true)
+	for i: int in 5:
+		await get_tree().physics_frame
+	var c: Character = spawn(SPOT + Vector3(12, 0, 0))
+	c.weapons.current.reserve = 0
+	for i: int in 5:
+		await get_tree().physics_frame
+	check(pad.available and _primary(c).reserve == 0, "too far away")
+	c.global_position = SPOT
+	for i: int in 3:
+		await get_tree().physics_frame
+	check(_primary(c).reserve > 0, "rounds for whoever comes later: %d" % _primary(c).reserve)
+
+
 func test_rounds_from_a_pad() -> void:
 	var pad: WeaponPickup = _pad()
 	var c: Character = spawn(SPOT)

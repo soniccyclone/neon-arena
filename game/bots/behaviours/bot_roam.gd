@@ -142,6 +142,10 @@ func _pick_point() -> void:
 		_turned_in = false
 	var best: int = -1
 	var best_score: float = -INF
+	var fresh: Array[BotWorld.Sighting] = []
+	for s: BotWorld.Sighting in world.get_sightings(team):
+		if Game.time_elapsed - s.time < tuning.sighting_sec and (_turned_in or world.get_lane_at(s.position) == brain.lane):
+			fresh.append(s)
 	for i: int in world.points.size():
 		if not world.is_free(i, brain.id) or _recent.has(i):
 			continue
@@ -160,10 +164,9 @@ func _pick_point() -> void:
 			value -= 3.0
 		value -= maxf(0.0, distance - tuning.roam_max_distance) * 0.05
 		value -= maxf(0.0, tuning.roam_min_distance - distance) * 0.15
-		for s: BotWorld.Sighting in world.get_sightings(team):
-			var age: float = Game.time_elapsed - s.time
-			if age < tuning.sighting_sec and (_turned_in or world.get_lane_at(s.position) == brain.lane):
-				value += tuning.sighting_pull * maxf(0.0, 1.0 - s.position.distance_to(p) / 18.0) * (1.0 - age / tuning.sighting_sec)
+		for s: BotWorld.Sighting in fresh:
+			value += tuning.sighting_pull * maxf(0.0, 1.0 - s.position.distance_to(p) / 18.0) \
+					* (1.0 - (Game.time_elapsed - s.time) / tuning.sighting_sec)
 		if not flanking:
 			value += (1.0 - brain.personality.aggression) * maxf(0.0, 1.0 - friends.distance_to(p) / 20.0)
 		if value > best_score:

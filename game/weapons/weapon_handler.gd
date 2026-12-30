@@ -123,7 +123,7 @@ func _is_busy() -> bool:
 ## Once the last shot of a weapon that has just run dry is over: the first other one that can attack, by slot.
 ## Only then, so an empty weapon can still be picked in the selector.
 func _leave_dry_weapon() -> void:
-	if not _ran_dry or _time < _next_fire:
+	if _time < _next_fire:
 		return
 	_ran_dry = false
 	if not current.is_depleted():
@@ -291,8 +291,10 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	_time += delta
 	if current == null:
 		return
-	recoil *= exp(-current.def.recoil_recovery * delta)
-	_shot_spread = maxf(0.0, _shot_spread - current.def.spread_recovery * delta)
+	if recoil != Vector2.ZERO:
+		recoil *= exp(-current.def.recoil_recovery * delta)
+	if _shot_spread > 0.0:
+		_shot_spread = maxf(0.0, _shot_spread - current.def.spread_recovery * delta)
 	if intent.select_last:
 		equip_last()
 	elif not intent.select_weapon.is_empty():
@@ -300,20 +302,26 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	if character.dodging and is_reloading():
 		# Hands are busy: a reload waits and goes on after the roll. A melee cut carries on through it.
 		_reload_done += delta
-	_leave_dry_weapon()
-	if is_reloading() and current.def.reload_per_round:
-		_tick_rounds()
-	elif is_reloading() and _time >= _reload_done:
-		_reload_done = -1.0
-		current.reload()
-		character.reload_finished.emit(current)
+	if _ran_dry:
+		_leave_dry_weapon()
+	if is_reloading():
+		if current.def.reload_per_round:
+			_tick_rounds()
+		elif _time >= _reload_done:
+			_reload_done = -1.0
+			current.reload()
+			character.reload_finished.emit(current)
 	if _melee_hit_at >= 0.0 and _time >= _melee_hit_at:
 		_melee_hit_at = -1.0
 		_land_swing()
 	if intent.reload:
 		start_reload()
-	aim.update(intent.aim and not character.wants_sprint and not character.dodging and not is_reloading(), current.def, delta)
-	_tick_trigger(intent, delta)
+	if intent.aim or aim.active or aim.progress > 0.0:
+		aim.update(intent.aim and not character.wants_sprint and not character.dodging and not is_reloading(), current.def, delta)
+	if intent.fire or intent.fire_pressed or _time <= _press_until or (current.magazine <= 0 and current.is_empty()):
+		_tick_trigger(intent, delta)
+	else:
+		_was_firing = false
 
 
 func _tick_trigger(intent: CharacterIntent, delta: float) -> void:

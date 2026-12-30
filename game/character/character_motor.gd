@@ -84,16 +84,22 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	if jump_pressed:
 		_jump_buffer = _tuning.jump_buffer_sec + delta
 	_jump_was_held = intent.jump
+	var body: Character = _body
+	var tuning: MovementTuning = _tuning
 	var was_dodging: bool = dodge.active
 	dodge.update(intent, grounded and jump_pressed, delta)
 	# A dodge that starts on this tick combines with a jump. A roll under way is left by one, but only by a
 	# press on the ground during the roll, not by a buffered one.
 	var jumping: bool = grounded and _jump_buffer > 0.0 and (not dodge.active or not was_dodging or jump_pressed)
 	_slide.update(intent, grounded, jumping, delta)
-	_update_crouch(intent.crouch or _slide.active or dodge.active)
+	var crouch: bool = intent.crouch or _slide.active or dodge.active
+	if crouch != body.crouching:
+		_update_crouch(crouch)
+	var may_sprint: bool = _may_sprint(intent)
+	var max_speed: float = tuning.crouch_speed if body.crouching else tuning.sprint_speed if may_sprint else tuning.run_speed
 	if was_dodging and not dodge.active:
 		# It neither costs the speed brought in nor adds any beyond the normal limit, except by a jump out of it.
-		var speed: float = dodge.take_exit_speed(_get_max_speed(intent))
+		var speed: float = dodge.take_exit_speed(max_speed)
 		var rolled: Vector3 = _body.velocity
 		_body.velocity = _body.dodge_direction * speed + Vector3.UP * _body.velocity.y
 		if not _tuning.knockback_dodge_escapes:
@@ -108,36 +114,49 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 		_body.jumped.emit()
 
 	# False on the ticks of a landing and a jump, so the sights stay up through a bunny hop with sprint held.
-	_body.wants_sprint = grounded and not dodge.active and not _slide.active and _may_sprint(intent)
-	var input: Vector2 = intent.move.limit_length(1.0)
-	var wish: Vector3 = Basis(Vector3.UP, intent.yaw) * Vector3(input.x, 0.0, -input.y)
-	var wish_speed: float = wish.length() * _get_max_speed(intent)
-	var wish_dir: Vector3 = wish.normalized()
+	body.wants_sprint = grounded and may_sprint and not dodge.active and not _slide.active
 	if dodge.active:
-		var before: Vector3 = _body.velocity
+		var before: Vector3 = body.velocity
 		dodge.apply(delta)
-		if not _tuning.knockback_dodge_escapes:
+		if not tuning.knockback_dodge_escapes:
 			_keep_throw(before)
-		_body.velocity.y = 0.0 if grounded else _body.velocity.y - _tuning.gravity * delta * 0.5
+		body.velocity.y = 0.0 if grounded else body.velocity.y - tuning.gravity * delta * 0.5
 	elif _slide.active:
 		_slide.apply(intent, delta)
-	elif grounded:
-		_body.velocity.y = 0.0
-		_apply_friction(delta)
-		if not _body.wants_sprint:
-			# Iron sights limit walking only: never the air, a slide, a roll or speed carried along.
-			wish_speed = wish.length() * _body.weapons.get_aimed_speed(_get_max_speed(intent))
-		# A stick tilted a little asks for less speed, not for less grip, or friction would win at small tilts.
-		var full_speed: float = wish_speed / wish.length() if wish.length() > 0.0 else 0.0
-		_accelerate(wish_dir, wish_speed, full_speed, _tuning.ground_accelerate, delta)
 	else:
-		_body.velocity.y -= _tuning.gravity * delta * 0.5
-		_accelerate(wish_dir, minf(wish_speed, _tuning.air_wish_speed_cap), wish_speed,
-				_tuning.air_accelerate, delta)
-	_throw_left = maxf(0.0, _throw_left - delta)
+		if grounded:
+			body.velocity.y = 0.0
+			_apply_friction(delta)
+		else:
+			body.velocity.y -= tuning.gravity * delta * 0.5
+		if intent.move != Vector2.ZERO:
+			_walk(intent, grounded, max_speed, delta)
+	if _throw_left > 0.0:
+		_throw_left = maxf(0.0, _throw_left - delta)
 	_clamp_velocity()
 	_move(grounded, delta)
-	_update_sprint(intent, grounded, delta)
+	# `sprinting` goes by the speed really reached, so pushing against a wall is not a sprint; in the air it stays as it was at take-off
+	# (a slide can start on landing). Stamina pays for the act of sprinting on the ground only: never for speed, and never in the air,
+	# where it refills as usual.
+	body.sprinting = (may_sprint if grounded else body.sprinting) and body.get_horizontal_speed() > tuning.run_speed + SPRINT_MARGIN
+	body.stamina.tick(body.sprinting and grounded, delta)
+
+
+## Acceleration towards where the controller wants to go.
+func _walk(intent: CharacterIntent, grounded: bool, max_speed: float, delta: float) -> void:
+	var input: Vector2 = intent.move.limit_length(1.0)
+	var wish: Vector3 = Basis(Vector3.UP, intent.yaw) * Vector3(input.x, 0.0, -input.y)
+	var amount: float = wish.length()
+	var wish_speed: float = amount * max_speed
+	if not grounded:
+		_accelerate(wish.normalized(), minf(wish_speed, _tuning.air_wish_speed_cap), wish_speed, _tuning.air_accelerate, delta)
+		return
+	if not _body.wants_sprint and _body.weapons.aim.weapon != null:
+		# Iron sights limit walking only: never the air, a slide, a roll or speed carried along.
+		wish_speed = amount * _body.weapons.get_aimed_speed(max_speed)
+	# A stick tilted a little asks for less speed, not for less grip, or friction would win at small tilts.
+	var full_speed: float = wish_speed / amount if amount > 0.0 else 0.0
+	_accelerate(wish.normalized(), wish_speed, full_speed, _tuning.ground_accelerate, delta)
 
 
 ## Gravity and friction only, for corpses.
@@ -158,45 +177,30 @@ func tick_afloat(surface: float, delta: float) -> void:
 	_body.move_and_slide()
 
 
-func _get_max_speed(intent: CharacterIntent) -> float:
-	if _body.crouching:
-		return _tuning.crouch_speed
-	return _tuning.sprint_speed if _may_sprint(intent) else _tuning.run_speed
-
-
 ## Sprint only while moving mostly forward, and not when out of breath.
 func _may_sprint(intent: CharacterIntent) -> bool:
 	return intent.sprint and intent.move.y > 0.1 and not _body.crouching and not _body.stamina.exhausted
 
 
-## `sprinting` goes by the speed really reached, so pushing against a wall is not a sprint; in the air it
-## stays as it was at take-off (a slide can start on landing). Stamina pays for the act of sprinting on the
-## ground only: never for speed, and never in the air, where it refills as usual.
-func _update_sprint(intent: CharacterIntent, grounded: bool, delta: float) -> void:
-	var fast: bool = _body.get_horizontal_speed() > _tuning.run_speed + SPRINT_MARGIN
-	_body.sprinting = fast and (_may_sprint(intent) if grounded else _body.sprinting)
-	_body.stamina.tick(_body.sprinting and grounded, delta)
-
-
 func _apply_friction(delta: float) -> void:
-	var speed: float = _body.get_horizontal_speed()
+	var velocity: Vector3 = _body.velocity
+	var speed: float = Vector2(velocity.x, velocity.z).length()
 	if speed < 0.01:
-		_body.velocity.x = 0.0
-		_body.velocity.z = 0.0
+		_body.velocity = Vector3(0.0, velocity.y, 0.0)
 		return
 	var drop: float = maxf(speed, _tuning.stop_speed) * _tuning.friction * delta
 	var scale: float = maxf(0.0, speed - drop) / speed
-	_body.velocity.x *= scale
-	_body.velocity.z *= scale
+	_body.velocity = Vector3(velocity.x * scale, velocity.y, velocity.z * scale)
 
 
 ## Adds speed along `dir` until the velocity's projection on it reaches `target_speed`.
 func _accelerate(dir: Vector3, target_speed: float, wish_speed: float, accel: float, delta: float) -> void:
-	var missing: float = target_speed - _body.velocity.dot(dir)
+	var before: Vector3 = _body.velocity
+	var missing: float = target_speed - before.dot(dir)
 	if missing > 0.0:
-		var before: Vector3 = _body.velocity
-		_body.velocity += dir * minf(missing, accel * wish_speed * delta)
-		_keep_throw(before)
+		_body.velocity = before + dir * minf(missing, accel * wish_speed * delta)
+		if _throw_left > 0.0:
+			_keep_throw(before)
 
 
 ## Gives back what the body's own movement (walking, steering, a dodge, never friction or a wall) has just taken from the speed
@@ -217,17 +221,21 @@ func _keep_throw(before: Vector3) -> void:
 
 
 func _clamp_velocity() -> void:
-	_body.velocity.y = maxf(_body.velocity.y, -_tuning.max_fall_speed)
+	var velocity: Vector3 = _body.velocity
+	if velocity.y < -_tuning.max_fall_speed:
+		velocity.y = -_tuning.max_fall_speed
+		_body.velocity = velocity
 	if dodge.active:
 		_thrown_limit = 0.0
 		return
-	_thrown_limit = minf(_thrown_limit, _body.get_horizontal_speed())
-	_limit_speed(maxf(_tuning.max_horizontal_speed, _thrown_limit))
-
-
-func _limit_speed(limit: float) -> void:
-	var flat: Vector2 = Vector2(_body.velocity.x, _body.velocity.z).limit_length(limit)
-	_body.velocity = Vector3(flat.x, _body.velocity.y, flat.y)
+	var flat: Vector2 = Vector2(velocity.x, velocity.z)
+	var speed: float = flat.length()
+	if _thrown_limit > 0.0:
+		_thrown_limit = minf(_thrown_limit, speed)
+	var limit: float = maxf(_tuning.max_horizontal_speed, _thrown_limit)
+	if speed > limit:
+		flat = flat.limit_length(limit)
+		_body.velocity = Vector3(flat.x, velocity.y, flat.y)
 
 
 func _move(grounded: bool, delta: float) -> void:
@@ -302,6 +310,8 @@ func _try_step_down() -> void:
 ## Hides instant height changes (steps, not slopes) from the camera.
 func _smooth_step(start: Vector3, _delta: float) -> void:
 	var moved: Vector3 = _body.global_position - start
+	if absf(moved.y) <= 0.04:
+		return
 	var slope: float = tan(_body.get_floor_angle())
 	var expected: float = Vector2(moved.x, moved.z).length() * slope + 0.04
 	if absf(moved.y) > expected:
@@ -311,7 +321,8 @@ func _smooth_step(start: Vector3, _delta: float) -> void:
 func _track_footsteps(start: Vector3) -> void:
 	if _body.crouching:
 		return
-	_step_distance += _flat_distance(start, _body.global_position)
+	var at: Vector3 = _body.global_position
+	_step_distance += Vector2(at.x - start.x, at.z - start.z).length()
 	if _step_distance >= _tuning.footstep_distance:
 		_step_distance = 0.0
 		_body.footstep.emit()
