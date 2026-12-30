@@ -11,7 +11,7 @@ const MAPS: Dictionary[String, String] = {
 const TEAMS: Array[String] = ["cyan", "amber"]
 const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 const AVATARS: Array[String] = ["male", "female"]
-const OVERLAYS: Array[String] = ["show_hitboxes", "show_reach", "show_damage_numbers", "show_speed", "show_distance"]
+const OVERLAYS: Array[String] = ["show_hitboxes", "show_reach", "show_damage_numbers", "show_speed", "show_distance", "show_roles"]
 const LINE_LENGTH: int = 110
 
 const FIELDS: Dictionary[String, String] = {
@@ -28,7 +28,7 @@ const SECTIONS: Dictionary[String, Dictionary] = {
 	"pickups": {"weapon": "weapon", "at": "place", "respawn_sec": "positive"},
 	"world": {"time_scale": "positive", "paused": "bool", "respawn": "place", "respawn_delay_sec": "number"},
 	"overlays": {"show_hitboxes": "bool", "show_reach": "bool", "show_damage_numbers": "bool", "show_speed": "bool",
-			"show_distance": "bool"},
+			"show_distance": "bool", "show_roles": "bool"},
 }
 
 var id: String = ""

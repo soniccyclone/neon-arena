@@ -1,0 +1,29 @@
+{
+	"title": "Rooftops: the bots' tactics",
+	"notes": [
+		"The label over a bot is its role. LONG fetches the volt rifle at home, then takes a marked vantage point: high roof, helipad, site, middle roof.",
+		"CLOSE goes round by the north or south roofs, one of a team at a time, and comes at you with the blade. MID holds a lane.",
+		"Shoot at a LONG bot or walk up to it: it should move to another point. For an overview: freecam 1 in the console; show roles 0 hides the labels."
+	],
+	"map": "rooftops",
+	"player": {"at": "spawn_t0_01", "yaw": -90, "team": "cyan"},
+	"bots": [
+		{"name": "Cyan 1", "at": "spawn_t0_02", "yaw": -90, "team": "cyan", "avatar": "female"},
+		{"name": "Cyan 2", "at": "spawn_t0_03", "yaw": -90, "team": "cyan", "avatar": "male"},
+		{"name": "Cyan 3", "at": "spawn_t0_04", "yaw": -90, "team": "cyan", "avatar": "female"},
+		{"name": "Cyan 4", "at": "spawn_t0_05", "yaw": -90, "team": "cyan", "avatar": "male"},
+		{"name": "Cyan 5", "at": "spawn_t0_06", "yaw": -90, "team": "cyan", "avatar": "female"},
+		{"name": "Cyan 6", "at": "spawn_t0_07", "yaw": -90, "team": "cyan", "avatar": "male"},
+		{"name": "Cyan 7", "at": "spawn_t0_08", "yaw": -90, "team": "cyan", "avatar": "female"},
+		{"name": "Amber 1", "at": "spawn_t1_01", "yaw": 90, "team": "amber", "avatar": "female"},
+		{"name": "Amber 2", "at": "spawn_t1_02", "yaw": 90, "team": "amber", "avatar": "male"},
+		{"name": "Amber 3", "at": "spawn_t1_03", "yaw": 90, "team": "amber", "avatar": "female"},
+		{"name": "Amber 4", "at": "spawn_t1_04", "yaw": 90, "team": "amber", "avatar": "male"},
+		{"name": "Amber 5", "at": "spawn_t1_05", "yaw": 90, "team": "amber", "avatar": "female"},
+		{"name": "Amber 6", "at": "spawn_t1_06", "yaw": 90, "team": "amber", "avatar": "male"},
+		{"name": "Amber 7", "at": "spawn_t1_07", "yaw": 90, "team": "amber", "avatar": "female"},
+		{"name": "Amber 8", "at": "spawn_t1_08", "yaw": 90, "team": "amber", "avatar": "male"}
+	],
+	"world": {"respawn": "spawn_t0_01", "respawn_delay_sec": 5},
+	"overlays": {"show_roles": true}
+}
