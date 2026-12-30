@@ -17,7 +17,7 @@ extends Resource
 @export_group("Taking")
 ## `use` (E) and its prompt, for any weapon on a pad or dropped: straight-line distance in any direction, height
 ## included, from the feet to the spot on the floor under the weapon, metres.
-@export var reach: float = 2.2
+@export var reach: float = 1.5
 ## Rounds are taken without a key, by walking over: horizontal distance from the pickup to the middle of the body, metres.
 @export var walk_over_reach: float = 1.1
 ## Walking over: feet at most this far above or below the pickup, so a jump across still takes it.

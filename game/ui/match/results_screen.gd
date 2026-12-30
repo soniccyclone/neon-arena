@@ -40,9 +40,14 @@ func _build() -> void:
 	body.add_child(Scoreboard.new(_session, true))
 	var actions: HBoxContainer = MenuStyle.row(16)
 	body.add_child(actions)
-	_buttons.append(add_button("REMATCH", &"rematch", actions, 220.0, &"start"))
-	_buttons.append(add_button("CHANGE SETUP", &"change_setup", actions, 220.0))
+	if not Net.is_active() or Net.is_host():
+		_buttons.append(add_button("REMATCH", &"rematch", actions, 220.0, &"start"))
+	else:
+		actions.add_child(MenuStyle.label("The host starts the next match", 18, HudStyle.DIM))
+	if not Net.is_active():
+		_buttons.append(add_button("CHANGE SETUP", &"change_setup", actions, 220.0))
 	_buttons.append(add_button("MAIN MENU", &"menu", actions, 220.0, &"back"))
+	_buttons.append(add_button("PERFORMANCE REPORT", &"perf", actions, 250.0))
 	first_focus = null
 	for button: Button in _buttons:
 		button.disabled = true

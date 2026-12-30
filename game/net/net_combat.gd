@@ -1,0 +1,225 @@
+class_name NetCombat
+extends RefCounted
+## The fight in a net match. Every machine moves and shoots with its own character as if it were alone and tells the others what they should
+## see and hear of it. Whether a shot hit is for the shooter's machine to say, on what it saw; what the hit does is for the host, which
+## owns health, deaths, respawns and the score, and tells everybody. Nobody else changes any of them.
+##
+## The messages: `NetMessages`. Shots of others are shown when their puppet gets to that moment, damage and deaths at once.
+
+var _session: NetSession
+## Where the last shot or cut of the own character ended: the claim that follows in the same moment is about it.
+var _last_end: Vector3 = Vector3.ZERO
+
+
+func _init(session: NetSession) -> void:
+	_session = session
+	Net.match_message_received.connect(_on_message)
+	if Net.is_host():
+		Game.kill_reported.connect(_tell_death)
+	else:
+		Game.damage_claimed.connect(_claim_damage)
+		Game.world_death_claimed.connect(_claim_world_death)
+
+
+## Client: what the host says about life and death. Host: what the clients say they did.
+func _on_message(from_seat: int, bytes: PackedByteArray) -> void:
+	var kind: int = NetCodec.get_kind(bytes)
+	if kind == NetCodec.Kind.ACTION:
+		_on_action(from_seat, NetMessages.Action.unpack(bytes))
+	elif Net.is_host():
+		match kind:
+			NetCodec.Kind.CLAIM: _on_claim(from_seat, NetMessages.Claim.unpack(bytes))
+			NetCodec.Kind.WORLD_DEATH: _on_world_death(from_seat, NetMessages.WorldDeath.unpack(bytes))
+	else:
+		match kind:
+			NetCodec.Kind.DAMAGE: _on_damage(NetMessages.Damage.unpack(bytes))
+			NetCodec.Kind.DEATH: _on_death(NetMessages.Death.unpack(bytes))
+			NetCodec.Kind.RESPAWN: _on_respawn(NetMessages.Respawn.unpack(bytes))
+			NetCodec.Kind.MATCH: _on_match_news(NetMessages.MatchNews.unpack(bytes))
+
+
+# --- What others see and hear -------------------------------------------------------------------
+
+## Tells the others about the weapon of a character that is moved on this machine.
+func announce(c: Character) -> void:
+	c.fired.connect(func(w: WeaponInstance, shot: ShotResult) -> void: _tell(c, w, NetMessages.Action.What.FIRED, shot))
+	c.melee_swung.connect(func(w: WeaponInstance) -> void: _tell(c, w, NetMessages.Action.What.SWUNG))
+	c.melee_landed.connect(func(w: WeaponInstance, shot: ShotResult) -> void: _tell(c, w, NetMessages.Action.What.LANDED, shot))
+	c.dry_fired.connect(func(w: WeaponInstance) -> void: _tell(c, w, NetMessages.Action.What.DRY_FIRED))
+	c.reload_started.connect(func(w: WeaponInstance) -> void: _tell(c, w, NetMessages.Action.What.RELOAD_STARTED))
+	c.reload_finished.connect(func(w: WeaponInstance) -> void: _tell(c, w, NetMessages.Action.What.RELOAD_FINISHED))
+	c.round_ejected.connect(func(w: WeaponInstance, slot: int) -> void: _tell(c, w, NetMessages.Action.What.ROUND_EJECTED, null, slot))
+	c.round_loaded.connect(func(w: WeaponInstance, slot: int) -> void: _tell(c, w, NetMessages.Action.What.ROUND_LOADED, null, slot))
+
+
+func _tell(c: Character, weapon: WeaponInstance, what: NetMessages.Action.What, shot: ShotResult = null, slot: int = 0) -> void:
+	var a: NetMessages.Action = NetMessages.Action.new()
+	a.seat = c.seat
+	a.what = what
+	a.stamp = Engine.get_physics_frames()
+	a.weapon = weapon.def.id
+	a.magazine = weapon.magazine
+	a.reloading = c.weapons.is_reloading()
+	a.slot = slot
+	if shot != null:
+		_last_end = shot.end
+		a.end = shot.end
+		a.normal = shot.normal
+		a.victim = shot.victim.seat if shot.victim != null else NetMessages.NOBODY
+		a.headshot = shot.headshot
+		a.hit_world = shot.hit_world
+	Net.post(a.pack())
+
+
+func _on_action(from_seat: int, action: NetMessages.Action) -> void:
+	if action == null:
+		return
+	if Net.is_host():
+		action.seat = from_seat
+	var c: Character = _session.by_seat.get(action.seat)
+	if c == null or c.puppet == null or not c.alive:
+		return
+	if Net.is_host():
+		if action.what == NetMessages.Action.What.FIRED or action.what == NetMessages.Action.What.SWUNG:
+			c.end_spawn_protection()
+		Net.post(action.pack(), from_seat)
+	c.puppet.push_action(action)
+
+
+# --- Host: the word on every hit ----------------------------------------------------------------
+
+## Every character of the match, whoever moves it.
+func watch(c: Character) -> void:
+	c.damaged.connect(_tell_damage.bind(c))
+
+
+## Whether the shot was good is not asked. `take_damage` refuses team-mates, the dead and the protected, as in any other match.
+func _on_claim(from_seat: int, claim: NetMessages.Claim) -> void:
+	var attacker: Character = _session.by_seat.get(from_seat)
+	var victim: Character = _session.by_seat.get(claim.victim) if claim != null else null
+	if attacker == null or victim == null or claim.life != victim.life or Game.state != Game.MatchState.PLAYING:
+		return
+	var amount: float = claim.amount
+	var def: WeaponDef = WeaponDef.find(claim.weapon)
+	if def != null and def.melee_lethal and amount >= def.damage: # The blow itself, not its shockwave.
+		amount = maxf(amount, victim.health)
+	victim.take_damage(amount, attacker, claim.weapon, claim.headshot)
+
+
+func _on_world_death(from_seat: int, death: NetMessages.WorldDeath) -> void:
+	var c: Character = _session.by_seat.get(from_seat)
+	if c != null and death != null and death.life == c.life:
+		c.kill_by_world(death.cause)
+
+
+func _tell_damage(amount: float, attacker: Character, _from: Vector3, headshot: bool, victim: Character) -> void:
+	var d: NetMessages.Damage = NetMessages.Damage.new()
+	d.victim = victim.seat
+	d.life = victim.life
+	d.attacker = _get_seat(attacker)
+	d.amount = amount
+	d.health_left = victim.health
+	d.headshot = headshot
+	Net.post(d.pack())
+
+
+func _tell_death(killer: Character, victim: Character, weapon_id: StringName, headshot: bool) -> void:
+	var d: NetMessages.Death = NetMessages.Death.new()
+	d.victim = victim.seat
+	d.life = victim.life
+	d.killer = _get_seat(killer)
+	d.headshot = headshot
+	d.scores.assign(Game.scores)
+	d.cause = weapon_id
+	Net.post(d.pack())
+
+
+func tell_respawn(c: Character, protection_sec: float) -> void:
+	var r: NetMessages.Respawn = NetMessages.Respawn.new()
+	r.seat = c.seat
+	r.life = c.life
+	r.position = c.global_position
+	r.yaw = c.yaw
+	r.protection_sec = protection_sec
+	Net.post(r.pack())
+
+
+## How the match stands, to one player or to everybody.
+func tell_match(to_seat: int = NetSeats.NONE) -> void:
+	var m: NetMessages.MatchNews = NetMessages.MatchNews.new()
+	m.phase = Game.state
+	m.time_left = Game.time_left
+	m.time_elapsed = Game.time_elapsed
+	m.scores.assign(Game.scores)
+	if to_seat == NetSeats.NONE:
+		Net.post(m.pack())
+	else:
+		Net.post_to(to_seat, m.pack())
+
+
+static func _get_seat(c: Character) -> int:
+	return c.seat if c != null else NetMessages.NOBODY
+
+
+# --- Client: claims, and what became of them ----------------------------------------------------
+
+func _claim_damage(victim: Character, amount: float, _attacker: Character, weapon_id: StringName, headshot: bool) -> void:
+	var claim: NetMessages.Claim = NetMessages.Claim.new()
+	claim.victim = victim.seat
+	claim.life = victim.life
+	claim.amount = amount
+	claim.weapon = weapon_id
+	claim.headshot = headshot
+	claim.at = _last_end
+	Net.post(claim.pack())
+
+
+func _claim_world_death(c: Character, cause: StringName) -> void:
+	var death: NetMessages.WorldDeath = NetMessages.WorldDeath.new()
+	death.life = c.life
+	death.cause = cause
+	Net.post(death.pack())
+
+
+func _on_damage(d: NetMessages.Damage) -> void:
+	var victim: Character = _session.by_seat.get(d.victim) if d != null else null
+	if victim == null:
+		return
+	var attacker: Character = _session.by_seat.get(d.attacker)
+	if victim.alive and victim.life == d.life:
+		victim.show_damage(d.amount, d.health_left, attacker, d.headshot)
+	if attacker != null and attacker != victim:
+		attacker.hit_landed.emit(victim, d.amount, d.headshot, d.health_left <= 0.0)
+
+
+func _on_death(d: NetMessages.Death) -> void:
+	if d == null:
+		return
+	_session.show_scores(d.scores)
+	var victim: Character = _session.by_seat.get(d.victim)
+	var killer: Character = _session.by_seat.get(d.killer)
+	_session.count_unseen(d)
+	if victim == null:
+		return
+	if victim.alive and victim.life == d.life:
+		if victim.puppet != null:
+			victim.puppet.finish_actions()
+		victim.kill(killer, d.cause, d.headshot)
+	else:
+		Game.report_kill(killer, victim, d.cause, d.headshot) # A state was faster than this message: it lies there already.
+
+
+func _on_respawn(r: NetMessages.Respawn) -> void:
+	var c: Character = _session.by_seat.get(r.seat) if r != null else null
+	if c != null and NetState.is_newer_life(r.life, c.life):
+		_session.begin_life(c, r.life, Transform3D(Basis(Vector3.UP, r.yaw), r.position), r.protection_sec)
+
+
+func _on_match_news(m: NetMessages.MatchNews) -> void:
+	if m == null or _session.is_over():
+		return
+	_session.show_scores(m.scores)
+	Game.time_left = m.time_left
+	Game.time_elapsed = m.time_elapsed
+	if m.phase == Game.MatchState.ENDED:
+		Game.end_match()

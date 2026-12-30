@@ -412,6 +412,49 @@ func test_hammer_blast_recipe_shows_the_edge() -> void:
 	await _close()
 
 
+func test_hammer_walk_in_recipe() -> void:
+	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("hammer_walk_in"))
+	app.session.controller.spectate = true
+	var runner: Character = tools.bots.find("Runner")
+	for i: int in 200:
+		await get_tree().physics_frame
+		if _flat(runner.global_position, tools.player.global_position) < 7.0:
+			break
+	tools.player.intent.fire_pressed = true
+	var thrown: Array[Character] = []
+	runner.knocked_back.connect(func(by: Character) -> void: thrown.append(by))
+	var from: float = 0.0
+	var farthest: float = 0.0
+	for i: int in 80:
+		await get_tree().physics_frame
+		if thrown.is_empty():
+			from = runner.global_position.z
+		farthest = maxf(farthest, from - runner.global_position.z)
+	check(thrown == [tools.player] and farthest > 2.0, "the runner flies back: %.1f m" % farthest)
+	# The other half: the player runs at a hammer.
+	var smasher: Character = tools.bots.find("Smasher")
+	tools.teleport([0, 0, -26])
+	var hits: Array[Character] = []
+	tools.player.knocked_back.connect(func(by: Character) -> void: hits.append(by))
+	for turn: int in 2: # More than once: its charges do not run out.
+		var before: int = hits.size()
+		for i: int in 200:
+			await get_tree().physics_frame
+			if hits.size() > before:
+				break
+		from = tools.player.global_position.z
+		farthest = 0.0
+		for i: int in 40:
+			tools.player.intent.yaw = 0.0
+			tools.player.intent.move = Vector2(0, 1)
+			await get_tree().physics_frame
+			farthest = maxf(farthest, tools.player.global_position.z - from)
+		tools.player.intent.move = Vector2.ZERO
+		check(hits.size() > before and hits[-1] == smasher and farthest > 1.5, "the player as well: %.1f m" % farthest)
+		tools.teleport([0, 0, -26])
+	await _close()
+
+
 ## On the arena: the dummy on the pier flies into the sea, then the player walks off and comes back.
 func test_sea_recipe() -> void:
 	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("sea_edges"))
@@ -428,6 +471,39 @@ func test_sea_recipe() -> void:
 	check(tools.player.deaths == 1 and tools.player.kills == 1, "walked off")
 	check(tools.player.alive and _flat(tools.player.global_position, Vector3(1.3, 0, 37)) < 0.3, "back on the pier: %s" % tools.player.global_position)
 	await _close()
+
+
+## On the rooftops: bots fight beside the edge for a while and stay up there; the player walks off, once, and comes back.
+func test_rooftops_edges_recipe() -> void:
+	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("rooftops_edges"))
+	app.session.controller.spectate = true
+	var falls: Array[String] = []
+	var kills: Array[int] = [0]
+	var note: Callable = func(killer: Character, victim: Character, _id: StringName, _headshot: bool) -> void:
+		kills[0] += int(killer != null)
+		if killer == null:
+			falls.append(victim.display_name)
+	Game.kill_reported.connect(note)
+	_fast(true)
+	await _ticks(seconds(20.0))
+	check(falls.is_empty() and kills[0] > 0, "nobody falls, they fight: %s, %d kills" % [falls, kills[0]])
+	tools.teleport([-21, 4.05, 24])
+	var before: int = tools.player.deaths
+	for i: int in seconds(6.0):
+		tools.player.intent.yaw = PI
+		tools.player.intent.move = Vector2(0, 1) if tools.player.deaths == before else Vector2.ZERO
+		await get_tree().physics_frame
+	_fast(false)
+	Game.kill_reported.disconnect(note)
+	check(falls.count(tools.player.display_name) == 1 and tools.player.deaths == before + 1, "one death: %s" % [falls])
+	check(tools.player.alive and _flat(tools.player.global_position, Vector3(-21, 0, 24)) < 0.3, "back on the roof: %s" % tools.player.global_position)
+	await _close()
+
+
+func _fast(on: bool) -> void:
+	Engine.time_scale = 8.0 if on else 1.0
+	Engine.physics_ticks_per_second = 512 if on else 64
+	Engine.max_physics_steps_per_frame = 32 if on else 8
 
 
 func test_state_round_trip() -> void:

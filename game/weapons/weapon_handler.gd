@@ -274,6 +274,19 @@ func lower_sights(delta: float) -> void:
 	aim.update(false, current.def, delta)
 
 
+## For a puppet, whose shots, swings and reloads happen on its owner's machine: only what others see and hear goes on.
+func tick_remote(aiming: bool, delta: float) -> void:
+	_time += delta
+	if character.dodging and is_reloading():
+		_reload_done += delta
+	aim.update(aiming, current.def, delta)
+
+
+## For a puppet: a reload, or the next step of one, begins now, or none is under way any more.
+func show_reload(running: bool) -> void:
+	_reload_done = _time + current.def.reload_time if running else -1.0
+
+
 func tick(intent: CharacterIntent, delta: float) -> void:
 	_time += delta
 	if current == null:

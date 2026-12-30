@@ -1,0 +1,16 @@
+{
+	"title": "Hammer: the throw wins",
+	"notes": [
+		"Two bots run at you and never let go of the key. Smash when they are 3 to 7 m away: they fly back 2.5 to 6 m, then come again.",
+		"Then walk down the lane to the Smasher (32 m), who swings every 2 s, and hold W into the blast: you fly back too.",
+		"In the air strafe keys bend the flight, a dodge sideways adds to it, one back at the hammer does not stop it. You are in god mode."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "weapons": ["smg", "pistol", "hammer"], "hold": "hammer"},
+	"cheats": {"god": true, "infinite_ammo": true},
+	"bots": [
+		{"name": "Runner", "at": [-1.5, 0, -16], "god": true, "directives": {"never_shoot": true, "move": "walk", "walk_to": [-1.5, 0, 4], "sprint": true}},
+		{"name": "Walker", "at": [1.5, 0, -16], "avatar": "female", "god": true, "directives": {"never_shoot": true, "move": "walk", "walk_to": [1.5, 0, 4]}},
+		{"name": "Smasher", "at": [0, 0, -32], "god": true, "directives": {"only_weapon": "hammer", "move": "still", "face": "player", "melee_every": 2}}
+	],
+	"overlays": {"show_reach": true, "show_speed": true}
+}

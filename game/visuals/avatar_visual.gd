@@ -116,7 +116,7 @@ func _process(delta: float) -> void:
 	var planar: Vector2 = Vector2(local.x, -local.z)
 	var speed: float = planar.length()
 	var scale_factor: float = female_speed_scale if _model_id == &"female" else 1.0
-	_air_time = 0.0 if character.is_on_floor() else _air_time + delta
+	_air_time = 0.0 if character.on_ground else _air_time + delta
 	_move_weight = lerpf(_move_weight, clampf(speed / 1.0, 0.0, 1.0), weight)
 	_crouch_weight = lerpf(_crouch_weight, 1.0 if character.crouching else 0.0, weight)
 	_slide_weight = lerpf(_slide_weight, 1.0 if character.sliding else 0.0, weight)
@@ -336,6 +336,6 @@ func _on_respawned() -> void:
 
 ## Crouching in mid-air shifts the origin by the hull difference; ease the model across it.
 func _on_crouch_changed(crouching: bool) -> void:
-	if character.alive and not character.is_on_floor():
+	if character.alive and not character.on_ground:
 		var shift: float = character.tuning.stand_height - character.tuning.crouch_height
 		_height_ease = -shift if crouching else shift

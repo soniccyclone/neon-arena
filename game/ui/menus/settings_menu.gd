@@ -59,7 +59,10 @@ func _build() -> void:
 	for page: Control in pages:
 		body.add_child(page)
 	show_tab(0)
-	add_button("BACK", &"back", null, 260.0, &"back")
+	var actions: HBoxContainer = MenuStyle.row(16)
+	body.add_child(actions)
+	add_button("PERFORMANCE REPORT", &"perf", actions, 260.0)
+	add_button("BACK", &"back", actions, 260.0, &"back")
 	UserSettings.changed.connect(_refresh)
 
 

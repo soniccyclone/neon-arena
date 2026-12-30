@@ -37,3 +37,5 @@ air_accelerate = 10.0
 air_wish_speed_cap = 0.76
 gravity = 20.3
 jump_height = 1.5
+knockback_hold_sec = 0.6
+knockback_fade_sec = 0.3

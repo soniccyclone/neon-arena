@@ -20,14 +20,15 @@ game/player/              player_rig.tscn = player_controller.gd + camera + view
 game/ui/hud/              hud.tscn and one script per widget, hud_style.gd (colours, panel, text)
 game/fx/                  fx.gd (autoload Fx: pooled tracers, sparks, flashes, sounds), character_fx.gd
 game/levels/              greybox.* (code-built test level), test_range.* (weapon range, open by path), dummy_brain.gd
+game/net/                 net.gd (autoload Net) and the rest of LAN multiplayer. See Networking
 game/bots, match, maps, visuals, ui, audio, debug    see the sections below
 game/sandbox/             developer tools: test map, bot directives, recipes, console, menu, overlays. See Sandbox
 sandbox/recipes/          saved test situations, one JSON file each
 assets/audio, assets/fonts   sounds (tools/gen_audio.py), music, , PT Sans (OFL)
-tests/                    run_tests.gd, test_base.gd (helpers), test_*.gd, e2e/ (scripted playthrough)
+tests/                    run_tests.gd, test_base.gd (helpers), test_*.gd, e2e/ (scripted playthrough), net/ (one machine of tools/net_test.py)
 ```
 
-Autoloads: `CmdArgs`, `Game`, `Fx`, `Audio`, `UserSettings`, `InputDevice`.
+Autoloads: `CmdArgs`, `Game`, `Fx`, `Audio`, `UserSettings`, `InputDevice`, `Net`.
 
 ## Physics layers (`Layers` constants)
 
@@ -38,7 +39,7 @@ Autoloads: `CmdArgs`, `Game`, `Fx`, `Audio`, `UserSettings`, `InputDevice`.
 | 4 | Hitboxes | head and body `Hitbox` areas | hitscan rays only |
 | 5 | Triggers | `KillZone` | monitors 2 and 3 |
 
-Teammates walk through each other, and bullets pass through teammates. Corpses have no layer.
+In a net match the characters of other machines (puppets) have no body layer: see Networking. Teammates walk through each other, and bullets pass through teammates. Corpses have no layer.
 
 ## Character
 
@@ -61,7 +62,7 @@ a proportionally slower walk on the ground. Set `yaw` before calling `move_towar
 **Methods**: `respawn`, `kill(killer, weapon_id)`, `take_damage(amount, attacker, weapon_id, headshot) -> dealt`,
 `get_eye_position`, `get_aim_direction` (includes recoil), `get_aim_point` (chest), `get_head_position`,
 `has_line_of_sight(point)` (world only), `get_hull_height`, `can_stand`, `get_horizontal_speed`, `is_spawn_protected`.
-**State**: `health`, `alive`, `yaw`, `pitch`, `crouching`, `sprinting`, `wants_sprint`, `sliding`, `dodging`, `dodge_direction`, `dodge_cut_short`, `stamina`, `kills`, `deaths`, `velocity`, `weapons`, `visual`.
+**State**: `health`, `alive`, `seat`, `life` (net matches only), `puppet`, `on_ground` (use it instead of `is_on_floor()` for anything seen or heard, a puppet never touches the floor), `yaw`, `pitch`, `crouching`, `sprinting`, `wants_sprint`, `sliding`, `dodging`, `dodge_direction`, `dodge_cut_short`, `stamina`, `kills`, `deaths`, `velocity`, `weapons`, `visual`.
 
 **Signals**: `damaged(amount, attacker, from_position, headshot)`, `died(killer, weapon_id, headshot)`,
 `respawned`, `health_changed(health)`, `identity_changed`, `hit_landed(victim, amount, headshot, killed)`,
@@ -92,7 +93,13 @@ jumping, walking and running never delay the refill. Refill starts `stamina_refi
 
 - *The throw*: `impulse` is a velocity in m/s. Speed the body already has in that direction adds to it, speed against it is lost, together at most
   `knockback_max_speed` (20). It takes the body off the ground and ends a slide or a roll; a roll leaves only the speed it was started with.
-  From then on it is normal air movement: strafing, dodging in the air and a jump on the landing tick all work. It costs no stamina.
+  It costs no stamina.
+- *The throw wins*: for `knockback_hold_sec` (0.6, 0 = off) the victim's own movement cannot take away the speed the throw gave it, and for
+  `knockback_fade_sec` (0.3) after that only part of it, less and less protected. `CharacterMotor._keep_throw(before)` gives back what the walking and air acceleration or
+  a dodge just took along the throw. Every action still starts on its tick: strafing bends the flight, movement along it adds as always, a jump on the landing tick
+  keeps the speed, and a dodge adds its roll across the throw, but one back towards the blast is spent without stopping it (`knockback_dodge_escapes` = true lets it).
+  The total never gets faster than the body was or the move alone would have made it, so resisting gains no speed. Friction, slides and walls are not held back: once the
+  throw has been stopped, control is complete, also before the time is up. The same for players and bots; without a throw the function returns at once.
 - *The speed limit*: until the body touches the ground or dodges, its limit is the speed of the throw where that is above `max_horizontal_speed`, and only
   ever falls. So a throw is not cut short, and steering gains nothing above the normal limit. On the ground the normal limit is back: a hop out of a throw
   goes on with 14 m/s at most.
@@ -103,7 +110,7 @@ jumping, walking and running never delay the refill. Refill starts `stamina_refi
 whoever threw the victim, else a suicide (waves in the feed, one death more, no score). `KillZone.sea_level` is the height of the surface, or -INF on maps without one.
 Going below it sets `character.in_sea` and emits `splashed(at)`, also for the dead (`Fx.splash`, `SoundBank.SPLASH`); bodies float (`CharacterMotor.tick_afloat`), weapons
 dropped into it are gone. A zone ignores what the physics server still reports about the place a character has just been moved away from (`placed_at_frame`): without that,
-everybody who died in the sea died once more on respawning. The map script guarantees that nothing between the shore and the open sea can be stood on (`shore_check` in `arena.py`, `test_sea.gd`).
+everybody whose body was still inside a zone (always in the sea, for 1.2 s below the roofs) died once more on respawning (`test_falls.gd`). The map script guarantees that nothing between the shore and the open sea can be stood on (`shore_check` in `arena.py`, `test_sea.gd`).
 
 **Crouch slide** (`CharacterSlide`, owned by the motor; `character.sliding`; the same for player and bots; numbers in the Slide group
 of `movement.tres`). While it is active the motor calls its `apply()` instead of walking friction and acceleration. The dodge
@@ -247,7 +254,7 @@ empty one stays in its slot and can be drawn and restocked.
 weapons (`pickups` in `arena.tscn`) and calls `WeaponPickup.place(marker, def)`. There is no physics area: every pickup compares distances with
 `Game.characters` each tick. `WeaponPickup.all` lists the ones in the level, `get_drops()` the dropped ones, oldest first.
 
-- *Reach*: two checks. `is_in_reach` (for `use`, the prompt and bots) is a straight line of `reach` (2.2 m) in any direction, height included,
+- *Reach*: two checks. `is_in_reach` (for `use`, the prompt and bots) is a straight line of `reach` (1.5 m) in any direction, height included,
   from the feet to the pickup's origin on the floor; walls are not checked. `is_underfoot` (rounds taken without a key) is a cylinder:
   `walk_over_reach` (1.1 m) around and `walk_over_height` (1.3 m) up or down.
 - *Rounds*: whoever walks over a weapon they carry gets its rounds into the reserve, up to `WeaponDef.get_max_reserve()` (`max_reserve`, or
@@ -277,6 +284,7 @@ Give a new behaviour (shotgun, projectile) its own `WeaponDef.Kind` and branch i
 - `config: MatchConfig`: `kill_limit`, `time_limit_sec` (0 = none), `bot_count`, `difficulty`, `player_team`,
   `player_avatar`, `respawn_delay_sec`, `spawn_protection_sec`
 - `start_match()`, `end_match()`, `reset_match()`; `state` is `IDLE`, `PLAYING` or `ENDED`; `scores`, `time_left`, `time_elapsed`
+- `authority`: false on a client of a net match, see Networking
 - `characters` (all, maintained by Character itself), `local_player`, `get_team(t)`, `get_living_enemies(team)`
 - `report_kill(...)` is called by Character. Do not call it yourself.
 - `TEAM_COLORS`, `TEAM_NAMES`, `team_color(t)`: 0 cyan, 1 amber
@@ -445,13 +453,13 @@ frames after loading. After changing the GLB or movement hull, run `godot --head
 
 **Rooftops** (`game/maps/rooftops/`, layout and numbers in `assets/maps/README.md`). `rooftops.gd` does the same for its GLB, makes markers of the `spot_*` empties
 (places worth climbing to, e.g. `tp spot_crane_jib`), hangs blinking halos on the `halo_*` ones and sets the moonlight. One `KillZone` lies under the whole city, its top at
-`Rooftops.KILL_TOP`: nothing outside the roofs can be stood on. `night_sky.gd` is its `SkyDome`. After changing the GLB run `tools/bake_rooftops_nav.gd`. Pictures and draw calls:
+`Rooftops.KILL_TOP`: nothing outside the roofs can be stood on. It is an `is_drop` zone: bots look out for it, but there is no water, and the cause is `world`. `night_sky.gd` is its `SkyDome`. After changing the GLB run `tools/bake_rooftops_nav.gd`. Pictures and draw calls:
 `godot --path . res://game/maps/rooftops/rooftops_shots.tscn --resolution 1280x720 -- --autotest` (writes `docs/shots/rooftops_*.png`; `--shot=NAME`, `--empty`, `--shot-dir=DIR`).
 
 **Which map a match is on** is `MatchConfig.map`, a name in `MapList.SCENES` (`game/maps/map_list.gd`); the MAP row of the match setup sets it, or `--map=rooftops` on the command line.
 
 **Add a map**: a line in `MapList` (its header names the three other places that list maps), collision on layer 1 (`-col` / `-colonly` suffixes), Marker3Ds in the three groups (-Z = facing), a baked
-`NavigationRegion3D`, and `KillZone`s. Keep KillZones below y = -0.5 around the world origin: a new Character sits at the
+`NavigationRegion3D`, and `KillZone`s. One below open edges gets `is_drop` (or `is_sea`, with water) and the height of its top as `surface`, else bots walk off. Keep KillZones below y = -0.5 around the world origin: a new Character sits at the
 origin until `respawn()` moves it.
 
 **Tunables**: exports on `AvatarVisual` (clip ground speeds, playback caps, and so on), fog in `arena.tscn`, `sea.gdshader`
@@ -494,6 +502,8 @@ numbers in it, not SceneTree timers.
 `assets/avatars/*.glb` previews (else text cards). Spawn characters at their position *before* `add_child`,
 or the arena's sea `KillZone` sees them at the origin.
 
+**Net matches** go the same way with a `NetSession`: see Networking.
+
 **Add a setup option:** values in `App.CHOICES`, default in `App.options`, a row in `SetupMenu.ROWS`, apply it in
 `App._apply_config` (add a `MatchConfig` field if the match needs it).
 
@@ -502,16 +512,152 @@ or the arena's sea `KillZone` sees them at the origin.
 `Game.report_kill`, which is core.
 
 **Scripted runs** (after `--`): `--autotest`, `--map=arena|rooftops`, `--kill-limit=N`, `--time-limit=SEC`, `--warmup=SEC`, `--scoreboard`,
-`--menu-shot=main|setup|settings|character|loading|pause|results`. `--max-seconds=N` (default 90)
+`--menu-shot=main|setup|settings|character|loading|pause|perf|results`. `--max-seconds=N` (default 90)
 kills an automated run that does not end. `--scripted` marks a run as driven by simulated input: no mouse capture, no saved settings.
-`--watch=fp@6,action@12,street@20` saves pictures of a running match and `--perf=12` prints frame times (`game/debug/match_watch.gd`).
-With either, `--stamina=0.5` holds the player's stamina at that share (below the recovery mark it shows as exhausted).
+`--watch=fp@6,action@12,street@20` saves pictures of a running match (`game/debug/match_watch.gd`), `--perf-run=60` measures one, see Performance report.
+With `--watch`, `--stamina=0.5` holds the player's stamina at that share (below the recovery mark it shows as exhausted).
 
 **End to end:** `tests/e2e/` plays menus, all weapons, pause, death, respawn, results and rematch through simulated input:
 `godot --headless --path . --fixed-fps 64 res://tests/e2e/e2e.tscn -- --scripted`. In a window, drop `--headless --fixed-fps 64`
 and add `--shots` to refresh `docs/shots/final_*.png`.
 
 The weapon selector row moved down (`SelectorView.TOP` = 62) to clear the score bar.
+
+## Performance report
+
+Every match is measured, in release builds too, so that a player can send numbers from their own machine.
+
+| file | role |
+|---|---|
+| `game/debug/perf_recorder.gd` (`PerfRecorder`, `App.perf`) | takes the times of every frame of a match; `snapshot()` gives them as a dictionary |
+| `game/debug/perf_stats.gd` (`PerfStats`) | sums and histograms: averages, percentiles, 1 % low |
+| `game/debug/perf_hardware.gd` (`PerfHardware`) | hardware, driver, screen, settings. **Nothing in it may name a person or a computer**; `test_perf.gd` looks for the user, host and home folder |
+| `game/debug/perf_report.gd` (`PerfReport`) | what limits the frame rate, the text with one line of JSON at its end, the files in `user://perf/` (the last 10) |
+| `game/ui/menus/perf_screen.gd`, `game/debug/perf_overlay.gd` | the screen behind PERFORMANCE REPORT (pause, results, settings); the live numbers |
+
+**Ways in.** The report of a match longer than 5 s is written when it ends or is left (not for the sandbox, headless or scripted runs), and whenever the screen is opened.
+`-- --perf-run[=60] [--map=rooftops]` plays a normal match with a bot in the player's place and the player's saved settings, writes the report, prints its
+first part and quits; `--render-height=480` tries another resolution. Live numbers: the button on the screen, `perf 1` in the console, or `--perf-overlay`.
+
+**How a frame is cut up.** The recorder runs first in every frame and tick (lowest priority number) and three small markers run after the bot brains, after the player's
+character and last of all. With `RenderingServer.frame_pre_draw` and `frame_post_draw` that gives parts that add up to the whole frame: scripts (player, others),
+deferred work (skeleton poses, HUD drawing), drawing, waiting, and the ticks (brains, characters, physics engine). A frame goes from one `_process` to the next. Brains have
+`process_physics_priority` below -1 and characters 0; keep it so, or the split between them is wrong. `Performance.TIME_PROCESS` and `TIME_PHYSICS_PROCESS`
+are not used: they are the worst value of the last second, and the first includes drawing.
+
+The first 5 s are kept apart, because shaders are compiled when something is first seen. The longest frames say what happened within 6 ticks before them
+(spawn, death, shockwave; `*` = the first shot or swing of a weapon, the first death). Paused frames are left out.
+
+**Cost.** Everything is reserved beforehand, nothing is allocated per frame and nothing written during a match. About 4 µs per frame on a Ryzen 7 5800XT; the timers of the graphics
+card made no difference that could be told from noise at 550 fps.
+
+**What cannot be measured** says "not available":
+
+| what | where not |
+|---|---|
+| graphics card time | browsers, headless, and wherever OpenGL runs without timer queries (OpenGL ES, so probably macOS, not tried) |
+| waiting for the screen | where it happens depends on the system: on Wayland and in browsers outside drawing, elsewhere it may be inside it. Both parts are in the table |
+| the engine's memory count, orphan nodes | release builds. The peak of the whole process is there on Linux |
+| power supply, processor speed and governor, cores, all graphics cards, process memory | everywhere but Linux, where they are read from `/proc` and `/sys` |
+| processor name, memory, refresh rate | browsers; Firefox also rounds times to 1 ms and gives only a rough name for the graphics card |
+| loading of sounds and other files during a match | not tagged |
+
+**Version.** `application/config/version` is `dev` in the repository; the Release workflow writes the tag and the commit into it before it exports.
+
+## Networking
+
+LAN multiplayer over ENet (UDP 24680), desktop only. Done: 1 people join a running match and see each other move, 2 shooting, death, respawn and score between them. Planned: 3 bots in the
+empty seats, 4 pickups, drops, hammer and knockback, 5 polish.
+
+**Who decides what.** Every machine loads the level and plays its own character with the usual code: no input delay, no prediction, no corrections. All others are *puppets* that show what their
+owner's machine reported a moment ago. Nothing is protected against cheating.
+
+| what | who |
+|---|---|
+| movement, weapon timing, ammo, recoil, spread, reloads, weapon in hand | the machine of that player |
+| whether a shot or a cut hit, and with what damage (distance, head) | the machine of the shooter, on what it saw |
+| whether that hit counts (team, protection, dead already, earlier life), health, death, a lethal blow | host |
+| having fallen into the sea or a pit | the machine of that player reports it, the host makes it a death |
+| respawn: when, where, how long protected | host |
+| kills, score, clock, end of the match, another match | host |
+
+`Game.authority` is false on a client. Then `take_damage` changes nothing and emits `Game.damage_claimed`, `kill_by_world` emits `Game.world_death_claimed`, `report_kill` counts for the scoreboard and feed only, and
+neither it nor the clock ends the match. On the host puppets are hurt and killed like anybody.
+
+| file (`game/net/`) | role |
+|---|---|
+| `net.gd` (autoload `Net`) | connection, joining, seats, roster (`PlayerInfo` by seat), time-outs, ping. Knows nothing of characters. `_create_peer` is the only place that names ENet |
+| `net_codec.gd` (`NetCodec`) | every message as bytes, `PROTOCOL` |
+| `net_state.gd` (`NetState`) | one character at one moment |
+| `net_seats.gd` (`NetSeats`) | 16 seats, 0..7 cyan, 8..15 amber |
+| `snapshot_buffer.gd` | the last states of one puppet, read `delay` seconds back |
+| `character_puppet.gd` | puts a Character where the buffer says; stance, steps, jumps, landings, rolls, and its shots and reloads at their moment |
+| `net_messages.gd` (`NetMessages`) | the reliable messages about the fight, one class each |
+| `net_combat.gd` (`NetCombat`) | sends and acts on them: actions, claims, damage, deaths, respawns, end of the match |
+| `net_session.gd` (`NetSession extends MatchSession`) | the match: makes puppets, sends and takes in states, begins lives |
+
+**Messages.** Reliable ones go through one RPC, the first byte is the `NetCodec.Kind`. The two frequent ones have an RPC and a channel each, unreliable and ordered.
+
+| message | from, to | when | content |
+|---|---|---|---|
+| `HELLO` | client, host | connected | protocol number, name, team wish, avatar |
+| `REFUSED` | host, client | | reason: other protocol number, match full |
+| `WELCOME` | host, client | after HELLO, and again for every new match | seat, map and rules, roster |
+| `LOADED` | client, host | the map is up | |
+| `PLAYER`, `LEFT` | host, clients | somebody takes or leaves a seat | `PlayerInfo`; seat |
+| `BATCH` | both ways | end of a tick with more than one of the following | those messages, each with its length |
+| `ACTION` | owner, host, other clients | a shot, swing, landed cut, dry click, reload begun or over, cell out or in | seat, tick of the owner, weapon, rounds left, reloading; for a shot its end, normal, victim |
+| `CLAIM` | client, host | own shot or cut hit somebody | victim, their life, damage, weapon, head, place |
+| `WORLD_DEATH` | client, host | own character fell into the sea | life, cause |
+| `DAMAGE` | host, clients | a hit counted | victim, life, attacker, damage, health left, head |
+| `DEATH` | host, clients | | victim, life, killer, weapon or cause, head, the score after it |
+| `RESPAWN` | host, clients | also the first life of who has just joined | seat, new life, place, protection |
+| `MATCH` | host, clients | to who has just joined; to all at the end | phase, clock, score |
+| own state | client, host | every tick (64 Hz) | one `NetState`, 36 bytes |
+| snapshot | host, clients | every 2nd tick | tick, phase, clock, a `NetState` for everybody (590 bytes with 16), with health, alive and protected as the host has them |
+
+- A changed layout needs a new `PROTOCOL`. Do not add RPCs to `Net`: Godot numbers them by name, so builds of different age could no longer refuse each other properly. Add a `Kind`.
+- `NetState.stamp` is the tick of the *owner's* clock, and the host passes states on as they came. So each buffer runs on the clock of the character's owner, and uneven packets between client and host do
+  not show on a third machine.
+- `Net.post(bytes)` queues a message about the match (client: to the host, host: to all who play), `Net.flush()` sends one packet per machine at the end of the tick. Everything that must keep its order is on this one channel.
+- `Character.life` / `NetState.life` counts the lives, by the host's orders only. States, claims and falls from another life are dropped: a late packet neither drags anybody back to their grave nor hurts them after the respawn.
+- Delay: `NetSession.CLIENT_DELAY` 80 ms, `HOST_DELAY` 40 ms. Too low shows in `net_stats` (console) or `--net-stats` as `missed`: ticks in which the next state had not come. Then a puppet moves on for
+  `EXTRAPOLATE_SEC` and waits.
+
+**A hit.** `WeaponHandler` calls `take_damage` on whom it hit, as always. On the host that is all. On a client the claim goes to the host in the packet of that tick, `NetCombat._on_claim` calls `take_damage` there with the shooter's
+puppet as the attacker, and `damaged` is sent on to everybody: the victim's machine lowers the health and shows the direction, the shooter's emits `hit_landed`. So the hit marker is the host's word and never lies; on a LAN it comes
+a round trip and a tick or two after the shot (10 to 35 ms in the test). A claim of a shooter who died meanwhile counts: they fired before they knew, so two people can kill each other.
+
+**A death.** Only `DEATH` kills, on every machine at once, with the killer for the feed and the overlay. Everybody counts the same kills from the same messages; the score comes along. `lie_dead` is for the dead whom a client meets on joining, or whose
+state overtook the message: it shows the body, and nothing is counted. The host's `MatchSession` clock calls them back: `NetSession._respawn` picks the place with `SpawnSelector`, raises `life`, tells everybody, and
+`begin_life` does the same thing on every machine: puppet emptied (`restart`), `Character.respawn`. A client that waits for the order only counts down. One fall is one death: the host ignores reports from the dead and from an earlier
+life, and `KillZone`'s own guard (`placed_at_frame`) works on the machine where the body is.
+
+**Shots of others.** `NetCombat.announce(character)` listens to the signals of a character that is moved here. An `ACTION` waits in the puppet until it is where its owner was at that tick, then the puppet emits the usual signal (`fired`, `reload_started`, ...), and
+`CharacterFx`, `CharacterAudio` and `AvatarVisual` do the rest; so a tracer starts at the drawn muzzle. Damage and deaths are not delayed. What was still waiting when somebody dies is shown first. The weapon in hand and the sights come with the states;
+`WeaponHandler.tick_remote` only runs their clock.
+
+**Puppets.** `Character.follow(puppet)`: no motor, no firing, no intent; `_physics_process` only asks the puppet. `apply_knockback` does nothing on one. Its body is **not solid**: being put
+somewhere without a move pushes others away (4.4 m in the test), and what is in the way would be in the past anyway. Hitboxes stay, so shots find it. In a net match people therefore run through enemies.
+
+**For stage 3, bots on the host**: an ordinary character with a seat, `NetSession._enlist(c)` (hits and deaths are told) and `combat.announce(c)` (shots are told); claims against it, its deaths and respawns then work. Missing are its state in the snapshot (now the host's own and
+`_latest`) and its place in the roster (`PlayerInfo.bot`). **For stage 4**: `apply_knockback` on a puppet has to go to its owner, `shockwave_released` and pickups have no message yet, `kill_by_world` on the host already credits `knocked_by` once
+that is set there, `_on_died` throws the drops away, and `ACTION` carries the rounds of the weapon in use.
+
+**Flow.** `App.net_role` is `&"host"`, `&"join"` or empty. The host's `launch_match` opens the port and starts a `NetSession`; REMATCH and RESTART do the same with the connection kept, and `Net.open_match` sends everybody a WELCOME, which
+makes their `App` load the match. The client's character enters its own match at once; the host gives it a place with its first state (`_admit`), the other clients see it with theirs. `NetSession._on_seat_freed(seat)` is where a bot takes over in stage 3.
+A net match never pauses the tree: the menu holds the input (`InputHold`), and whoever has it open can be hurt and killed like anybody. Cheats are refused. A player counts as gone after 5 to 10 s without an answer, 40 s while loading a map.
+
+**Frame rate.** Every machine draws at its own rate, with its own settings; a net match changes neither vsync nor the frame limit of a window that is played in. Everything on the wire goes by the 64 Hz physics tick:
+sending the own state and the snapshots, and moving the puppets. At 30 fps a machine still runs 64 ticks a second, two or three per picture, so it sends just as many states, in small bunches that the buffers
+of the others even out; at 300 fps it sends no more than that, and the engine draws the puppets in between ticks like everything else.
+Only while the window has no focus (`UserSettings.run_in_background`) is the wait for vsync lifted, since a covered window can wait for ever and would stop its ticks. Meanwhile it is limited to
+the refresh rate of its screen (64 at least), or it would take the graphics card from the window in front. On focus the player's settings are back at once. With vsync off in the settings nothing is touched at all.
+
+**Test.** `test_net.gd` and `test_net_combat.gd` have the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (32 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
+bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. `--keep` keeps logs and reports. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
+
+User args: `--host`, `--join=ADDRESS[:PORT]`, `--port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--kill-limit`, `--time-limit`.
 
 ## Sandbox
 
@@ -645,6 +791,7 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `bot_god <name/all> [0/1]` | C; hits cost it no health |
 | `pickup <weapon> [place]`, `pad <weapon> <respawn_sec> [place]`, `pickup_clear` | C |
 | *`timescale`* `x`, `pause [0/1]`, `step [ticks]` | C |
+| `net_stats` | in a net match: ping and how smoothly the others' states arrive; no cheat |
 | `third_person [0/1]` | the view over the shoulder, like P; no cheat |
 | `freecam [0/1]` | C; the movement keys fly, Space up, Ctrl down, Shift faster |
 | `show <hitboxes/reach/damage/speed/distance> [0/1]`, `damage_reset` | C |
@@ -701,7 +848,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
 - Without a melee weapon bots fight with their guns. Out of a fight they take one that is in reach (`BotGun.pick_up_blade`), but make no detour for a katana.
 - Hammer: drawn with the chance `hammer_use`, for an enemy within `hammer_range` or one within `hammer_ambush_range` who looks elsewhere. The bot runs in and swings when both will be
   in reach at the hit; after `hammer_patience_sec` the shockwave will do, then the guns are back. Enemies holding one are kept
-  (`shockwave_ahead` + `shockwave_radius` + `hammer_fear_margin`) x `hammer_caution` away, so that follows the weapon's data. Thrown bots plan a new path once they land. They hear the impact like a gunshot.
+  (`shockwave_ahead` + `shockwave_radius` + `hammer_fear_margin`) x `hammer_caution` away, so that follows the weapon's data. Thrown bots plan a new path once they land; they press on towards their goal in the air, which the motor overrules. They hear the impact like a gunshot.
 - Stamina: roaming and hunting use `brain.sprint_to_travel()`, which stops at `stamina_reserve` (0.4) and resumes at `stamina_resume`
   (0.9), so there is something left to reach cover or charge. Those two set `brain.sprint` directly and may run dry.
 - Jumping over cover (`BotVault`, owned by `BotNav`): the navmesh leads round cover and knows no jumps. While a bot follows a path, five times a second
@@ -710,9 +857,9 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   measured with the hull against the world layer, so it needs nothing from the map: there must be a run-up, headroom, navmesh behind the obstacle and
   ground as far as a sprint jump carries, at most 1 m lower. `BotSkill.vault_use` is the chance of taking such a jump (easy 0.15, normal 0.6, hard 1).
   Only bots on the way somewhere do it, never those that hold a position. They do not crouch-jump.
-- Water: `BotNav.keep_ashore` has the last word on every step. It looks where the bot is about to be (0.22 s ahead, or where a jump comes down) and, with only sea below,
-  turns it back or along the edge. Not while it flies from somebody's throw, rolls (`BotBrain.roll` checks the navmesh) or jumps over cover (surveyed before). A bot that a throw left on a boat jumps back to the
-  pier. One or two rays per bot and tick, only on maps with a sea.
+- Edges: `BotNav.keep_ashore` has the last word on every step, on maps with a `KillZone.drop_level` (the sea of the arena, the street below the rooftops). It looks where the bot is about
+  to be (0.22 s ahead, or where a jump comes down) and, with no ground above that level, turns it back or along the edge. A run-up to a jump over cover that strays towards an edge is given up. Not while the bot
+  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. One or two rays per bot and tick. Players are never held back.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.
