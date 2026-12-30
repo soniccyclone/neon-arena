@@ -335,7 +335,12 @@ func _on_welcome(welcome: NetCodec.Welcome) -> void:
 
 
 func _on_player(player: PlayerInfo) -> void:
-	if player == null or roster.has(player.seat):
+	if player == null:
+		return
+	if roster.has(player.seat): # From the WELCOME. There may have been kills while we were loading.
+		roster[player.seat].kills = player.kills
+		roster[player.seat].deaths = player.deaths
+		roster[player.seat].headshots = player.headshots
 		return
 	roster[player.seat] = player
 	player_joined.emit(player)
@@ -377,7 +382,7 @@ func flush() -> void:
 # reliable message is a new `NetCodec.Kind`, or builds of different age could not even tell each other that they do not match.
 
 func _send(peer: int, bytes: PackedByteArray) -> void:
-	if _is_connected():
+	if _is_connected() and _is_there(peer):
 		_message.rpc_id(peer, bytes)
 
 
@@ -431,6 +436,14 @@ func _get_link(peer: int) -> PacketPeer:
 	if all == null or not all.has_method(&"get_peer") or not peer in multiplayer.get_peers():
 		return null
 	return all.call(&"get_peer", peer) as PacketPeer
+
+
+## False for somebody who has gone in this very moment, before `peer_disconnected` told of it: two may leave at once.
+func _is_there(peer: int) -> bool:
+	if not multiplayer.multiplayer_peer.has_method(&"get_peer"):
+		return true
+	var link: PacketPeer = _get_link(peer)
+	return link != null and int(link.call(&"get_state")) == 5 # ENetPacketPeer.STATE_CONNECTED
 
 
 func _set_timeout(peer: int, limits: Array[int]) -> void:

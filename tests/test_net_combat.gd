@@ -56,6 +56,22 @@ func _join_host(player_name: String, team: int) -> Character:
 	return _session.by_seat[seat]
 
 
+## Kills that happened while a client was loading the map are on its scoreboard too.
+func test_numbers_of_the_others_on_joining() -> void:
+	await _start_client()
+	Net.roster[2] = PlayerInfo.new(2, "Dee")
+	var now: PlayerInfo = PlayerInfo.new(2, "Dee")
+	now.kills = 5
+	now.deaths = 3
+	now.headshots = 2
+	Net._on_player(NetCodec.unpack_player(NetCodec.pack_player(now)))
+	_tell(_death(2, 9, NetMessages.NOBODY, [0, 0], &"sea"))
+	_show(_state(2, 1, 9, Vector3(9, 30, 0)))
+	var row: Dictionary = _session.get_rows(0)[0]
+	check(row.name == "Dee" and row.kills == 5 and row.deaths == 4 and row.headshots == 2, "all there, and the death before it was seen: %s" % row)
+	await _stop()
+
+
 ## Ann's machine: a client, amber, with Hal the host in seat 0 and Ben in 1.
 func _start_client() -> void:
 	Game.config = MatchConfig.new()
