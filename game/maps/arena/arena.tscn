@@ -51,11 +51,19 @@ pickups = {
 &"pickup_03": ExtResource("10"),
 &"pickup_04": ExtResource("11"),
 &"pickup_05": ExtResource("volt"),
-&"pickup_06": ExtResource("volt")
+&"pickup_06": ExtResource("volt"),
+&"pickup_13": ExtResource("11"),
+&"pickup_14": ExtResource("11"),
+&"pickup_15": ExtResource("11"),
+&"pickup_16": ExtResource("11")
 }
 pickup_respawn_sec = {
 &"pickup_03": 45.0,
-&"pickup_04": 30.0
+&"pickup_04": 30.0,
+&"pickup_13": 30.0,
+&"pickup_14": 30.0,
+&"pickup_15": 30.0,
+&"pickup_16": 30.0
 }
 
 [node name="Map" parent="." instance=ExtResource("2")]

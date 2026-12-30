@@ -188,6 +188,29 @@ func test_the_pad_on_the_arena() -> void:
 		check(other.name == "pickup_04" or (other as Node3D).global_position.distance_to(found[0].global_position) > 5.0, "not beside %s" % other.name)
 
 
+## Two pads in each team's yard, at the south and north exits, the amber ones the mirror of the cyan ones.
+func test_the_pads_in_the_yards() -> void:
+	level.free()
+	level = (load("res://game/maps/arena/arena.tscn") as PackedScene).instantiate() as Node3D
+	add_child(level)
+	await get_tree().physics_frame
+	for pair: Array in [["pickup_13", "pickup_14"], ["pickup_15", "pickup_16"]]:
+		var at: Array[Vector3] = []
+		for spot: String in pair:
+			var found: Array[WeaponPickup] = WeaponPickup.all.filter(func(p: WeaponPickup) -> bool: return p.get_parent().name == spot)
+			check(found.size() == 1, "%s is on the map" % spot)
+			if found.is_empty():
+				return
+			at.append(found[0].global_position)
+			check(found[0].def == HEAVY and found[0].respawn_sec == 30.0, "%s: the heavy pistol, back after 30 s" % spot)
+			for team: int in 2:
+				for point: Node in get_tree().get_nodes_in_group("spawn_team%d" % team):
+					check((point as Node3D).global_position.distance_to(found[0].global_position) > 1.5,
+							"%s is not on %s" % [spot, point.name])
+		check(at[0].x < -38.0 and at[1].x > 38.0, "one behind each team's wall: %s" % [at])
+		check(absf(at[0].x + at[1].x) < 0.1 and absf(at[0].y - at[1].y) < 0.1 and absf(at[0].z - at[1].z) < 0.1, "mirrored: %s" % [at])
+
+
 ## Two bots on real frames: one fetches it from a pad, then kills with it.
 func test_bot_takes_and_fires_it() -> void:
 	await BotSim.wait_for_navigation(get_tree())

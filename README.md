@@ -77,9 +77,9 @@ The game also pauses when its window loses focus. Sensitivity, field of view, vo
 - A volt rifle floats over a pad in each team's yard. It is a primary weapon too: a single-shot rifle with iron sights that shoots lightning, faster than the sniper rifle. One shot to the head kills
   up to about 56 m; to the body it takes four. On the ground, aimed shots go exactly where you look, also walking and sliding. Its five power cells are the magazine, ten
   rounds in all: the first shot from a cell dims it, the second uses it up and it pops off. A reload puts fresh cells in one by one, two rounds each. Firing stops the reload with whatever is in. 40 rounds; the pad has a new one 30 s later
-- A heavy pistol, the BREAKER, floats over the pad in the village street, between the well and the stacked crates. It is a secondary weapon: E swaps the pistol
+- A heavy pistol, the BREAKER, floats over the pad in the village street, between the well and the stacked crates, and over two pads in each team's yard, at its south and north exits. It is a secondary weapon: E swaps the pistol
   for it. It is as accurate as the pistol and hits much harder: one shot to the head kills up to about 30 m, three to the body up to 44 m. But it has only 7 rounds in the magazine
-  and 21 more, and fires more slowly. The pad has a new one 30 s later
+  and 21 more, and fires more slowly. A pad has a new one 30 s later
 - A shock hammer floats over the pad on the harbour quay. It is a melee weapon: E swaps the katana for it. The swing lands about 0.18 s after the
   click and kills whoever is right in front; the shockwave around the impact takes a third of full health off every enemy within 7.5 m in the open and
   throws them away. It has 5 charges, one per swing that comes down, hit or miss; switching weapons before the impact saves it.
