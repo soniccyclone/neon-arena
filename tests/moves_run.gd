@@ -7,19 +7,20 @@ const STARTS: Array[Vector3] = [Vector3(0, 0, 15), Vector3(-14, 0, -6), Vector3(
 
 
 ## Where the character is after each tick, and next to it its velocity. `c` must not tick by itself.
-static func play(c: Character, delta: float) -> PackedVector3Array:
+## Every six seconds it goes on from the next of `starts`.
+static func play(c: Character, delta: float, starts: Array[Vector3] = STARTS) -> PackedVector3Array:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 64
 	c.weapons.seed_spread(64)
 	var way: PackedVector3Array = []
 	var turn: float = 0.0
 	var hopping: bool = false
-	c.respawn(Transform3D(Basis.IDENTITY, STARTS[0]))
+	c.respawn(Transform3D(Basis.IDENTITY, starts[0]))
 	for i: int in 8:
 		c._physics_process(delta) # Down on the floor, wherever it was before.
 	for tick: int in TICKS:
 		if tick % (64 * 6) == 0:
-			var start: Vector3 = STARTS[(tick / (64 * 6)) % STARTS.size()]
+			var start: Vector3 = starts[(tick / (64 * 6)) % starts.size()]
 			c.respawn(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), start))
 			turn = 0.0
 			hopping = not hopping # Every other stretch stays on the ground, with its slides and steps.
