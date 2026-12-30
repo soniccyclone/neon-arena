@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LAN multiplayer, tried for real: a headless host and headless clients on 127.0.0.1, each played by a bot.
 
-    tools/heavy.sh python3 tools/net_test.py            (about 35 s; --keep prints where the logs and reports are)
+    tools/heavy.sh python3 tools/net_test.py            (about 50 s; --keep prints where the logs and reports are)
 
 First they run about. Every one of them writes down where it was itself and where it saw the others (tests/net/net_probe.gd). This script compares: did
 everybody (the host drawing at 30 fps, one client as fast as it can without a window, one at 60) see everybody move, how far in the past, and how far off. On the way the host starts a second match, one client leaves, a
@@ -43,7 +43,7 @@ def start(name, *args, player="--autotest"):
     log = open(out / f"{name}.log", "w")
     running[name] = subprocess.Popen(
         ["godot", "--headless", "--path", str(ROOT), "res://tests/net/net_probe.tscn", "--", player, f"--name={name}",
-         f"--port={port}", f"--probe-out={out / name}.json", *args], stdout=log, stderr=subprocess.STDOUT)
+         f"--port={port}", "--no-announce", f"--probe-out={out / name}.json", *args], stdout=log, stderr=subprocess.STDOUT)
 
 
 def wait_for_text(name, text, limit):
@@ -219,6 +219,9 @@ if len(reports) == 4 and all("table" in reports[n] for n in ("Hal", "Bea", "Bob"
     check(not any(row[0] == "Cid" for row in host["table"][2:]) and len(host["seats"]) == 3, "his seat is free")
 elif not problems:
     check(False, "everybody but Cid came to the results: %s" % {n: r["ended"] for n, r in reports.items()})
+
+print("\nThe list of matches")
+check(subprocess.call([sys.executable, str(ROOT / "tools" / "lan_test.py")]) == 0, "tools/lan_test.py")
 
 print("\n%s in %.0f s%s" % ("%d problems" % len(problems) if problems else "all good", time.time() - began,
                             f", files in {out}" if problems or "--keep" in sys.argv else ""))

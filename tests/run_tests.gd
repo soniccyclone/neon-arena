@@ -12,6 +12,8 @@ func _run() -> void:
 	await process_frame
 	# Leaving the settings menu saves: never into the settings of whoever runs the tests.
 	root.get_node("UserSettings").path = "user://test_run_settings.cfg"
+	# Nor a test's host into the JOIN list of whoever plays meanwhile.
+	root.get_node("CmdArgs").extra["no-announce"] = ""
 	var only: String = root.get_node("CmdArgs").extra.get("only", "")
 	var passed: int = 0
 	var failed: int = 0
