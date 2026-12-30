@@ -26,11 +26,14 @@ Desktop build only. A team deathmatch between people: shooting, health, kills, r
 pick up, so everybody fights with the machine gun, the pistol and the katana.
 
 - **Host**: main menu > HOST > choose the match > pick a character. The address to type is in the top left corner until the first friend is there, and in the menu (Esc).
-- **Friends**: main menu > JOIN > the host's address > pick a character. They drop into the running match. Up to 16 people, all with the same version of the game.
-- Or from the command line: `godot --path . -- --host` and `godot --path . -- --join=192.168.1.20`. Also `--port=N` (default 24680), `--name=Ann`, `--team=cyan`
+- **Friends**: main menu > JOIN > pick the match from the list > pick a character. They drop into the running match. Up to 16 people, all with the same version of the game.
+  The list shows every match on your network: the host's player name, map, players, and whether their version is yours. It refreshes by itself (also REFRESH).
+  Not listed? Type the address the host sees into the field under the list.
+- Or from the command line: `godot --path . -- --host` and `godot --path . -- --join` (the first match found on the network) or `--join=192.168.1.20`. `--no-announce` keeps a host off the list. Also `--port=N` (default 24680), `--name=Ann`, `--team=cyan`
   or `amber`, `--map=rooftops` (host), `--net-stats` (prints ping and smoothness every 2 s).
-- **It does not connect?** Only the host has to be reachable, on **UDP port 24680**. Windows asks on the first start: allow it on private networks. On Linux open the port if a firewall runs,
-  e.g. `sudo firewall-cmd --add-port=24680/udp`. Guest Wi-Fi often keeps devices from talking to each other: use the normal network or a cable.
+- **It does not connect, or the list stays empty?** The host has to be reachable on **UDP port 24680** (the game) and **UDP port 24681** (the list). Windows asks on the first start: allow it on
+  private networks. On Linux open the ports if a firewall runs, e.g. `sudo firewall-cmd --add-port=24680-24681/udp`; a strict firewall on a friend's computer can also swallow the answers to the
+  list. Guest Wi-Fi often keeps devices from talking to each other: use the normal network or a cable. Some routers only block the search (broadcast): then type the address.
 - The menu never stops a net match: whoever has it open stands there and can be shot. Only the host can restart the match, and it takes everybody along. When the host leaves, it is over for all.
 
 ## Controls
