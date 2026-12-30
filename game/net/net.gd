@@ -20,6 +20,8 @@ signal player_left(player: PlayerInfo)
 signal own_state_received(seat: int, state: NetState)
 ## Client: bytes of a whole snapshot.
 signal snapshot_received(bytes: PackedByteArray)
+## A reliable message about the running match (`NetMessages`). `from_seat`: whose machine sent it, on a client always NONE, as only the host talks to it.
+signal match_message_received(from_seat: int, bytes: PackedByteArray)
 
 const DEFAULT_PORT: int = 24680
 const HOST_PEER: int = 1
@@ -40,6 +42,8 @@ class Client:
 	var hello: NetCodec.Hello
 	## Has loaded the match and is playing.
 	var playing: bool = false
+	## What `flush` will send.
+	var outbox: Array[PackedByteArray] = []
 
 
 var mode: Mode = Mode.OFF
@@ -56,6 +60,8 @@ var me: NetCodec.Hello = NetCodec.Hello.new()
 ## Host: by peer id.
 var _clients: Dictionary[int, Client] = {}
 var _config: MatchConfig
+## Client: what `flush` will send to the host.
+var _outbox: Array[PackedByteArray] = []
 var _connect_left: float = 0.0
 var _received: NetState = NetState.new()
 
@@ -159,6 +165,7 @@ func close() -> void:
 	seat = NetSeats.NONE
 	roster = {}
 	_clients = {}
+	_outbox.clear()
 	_config = null
 	_connect_left = 0.0
 	_set_active(false)
@@ -194,6 +201,7 @@ func open_match(config: MatchConfig) -> void:
 	_config = config
 	for peer: int in _clients:
 		_clients[peer].playing = false
+		_clients[peer].outbox.clear()
 		_welcome(peer)
 
 
@@ -313,6 +321,7 @@ func _on_connected() -> void:
 
 
 func _on_welcome(welcome: NetCodec.Welcome) -> void:
+	_outbox.clear() # About a match that is over.
 	if welcome == null:
 		_fail("The host's match cannot be read. Both need the same build")
 		return
@@ -333,6 +342,37 @@ func _on_player(player: PlayerInfo) -> void:
 
 
 # --- Messages -----------------------------------------------------------------------------------
+
+## A message about the running match, reliable and in order: from a client to the host, from the host to everybody who plays, but for
+## `except_seat`. It goes out with the next `flush`.
+func post(bytes: PackedByteArray, except_seat: int = NetSeats.NONE) -> void:
+	if mode == Mode.CLIENT:
+		_outbox.append(bytes)
+		return
+	for peer: int in _clients:
+		if _clients[peer].playing and (except_seat == NetSeats.NONE or seats.find(peer) != except_seat):
+			_clients[peer].outbox.append(bytes)
+
+
+## Host: the same to one player only.
+func post_to(to_seat: int, bytes: PackedByteArray) -> void:
+	var client: Client = _clients.get(seats.get_peer(to_seat))
+	if client != null and client.playing:
+		client.outbox.append(bytes)
+
+
+## Once per tick: everything posted since, in one packet for each machine.
+func flush() -> void:
+	if not _outbox.is_empty():
+		_send(HOST_PEER, NetCodec.pack_batch(_outbox))
+		_outbox.clear()
+	for peer: int in _clients:
+		var outbox: Array[PackedByteArray] = _clients[peer].outbox
+		if not outbox.is_empty():
+			_send(peer, NetCodec.pack_batch(outbox))
+			outbox.clear()
+
+
 # Godot numbers the RPCs of a node by name and checks that both sides have the same ones. So these three are all there will ever be: a new
 # reliable message is a new `NetCodec.Kind`, or builds of different age could not even tell each other that they do not match.
 
@@ -343,9 +383,21 @@ func _send(peer: int, bytes: PackedByteArray) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _message(bytes: PackedByteArray) -> void:
-	var from: int = multiplayer.get_remote_sender_id()
+	_read(multiplayer.get_remote_sender_id(), bytes)
+
+
+func _read(from: int, bytes: PackedByteArray) -> void:
 	var kind: int = NetCodec.get_kind(bytes)
-	if mode == Mode.HOST:
+	if kind == NetCodec.Kind.BATCH:
+		for message: PackedByteArray in NetCodec.unpack_batch(bytes):
+			if NetCodec.get_kind(message) != NetCodec.Kind.BATCH:
+				_read(from, message)
+	elif kind > NetCodec.Kind.BATCH:
+		if mode == Mode.CLIENT and from == HOST_PEER:
+			match_message_received.emit(NetSeats.NONE, bytes)
+		elif mode == Mode.HOST and _clients.has(from) and _clients[from].playing:
+			match_message_received.emit(seats.find(from), bytes)
+	elif mode == Mode.HOST:
 		match kind:
 			NetCodec.Kind.HELLO: _on_hello(from, NetCodec.unpack_hello(bytes))
 			NetCodec.Kind.LOADED: _on_loaded(from)

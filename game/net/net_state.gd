@@ -33,6 +33,15 @@ func has(flag: int) -> bool:
 	return flags & flag != 0
 
 
+func set_flag(flag: int, on: bool) -> void:
+	flags = flags | flag if on else flags & ~flag
+
+
+## Whether this is of a life after `than`. The numbers go round, so the nearer way counts.
+static func is_newer_life(a: int, than: int) -> bool:
+	return a != than and ((a - than) & 0xff) < 128
+
+
 func copy_from(other: NetState) -> void:
 	seat = other.seat
 	life = other.life

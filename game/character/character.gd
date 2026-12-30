@@ -55,6 +55,8 @@ const MAX_HEALTH: float = 100.0
 
 ## Its place in a net match (`NetSeats`), the same on every machine. -1 in all other matches.
 var seat: int = -1
+## Which of its lives this is (0..255, going round), counted by the host of a net match. What was said about an earlier one is out of date.
+var life: int = 0
 ## Set by `follow` on a character that another machine moves. Null for everybody who is moved here.
 var puppet: CharacterPuppet = null
 ## Like `is_on_floor()`, but also right for a puppet, which never collides with anything.
@@ -144,6 +146,7 @@ func _physics_process(delta: float) -> void:
 	_previous_aim = weapons.aim.progress
 	_previous_dodge = _motor.dodge.progress
 	if puppet != null:
+		_protection_left = maxf(0.0, _protection_left - delta)
 		puppet.tick(delta)
 		_update_sea()
 		_update_eye(delta)
@@ -177,9 +180,14 @@ func _physics_process(delta: float) -> void:
 
 ## Applies damage and returns the amount dealt (0 for teammates, the dead and the spawn-protected).
 func take_damage(amount: float, attacker: Character, weapon_id: StringName, headshot: bool = false) -> float:
-	if not alive or amount <= 0.0 or is_spawn_protected() or puppet != null:
+	if not alive or amount <= 0.0:
 		return 0.0
 	if attacker != null and attacker != self and attacker.team == team:
+		return 0.0
+	if not Game.authority:
+		Game.damage_claimed.emit(self, amount, attacker, weapon_id, headshot)
+		return 0.0
+	if is_spawn_protected():
 		return 0.0
 	if not invulnerable:
 		health = maxf(0.0, health - amount)
@@ -210,7 +218,11 @@ func apply_knockback(impulse: Vector3, by: Character = null, weapon_id: StringNa
 
 ## Death by the level (the sea, a pit). Counts for whoever threw the character there.
 func kill_by_world(cause: StringName = &"world") -> void:
-	if not alive or puppet != null:
+	if not alive:
+		return
+	if not Game.authority:
+		if puppet == null: # Else its own machine says so.
+			Game.world_death_claimed.emit(self, cause)
 		return
 	if is_instance_valid(knocked_by) and knocked_by.team != team:
 		knocked_by.hit_landed.emit(self, health, false, true)
@@ -220,11 +232,11 @@ func kill_by_world(cause: StringName = &"world") -> void:
 
 
 ## Unconditional death (team switches). `killer` may be null.
-func kill(killer: Character = null, weapon_id: StringName = &"world") -> void:
+func kill(killer: Character = null, weapon_id: StringName = &"world", headshot: bool = false) -> void:
 	if alive:
 		health = 0.0
 		health_changed.emit(health)
-		_die(killer, weapon_id, false)
+		_die(killer, weapon_id, headshot)
 
 
 ## Brings the character back (or teleports it, if alive) with full health and a fresh loadout.
@@ -262,6 +274,21 @@ func set_spawn_protection(sec: float) -> void:
 func follow(with: CharacterPuppet) -> void:
 	puppet = with
 	_update_collision_layers()
+
+
+## What the host says a hit did. Death is another message.
+func show_damage(amount: float, health_left: float, attacker: Character, headshot: bool) -> void:
+	health = health_left
+	health_changed.emit(health)
+	damaged.emit(amount, attacker, attacker.get_eye_position() if attacker != null else global_position, headshot)
+
+
+## Down on the ground, without a report: it died before this machine came, or the news of how is still on its way.
+func lie_dead() -> void:
+	if alive:
+		health = 0.0
+		health_changed.emit(health)
+		_die(null, &"world", false, false)
 
 
 func get_dodge_progress() -> float:
@@ -434,7 +461,7 @@ func _reset_state() -> void:
 	health_changed.emit(health)
 
 
-func _die(killer: Character, weapon_id: StringName, headshot: bool) -> void:
+func _die(killer: Character, weapon_id: StringName, headshot: bool, report: bool = true) -> void:
 	alive = false
 	sprinting = false
 	_motor.reset()
@@ -442,7 +469,8 @@ func _die(killer: Character, weapon_id: StringName, headshot: bool) -> void:
 	_update_collision_layers()
 	weapons.roll_death_drops()
 	died.emit(killer, weapon_id, headshot)
-	Game.report_kill(killer, self, weapon_id, headshot)
+	if report:
+		Game.report_kill(killer, self, weapon_id, headshot)
 	WeaponPickup.drop_all(self)
 
 

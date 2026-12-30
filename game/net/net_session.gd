@@ -1,10 +1,10 @@
 class_name NetSession
 extends MatchSession
 ## A match with people on other machines. Every machine runs the whole level and moves its own character with the usual code; all others are
-## puppets (`CharacterPuppet`). The host sends what everybody does to everybody, and owns the clock, the score and the end of the match.
+## puppets (`CharacterPuppet`). The host sends what everybody does to everybody, and owns health, deaths, respawns, the clock, the score and
+## the end of the match (`Game.authority`; `NetCombat` has the messages about all that).
 ##
-## So far without bots, damage and weapons on the map: people run about together. Dying in the sea and respawning is up to each player's own
-## machine for now; the life counter and the health in `NetState` are there for the host to take that over.
+## So far without bots and weapons on the map.
 
 ## How far in the past other people are shown, seconds: on a client, whose news come every `SNAPSHOT_TICKS` by way of the host, and on the
 ## host, which hears of everybody 64 times a second. Lower is more up to date, too low stutters: see `get_stats`.
@@ -16,14 +16,15 @@ const STATS_SEC: float = 2.0
 ## Characters by seat, our own included.
 var by_seat: Dictionary[int, Character] = {}
 
-## Host: the newest state of every other player as it came in.
+var combat: NetCombat
+
+## Host: the newest state of every other player as it came in. None between the order to respawn and the first state of that life.
 var _latest: Dictionary[int, NetState] = {}
 var _own: NetState = NetState.new()
 var _incoming: NetState = NetState.new()
 var _header: NetCodec.Header = NetCodec.Header.new()
 var _own_bytes: PackedByteArray = []
 var _snapshot: PackedByteArray = []
-var _life: int = 0
 var _last_tick: int = -1
 var _stats_left: float = STATS_SEC
 var _address_line: Label
@@ -35,7 +36,9 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	Game.authority = Net.is_host()
 	warmup_sec = 0.0 # People drop into a running match.
+	combat = NetCombat.new(self)
 	Net.player_joined.connect(_on_player_joined)
 	Net.player_left.connect(_on_player_left)
 	super()
@@ -43,6 +46,7 @@ func _ready() -> void:
 		for info: PlayerInfo in Net.roster.values():
 			info.kills = 0
 			info.deaths = 0
+			info.headshots = 0
 		Net.own_state_received.connect(_on_own_state)
 		_add_address_line()
 		Net.open_match(Game.config)
@@ -51,11 +55,16 @@ func _ready() -> void:
 		Net.report_loaded()
 
 
+func _exit_tree() -> void:
+	Game.authority = true
+
+
 func _physics_process(delta: float) -> void:
 	super(delta)
-	_own.capture(player, _life, Engine.get_physics_frames())
+	_own.capture(player, player.life, Engine.get_physics_frames())
 	if not Net.is_active():
 		return
+	Net.flush()
 	if not Net.is_host():
 		NetCodec.write_state(_own_bytes, 0, _own)
 		Net.send_own_state(_own_bytes)
@@ -82,8 +91,8 @@ func _load_level() -> Node3D:
 func _spawn_everyone() -> void:
 	_spawn_player()
 	player.seat = Net.seat
-	by_seat[Net.seat] = player
-	player.respawned.connect(func() -> void: _life = (_life + 1) & 0xff)
+	_enlist(player)
+	combat.announce(player)
 	if CmdArgs.autotest:
 		_add_brain(player)
 
@@ -93,15 +102,41 @@ func _get_player_name() -> String:
 	return info.name if info != null else super()
 
 
-## Someone else's character enters with the first news of where it is.
-func _add_puppet(state: NetState) -> void:
-	var info: PlayerInfo = Net.roster[state.seat]
-	var c: Character = spawn_at(info.name, info.get_team(), info.avatar, Transform3D(Basis(Vector3.UP, state.yaw), state.position))
-	c.seat = state.seat
-	c.follow(CharacterPuppet.new(c, state, HOST_DELAY if Net.is_host() else CLIENT_DELAY))
+func _enlist(c: Character) -> void:
+	by_seat[c.seat] = c
+	if Net.is_host():
+		combat.watch(c)
+
+
+## Someone else's character enters. `first`: what its owner says of it, null if that is not known yet.
+func _add_puppet(info: PlayerInfo, at: Transform3D, first: NetState = null) -> Character:
+	var c: Character = spawn_at(info.name, info.get_team(), info.avatar, at)
+	c.seat = info.seat
+	c.follow(CharacterPuppet.new(c, first, HOST_DELAY if Net.is_host() else CLIENT_DELAY))
+	c.puppet.on_host = Net.is_host()
 	c.kills = info.kills
 	c.deaths = info.deaths
-	by_seat[state.seat] = c
+	_headshots[c] = info.headshots
+	_enlist(c)
+	return c
+
+
+## Everybody: a character starts a life that the host has ordered.
+func begin_life(c: Character, life: int, at: Transform3D, protection_sec: float) -> void:
+	c.life = life
+	_respawns.erase(c)
+	if c.puppet != null:
+		c.puppet.restart()
+	c.respawn(at, protection_sec)
+
+
+## The host calls the dead back; the others wait for its word.
+func _respawn(c: Character, at: Transform3D, protection_sec: float) -> void:
+	if not Net.is_host():
+		return
+	begin_life(c, (c.life + 1) & 0xff, at, protection_sec)
+	_latest.erase(c.seat)
+	combat.tell_respawn(c, protection_sec)
 
 
 ## The roster keeps the numbers of everybody, for those who join later.
@@ -112,15 +147,20 @@ func _on_kill_reported(killer: Character, victim: Character, weapon_id: StringNa
 		if info != null:
 			info.kills = c.kills
 			info.deaths = c.deaths
+			info.headshots = _headshots.get(c, 0)
 
 
-func _show(state: NetState) -> void:
-	if state.seat == Net.seat or not Net.roster.has(state.seat):
-		return
-	if by_seat.has(state.seat):
-		by_seat[state.seat].puppet.push(state)
-	else:
-		_add_puppet(state)
+## Nothing is dropped yet. A client only counts down for its own player.
+func _on_died(killer: Character, weapon_id: StringName, headshot: bool, victim: Character) -> void:
+	victim.weapons.death_drops.clear()
+	if Net.is_host() or victim == player:
+		super(killer, weapon_id, headshot, victim)
+
+
+func _on_match_ended(winning_team: int) -> void:
+	super(winning_team)
+	if Net.is_host():
+		combat.tell_match()
 
 
 func _on_player_joined(info: PlayerInfo) -> void:
@@ -145,27 +185,34 @@ func _on_seat_freed(_seat: int) -> void:
 	pass
 
 
-## Nothing is dropped, and only the own character comes back by this machine's clock.
-func _on_died(killer: Character, weapon_id: StringName, headshot: bool, victim: Character) -> void:
-	victim.weapons.death_drops.clear()
-	if victim.puppet == null:
-		super(killer, weapon_id, headshot, victim)
-
-
 # --- Host ---------------------------------------------------------------------------------------
 
 func _on_own_state(from_seat: int, state: NetState) -> void:
 	if not Net.roster.has(from_seat):
 		return
+	if not by_seat.has(from_seat):
+		_admit(from_seat)
+	var c: Character = by_seat[from_seat]
+	if state.life != c.life:
+		return # From before a respawn.
 	if not _latest.has(from_seat):
 		_latest[from_seat] = NetState.new()
 	elif state.stamp <= _latest[from_seat].stamp:
 		return
 	_latest[from_seat].copy_from(state)
-	_show(state)
+	c.puppet.push(state)
+
+
+## The first word of somebody who has loaded the match: they get a place, and hear how things stand.
+func _admit(seat: int) -> void:
+	var info: PlayerInfo = Net.roster[seat]
+	var c: Character = _add_puppet(info, SpawnSelector.pick(get_tree(), info.get_team()))
+	_respawn(c, c.global_transform, Game.config.spawn_protection_sec)
+	combat.tell_match(seat)
 
 
 ## The states of the others go out as they came in, with the clock of their owners. Passing on what this machine shows would add its delay.
+## Only what the host decides is put in.
 func _send_snapshot() -> void:
 	_fill_header(_header)
 	_header.count = 1 + _latest.size()
@@ -175,7 +222,12 @@ func _send_snapshot() -> void:
 	NetCodec.write_header(_snapshot, _header)
 	NetCodec.write_state(_snapshot, NetCodec.get_snapshot_size(0), _own)
 	var i: int = 1
-	for state: NetState in _latest.values():
+	for seat: int in _latest:
+		var state: NetState = _latest[seat]
+		var c: Character = by_seat[seat]
+		state.health = c.health
+		state.set_flag(NetState.ALIVE, c.alive)
+		state.set_flag(NetState.PROTECTED, c.is_spawn_protected())
 		NetCodec.write_state(_snapshot, NetCodec.get_snapshot_size(i), state)
 		i += 1
 	Net.broadcast_snapshot(_snapshot)
@@ -186,8 +238,6 @@ func _fill_header(h: NetCodec.Header) -> void:
 	h.phase = Game.state
 	h.time_left = Game.time_left
 	h.time_elapsed = Game.time_elapsed
-	h.scores[0] = Game.scores[0]
-	h.scores[1] = Game.scores[1]
 
 
 # --- Client -------------------------------------------------------------------------------------
@@ -202,20 +252,38 @@ func _on_snapshot(bytes: PackedByteArray) -> void:
 			_show(_incoming)
 
 
-func _follow_match(h: NetCodec.Header) -> void:
-	if _over:
+func _show(state: NetState) -> void:
+	if state.seat == Net.seat or not Net.roster.has(state.seat):
 		return
-	for team: int in Game.TEAM_COUNT:
-		if Game.scores[team] != h.scores[team]:
-			Game.scores[team] = h.scores[team]
-			Game.score_changed.emit(team, h.scores[team])
+	if by_seat.has(state.seat):
+		by_seat[state.seat].puppet.push(state)
+		return
+	var c: Character = _add_puppet(Net.roster[state.seat], Transform3D(Basis(Vector3.UP, state.yaw), state.position), state)
+	c.health = state.health
+
+
+## The clock. That the match is over is a message of its own, which comes after the kill that decided it.
+func _follow_match(h: NetCodec.Header) -> void:
+	if _over or h.phase != Game.MatchState.PLAYING:
+		return
 	Game.time_elapsed = h.time_elapsed
-	if h.phase == Game.MatchState.ENDED:
-		Game.time_left = h.time_left
-		Game.end_match()
-	else:
-		# Never quite zero: the match is over when the host says so.
-		Game.time_left = maxf(h.time_left, 0.1)
+	Game.time_left = h.time_left
+
+
+func show_scores(scores: Array[int]) -> void:
+	for team: int in Game.TEAM_COUNT:
+		if Game.scores[team] != scores[team]:
+			Game.scores[team] = scores[team]
+			Game.score_changed.emit(team, scores[team])
+
+
+## A kill that this machine cannot show whole, because it has not seen one of the two yet. Those with a character are counted with it.
+func count_unseen(d: NetMessages.Death) -> void:
+	if Net.roster.has(d.victim) and not by_seat.has(d.victim):
+		Net.roster[d.victim].deaths += 1
+	if Net.roster.has(d.killer) and not by_seat.has(d.killer):
+		Net.roster[d.killer].kills += 1
+		Net.roster[d.killer].headshots += int(d.headshot)
 
 
 # --- On the screen ------------------------------------------------------------------------------
