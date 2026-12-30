@@ -53,3 +53,24 @@ func test_the_chart_is_never_wrong() -> void:
 		check(wrong_mesh == 0, "and the navmesh, but for %d" % wrong_mesh)
 		scene.free()
 		await get_tree().physics_frame
+
+
+## The chart takes most of a second, on another core. Whoever leaves a match before it is there must not have to wait for it.
+func test_dropping_the_chart_waits_for_nothing() -> void:
+	for map: String in MAPS:
+		var scene: Node3D = (load(map) as PackedScene).instantiate() as Node3D
+		add_child(scene)
+		await BotSim.wait_for_navigation(get_tree())
+		for wait_msec: int in [0, 50, 200]:
+			var ground: BotGround = BotGround.new()
+			var began: int = Time.get_ticks_usec()
+			ground.survey(scene.find_children("*", "NavigationRegion3D", true, false)[0] as NavigationRegion3D)
+			var begun: int = Time.get_ticks_usec()
+			OS.delay_msec(wait_msec)
+			var dropped: int = Time.get_ticks_usec()
+			ground = null
+			var took: float = (Time.get_ticks_usec() - dropped) / 1000.0
+			print("      %s: begun in %.1f ms, dropped after %d ms in %.1f ms" % [map, (begun - began) / 1000.0, wait_msec, took])
+			check(took < 100.0, "dropped at once: %.1f ms" % took)
+		scene.free()
+		await get_tree().physics_frame

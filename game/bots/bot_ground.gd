@@ -29,6 +29,8 @@ var _width: int = 0
 var _depth: int = 0
 var _task: int = -1
 var _made: Array = []
+## Raised when nobody wants the chart any more: a match that is left right after its start must not wait for it.
+var _enough: Semaphore = Semaphore.new()
 
 
 ## Begins to chart the navmesh of `region` and the floors around it.
@@ -37,11 +39,12 @@ func survey(region: NavigationRegion3D) -> void:
 	var polygons: Array[PackedInt32Array] = []
 	for i: int in mesh.get_polygon_count():
 		polygons.append(mesh.get_polygon(i))
-	_task = WorkerThreadPool.add_task(_chart.bind(region.global_transform * mesh.get_vertices(), polygons, _collect(region), _made), false, "Chart of the ground for bots")
+	_task = WorkerThreadPool.add_task(_chart.bind(region.global_transform * mesh.get_vertices(), polygons, _collect(region), _made, _enough), false, "Chart of the ground for bots")
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _task >= 0:
+		_enough.post()
 		WorkerThreadPool.wait_for_task_completion(_task)
 
 
@@ -121,7 +124,7 @@ static func _collect(region: NavigationRegion3D) -> PackedVector3Array:
 	return faces
 
 
-static func _chart(corners: PackedVector3Array, polygons: Array[PackedInt32Array], faces: PackedVector3Array, into: Array) -> void:
+static func _chart(corners: PackedVector3Array, polygons: Array[PackedInt32Array], faces: PackedVector3Array, into: Array, enough: Semaphore) -> void:
 	var low: Vector2 = Vector2(INF, INF)
 	var high: Vector2 = Vector2(-INF, -INF)
 	for corner: Vector3 in corners:
@@ -134,6 +137,8 @@ static func _chart(corners: PackedVector3Array, polygons: Array[PackedInt32Array
 	# Per square its floors: covered area, lowest, highest.
 	var floors: Dictionary[int, PackedVector3Array] = {}
 	for polygon: PackedInt32Array in polygons:
+		if _is_enough(enough):
+			return
 		_add(corners, polygon, frame, floors)
 	var levels: PackedVector2Array = []
 	levels.resize(frame.size.x * frame.size.y)
@@ -144,14 +149,25 @@ static func _chart(corners: PackedVector3Array, polygons: Array[PackedInt32Array
 			levels[cell] = Vector2(found[0].y, found[0].z)
 	into.append(levels)
 	into.append(frame)
-	var known: PackedVector2Array = _chart_floors(faces, frame, floors, levels)
+	var known: PackedVector2Array = _chart_floors(faces, frame, floors, levels, enough)
+	if _is_enough(enough):
+		return
 	into.append(known)
 	into.append(_widen(_widen(known, frame.size, 1), frame.size, frame.size.x))
 
 
+## Stays raised.
+static func _is_enough(enough: Semaphore) -> bool:
+	if not enough.try_wait():
+		return false
+	enough.post()
+	return true
+
+
 ## Per square the parts of the map that face up and cover all of it, from the lowest that belongs to the navmesh there upwards. Where they leave a gap,
 ## what the navmesh itself says.
-static func _chart_floors(faces: PackedVector3Array, frame: Rect2i, floors: Dictionary[int, PackedVector3Array], levels: PackedVector2Array) -> PackedVector2Array:
+static func _chart_floors(faces: PackedVector3Array, frame: Rect2i, floors: Dictionary[int, PackedVector3Array], levels: PackedVector2Array,
+		enough: Semaphore) -> PackedVector2Array:
 	var width: int = frame.size.x
 	# The lowest navmesh in and beside each square.
 	var lowest: Dictionary[int, float] = {}
@@ -162,6 +178,8 @@ static func _chart_floors(faces: PackedVector3Array, frame: Rect2i, floors: Dict
 	# Square -> [highest place, lowest place, outline] of what faces up there.
 	var pieces: Dictionary[int, Array] = {}
 	for i: int in range(0, faces.size(), 3):
+		if _is_enough(enough):
+			return []
 		var a: Vector3 = faces[i]
 		var b: Vector3 = faces[i + 1]
 		var c: Vector3 = faces[i + 2]
@@ -194,6 +212,8 @@ static func _chart_floors(faces: PackedVector3Array, frame: Rect2i, floors: Dict
 	for cell: int in lowest:
 		if cell < 0 or cell >= levels.size():
 			continue
+		if _is_enough(enough):
+			return []
 		if levels[cell].x > -INF:
 			known[cell] = levels[cell] + Vector2(-TOLERANCE, TOLERANCE)
 		var there: Array = pieces.get(cell, [])
