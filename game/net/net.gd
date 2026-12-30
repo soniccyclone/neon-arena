@@ -6,7 +6,8 @@ extends Node
 ## seat and the match, loads the map, says LOADED, and is in. The host sends a WELCOME again to start another match.
 ## Protocol and layout of all messages: `NetCodec`.
 ##
-## User args: --host, --join=ADDRESS, --port=N, --name=NAME, --team=cyan|amber, --net-stats (prints ping and buffer misses).
+## User args: --host, --join=ADDRESS, --port=N, --name=NAME, --team=cyan|amber, --net-stats (prints ping and buffer misses). A host is
+## listed on the local network (`LanBeacon`) unless --no-announce.
 
 enum Mode { OFF, HOST, CLIENT }
 
@@ -60,6 +61,8 @@ var seats: NetSeats = NetSeats.new()
 var seat_rank: Callable = Callable()
 ## What we tell the host about ourselves.
 var me: NetCodec.Hello = NetCodec.Hello.new()
+## Host: answers those who look for a match. Null otherwise.
+var beacon: LanBeacon
 
 ## Host: by peer id.
 var _clients: Dictionary[int, Client] = {}
@@ -137,6 +140,10 @@ func host(on_port: int = DEFAULT_PORT) -> String:
 	roster = {seat: _make_player(seat, me)}
 	multiplayer.multiplayer_peer = peer
 	_set_active(true)
+	if not CmdArgs.extra.has("no-announce"):
+		beacon = LanBeacon.new()
+		add_child(beacon)
+		beacon.announce()
 	print("Net: hosting on UDP port %d. Join with: %s" % [port, ", ".join(get_addresses())])
 	return ""
 
@@ -173,6 +180,9 @@ func close() -> void:
 	_config = null
 	_connect_left = 0.0
 	_set_active(false)
+	if beacon != null:
+		beacon.free() # At once: the next `host` wants its port.
+		beacon = null
 	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	if peer != null:
@@ -207,6 +217,11 @@ func open_match(config: MatchConfig) -> void:
 		_clients[peer].playing = false
 		_clients[peer].outbox.clear()
 		_welcome(peer)
+
+
+## Of the match that can be joined, or empty. Host only.
+func get_map() -> StringName:
+	return _config.map if _config != null else &""
 
 
 ## The host is between two matches. Whoever comes now is called in when the next one begins.

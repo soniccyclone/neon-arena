@@ -195,6 +195,25 @@ func test_dead_bot_goes_first_and_the_full_match() -> void:
 	await _stop()
 
 
+## What the JOIN list of somebody on the network shows: people, not bots. Otherwise every match would look full.
+func test_the_list_counts_people_only() -> void:
+	await _start_host()
+	var beacon: LanBeacon = LanBeacon.new() # Without a socket.
+	var entry: LanBeacon.Entry = LanBeacon.unpack_reply(LanBeacon.pack_reply(beacon._describe()))
+	check(Game.characters.size() == 16 and entry.humans == 1 and entry.seats == 16, "a host with 15 bots: %d/%d" % [entry.humans, entry.seats])
+	check(entry.get_problem().is_empty() and JoinMenu.get_line(entry).contains("1/16"), "can be joined: " + JoinMenu.get_line(entry))
+	var peer: int = _connect_as("Ann", 1)
+	Net._on_loaded(peer)
+	check(beacon._describe().humans == 2, "with Ann")
+	Net._on_peer_disconnected(peer)
+	check(beacon._describe().humans == 1, "and without her")
+	for i: int in 15:
+		_join("P%d" % i, -1)
+	check(beacon._describe().get_problem() == "full", "16 people are full")
+	beacon.free()
+	await _stop()
+
+
 ## The host starts another match: all start from nothing, and bots play for the people until they have loaded it.
 func test_rematch() -> void:
 	await _start_host()
@@ -454,10 +473,13 @@ func test_katana_against_somebody_who_is_not_solid() -> void:
 	var play: Callable = func() -> void:
 		tick[0] += 1
 		ann.health = 100.0
+		if bot.alive and bot.weapons.current.def.id != &"katana":
+			bot.weapons.equip(&"katana") # By itself it may first back off, out of reach, with an empty gun.
 		if not bot.is_queued_for_deletion() and bot.alive:
 			nearest[0] = minf(nearest[0], Vector2(ann.global_position.x - bot.global_position.x, ann.global_position.z - bot.global_position.z).length())
 		Net.own_state_received.emit(ann.seat, _state(ann.seat, tick[0], ann.life, spot[0]))
-	check(await _run_until(func() -> bool: return cuts[0] > 0 or not ann.alive, 12.0, play), "it cuts her")
+	check(await _run_until(func() -> bool: return cuts[0] > 0 or not ann.alive, 12.0, play), "it cuts her: %d cuts in %d ticks, nearest %.2f m, now %.2f m, bot at %s from %s, holds %s, sees her %s" % [cuts[0], tick[0], nearest[0],
+			bot.global_position.distance_to(ann.global_position), bot.global_position, spot[0], bot.weapons.current.def.id, bot.has_line_of_sight(ann.get_aim_point())])
 	check(nearest[0] > 0.55, "without running into her: %.2f m" % nearest[0])
 	# She jumps right into it.
 	if ann.alive:

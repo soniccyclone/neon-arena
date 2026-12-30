@@ -589,3 +589,136 @@ func test_join_menu() -> void:
 	check(app.net_role == &"" and app.screen == &"setup", "PLAY is a match alone again")
 	UserSettings.join_address = remembered
 	await _close(app)
+
+
+# --- Looking for matches on the local network ---------------------------------------------------
+
+func _offer(changes: Dictionary = {}) -> LanBeacon.Entry:
+	var entry: LanBeacon.Entry = LanBeacon.Entry.new()
+	entry.name = "Ann"
+	entry.map = &"arena"
+	entry.humans = 2
+	for key: String in changes:
+		entry.set(key, changes[key])
+	return entry
+
+
+func test_discovery_packets_round_trip() -> void:
+	check(LanBeacon.is_query(LanBeacon.pack_query()), "a question")
+	var sent: LanBeacon.Entry = _offer({"protocol": 7, "port": 40000, "phase": LanBeacon.Phase.RESULTS, "name": "Zoë ✓", "map": &"rooftops"})
+	var bytes: PackedByteArray = LanBeacon.pack_reply(sent)
+	var got: LanBeacon.Entry = LanBeacon.unpack_reply(bytes)
+	check(got != null and got.protocol == 7 and got.port == 40000 and got.humans == 2 and got.seats == 16 and got.phase == sent.phase
+			and got.name == sent.name and got.map == sent.map, "the answer")
+	var longest: PackedByteArray = LanBeacon.pack_reply(_offer({"name": "😀".repeat(99), "map": StringName("a".repeat(99))}))
+	check(longest.size() <= LanBeacon.MAX_REPLY and longest.size() < LanBeacon.QUERY_SIZE, "no answer is longer than the question")
+	check(LanBeacon.unpack_reply(longest).name.length() == NetCodec.NAME_LENGTH, "a long name is cut")
+
+
+func test_discovery_ignores_what_is_not_a_reply() -> void:
+	var good: PackedByteArray = LanBeacon.pack_reply(_offer())
+	check(LanBeacon.unpack_reply(good) != null, "the one to spoil")
+	var bad: Array[PackedByteArray] = [[], good.slice(0, -1), good + PackedByteArray([0]), LanBeacon.pack_query()]
+	for spoil: Array in [[0, 88], [3, 50], [9, 0], [8, 17], [10, 3], [11, 200], [11, 0], [good.size() - 1, 32], [12, 0xff], [12, 0]]:
+		var copy: PackedByteArray = good.duplicate()
+		copy[spoil[0]] = spoil[1]
+		bad.append(copy)
+	var no_port: PackedByteArray = good.duplicate()
+	no_port.encode_u16(6, 0)
+	bad.append(no_port)
+	var huge: PackedByteArray = good.duplicate()
+	huge.resize(2000)
+	bad.append(huge)
+	var random: RandomNumberGenerator = RandomNumberGenerator.new()
+	random.seed = 60
+	for i: int in 300:
+		var noise: PackedByteArray = good.slice(0, 4) if i % 2 == 0 else PackedByteArray()
+		for k: int in random.randi_range(0, 150):
+			noise.append(random.randi_range(0, 255))
+		bad.append(noise)
+	for i: int in bad.size():
+		check(LanBeacon.unpack_reply(bad[i]) == null, "packet %d is ignored" % i)
+	check(not LanBeacon.is_query(good) and not LanBeacon.is_query(LanBeacon.pack_query().slice(0, 4)), "nor is that a question")
+
+
+func test_discovery_cleans_names() -> void:
+	var name: String = "  A\tn\nn" + String.chr(0x1b) + String.chr(0x202e) + String.chr(0x85) + "  "
+	check(LanBeacon.unpack_reply(LanBeacon.pack_reply(_offer({"name": name}))).name == "Ann", "no control characters")
+	for ip: String in ["127.0.0.1", "192.168.1.20", "10.1.2.3", "172.31.0.1", "100.64.0.1"]:
+		check(LanBeacon.is_local_network(ip), ip)
+	for ip: String in ["8.8.8.8", "172.32.0.1", "192.169.0.1", "fe80::1", ""]:
+		check(not LanBeacon.is_local_network(ip), "not " + ip)
+
+
+func test_discovery_list() -> void:
+	var list: LanBeacon = LanBeacon.new()
+	add_child(list)
+	var ann: PackedByteArray = LanBeacon.pack_reply(_offer())
+	list.take(ann, "192.168.1.20", 10.0)
+	list.take(ann, "8.8.8.8", 10.0)
+	list.take(LanBeacon.pack_reply(_offer({"protocol": NetCodec.PROTOCOL + 1, "name": "Old"})), "192.168.1.21", 11.0)
+	check(list.entries.size() == 2, "two hosts, none from outside")
+	var first: LanBeacon.Entry = list.entries.values()[0]
+	check(first.get_problem().is_empty() and first.get_address() == "192.168.1.20" and first.get_address(true) == "192.168.1.20:24680", "joinable")
+	check(list.entries.values()[1].get_problem().contains("different version"), "another build is marked")
+	list.take(LanBeacon.pack_reply(_offer({"humans": 16})), "192.168.1.20", 12.0)
+	check(list.entries.size() == 2 and list.entries.values()[0].get_problem() == "full", "updated in place")
+	list.expire(11.0 + LanBeacon.EXPIRE_SEC + 0.1)
+	check(list.entries.size() == 1 and list.entries.values()[0].name == "Ann", "who is silent is gone")
+	list.expire(30.0)
+	check(list.entries.is_empty(), "all of them")
+	for i: int in 40:
+		list.take(ann, "10.0.0.%d" % i, 30.0)
+	check(list.entries.size() == LanBeacon.MAX_ENTRIES, "no endless list")
+	list.free()
+
+
+func test_a_reply_says_nothing_personal() -> void:
+	CmdArgs.extra.erase("no-announce")
+	CmdArgs.extra["discovery-port"] = str(randi_range(20000, 29000))
+	var app: App = await _make_app()
+	await _host(app)
+	var entry: LanBeacon.Entry = Net.beacon._describe() if Net.beacon != null else null
+	check(entry != null and entry.name == "Player 1" and entry.humans == 1 and entry.seats == 16 and entry.port == Net.port
+			and entry.phase == LanBeacon.Phase.PLAYING and MapList.SCENES.has(entry.map), "what the host says")
+	var text: String = LanBeacon.pack_reply(entry).get_string_from_ascii().to_lower() if entry != null else ""
+	var host_name: Array = []
+	OS.execute("hostname", [], host_name)
+	var personal: Array = [OS.get_environment("USER"), OS.get_environment("USERNAME"), OS.get_environment("HOME"),
+			OS.get_environment("HOSTNAME"), OS.get_environment("COMPUTERNAME"), OS.get_user_data_dir()]
+	personal.append_array(host_name)
+	for secret: String in personal:
+		if secret.strip_edges().length() > 2:
+			check(not text.contains(secret.strip_edges().to_lower()), "the reply holds nothing of this computer")
+	await _close(app)
+	check(Net.beacon == null, "silent once the match is over")
+	CmdArgs.extra["no-announce"] = ""
+	CmdArgs.extra.erase("discovery-port")
+
+
+func test_join_menu_lists_matches() -> void:
+	CmdArgs.extra["discovery-port"] = str(randi_range(20000, 29000)) # Where nobody is.
+	var remembered: String = UserSettings.join_address
+	UserSettings.join_address = ""
+	var app: App = await _make_app()
+	app.do_action(&"join")
+	var menu: JoinMenu = app._menu as JoinMenu
+	await get_tree().process_frame
+	check(menu.found.is_empty() and menu._empty.visible, "says that there is nothing yet")
+	var now: float = Time.get_ticks_usec() / 1000000.0
+	menu.finder.take(LanBeacon.pack_reply(_offer({"protocol": NetCodec.PROTOCOL + 1})), "192.168.1.21", now)
+	menu.finder.take(LanBeacon.pack_reply(_offer({"port": 1234})), "192.168.1.20", now)
+	check(menu.found.size() == 2 and not menu._empty.visible, "listed")
+	var old: Button = menu.found["192.168.1.21:24680"]
+	var ann: Button = menu.found["192.168.1.20:1234"]
+	check(old.disabled and old.text.contains("different version"), "another build cannot be joined")
+	check(not ann.disabled and ann.text.contains("Ann") and ann.text.contains("ARENA") and ann.text.contains("2/16"), ann.text)
+	check(ann.has_focus(), "the first match has the focus")
+	menu.finder.take(LanBeacon.pack_reply(_offer({"name": "Cid"})), "192.168.1.22", now)
+	check(ann.has_focus(), "and keeps it when another one shows up")
+	check((menu.body.get_combined_minimum_size().y) <= 700.0, "fits 720 rows: %.0f" % menu.body.get_combined_minimum_size().y)
+	ann.pressed.emit()
+	check(app.screen == &"character" and UserSettings.join_address == "192.168.1.20:1234", "picked: on to the character")
+	UserSettings.join_address = remembered
+	CmdArgs.extra.erase("discovery-port")
+	await _close(app)

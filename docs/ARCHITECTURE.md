@@ -600,6 +600,7 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 | `net_messages.gd` (`NetMessages`) | the reliable messages about the fight, one class each |
 | `net_combat.gd` (`NetCombat`) | sends and acts on them: actions, claims, damage, deaths, respawns, end of the match |
 | `net_session.gd` (`NetSession extends MatchSession`) | the match: makes puppets and the host's bots, sends and takes in states, begins lives |
+| `lan_beacon.gd` (`LanBeacon`) | finding matches on the local network: see Discovery |
 
 **Messages.** Reliable ones go through one RPC, the first byte is the `NetCodec.Kind`. The two frequent ones have an RPC and a channel each, unreliable and ordered.
 
@@ -621,7 +622,7 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 | own state | client, host | every tick (64 Hz) | one `NetState`, 36 bytes |
 | snapshot | host, clients | every 2nd tick | tick, phase, clock, a `NetState` for everybody (590 bytes with 16), with health, alive and protected as the host has them |
 
-- A changed layout needs a new `PROTOCOL`. Do not add RPCs to `Net`: Godot numbers them by name, so builds of different age could no longer refuse each other properly. Add a `Kind`.
+- A changed layout needs a new `PROTOCOL` (the discovery packets are apart, see below). Do not add RPCs to `Net`: Godot numbers them by name, so builds of different age could no longer refuse each other properly. Add a `Kind`.
 - `NetState.stamp` is the tick of the *owner's* clock, and the host passes states on as they came. So each buffer runs on the clock of the character's owner, and uneven packets between client and host do
   not show on a third machine.
 - `Net.post(bytes)` queues a message about the match (client: to the host, host: to all who play), `Net.flush()` sends one packet per machine at the end of the tick. Everything that must keep its order is on this one channel.
@@ -660,6 +661,22 @@ somewhere without a move pushes others away (4.4 m in the test), and what is in 
   weapons on the map: 10 to 12 kills a minute among bots in place of 16 to 20 (`bot_sim -- --no-pads`).
 - *Cost*: a tick of the host's scripts takes as long as in a match alone, 1.8 ms on average with 0 to 3 friends (`net_probe.tscn -- --autotest --probe-cost=30`, with and without `--host`).
 
+**Discovery** (`LanBeacon`, desktop only). Query and reply over plain UDP, beside ENet. The JOIN screen (and `--join` without an address, for `FIND_SEC`) broadcasts a query every second to
+255.255.255.255, to 127.0.0.1 and to `x.y.z.255` of every local network (Godot does not tell netmasks, so /24 is assumed), on the discovery port 24681 and the seven after it. A host
+(`Net.beacon`, from `host` to `close`) binds the first free of those eight, so several hosts on one computer are all found, and answers the sender only. Hosts are silent unless asked, and
+nothing runs while neither is the case. Not a periodic broadcast by the host: that would need every friend to bind the same port, which only one program per computer can.
+
+| packet | bytes |
+|---|---|
+| query | `NAQ1`, zeros up to 160 |
+| reply | `NAR1`, u16 protocol, u16 game port, u8 humans, u8 seats, u8 phase (warm-up, playing, results), u8 length + player name of the host (UTF-8), u8 length + map id. At most 144 |
+
+The layout stays for good: it is how builds of another `PROTOCOL` show up as "different version". `humans` are people only: a match full of bots shows 1/16 and can be joined. A reply holds nothing else, and the address in the list is where it came from. Limits:
+packets are checked for exact size and content, names cleaned and cut to 24 characters, 16 entries, gone 3.5 s after the last answer. A query is longer than any reply, so a host cannot be
+used to flood somebody; it answers only private and VPN-style IPv4 addresses (`is_local_network`), at most 8 a frame. A host does not answer between two matches. The ping shown is question to
+answer and includes a frame or so of each side. A host reachable over two networks at once is listed twice. A friend whose firewall drops answers to broadcasts sees an empty list: the address
+field remains.
+
 **For stage 4**: `NetSession._has_pads()` is the switch that keeps weapons on the map; bots and roles follow by themselves from what lies there. `apply_knockback` on a puppet has to go to its owner, `shockwave_released` and pickups have no message yet, `kill_by_world` on the host already credits `knocked_by` once
 that is set there, `_on_died` throws the drops away, and `ACTION` carries the rounds of the weapon in use.
 
@@ -674,10 +691,10 @@ of the others even out; at 300 fps it sends no more than that, and the engine dr
 Only while the window has no focus (`UserSettings.run_in_background`) is the wait for vsync lifted, since a covered window can wait for ever and would stop its ticks. Meanwhile it is limited to
 the refresh rate of its screen (64 at least), or it would take the graphics card from the window in front. On focus the player's settings are back at once. With vsync off in the settings nothing is touched at all.
 
-**Test.** `test_net.gd`, `test_net_combat.gd` and `test_net_bots.gd` have the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (50 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
-bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. Last a host with 15 bots and two friends, one of whom leaves, on both maps at once: 16 characters all the time, and again one story everywhere. `--keep` keeps logs and reports. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
+**Test.** `test_net.gd`, `test_net_combat.gd` and `test_net_bots.gd` have the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (about 60 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
+bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. Last a host with 15 bots and two friends, one of whom leaves, on both maps at once: 16 characters all the time, and again one story everywhere. `--keep` keeps logs and reports. At its end it runs `tools/lan_test.py`: two hosts and three who look for them, over the list. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
 
-User args: `--host`, `--join=ADDRESS[:PORT]`, `--port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--difficulty`, `--kill-limit`, `--time-limit`. For the host also `--no-bots`.
+User args: `--host`, `--no-announce`, `--join` (first match found) or `--join=ADDRESS[:PORT]`, `--port=N`, `--discovery-port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--difficulty`, `--kill-limit`, `--time-limit`. For the host also `--no-bots`.
 
 ## Sandbox
 

@@ -1,5 +1,5 @@
 extends Node
-## The game as one of the machines of tools/net_test.py: the real App, played by a bot (--autotest), which writes down what it does and
+## The game as one of the machines of tools/net_test.py and tools/lan_test.py: the real App, played by a bot (--autotest), which writes down what it does and
 ## sees as JSON. Times count from the moment another player is seen. User args, besides those of the game:
 ##   --probe-out=PATH       the report
 ##   --probe-restart=SEC    the host starts another match
@@ -11,6 +11,8 @@ extends Node
 ##                          and return after a second
 ##   --probe-bots           with --probe-fight, on the host: its bots are part of it, and also start close to each other. Everybody writes down the 16
 ##   --probe-cost=SEC       time the scripts of every tick of a match, with or without friends, print it and end after so many seconds
+##   --probe-browse         open JOIN and join the match of the host called Host from the list (with --scripted)
+##   --probe-watch          stay on JOIN, write down the list, and end once Host's match has been on it and is gone (with --scripted)
 ##   --probe-menu           open the pause menu at once and leave it open (with --scripted instead of --autotest: nobody plays)
 
 const GIVE_UP_SEC: float = 45.0
@@ -40,6 +42,10 @@ var _bot_killed_friend: bool = false
 var _friend_killed_bot: bool = false
 var _tick_began: int = 0
 var _ticks_usec: PackedInt32Array = []
+## --probe-browse, --probe-watch: when JOIN was opened, and the list as it was last.
+var _opened_at: float = -1.0
+var _listed: String = ""
+var _picked: bool = false
 
 
 ## Runs before everything else in a tick.
@@ -223,6 +229,8 @@ func _physics_process(delta: float) -> void:
 		_note("screen " + _app.screen)
 	if Time.get_ticks_msec() > GIVE_UP_SEC * 1000.0:
 		_finish("gave up")
+	elif CmdArgs.extra.has("probe-watch") or (CmdArgs.extra.has("probe-browse") and not _picked):
+		_browse()
 	elif _app.screen in [&"main", &"join"]:
 		_in_menu += delta
 		if _in_menu > LINGER_SEC:
@@ -272,6 +280,8 @@ func _watch(session: NetSession, delta: float) -> void:
 		_report.seen[c.display_name].append(_row(now, c))
 		_since_seen = maxf(_since_seen, 0.0)
 	_report.name = session.player.display_name
+	if Net.beacon != null:
+		Net.beacon.protocol = int(_arg("protocol", NetCodec.PROTOCOL))
 	_report.fps = Engine.get_frames_per_second()
 	_report.team = session.player.team
 	_report.stats = session.get_stats()
@@ -289,6 +299,36 @@ func _watch(session: NetSession, delta: float) -> void:
 		_finish("quit")
 
 
+## The JOIN screen, as a player sees it.
+func _browse() -> void:
+	if _opened_at < 0.0:
+		_app.do_action(&"join")
+		_opened_at = Time.get_ticks_msec()
+		return
+	var menu: JoinMenu = _app._menu as JoinMenu
+	var rows: Array = []
+	var host: String = ""
+	for key: String in menu.found:
+		var entry: LanBeacon.Entry = menu.finder.entries[key]
+		rows.append({"name": entry.name, "map": String(entry.map), "humans": entry.humans, "seats": entry.seats,
+				"joinable": not menu.found[key].disabled, "line": menu.found[key].text})
+		if entry.name == "Host":
+			host = key
+	var listed: String = str(rows.map(func(row: Dictionary) -> Array: return [row.name, row.joinable, row.humans]))
+	if listed != _listed:
+		_listed = listed
+		_report.get_or_add("lists", []).append({"at": Time.get_unix_time_from_system(), "after_ms": Time.get_ticks_msec() - _opened_at, "rows": rows})
+		if not host.is_empty():
+			_report.had_host = true
+	if CmdArgs.extra.has("probe-watch"):
+		if _report.has("had_host") and host.is_empty():
+			_finish("gone")
+	elif not host.is_empty():
+		_picked = true
+		menu.found[host].pressed.emit()
+		_app.do_action(&"deploy")
+
+
 ## time, x, y, z, yaw, stance flags, life
 func _row(now: float, c: Character) -> Array:
 	var flags: int = int(c.alive) | int(c.crouching) << 1 | int(c.sliding) << 2 | int(c.dodging) << 3 | int(c.on_ground) << 4
@@ -298,6 +338,7 @@ func _row(now: float, c: Character) -> Array:
 func _finish(how: String) -> void:
 	set_physics_process(false)
 	_report.ended = how
+	_note("end " + how)
 	if _report.seats.is_empty():
 		_report.seats = Net.roster.keys()
 	var file: FileAccess = FileAccess.open(CmdArgs.extra["probe-out"], FileAccess.WRITE)
