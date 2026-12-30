@@ -8,7 +8,9 @@ const SECTION: String = "settings"
 const KEYS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"fov", &"master_volume",
 		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height", &"aim_toggle",
 		&"developer_tools", &"pad_look_x", &"pad_look_y", &"pad_invert_y", &"pad_dead_zone", &"pad_curve",
-		&"pad_aim_assist", &"pad_sprint_toggle", &"pad_vibration"]
+		&"pad_aim_assist", &"pad_sprint_toggle", &"pad_vibration", &"join_address"]
+## Frames per second without vsync (`never_wait`) if the screen does not say how many it shows.
+const USUAL_REFRESH_RATE: float = 60.0
 ## Buses a volume slider drives.
 const BUSES: Dictionary[StringName, Array] = {
 	&"master_volume": [&"Master"], &"sfx_volume": [&"SFX", &"UI"], &"music_volume": [&"Music"]}
@@ -45,6 +47,11 @@ var pad_aim_assist: float = 0.35
 ## A click of the left stick switches sprint on and off, instead of holding it.
 var pad_sprint_toggle: bool = true
 var pad_vibration: bool = true
+## The host joined last.
+var join_address: String = ""
+## Not an option and not saved: `Net` sets it for as long as a net match runs. A hidden window can wait for the screen for ever, so then
+## the picture does not wait for it, whatever `vsync` says, and the frame rate is held at that of the screen instead.
+var never_wait: bool = false: set = set_never_wait
 
 var _base_db: Dictionary[StringName, float] = {}
 
@@ -78,6 +85,17 @@ func set_value(key: StringName, value: Variant) -> void:
 	set(key, value)
 	apply()
 	changed.emit()
+
+
+func set_never_wait(value: bool) -> void:
+	if never_wait == value:
+		return
+	never_wait = value
+	if not CmdArgs.is_automated() or DisplayServer.get_name() == "headless": # Else CmdArgs has seen to it.
+		var rate: float = DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else 0.0
+		# Whoever plays without vsync wants every picture there is.
+		Engine.max_fps = ceili(maxf(rate, USUAL_REFRESH_RATE)) if value and vsync else 0
+	_apply_window()
 
 
 func apply() -> void:
@@ -134,4 +152,4 @@ func _apply_window() -> void:
 		DisplayServer.window_set_mode(
 				DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_vsync_mode(
-			DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+			DisplayServer.VSYNC_ENABLED if vsync and not never_wait else DisplayServer.VSYNC_DISABLED)
