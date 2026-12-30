@@ -20,14 +20,14 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
-| 1 | claude-opus-5-6 | subagents | 2,958 | 19,937,207 | 274,224,299 | 3,141,490 | $220.41 |
-| 1 | claude-fable-5-2 | main | 2,344 | 2,517,595 | 185,264,341 | 794,454 | $109.13 |
+| 1 | claude-opus-5-6 | subagents | 3,060 | 21,966,947 | 281,787,309 | 3,178,430 | $232.81 |
+| 1 | claude-fable-5-2 | main | 2,376 | 2,526,252 | 186,153,969 | 800,146 | $109.68 |
 | 1 | claude-sonnet-5-6 | subagents | 418 | 1,634,695 | 21,272,368 | 373,332 | $9.95 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 54 | 127,572 | 1,477,255 | 19,899 | $3.13 |
 | 3 | claude-fable-5-2 | main | 8 | 135,884 | 218,052 | 539 | $2.24 |
-| **All** | | | **5,822** | **24,510,286** | **482,543,800** | **4,368,845** | **$344.90** |
+| **All** | | | **5,956** | **26,548,683** | **490,996,438** | **4,411,477** | **$357.84** |
 
 ## Session 1 · 2026-12-26
 
@@ -15409,10 +15409,132 @@ If any of them fails, the normal movement runs, and it runs every 16th step rega
 
 Which do you want for row 9: off for now, on, or off with a console switch to compare?
 
-<details><summary>2 tool calls</summary>
+<details><summary>4 tool calls</summary>
 
 - `Bash` Read the merge result and check the game folder's state
 - `Bash` Pull both folders, reimport, update the ledger and scan it, then open the worktree for ticket 63
+- `Bash` Commit and push the ledger, then read issue 63 and the harness's agent brief text
+- `Bash` Find the agent-brief section in the harness docs
+
+</details>
+
+<details><summary>Subagent brief: Fix flaky tests #63 (opus)</summary>
+
+````text
+You are working ticket #63 of the Godot 4.7.1 game "Neon Arena": make the chance-dependent tests reliable, and make the test runner fail a test that stopped on a script error.
+
+## Where and how
+- Your worktree: ~/code-stuff/godot/neon-arena-wt/63 (branch ticket/63-make-the-chance-dependent-bot-tests). Work and commit ONLY there, on that branch.
+- First read, in that folder: docs/HARNESS.md lines 39-75 ("Text for an agent's brief") and follow it; docs/BRIEF.md; docs/ARCHITECTURE.md; and `gh issue view 63`.
+- Before any godot/harness command: `export PATH=$(echo $PATH | tr ':' '\n' | grep -v "blender-mcp/.venv" | paste -sd:) SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x0000/0x0000; unset VIRTUAL_ENV`
+- Tests: `godot --headless --path . -s tests/run_tests.gd [-- --only=substring]`. Whole-suite runs go through `tools/heavy.sh`. Never open a game window. Keep your logs in `.ticket/logs/` inside the worktree; never wildcard-delete in /tmp.
+- Do not push, do not run `ticket.sh pr` or `ticket.sh preview`, do not touch master, the main folders, other tickets' folders, the ledger, or CLAUDE.md. Do not write this machine's user name, home path, host name or LAN address into any committed file or commit message.
+- End commit messages with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
+
+## The problem
+These tests run short live bot matches and fail now and then by luck. They keep stopping merges, which is wasting the owner's time; the owner is annoyed. Priority order:
+1. `test_net_bots.gd::test_bots_notice_and_fight_a_human_of_another_machine` — fails about 1 run in 6 ("it turns and notices her / and hits her / which her machine is told"). It stopped a merge today. Do this one first.
+2. `test_sandbox.gd::test_rooftops_edges_recipe` (a bot sometimes falls; ~1 in 4 solo)
+3. `test_bots.gd::test_kill_speed_follows_difficulty`
+4. `test_pickups.gd::test_only_one_bot_per_team_goes`
+5. `test_arena_match_8v8`
+6. `test_sandbox_ui.gd::test_off_there_is_nothing_and_the_keys_do_nothing` (compares node counts in a live match)
+7. `test_volt_rifle.gd::test_bot_shoots_before_it_is_full_again`
+Also look for any other test with the same weakness and include it.
+
+And: `tests/run_tests.gd` prints "ok" for a test that stopped on a script error. It must count as failed, with a test of the runner behaviour if practical.
+
+## What is wanted
+- For each test, find the actual source of the randomness (unseeded RNGs, physics timing, order of nodes, time limits that are too tight, free matches where an arranged situation would do) — diagnose before changing. Then either make it deterministic (seed every RNG the match uses, or arrange the situation instead of a free match) or replace the check by one that does not depend on luck.
+- Do NOT weaken what a test proves, do not just raise retry counts or wrap tests in "try 3 times", and do not delete tests. If a test can only be made reliable by changing what it proves, say so in your report rather than doing it quietly.
+- Prefer changes to tests and test helpers. Game code changes only when needed for seeding (e.g. a seedable RNG), with behaviour in real matches unchanged; list every game file you touch and why. Another open ticket (#64, performance) touches game/character/character_motor.gd, game/bots/bot_nav.gd, game/bots/bot_brain.gd, project.godot and game/pickups — avoid those files if at all possible, and say so if you could not.
+- Proof: run each fixed test alone at least 30 times in a loop (`--only=`), and the whole suite at least 5 times through heavy.sh, grepping every log for `SCRIPT ERROR` and failures. Report the counts honestly, including any remaining failure.
+- If you find a real game bug behind a flaky test (not luck), do not paper over it: report it, and fix it only if small and clearly inside this ticket.
+
+## Report back (plain words, short)
+- Per test: cause found, what you changed, runs/failures before and after.
+- The runner change and how it was checked.
+- Every game (non-test) file touched and why.
+- What you verified, what you could not, and anything you decided against.
+- Commit hashes. Working tree must be clean at the end.
+````
+
+</details>
+
+**Claude:**
+
+**#65 is merged**, and the flaky-test fix is under way.
+
+- **#65 (bots on/off row):** merged on the second try, with 550 tests passed, 0 failed, and the playthrough at 286 checks, 0 failed. Both main folders are pulled, the game folder is reimported, and the ledger is updated and pushed (privacy scan: 0 hits).
+- **Flaky tests (#63):** an Opus agent has started on it in its own worktree. It does the test that stopped today's merge first, then the other six, then the runner printing "ok" for a test that died on a script error. It may not paper over them with retries or weaken what they prove, and it has to show at least 30 solo runs per test and 5 full-suite runs. It is still running, so there are no results yet.
+- **Release:** still held until the performance work (#64) is decided, as you asked.
+
+To try the bots row from the main folder:
+```
+cd ~/code-stuff/godot/neon-arena && godot --path .
+```
+
+Still open from my last message: for row 9 of #64, do you want the bot short cut off for now, on, or off with a console switch so you can compare both mid-match?
+
+---
+
+### Prompt 196
+
+> I feel like #64 of 9 is shortsighted. Cut it out. We will come back to game logic changes later since it does sound like there's some low hanging fruit there.
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Revert the bot short-cut commit in ticket 64's worktree and re-run the test suite
+
+</details>
+
+**Claude:**
+
+The bot short cut is cut out of #64: I reverted its commit in the ticket's worktree, so the code is gone entirely, not just switched off. The test suite is re-running on the result now. It is slow because the flaky-test agent is using the same machine, and I'll report the numbers when it finishes.
+
+- **What #64 now holds:** the catch-up limit (row 1), the no-loss items (rows 2 to 8) and the report fixes (row 10). Its step cost on this PC is the "no-loss only" column: 1.34 ms on the lighthouse map, 1.20 ms on rooftops (the agent's figures).
+- **Game-logic changes:** parked for later, including the three unbuilt proposals (animate only characters in view, edge checks every 4th step, bots looking around less often). None of them is written down in an issue yet.
+- **Not pushed yet:** the revert is only in the local worktree; it goes to the pull request when #64 is approved.
+- **Flaky tests (#63):** the agent is still running.
+
+One decision is still open before I can merge #64 and cut the release: the catch-up limit of 3 steps per frame, which is the stutter fix and makes the game run briefly slower after a frame over 47 ms.
+
+Do you approve #64 for merge as it now stands, with the catch-up limit of 3 and without the bot short cut?
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Read the test results after the revert
+
+</details>
+
+**Claude:**
+
+#64 without the bot short cut passes the suite: 530 passed, 0 failed, no script errors, and no trace of the short cut is left in the code or docs. I did not re-run the playthrough or the network test after the revert; the merge runs both anyway.
+
+The flaky-test agent (#63) is still running.
+
+Do you approve #64 for merge as it now stands, with the catch-up limit of 3 and without the bot short cut?
+
+---
+
+### Prompt 197
+
+> I approve 64
+
+<details><summary>1 tool call</summary>
+
+- `Bash` Merge ticket 64 through the harness, which re-runs all tests
+
+</details>
+
+**Claude:**
+
+The merge of #64 is running; it re-runs the suite, the playthrough and the network test first, so it takes ten minutes or more. When it lands I'll pull both folders, reimport, update and push the ledger, and then cut the release, as you asked earlier. The flaky-test agent (#63) is still working.
+
+<details><summary>2 tool calls</summary>
+
+- `Bash` Read the merge result for ticket 64
+- `Bash` Pull, check the short cut is gone, reimport, update and scan the ledger
 
 </details>
 
@@ -15422,7 +15544,7 @@ Which do you want for row 9: off for now, on, or off with a console switch to co
 
 ---
 
-### Prompt 196
+### Prompt 198
 
 > In docs/RETROSPECTIVE.md in the neon-arena repo, the "Compared with other models"
 > section rests on search-result summaries that were never opened. Please verify it
@@ -15609,7 +15731,7 @@ Want me to apply this wording to docs/RETROSPECTIVE.md in the neon-arena repo, w
 
 ---
 
-### Prompt 197
+### Prompt 199
 
 > I want you to finish opening the web pages first and open the OpenAI one you said you hadn't opened yet!
 
@@ -15813,7 +15935,7 @@ Shall I apply this wording and the two Sources changes to docs/RETROSPECTIVE.md 
 
 ---
 
-### Prompt 198
+### Prompt 200
 
 > give me the link and I'll download it for you
 
@@ -15831,7 +15953,7 @@ If the scores are missing from the saved HTML because the page draws them with s
 
 ---
 
-### Prompt 199
+### Prompt 201
 
 > It's in my Downloads folder
 
@@ -15901,7 +16023,7 @@ Shall I apply the full revised section and Sources changes to docs/RETROSPECTIVE
 
 ---
 
-### Prompt 200
+### Prompt 202
 
 > yes, apply it and commit
 
@@ -15922,7 +16044,7 @@ I committed directly on `master`, matching the repo's existing history. The ledg
 
 ---
 
-### Prompt 201
+### Prompt 203
 
 > regenerate the ledger and push
 
@@ -15953,7 +16075,7 @@ The web build was not redeployed, since only docs changed.
 
 ---
 
-### Prompt 202
+### Prompt 204
 
 > edit the global claude settings to turn off "how is claude doing this session" questions.
 
@@ -15966,7 +16088,7 @@ The web build was not redeployed, since only docs changed.
 
 ---
 
-### Prompt 203
+### Prompt 205
 
 > # Update Config Skill
 > 
