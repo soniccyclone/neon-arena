@@ -14,6 +14,7 @@ const LIST: Dictionary[String, Array] = {
 	"one_dear_thought": [true, "one bot per tick measures a jump over cover; others wait for the next tick"],
 	"hull_margin": [false, "the rim of the hull is rounded by 4 cm: cheaper to try against the map"],
 	"fewer_pushouts": [false, "the engine pushes a body out of walls in up to 2 rounds per move, not 4"],
+	"no_edge_removal": [false, "the engine does not smooth over the seams between triangles"],
 }
 const JOLT: String = "physics/jolt_physics_3d/motion_queries/"
 
@@ -22,6 +23,7 @@ static var pose_only_seen: bool = LIST["pose_only_seen"][0]
 static var one_dear_thought: bool = LIST["one_dear_thought"][0]
 static var hull_margin: bool = LIST["hull_margin"][0]
 static var fewer_pushouts: bool = LIST["fewer_pushouts"][0]
+static var no_edge_removal: bool = LIST["no_edge_removal"][0]
 
 
 ## From the command line, before anything else happens.
@@ -44,6 +46,8 @@ static func turn(name: String, on: bool) -> bool:
 				(Engine.get_main_loop() as SceneTree).call_group(&"characters", &"update_hull_rim")
 		"fewer_pushouts": # The physics engine reads these again whenever a setting changes.
 			ProjectSettings.set_setting(JOLT + "recovery_iterations", 2 if on else 4)
+		"no_edge_removal":
+			ProjectSettings.set_setting(JOLT + "use_enhanced_internal_edge_removal", not on)
 	return true
 
 
