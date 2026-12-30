@@ -1,0 +1,30 @@
+#!/usr/bin/env python
+# Builds the extension neon_native. Not called by hand: tools/native_build.sh does it, with the compilers in a container.
+#   godot_cpp=<folder>   the checkout named in godot-cpp.version
+#   out=<folder>         where the library goes
+#   build=<folder>       where object files go
+# The rest (platform, target, threads, arch, lto ...) are godot-cpp's own options.
+import os
+
+ours = {key: ARGUMENTS.pop(key) for key in ("godot_cpp", "out", "build")}
+api_version = ARGUMENTS.pop("api_version")
+ARGUMENTS.setdefault("build_profile", File("build_profile.json").srcnode().abspath)
+SConsignFile(os.path.join(ours["build"], "sconsign"))
+
+env = SConscript(os.path.join(ours["godot_cpp"], "SConstruct"), {"api_version": api_version, "customs": []})
+env = env.Clone()
+env.Append(CPPPATH=["src"])
+if not env.get("is_msvc", False):
+    env.Append(CXXFLAGS=["-Wall", "-Wextra", "-Wno-unused-parameter", "-Wno-type-limits", "-Wno-pragmas"])
+    # The same sums as the engine and its scripts: a multiply and an add never melt into one rounding (they would on Apple's arm64).
+    env.Append(CXXFLAGS=["-ffp-contract=off"])
+if env["platform"] == "macos":
+    # Room for the signature. Without it Godot's export cannot sign the library, and a Mac refuses to start the game.
+    env.Append(LINKFLAGS=["-Wl,-headerpad,0x1000"])
+
+build = os.path.join(ours["build"], "obj")
+env.VariantDir(build, "src", duplicate=False)
+name = "libneon_native{}{}".format(env["suffix"], env["SHLIBSUFFIX"])
+library = env.SharedLibrary(os.path.join(ours["out"], name), env.Glob(build + "/*.cpp"))
+env.NoCache(library)
+Default(library)

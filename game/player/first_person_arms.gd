@@ -39,7 +39,7 @@ const RELEASE: PackedFloat32Array = [0.0, 0.14, 0.66, 1.0]
 const RELEASE_DROP: Vector3 = Vector3(-0.25, -0.4, 0.15)
 ## Camera space: out of the bottom of the picture, to fetch a magazine.
 const RELOAD_DROP: Vector3 = Vector3(-0.1, -0.3, 0.12)
-## Around the camera, so the arms are never culled. The Compatibility renderer (web) can keep culling
+## Around the camera, so the arms are never culled. The Compatibility renderer can keep culling
 ## by the T-pose bounds, which are out of view, and then draws no arms at all.
 const BOUNDS: AABB = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))
 ## Weapon space: how far the hand draws the bolt back.

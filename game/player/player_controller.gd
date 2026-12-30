@@ -44,8 +44,7 @@ var _use_latch: bool = false
 ## The aim button was pressed since the last tick, and, with the "toggle aim" option, what it switched on.
 var _aim_latch: bool = false
 var _aim_toggled: bool = false
-## Crouch switched on with the toggle key (C). Holding Ctrl crouches as well; in a browser Ctrl+W
-## closes the tab, so the toggle is the safe way to crouch there.
+## Crouch switched on with the toggle key (C). Holding Ctrl crouches as well.
 var _crouch_toggled: bool = false
 ## C was pressed since the last tick.
 var _toggle_latch: bool = false

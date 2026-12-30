@@ -1,0 +1,8 @@
+# The compilers of tools/native_build.sh for a machine without them, and for the release: Linux (gcc) and Windows (MinGW).
+# An old Ubuntu on purpose: the Linux library then runs on every system with glibc 2.35 or newer, not only on one as new as the builder's.
+# The tag of the image is a hash of this file: a change here makes a new one by itself.
+FROM docker.io/library/ubuntu:22.04
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends g++ g++-mingw-w64-x86-64-posix python3-pip \
+	&& rm -rf /var/lib/apt/lists/* \
+	&& pip3 install --no-cache-dir scons==4.9.1

@@ -106,7 +106,7 @@ func test_rig_shows_only_the_arms_of_the_chosen_avatar() -> void:
 		check(arms.avatar_id == id and meshes.size() == 1, "%s: one mesh, the arms" % id)
 		var mesh: MeshInstance3D = meshes[0] as MeshInstance3D
 		check(mesh.name.ends_with("_Arms"), "%s: %s is the arms" % [id, mesh.name])
-		check(mesh.custom_aabb.has_point(Vector3.ZERO), "bounds surround the camera, or the web renderer culls the arms")
+		check(mesh.custom_aabb.has_point(Vector3.ZERO), "bounds surround the camera, or the Compatibility renderer culls the arms")
 		check(mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "arms cast no shadow")
 		for i: int in mesh.mesh.get_surface_count():
 			var material: Material = mesh.get_active_material(i)

@@ -14,7 +14,6 @@ var shown: StringName = &""
 
 ## Catches clicks beside the panels, which would otherwise take the mouse for the game.
 var _back: Control = Control.new()
-var _hint: Label
 var _ran_args: bool = false
 
 
@@ -36,15 +35,6 @@ func _ready() -> void:
 	menu = DevMenu.new(console)
 	menu.close_requested.connect(close)
 	add_child(menu)
-	_hint = MenuStyle.label("CLICK TO TAKE THE MOUSE", 18)
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_hint.offset_top = -170.0
-	_hint.offset_bottom = -140.0
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint.add_theme_font_override("font", HudStyle.FONT)
-	add_child(_hint)
-	_hint.visible = false
 	_show_panels()
 
 
@@ -72,10 +62,7 @@ func close() -> void:
 	_release_player()
 	if console.app == null:
 		return
-	# A browser only locks the mouse after a click or a key, and Escape is not one of those.
-	if not (OS.has_feature("web") and Input.is_physical_key_pressed(KEY_ESCAPE)):
-		console.app.take_mouse()
-	wait_for_click()
+	console.app.take_mouse()
 
 
 func toggle(which: StringName) -> void:
@@ -83,11 +70,6 @@ func toggle(which: StringName) -> void:
 		close()
 	else:
 		open(which)
-
-
-## In a browser: says that a click is needed, until the game has the mouse.
-func wait_for_click() -> void:
-	set_process(OS.has_feature("web"))
 
 
 func on_screen_changed() -> void:
@@ -99,7 +81,6 @@ func on_screen_changed() -> void:
 ## console, or the menu on that tab.
 func on_session_started() -> void:
 	_make_room()
-	wait_for_click()
 	if _ran_args or not CmdArgs.is_automated():
 		return
 	_ran_args = true
@@ -140,14 +121,6 @@ func _physics_process(_delta: float) -> void:
 	_hold_player() # A new match may have begun meanwhile.
 
 
-func _process(_delta: float) -> void:
-	var app: App = console.app
-	_hint.visible = app != null and app.screen == &"match" and not is_open() and not MouseCapture.is_captured() \
-			and not InputDevice.using_pad
-	if MouseCapture.is_captured():
-		set_process(false)
-
-
 ## Triggers pass: `InputDevice` has to see them being let go.
 func _is_pad(event: InputEvent) -> bool:
 	var motion: InputEventJoypadMotion = event as InputEventJoypadMotion
@@ -167,8 +140,6 @@ func _show_panels() -> void:
 	_back.visible = is_open()
 	console_screen.set_open(shown == CONSOLE)
 	menu.set_open(shown == MENU)
-	_hint.visible = false
-	set_process(false)
 	set_physics_process(is_open())
 	_make_room()
 

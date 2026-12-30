@@ -1,16 +1,11 @@
 # Builds the game and publishes it. Started by hand: the "Run workflow" button on the Actions page,
-# or `gh workflow run release.yml` (add e.g. `-f tag=v0.2 -f web=false`).
-#   web:       the browser build, pushed to the gh-pages branch (GitHub Pages)
+# or `gh workflow run release.yml` (add e.g. `-f tag=v0.2`).
 #   downloads: Windows, Linux and macOS builds, attached to a new GitHub release
 name: Release
 
 on:
   workflow_dispatch:
     inputs:
-      web:
-        description: Publish the browser build to GitHub Pages
-        type: boolean
-        default: true
       downloads:
         description: Create a release with Windows, Linux and macOS downloads
         type: boolean
@@ -36,11 +31,68 @@ env:
   GODOT_BASE: https://github.com/godotengine/godot/releases/download
 
 jobs:
+  # The C++ part of the game (native/) for macOS, which only a Mac can build. The job below does the others.
+  native-macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: 3.x
+
+      - name: Cache the C++ object files
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/neon-arena-native
+          key: native-macos-${{ hashFiles('native/**', 'tools/native_build.sh') }}
+          restore-keys: native-macos-
+
+      - name: Build the C++ part for macOS
+        run: |
+          python -m pip install scons==4.9.1
+          tools/native_build.sh macos release
+          lipo game/native/bin/libneon_native.macos.template_release.universal.dylib -verify_arch arm64 x86_64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-macos
+          path: game/native/bin/*.dylib
+          if-no-files-found: error
+
   release:
+    needs: native-macos
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+
+      # Before the import, which is where Godot learns of the library.
+      - name: Cache the C++ object files
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/neon-arena-native
+          key: native-linux-${{ hashFiles('native/**', 'tools/native_build.sh') }}
+          restore-keys: native-linux-
+
+      - name: Build the C++ part for Linux and Windows
+        env:
+          NATIVE_CONTAINER: 1
+        run: |
+          tools/native_build.sh linux debug
+          tools/native_build.sh all release
+
+      - name: Fetch the C++ part for macOS
+        uses: actions/download-artifact@v4
+        with:
+          name: native-macos
+          path: game/native/bin
+
+      - name: List the C++ libraries
+        run: |
+          tools/native_build.sh list
+          for entry in linux.debug linux.release windows.release macos.release; do grep "^$entry" game/native/bin/neon_native.gdextension; done
 
       - name: Cache Godot and its export templates
         id: cache
@@ -89,27 +141,6 @@ jobs:
           sed -i "s|^config/version=.*|config/version=\"${{ steps.tag.outputs.tag }} ($(git rev-parse --short HEAD))\"|" project.godot
           grep "^config/version=" project.godot
 
-      - name: Build the browser version
-        if: inputs.web
-        run: |
-          mkdir -p build/web
-          godot --headless --path . --export-release Web build/web/index.html
-          test -s build/web/index.wasm
-          touch build/web/.nojekyll
-
-      - name: Publish the browser version to GitHub Pages
-        if: inputs.web
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GIT_AUTHOR_NAME: github-actions[bot]
-          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-          GIT_COMMITTER_NAME: github-actions[bot]
-          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-        # Replaces the main build only: the previews of open tickets under /preview/ stay.
-        run: |
-          export PAGES_URL="https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}.git"
-          tools/publish_pages.sh build/web root
-
       - name: Build the downloads
         if: inputs.downloads
         run: |
@@ -117,7 +148,15 @@ jobs:
           mkdir -p build/linux build/windows build/macos dist
           godot --headless --path . --export-release Linux build/linux/neon-arena.x86_64
           godot --headless --path . --export-release Windows build/windows/neon-arena.exe
-          godot --headless --path . --export-release macOS build/macos/neon-arena-macos.zip
+          godot --headless --path . --export-release macOS build/macos/neon-arena-macos.zip 2>&1 | tee macos.log
+          # The C++ part is with each of them, runs in the one that can run here, and is signed where it has to be.
+          test -s build/linux/libneon_native.linux.template_release.x86_64.so
+          test -s build/windows/libneon_native.windows.template_release.x86_64.dll
+          unzip -l build/macos/neon-arena-macos.zip | grep 'Frameworks/libneon_native.macos'
+          if grep "CodeSign failed" macos.log; then exit 1; fi
+          chmod +x build/linux/neon-arena.x86_64
+          timeout 60 build/linux/neon-arena.x86_64 --headless -- --autotest --frames=60 | tee linux.log
+          grep "C++ part: linux release, works" linux.log
           test -s build/linux/neon-arena.x86_64
           test -s build/windows/neon-arena.exe
           test -s build/macos/neon-arena-macos.zip
@@ -135,7 +174,7 @@ jobs:
         run: |
           tag="${{ steps.tag.outputs.tag }}"
           cat > notes.md <<NOTES
-          Downloads for Windows, Linux and macOS, built from $(git rev-parse --short HEAD). Play in the browser: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          Downloads for Windows, Linux and macOS, built from $(git rev-parse --short HEAD).
 
           - **Windows:** unzip and run \`neon-arena.exe\`. Windows may warn about an unknown publisher: choose "More info", then "Run anyway".
           - **Linux:** unzip and run \`neon-arena.x86_64\`.

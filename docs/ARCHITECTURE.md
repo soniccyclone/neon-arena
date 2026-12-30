@@ -23,6 +23,8 @@ game/levels/              greybox.* (code-built test level), test_range.* (weapo
 game/net/                 net.gd (autoload Net) and the rest of LAN multiplayer. See Networking
 game/bots, match, maps, visuals, ui, audio, debug    see the sections below
 game/sandbox/             developer tools: test map, bot directives, recipes, console, menu, overlays. See Sandbox
+game/native/              native.gd, the way to the C++ part; bin/ holds its libraries (built, not committed)
+native/                   the C++ part itself. See The C++ part
 sandbox/recipes/          saved test situations, one JSON file each
 assets/audio, assets/fonts   sounds (tools/gen_audio.py), music, , PT Sans (OFL)
 tests/                    run_tests.gd, test_base.gd (helpers), test_*.gd, e2e/ (scripted playthrough), net/ (one machine of tools/net_test.py)
@@ -328,7 +330,7 @@ back; during a cut it lets go of the hilt. Grips are numbers in `WeaponDef`, gro
 | `bolt_hand_offset`, `bolt_hand_rotation_deg`, `bolt_hand_curl` | where the right hand goes after a shot, for weapons with a `cycle_sound` |
 
 Shoulders, elbow directions and the reload path are constants at the top of `first_person_arms.gd`. The mesh has a
-`custom_aabb` around the camera: without it the Compatibility renderer (web build) culled the arms.
+`custom_aabb` around the camera: without it the Compatibility renderer culled the arms.
 
 HUD widgets are full-screen Controls bound by `Hud.bind(controller)`. They read the Character, `controller.selector`
 and `Game.kill_reported`. Hide everything with `controller.hud.visible = false`. New widgets: use `HudStyle`.
@@ -566,11 +568,10 @@ card made no difference that could be told from noise at 550 fps.
 
 | what | where not |
 |---|---|
-| graphics card time | browsers, headless, and wherever OpenGL runs without timer queries (OpenGL ES, so probably macOS, not tried) |
-| waiting for the screen | where it happens depends on the system: on Wayland and in browsers outside drawing, elsewhere it may be inside it. Both parts are in the table |
+| graphics card time | headless, and wherever OpenGL runs without timer queries (OpenGL ES, so probably macOS, not tried) |
+| waiting for the screen | where it happens depends on the system: on Wayland outside drawing, elsewhere it may be inside it. Both parts are in the table |
 | the engine's memory count, orphan nodes | release builds. The peak of the whole process is there on Linux |
 | power supply, processor speed (what it could do, and once a second what it really does on the core of the game) and governor, cores, all graphics cards, process memory | everywhere but Linux, where they are read from `/proc` and `/sys` |
-| processor name, memory, refresh rate | browsers; Firefox also rounds times to 1 ms and gives only a rough name for the graphics card |
 | loading of sounds and other files during a match | not tagged |
 
 **Version.** `application/config/version` is `dev` in the repository; the Release workflow writes the tag and the commit into it before it exports.
@@ -634,6 +635,61 @@ godot --headless --path . -s tools/lag_trace.gd -- --slow=4.4 --frame-ms=11 --hi
 The first says what each part, script or function costs per tick (more with a higher level; level 2 also who asks the engine what, how often and how far) and prints a fingerprint of the match: a change that is to lose nothing must
 leave it as it is, for several seeds and on both maps. The second pretends to be a slow processor, holds up a frame now and then and shows the frames that follow.
 `tests/test_tick_cost.gd` counts what the bots ask of the engine, `tests/test_movement_record.gd` compares every move of a player with a recording.
+
+## The C++ part
+
+`native/` holds C++ classes that the scripts use through Godot's extension interface (GDExtension). It is for what runs for everybody in every tick.
+The engine is the official one and is not rebuilt.
+
+```
+tools/native_build.sh                    # linux, debug and release: to play and test here
+tools/native_build.sh windows release    # or all, macos (only on a Mac), clean (back to the scripts alone)
+godot --headless --path . -s tools/native_bench.gd
+```
+
+| where | what |
+|---|---|
+| `native/src/` | the classes; `register_types.cpp` lists them |
+| `native/godot-cpp.version` | the C++ bindings (godot-cpp), pinned to a commit. Fetched into the cache, not a submodule: every worktree and clone would have to fetch it again |
+| `native/build_profile.json` | the engine classes that C++ may use. Few of them keep a first build at seconds |
+| `native/Containerfile` | compilers for a machine without them, and for the release |
+| `game/native/native.gd` | `Native`: the only way from the scripts to the classes |
+| `game/native/bin/` | the libraries and the list of them for Godot. Ignored by git |
+| `~/.cache/neon-arena-native/` | what is downloaded and compiled, shared by all worktrees. May be deleted |
+
+**The game runs without it.** The library is missing in a fresh clone, or where nobody built it. So no script names a C++ class, which would not
+compile then; it calls `Native.make(&"NeonThing")` once, keeps the object, and does the work itself when that is null. `--no-native` turns the library off,
+to compare. The build writes `neon_native.gdextension` with only the libraries that are there, because Godot logs an error for one that is listed and missing;
+without a build there is no such file and no error. The first line of the game's log and the performance report say what runs: `C++ part: linux release, works`.
+
+**Libraries are built, not committed.** Every change would add some 1.5 MB to the history, two tickets with C++ would conflict in files that cannot be merged, and the
+one for macOS cannot be made here. `ticket.sh start`, `play` and `merge` build (nothing changed: 0.05 s); in the main folder run the script after a pull. A library left over from
+before a pull is not used if `INTERFACE` has gone up.
+
+**A new class**
+
+1. `native/src/neon_thing.h/.cpp`, `GDCLASS(NeonThing, godot::RefCounted)`, methods bound in `_bind_methods`; one line in `register_types.cpp`.
+2. An include `godot_cpp/classes/x.hpp` that is not found: add the class to `native/build_profile.json`.
+3. Methods added, removed or changed: `INTERFACE` up by one, in `neon_native.h` and `native.gd`.
+4. In script `Native.make(&"NeonThing")` and the same thing in script for null.
+5. A test that compares both (`tests/test_native.gd`). A script's `float` is a `double`, the parts of a `Vector3` are single: keep that in C++ and the results are the
+   same to the last bit, as the profile's fingerprint wants them. `-ffp-contract=off` is set for that reason.
+6. `tools/native_build.sh`, then the tests, also after `tools/native_build.sh clean`.
+
+**What it gains** (desktop, release build; the same to the last bit; `tools/native_bench.gd`)
+
+| | script | C++ |
+|---|---|---|
+| friction, acceleration, limit for 16 characters | 1.94 µs | 0.19 µs |
+| a ray, `intersect_ray` | 1.10 µs | 1.09 µs |
+| the same with a `RayCast3D` | 0.67 µs | 0.65 µs |
+| a hull tried against the map, `body_test_motion` | 0.91 µs | 0.89 µs |
+
+A call from a script into C++ costs 0.05 µs (0.1 in `godot` itself), one from C++ to the engine under 0.01. So sums gain ten times and questions to the engine nothing: C++ pays
+where it saves questions or does much between them, with one call for everybody instead of one each.
+
+**The release workflow** builds Linux and Windows in the container (an old system, so that the library runs on others: one built here wants a glibc as new as here), macOS on a Mac in a job of
+its own, and puts all three into `game/native/bin` before the import. It stops if one is missing from a download or was not signed.
 
 ## Networking
 
@@ -792,13 +848,11 @@ User args: `--host`, `--no-announce`, `--join` (first match found) or `--join=AD
 `game/sandbox/`: a level without match rules, tools to set situations up, recipes that describe them, a developer console and a menu on top of it.
 With the option off none of it exists in a normal match. With it on a match has the console and the menu, and the tools only after `cheats 1`.
 
-**The switch** is the saved option Settings > DEVELOPER TOOLS (`UserSettings.developer_tools`, in `user://settings.cfg`, off by default; the same in the
-web build). `DevTools.is_enabled()` is the only place that reads it. On: the main menu has SANDBOX, and `App.console` and `App.dev_ui` exist. A recipe can also be opened
+**The switch** is the saved option Settings > DEVELOPER TOOLS (`UserSettings.developer_tools`, in `user://settings.cfg`, off by default). `DevTools.is_enabled()` is the only place that reads it. On: the main menu has SANDBOX, and `App.console` and `App.dev_ui` exist. A recipe can also be opened
 directly, whatever the option says; that opens the sandbox and its console until it is left and never changes the option:
 
 ```
 godot --path . -- --sandbox=hammer_ledge        # --sandbox alone: the empty map
-https://.../?sandbox=hammer_ledge               # the web build
 godot --path . --resolution 1280x720 -- --autotest --sandbox=hammer_ledge --frames=150 --screenshot=docs/shots/x.png
 ```
 
@@ -870,7 +924,7 @@ Labels on the screen go through `SandboxOverlays.keep_clear`, and the hitbox out
 
 Add one: the flag in `SandboxRecipe.OVERLAYS` and `SECTIONS`, its word in `ConsoleCommands.OVERLAY_WORDS`, a Control or Node3D that takes the `SandboxTools`, and a line in `SandboxOverlays.CLASSES`.
 
-**Recipes** are JSON: readable in a diff, writable by hand or by an agent without the engine, no resource ids or script paths, and plain text in the web build. The
+**Recipes** are JSON: readable in a diff, writable by hand or by an agent without the engine, no resource ids or script paths. The
 file name is the id. Everything is optional except `at` of bots and pickups and `weapon` of pickups. An unknown field, a wrong value or a marker that is not on the map is an error that names the
 recipe and the field, and nothing is set up. The complete list of fields is `FIELDS` and `SECTIONS` in `sandbox_recipe.gd`. With everything in it:
 
@@ -937,7 +991,7 @@ a function that tells its present value. For a better place on the tab, add a `b
 **On the screen** (`App.dev_ui`, a child of the console, layer 20). Two input actions, `dev_console` (the key left of 1) and `dev_menu` (G), that only `DevUi` listens to. `open(DevUi.CONSOLE / DevUi.MENU)`,
 `close()`; one at a time. While one is open the mouse is free, `controller.input_enabled` is false and the game runs on (also without focus); closing gives both back, unless a menu, the
 countdown, the end of the match or the free camera says otherwise. `InputHold` does the counting: `hold(controller, reason)`, `release(controller, reason)`. Every other place that wants the mouse for the
-game calls `App.take_mouse()`. In a browser the mouse can only be locked after a click or a key other than Escape; then CLICK TO TAKE THE MOUSE shows until it is.
+game calls `App.take_mouse()`.
 
 - `ConsoleScreen` shows every line that goes through `execute`, whoever ran it: typed, from the menu, from a recipe.
 - `DevMenu` holds no logic. Its controls run console lines and read back `DevCommand.state` four times a second. Lists come from the arguments of the commands (`words_of("give")`), orders for
