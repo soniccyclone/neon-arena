@@ -10,7 +10,7 @@ const NAV_CELL_HEIGHT: float = 0.125
 const SPAWN_LIFT: float = 0.08
 const GROUPS: Dictionary[String, StringName] = {
 	"spawn_t0_": &"spawn_team0", "spawn_t1_": &"spawn_team1", "cover_": &"cover_point",
-	"pickup_": &"pickup_point",
+	"pickup_": &"pickup_point", "vantage_": &"vantage_point",
 }
 
 ## Which weapon lies at which `pickup_NN` empty of the map. A spot without an entry stays empty.

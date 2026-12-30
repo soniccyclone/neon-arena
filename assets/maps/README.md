@@ -63,10 +63,10 @@ and can be boarded. The sea stacks are 35 m or more away, out of reach, and not 
 ## Empties
 
 `spawn_t0_01..12`, `spawn_t1_01..12`, `cover_01..130`, `pickup_01..04` (weapon pickups on their pads, which weapon is set in `arena.tscn`; on the centre line: the cliff path,
-the top of the lighthouse rock's front ramp, and the harbour quay between the cargo stack and the pier, at (0, 1.03, 32), and the village street between the well and the stacked crates, at (0, 1.01, 16.4)), `pickup_05..06` (mirrored, at x = -41 and 41, z = 0: inside each team's yard at the middle exit), `pickup_13..16` (two more in each yard, at x = -40.5 and 40.5, z = 21.75 and -22.25: the south and north exits), `lighthouse_top`, `map_center` (on the ground in the plaza).
+the top of the lighthouse rock's front ramp, and the harbour quay between the cargo stack and the pier, at (0, 1.03, 32), and the village street between the well and the stacked crates, at (0, 1.01, 16.4)), `pickup_05..06` (mirrored, at x = -41 and 41, z = 0: inside each team's yard at the middle exit), `pickup_13..16` (two more in each yard, at x = -40.5 and 40.5, z = 21.75 and -22.25: the south and north exits), `lighthouse_top`, `map_center` (on the ground in the plaza), `vantage_01..16` (views for bots; odd ones for team 0, the even ones mirrored for team 1: 01 to 06 on the lighthouse rock, 07 to 12 on the south edge of the cliff path, 13 and 14 at the end of the pier, 15 and 16 at the walls of the plaza).
 They import as plain `Node3D` (`cover_NN` etc.), so the map scene must convert or group them by name.
 
-**Forward is Godot -Z** (`-marker.global_basis.z`, Blender local +Y): spawns face the enemy end.
+**Forward is Godot -Z** (`-marker.global_basis.z`, Blender local +Y): spawns face the enemy end, vantage points their view.
 `cover_*` rotation carries no meaning.
 
 ## Navmesh
@@ -116,7 +116,7 @@ Buildings, signs and names are made up for this game.
 
 ## Empties
 
-`spawn_t0_01..12`, `spawn_t1_01..12`, `cover_NN`, `pickup_07..12` (helipad, building site, hotel, under the site, one in each home), `spot_*` (high places, for `tp` and the tests),
+`spawn_t0_01..12`, `spawn_t1_01..12`, `cover_NN`, `pickup_07..12` (helipad, building site, hotel, under the site, one in each home), `spot_*` (high places, for `tp` and the tests), `vantage_01..18` (views for bots; odd ones for team 0, the even ones mirrored for team 1: 01 to 04 on the helipad roof, 05 to 08 on the high roofs, 09 to 12 on the upper floor of the building site, 13 and 14 on the hotel roof, 15 to 18 on the middle roofs),
 `halo_NN` (red lights), `map_center`. Forward is Godot -Z, as above.
 
 ## Light
