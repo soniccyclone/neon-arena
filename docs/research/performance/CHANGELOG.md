@@ -78,7 +78,7 @@ Both need the C++ library (`tools/native_build.sh`). Without it the scripts do t
 
 The worst ones are one wall touched at another angle, or a landing one tick earlier or later, after which the same keys lead elsewhere.
 
-- Steps, stairs, ledges, gaps, low roofs, ramps, seams (`tools/ledge_compare.gd`, 417 tries, each from ten places a millimetre apart): snags 110 -> 101 at single steps, 12 -> 0 on stairs, 143 -> 137 under low roofs,
+- Steps, stairs, ledges, gaps, low roofs, ramps, seams (the 417 tries of `tools/ledge_compare.gd`, each begun at ten places 1.3 mm apart by a variant of it that is not kept; the tool itself does each once: 13 -> 10, 0 -> 0, 15 -> 16, 1 -> 1): snags 110 -> 101 at single steps, 12 -> 0 on stairs, 143 -> 137 under low roofs,
   11 -> 12 in narrow gaps, the rest the same. Nothing that was reached before is missed now; the 1.5 m ledge from 0.6 m away at a sprint is now made. The fewer snags are on purpose: a step is looked at 2 cm
   farther on if the engine overlooks its edge, and tried again 5 mm lower if the hull catches on a roof above it.
 - Slides, rolls, throws of 20 m/s, hops: the same distance to the millimetre. Slopes from 3 to 45 degrees: within 0.7 %, straight uphill 0.06 %. Steeper than 46 degrees: as before, no way up.
