@@ -16,6 +16,8 @@ var _notice_left: float = 0.0
 var _notice_color: Color = HudStyle.TEXT
 var _session: MatchSession
 var _last_time: float = -1.0
+## Everything the picture depends on, as it was drawn last.
+var _drawn: Array = []
 
 
 func _init(session: MatchSession) -> void:
@@ -47,11 +49,30 @@ func _process(delta: float) -> void:
 		elif _crossed(10.0):
 			show_notice("10 SECONDS", HudStyle.DANGER)
 		_last_time = Game.time_left
-	queue_redraw()
+	var now: Array = [ceili(_get_clock()), _is_low(), Game.scores[0], Game.scores[1], Game.config.kill_limit,
+			_session.player.team if _session.player != null else -1, notice, _notice_color, _get_notice_alpha(), ceili(_session.warmup_left)]
+	if now != _drawn:
+		_drawn = now
+		queue_redraw()
 
 
 func _crossed(mark: float) -> bool:
 	return Game.config.time_limit_sec > mark and _last_time > mark and Game.time_left <= mark
+
+
+## Counts down, or up in a match without a time limit.
+func _get_clock() -> float:
+	if Game.config.time_limit_sec <= 0.0:
+		return Game.time_elapsed
+	return Game.time_left if Game.state != Game.MatchState.IDLE else Game.config.time_limit_sec
+
+
+func _is_low() -> bool:
+	return Game.config.time_limit_sec > 0.0 and _get_clock() <= 60.0
+
+
+func _get_notice_alpha() -> float:
+	return clampf(_notice_left * 2.0, 0.0, 1.0)
 
 
 func _on_score_changed(team: int, score: int) -> void:
@@ -67,15 +88,10 @@ func _draw() -> void:
 	_draw_team(0, Rect2(middle.position.x - SIDE - 4.0, TOP, SIDE, HEIGHT))
 	_draw_team(1, Rect2(middle.end.x + 4.0, TOP, SIDE, HEIGHT))
 	HudStyle.draw_panel(self, middle, HudStyle.TEXT)
-	var limited: bool = Game.config.time_limit_sec > 0.0
-	var clock: float = Game.time_left if Game.state != Game.MatchState.IDLE else Game.config.time_limit_sec
-	var low: bool = limited and clock <= 60.0
-	HudStyle.text_centered(self, Vector2(size.x * 0.5, TOP + 25), format_time(clock if limited else Game.time_elapsed),
-			24, HudStyle.DANGER if low else HudStyle.TEXT)
+	HudStyle.text_centered(self, Vector2(size.x * 0.5, TOP + 25), format_time(_get_clock()), 24, HudStyle.DANGER if _is_low() else HudStyle.TEXT)
 	HudStyle.text_centered(self, Vector2(size.x * 0.5, TOP + 41), "FIRST TO %d" % Game.config.kill_limit, 12, HudStyle.DIM)
 	if _notice_left > 0.0:
-		var alpha: float = clampf(_notice_left * 2.0, 0.0, 1.0)
-		HudStyle.text_centered(self, Vector2(size.x * 0.5, NOTICE_Y), notice, 28, Color(_notice_color, alpha))
+		HudStyle.text_centered(self, Vector2(size.x * 0.5, NOTICE_Y), notice, 28, Color(_notice_color, _get_notice_alpha()))
 	if _session.warmup_left > 0.0:
 		HudStyle.text_centered(self, Vector2(size.x * 0.5, size.y * 0.36), "GET READY", 26, HudStyle.DIM)
 		HudStyle.text_centered(self, Vector2(size.x * 0.5, size.y * 0.36 + 90),
