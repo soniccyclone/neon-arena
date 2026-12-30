@@ -5,8 +5,9 @@ extends RefCounted
 
 ## Decisions (`BotBrain._think`) per tick. Sixteen bots make one per tick on average.
 const THOUGHTS: int = 2
-## Hull tries per tick on the one jump over cover that is being measured. A line takes 5 to 40.
-const TRIES: int = 12
+## Hull tries per tick on the one jump over cover that is being measured. With 12 bots were too often past the run-up when the answer came, and made a tenth
+## fewer jumps on the rooftops.
+const TRIES: int = 24
 
 var _tick: int = -1
 var _left: int = 0

@@ -44,6 +44,8 @@ var _brain: BotBrain
 ## Lines of this look that were measured in earlier ticks and led to nothing.
 var _tried: int = 0
 var _next_look: float = 0.0
+## When the look after this one is due, however many ticks this one takes.
+var _look_after: float = 0.0
 var _started: float = 0.0
 var _jumped_at: float = 0.0
 var _hull: CylinderShape3D = CylinderShape3D.new()
@@ -86,13 +88,13 @@ func _init(brain: BotBrain) -> void:
 func reset() -> void:
 	active = false
 	jumped = false
-	_measuring = false
+	_stop_measuring()
 	_next_look = 0.0
 
 
 ## Gives up a jump. In the air there is nothing to give up.
 func cancel() -> void:
-	_measuring = false
+	_stop_measuring()
 	if not jumped:
 		active = false
 
@@ -104,9 +106,16 @@ func give_up() -> void:
 
 
 func abort() -> void:
-	_measuring = false
+	_stop_measuring()
 	active = false
 	jumped = false
+
+
+## A line measured in part counts for nothing: on the next path all lines are new.
+func _stop_measuring() -> void:
+	if _measuring:
+		_measuring = false
+		_tried = 0
 
 
 ## The highest obstacle a bot jumps at, above its feet.
@@ -124,8 +133,13 @@ func look(corners: PackedVector3Array) -> bool:
 	var me: Character = _brain.character
 	if not is_due():
 		return false
-	_next_look = _brain.now + LOOK_SEC
+	if _tried == 0:
+		_look_after = _brain.now + LOOK_SEC
+	_next_look = maxf(_look_after, _brain.now) if PerfSwitches.bots_take_turns else _brain.now + LOOK_SEC
 	if corners.size() < 2 or not me.is_on_floor() or me.dodging or me.sliding or me.crouching:
+		if PerfSwitches.bots_take_turns:
+			_tried = 0
+			_next_look = _brain.now + LOOK_SEC
 		return false
 	var landings: PackedVector2Array = [] # (metres saved, index)
 	var points: PackedVector3Array = []
@@ -194,10 +208,10 @@ func go_on() -> bool:
 	if found == Verdict.NO:
 		if _tried >= MAX_SURVEYS:
 			_tried = 0
-			_next_look = _brain.now + LOOK_SEC
+			_next_look = _look_after
 		return false
 	_tried = 0
-	_next_look = _brain.now + LOOK_SEC
+	_next_look = _look_after
 	var me: Character = _brain.character
 	if not me.is_on_floor() or me.dodging or me.sliding or me.crouching:
 		return false

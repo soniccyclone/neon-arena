@@ -16,7 +16,7 @@ const LIST: Dictionary[String, Array] = {
 	"fewer_pushouts": [false, "the engine pushes a body out of walls in up to 2 rounds per move, not 4"],
 	"no_edge_removal": [false, "the engine does not smooth over the seams between triangles"],
 	# Bots.
-	"bots_think_when_due": [true, "bots with nobody to fight decide half as often, and at once when something happens"],
+	"bots_think_when_due": [false, "bots with nobody to fight decide half as often, and at once when something happens"],
 	"bots_take_turns": [true, "so many decisions of bots per tick, one search for a place or a jump; the others wait for the next tick"],
 	"bots_share_sight": [false, "a bot that sees nothing of an enemy answers for a tenth of a second whether the enemy sees it"],
 }

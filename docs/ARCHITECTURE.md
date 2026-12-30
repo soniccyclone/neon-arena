@@ -1005,14 +1005,13 @@ game calls `App.take_mouse()`.
 `game/bots/`. `BotBrain` (child of a Character, `difficulty` set before adding) owns the helpers and runs a
 utility selector: at every decision the `BotBehaviour` with the highest `score()` wins, and its `tick()` steers each physics tick.
 
-- **When a bot thinks.** Aiming, steering, pressing keys and shooting run in every tick; looking about every 0.11 s (`sense_interval`); decisions (`_think`) every 0.2 s (`think_interval`) in a fight, a hunt or
-  in cover, and every 0.4 s (`calm_think_interval`) for behaviours that say `is_calm()`. Whatever happens to a bot calls `BotBrain.think_soon()`: an enemy noticed or heard, a hit, the goal reached or out of reach. It then
-  decides within 0.2 s, at the random moment at which it would have if it thought all the time, so reactions are neither slower nor quicker; `reaction_sec` comes on top, as before. A target that dies or goes out of sight makes it think in
-  the same tick. A new kind of event has to call `think_soon` too, or calm bots notice it up to 0.4 s late.
-- **Turns** (`BotTurns`, one in `BotWorld`). At most 2 decisions per tick, and one dear search: a place to go to, cover, a jump over cover (12 hull tries per tick, so measuring a line takes several ticks), a review of a squad. Whoever finds no
-  room waits for the next tick, first come, first served. It counts thoughts and not time, so a seeded match stays the same on every machine. Ask `brain.may_search()` before a new dear search and
+- **When a bot thinks.** Aiming, steering, pressing keys and shooting run in every tick; looking about every 0.11 s (`sense_interval`); decisions (`_think`) every 0.2 s (`think_interval`). A target that dies or
+  goes out of sight makes it think in the same tick. With the switch `bots_think_when_due` (off) behaviours that say `is_calm()` decide every 0.4 s (`calm_think_interval`), and whatever happens to a bot calls
+  `BotBrain.think_soon()`: an enemy noticed or heard, a hit, the goal reached or out of reach. A new kind of event has to call it too, or calm bots notice it up to 0.4 s late.
+- **Turns** (`BotTurns`, one in `BotWorld`). At most 2 decisions per tick, and one dear search: a place to go to, cover, a jump over cover (24 hull tries per tick, so measuring a long line takes several ticks), a review of a squad. Whoever finds no
+  room waits for the next tick, first come, first served. Only the answer to an enemy who has been noticed or lost waits for nobody (`BotBrain.react`), so reactions do not depend on how much the others think. It counts thoughts and not time, so a seeded match stays the same on every machine. Ask `brain.may_search()` before a new dear search and
   return if it says no: the brain decides again when it is its turn. Do not have a refused bot ask again only at its next ordinary decision: it loses its place in the queue, and with many waiting nobody gets anywhere.
-- Switches: `bots_think_when_due`, `bots_take_turns` (on), `bots_share_sight` (off). `tools/bot_compare.gd` plays sets of seeded matches and compares how bots do in them: kills, hits, reactions, roles, weapons, stuck and still time.
+- Switches: `bots_take_turns` (on), `bots_think_when_due` and `bots_share_sight` (off). `tools/bot_compare.gd` plays sets of seeded matches and compares how bots do in them: kills, hits, reactions, roles, weapons, stuck and still time.
 
 | behaviour | score | when |
 |---|---|---|

@@ -4,8 +4,8 @@
 		"Open the console (backquote key) and type perf_switch: a list of what was changed for speed and might show. perf_switch pose_only_seen 0 turns one off, 1 on again, at once.",
 		"Turn round fast, step into third person (P), kill somebody and look away and back: every body must have a proper pose from the first moment you see it.",
 		"hull_margin, fewer_pushouts, no_edge_removal are off: they make moving bodies cheaper but not exactly the same. Try fewer_pushouts 1: steps, walls, ledges, hops. hull_margin 1 is known to snag on some stairs.",
-		"Bots: show roles 1 writes over every bot what it is about. perf_switch bots_think_when_due 0 and perf_switch bots_take_turns 0 bring back how they thought before; both are on. Look for bots that hesitate: at a corner they have reached, when you step out in front of them, when you shoot one in the back, on the way to a jump over cover. There should be no difference to see.",
-		"bots_share_sight is off: it saves rays but costs more than they do.",
+		"Bots: show roles 1 writes over every bot what it is about. bots_take_turns is on: only so many bots think in one tick. perf_switch bots_take_turns 0 brings back how it was. Look for bots that hesitate: when you step out in front of them, when you shoot one in the back, on the way to a jump over cover. There should be no difference to see.",
+		"perf_switch bots_think_when_due 1 (off): bots with nobody to fight decide half as often. It saves next to nothing, and they notice you about a hundredth of a second later. bots_share_sight (off) saves rays but costs more than they do.",
 		"perf 1 shows the live numbers."
 	],
 	"map": "rooftops",
