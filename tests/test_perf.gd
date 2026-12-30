@@ -147,6 +147,26 @@ func test_report_has_everything_and_nobody_in_it() -> void:
 	await _done()
 
 
+func test_clock_of_the_processor() -> void:
+	var now: float = PerfHardware.read_clock()
+	check(now == 0.0 or (now > 0.1 and now < 10.0), "GHz, or nothing at all: %f" % now)
+	await _play(4)
+	var perf: PerfRecorder = app.perf
+	app.process_mode = Node.PROCESS_MODE_DISABLED
+	perf.process_mode = Node.PROCESS_MODE_DISABLED
+	perf.start(app.session)
+	check(_report_of(perf.snapshot()).text.contains("speed while playing      not available"), "says so when the system does not tell")
+	for ghz: float in [2.0, 0.0, 1.0, 3.0]:
+		perf._sample_clock(ghz)
+	var clock: Dictionary = perf.snapshot().clock
+	check(clock.samples == 3, "what is not known does not count")
+	check_near(clock.mean, 2.0, 0.001, "average")
+	check_near(clock.lowest, 1.0, 0.001, "lowest")
+	check_near(clock.highest, 3.0, 0.001, "highest")
+	check(_report_of(perf.snapshot()).text.contains("2.00 GHz on average (lowest 1.00, highest 3.00)"), "and it is in the report")
+	await _done()
+
+
 func test_verdict() -> void:
 	await _play(10)
 	var shot: Dictionary = app.perf.snapshot()
