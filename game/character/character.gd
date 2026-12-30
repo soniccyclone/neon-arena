@@ -139,6 +139,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_motor.leave()
 	Game.unregister_character(self)
 
 
@@ -421,6 +422,11 @@ func update_hull_rim() -> void:
 	_hull.margin = 0.04 if PerfSwitches.hull_margin else 0.0
 
 
+## C++ or script, by the switches (`PerfSwitches`).
+func update_motor() -> void:
+	_motor.choose()
+
+
 ## Resizes the hull and hitboxes. Call through the motor; it checks for headroom.
 func set_crouching(value: bool) -> void:
 	var changed: bool = crouching != value
@@ -496,7 +502,7 @@ func _update_collision_layers() -> void:
 	collision_layer = Layers.body_layer(team) if alive and puppet == null else 0
 	collision_mask = Layers.body_mask(team) if alive else Layers.WORLD
 	if is_node_ready():
-		_motor.wake()
+		_motor.note_side()
 		head_hitbox.collision_layer = Layers.HITBOXES if alive else 0
 		body_hitbox.collision_layer = Layers.HITBOXES if alive else 0
 

@@ -1,4 +1,5 @@
 #include "neon_bench.h"
+#include "neon_motor.h"
 #include "neon_native.h"
 
 #include <godot_cpp/core/class_db.hpp>
@@ -13,6 +14,7 @@ static void initialize(ModuleInitializationLevel level) {
 	}
 	GDREGISTER_CLASS(NeonNative);
 	GDREGISTER_CLASS(NeonBench);
+	GDREGISTER_CLASS(NeonMotor);
 }
 
 static void terminate(ModuleInitializationLevel level) {}

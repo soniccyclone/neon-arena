@@ -3,6 +3,9 @@ extends RefCounted
 ## Source-style movement for a Character: friction with stop speed, wish-speed acceleration,
 ## capped air acceleration (air-strafing), buffered jump, crouch hull, step up/down. Slides and dodge
 ## rolls take over the horizontal part while they last.
+##
+## The same rules exist twice: here with CharacterDodge, CharacterSlide and CharacterStamina, and in C++ (`NeonMotor`, native/src/neon_motor*.cpp), which
+## runs where the library is there (`PerfSwitches.native_motor`). Change one, change the other: tests/test_native_motor.gd holds them against each other.
 
 const WALKABLE_SNAP_MARGIN: float = 0.05
 ## A step-up moves at least this far forward. The hull's bottom rim is slightly rounded, so a
@@ -43,6 +46,8 @@ var _still_moves: int = 0
 var _still_at: Transform3D = Transform3D.IDENTITY
 var _still_normal: Vector3 = Vector3.ZERO
 var _rested: int = 0
+## `NeonMotor`, or null: then the scripts do it. While there is one it holds the state, and the variables above are out of date until `show`.
+var _fast: RefCounted = null
 
 
 func _init(body: Character) -> void:
@@ -52,9 +57,85 @@ func _init(body: Character) -> void:
 	dodge = CharacterDodge.new(body)
 	body.floor_max_angle = deg_to_rad(_tuning.max_slope_deg)
 	body.floor_snap_length = _tuning.step_height
+	choose()
+
+
+## C++ or script, as the switches say; also in the middle of a match. A roll, a throw or a held key goes on.
+func choose() -> void:
+	var wanted: bool = PerfSwitches.native_motor and Native.is_available()
+	if wanted and _fast == null:
+		_fast = Native.make(&"NeonMotor")
+		_fast.setup(_body, _body.weapons, dodge, _body.stamina, _tuning, _body._hull, _body.floor_max_angle)
+		_fast.set_side(_body.team, _body.alive)
+		_fast.set_state(_get_state())
+	elif not wanted and _fast != null:
+		show()
+		leave()
+		_fast = null
+	if _fast != null:
+		_fast.set_switches(PerfSwitches.native_mover, PerfSwitches.rest_while_turning)
+	_body.stamina.fast = _fast
+
+
+## Another team, or dead, or alive again.
+func note_side() -> void:
+	wake()
+	if _fast != null:
+		_fast.set_side(_body.team, _body.alive)
+
+
+## The body leaves the match.
+func leave() -> void:
+	if _fast != null:
+		_fast.leave()
+
+
+## Everything that lasts from tick to tick, in the order of `NeonMotor::get_state`.
+func _get_state() -> PackedFloat64Array:
+	var way: Vector3 = _body.dodge_direction
+	var stamina: CharacterStamina = _body.stamina
+	return [_jump_was_held, _jump_buffer, _step_distance, _launched, _thrown_limit, _throw_dir.x, _throw_dir.y, _throw_dir.z, _throw_speed, _throw_left,
+			_still_moves, _rested, stamina.value, stamina._refill_wait, stamina.exhausted,
+			_slide.active, _slide._time, _slide._cooldown, _slide._requested, _slide._crouch_was_held,
+			dodge.active, dodge.progress, dodge._since_end, dodge._entry_speed, dodge._exit_speed, dodge._speed, dodge._flew, dodge._ticks, dodge._tick,
+			way.x, way.y, way.z, _body.dodge_cut_short, _body.wants_sprint]
+
+
+## Brings the variables of the scripts up to date, for tests and for changing over. Returns itself.
+func show() -> CharacterMotor:
+	if _fast == null:
+		return self
+	var state: PackedFloat64Array = _fast.get_state()
+	_jump_was_held = state[0] != 0.0
+	_jump_buffer = state[1]
+	_step_distance = state[2]
+	_launched = state[3] != 0.0
+	_thrown_limit = state[4]
+	_throw_dir = Vector3(state[5], state[6], state[7])
+	_throw_speed = state[8]
+	_throw_left = state[9]
+	_still_moves = 0
+	_rested = int(state[11])
+	_body.stamina._refill_wait = state[13]
+	_slide.active = state[15] != 0.0
+	_slide._time = state[16]
+	_slide._cooldown = state[17]
+	_slide._requested = state[18] != 0.0
+	_slide._crouch_was_held = state[19] != 0.0
+	dodge._since_end = state[22]
+	dodge._entry_speed = state[23]
+	dodge._exit_speed = state[24]
+	dodge._speed = state[25]
+	dodge._flew = state[26] != 0.0
+	dodge._ticks = int(state[27])
+	dodge._tick = int(state[28])
+	return self
 
 
 func reset() -> void:
+	if _fast != null:
+		_fast.reset()
+		return
 	_jump_buffer = 0.0
 	_jump_was_held = false
 	_step_distance = 0.0
@@ -69,11 +150,16 @@ func reset() -> void:
 ## The next tick tries the body against the world again, however still it stands.
 func wake() -> void:
 	_still_moves = 0
+	if _fast != null:
+		_fast.wake()
 
 
 ## Takes the body off the ground. From there on it has its normal air control, dodges included, which for a moment
 ## can bend and speed up the throw but not brake it.
 func knock_back(impulse: Vector3) -> void:
+	if _fast != null:
+		_fast.knock_back(impulse)
+		return
 	_slide.cancel()
 	dodge.cancel(_tuning.run_speed)
 	var flat: Vector3 = Vector3(_body.get_velocity().x, 0.0, _body.get_velocity().z)
@@ -91,6 +177,11 @@ func knock_back(impulse: Vector3) -> void:
 
 
 func tick(intent: CharacterIntent, delta: float) -> void:
+	if _fast != null:
+		var stamina: CharacterStamina = _body.stamina
+		stamina.value = _fast.tick(intent.move, intent.yaw, intent.jump, intent.crouch, intent.sprint, intent.dodge, _body.weapons.aim.progress, delta,
+				stamina.value, stamina.exhausted, _body.crouching, _body.sprinting)
+		return
 	var grounded: bool = _body.is_on_floor() and not _launched
 	_launched = false
 	if grounded:
@@ -178,6 +269,9 @@ func _get_walked(velocity: Vector3, intent: CharacterIntent, grounded: bool, max
 
 ## Gravity and friction only, for corpses.
 func tick_dead(delta: float) -> void:
+	if _fast != null:
+		_fast.tick_dead(delta)
+		return
 	var velocity: Vector3 = _body.get_velocity()
 	if _body.is_on_floor():
 		velocity.y = 0.0

@@ -1,6 +1,7 @@
 {
 	"enabled_classes": [
 		"CharacterBody3D",
+		"Resource",
 		"CollisionObject3D",
 		"CollisionShape3D",
 		"Engine",

@@ -12,7 +12,7 @@ protected:
 
 public:
 	// Goes up when a script would get on badly with an older library: a method added, removed or changed. The same number is in native.gd.
-	static constexpr int INTERFACE = 1;
+	static constexpr int INTERFACE = 2;
 
 	static int get_interface() { return INTERFACE; }
 	static godot::String get_build();
