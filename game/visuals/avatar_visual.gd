@@ -264,6 +264,7 @@ func _build_model() -> void:
 	animation_tree.process_priority = process_priority + 1
 	skeleton.process_priority = process_priority + 1
 	_asleep = false
+	_missed = 0.0
 	_late.clear()
 	_aim = AimPitchModifier.new()
 	skeleton.add_child(_aim)
