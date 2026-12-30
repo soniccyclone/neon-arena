@@ -3,6 +3,9 @@ extends Node
 ## Main scene and screen router. Menus emit actions; every button ends up in `do_action`.
 ## Owns at most one MatchSession.
 
+## `--join` without an address: how long to look for a match on the local network.
+const FIND_SEC: float = 4.0
+
 const CHOICES: Dictionary[StringName, Array] = {
 	&"kill_limit": [25, 50, 75, 100, 150],
 	&"time_limit_min": [5, 10, 15, 20],
@@ -436,15 +439,40 @@ func _introduce_ourselves() -> void:
 
 
 func _connect() -> void:
+	if screen.is_empty() and CmdArgs.extra.get("join", "-").is_empty(): # `--join` alone, at the start.
+		_find_and_join()
+		return
 	var address: String = UserSettings.join_address
 	if screen.is_empty() and not CmdArgs.extra.get("join", "").is_empty(): # Only at the start.
 		address = CmdArgs.extra["join"]
+	_join(address)
+
+
+func _join(address: String) -> void:
 	_introduce_ourselves()
 	var error: String = Net.join(address, CmdArgs.extra.get("port", str(Net.DEFAULT_PORT)).to_int())
 	if not error.is_empty():
 		show_join(error)
 		return
 	_show(&"connecting", ConnectingScreen.new(address))
+
+
+## The first match on the local network that can be joined. Cancel ends the search with the screen.
+func _find_and_join() -> void:
+	var waiting: ConnectingScreen = ConnectingScreen.new("A match on this network", "SEARCHING")
+	_show(&"connecting", waiting)
+	var finder: LanBeacon = LanBeacon.new()
+	waiting.add_child(finder)
+	finder.first_found.connect(func(entry: LanBeacon.Entry) -> void:
+		if entry == null:
+			var reason: String = "No match found on this network" if finder.entries.is_empty() else "No match on this network can be joined"
+			print("Net: ", reason)
+			show_main(reason)
+		else:
+			print("Net: found %s's match, joining" % entry.name)
+			_join(entry.get_address(true)), CONNECT_DEFERRED) # Not while the finder is reading its packets.
+	if not finder.search(FIND_SEC):
+		show_main("Cannot look for matches here")
 
 
 ## Also in the middle of a match or on its results: the host has started another one.
