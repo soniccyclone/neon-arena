@@ -11,6 +11,7 @@ extends Node3D
 ## with enemies 5, 7.4 and 8 m from the impact) and hammer_pad.png; `--part=fp|tp|impact|blast|pad` only one of them.
 ## `--viewer=volt` saves volt_<moment>.png of the volt rifle: at the hip, both shots from a cell, in the sights at 15 and 40 m with and without a
 ## shot, a reload from empty, the same seen by others, and its pad.
+## `--viewer=third` saves third_<weapon>_<moment>.png of the third-person view, see `third_person_shots.gd`; `--part=fire|aim|stance|walls|scope`.
 ## `--weapon=ID` narrow it down, `--shot-dir=PATH` saves elsewhere, `--shot-tag=TEXT` is added to the names.
 
 const CHARACTER: PackedScene = preload("res://game/character/character.tscn")
@@ -39,7 +40,7 @@ func _ready() -> void:
 	_camera.fov = 74.0
 	_camera.far = 4000.0
 	var what: String = CmdArgs.extra.get("viewer", "all")
-	get_tree().create_timer({"arms": 60.0, "aim": 20.0}.get(what, 14.0)).timeout.connect(get_tree().quit)
+	get_tree().create_timer({"arms": 60.0, "aim": 20.0, "third": 80.0}.get(what, 14.0)).timeout.connect(get_tree().quit)
 	await _wait(0.6)
 	if what in ["arena", "all"]:
 		for shot: Array in ARENA_SHOTS:
@@ -68,6 +69,8 @@ func _ready() -> void:
 		await _volt(StringName(CmdArgs.extra.get("avatar", "male")))
 	if what == "hammer":
 		await _hammer(StringName(CmdArgs.extra.get("avatar", "male")), CmdArgs.extra.get("part", ""))
+	if what == "third":
+		await ThirdPersonShots.new(self).take(StringName(CmdArgs.extra.get("avatar", "male")), CmdArgs.extra.get("part", ""))
 	if what == "pickup":
 		await _pickup()
 	if what == "sea":

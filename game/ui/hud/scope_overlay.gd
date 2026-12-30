@@ -30,9 +30,10 @@ func bind(hud: Hud) -> void:
 	_mesh = _make_surround()
 
 
-## How far up the scope is, 0..1. 0 with other weapons, in the third-person view and for the dead.
+## How far up the scope is, 0..1, also in the third-person view, which goes to the eye for it. 0 with other weapons, for the dead
+## and in a free camera.
 func get_progress() -> float:
-	if _hud == null or _hud.controller.third_person or not _hud.character.alive:
+	if _hud == null or not _hud.controller.camera.is_current() or not _hud.character.alive:
 		return 0.0
 	var def: WeaponDef = _hud.character.weapons.aim.weapon
 	return _hud.character.get_interpolated_aim() if def != null and def.scope else 0.0

@@ -39,7 +39,7 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
 - No grenades.
 
 Controls: WASD move, mouse look, Space jump, C toggles crouch (Ctrl holds it), Shift sprint, either crouch key while sprinting slides, V dodge-rolls along the held direction (backwards without one; also in the air, out of a slide, and cancelling another roll; jump during a roll on the ground = bullet jump with the speed of the roll), LMB fire, RMB hold for iron sights (guns only; optional toggle in the settings), R reload,
-1/2/3 + wheel selector, E swaps for the weapon on the ground, Q last weapon, Tab scoreboard (hold), Esc pause.
+1/2/3 + wheel selector, E swaps for the weapon on the ground, Q last weapon, P third-person view, Tab scoreboard (hold), Esc pause.
 A gamepad works next to that; its layout is in `ARCHITECTURE.md`, section Input.
 
 ## Teams and characters

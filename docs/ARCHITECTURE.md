@@ -230,7 +230,7 @@ selector shows a dim box with only the number, Q leads to another weapon still c
 - *Toggle*: `UserSettings.aim_toggle`, handled in `PlayerController`; whatever lowers the sights also ends the toggle.
 - *Bots* set `intent.aim` only for a weapon with a `scope` or `bots_aim`; the other guns they shoot with the spread of the hip. Other players see no difference in the pose.
 
-**Scope** (`WeaponDef.scope`): the same aim system with a picture on the HUD instead of sights. `ScopeOverlay` closes to a dark ring while the
+**Scope** (`WeaponDef.scope`): the same aim system with a picture on the HUD instead of sights. (In third person too, see Third-person view.) `ScopeOverlay` closes to a dark ring while the
 rifle comes up, the rifle and arms are hidden once it covers them, and it opens like an iris as `progress` reaches 1. It draws one ring mesh and
 a few lines, no second camera. The reticle leaves the centre free; its four accent ticks stand at the edge of the current spread and never closer than
 `TICK_GAP`. Aimed spread is `spread x aim_spread_scale` (0 for the rifle) plus `aim_spread_moving` by speed plus `aim_spread_airborne`:
@@ -288,6 +288,17 @@ Add `player_rig.tscn` as a child of a Character **that is already in the tree**;
 `input_enabled = false` freezes the player; `spectate = true` leaves `intent` to someone else while the camera follows;
 `set_mouse_captured(bool)` goes through `MouseCapture`, which only pretends in automated and headless runs. A click while
 the mouse is free during play recaptures it and does not fire.
+
+**Third-person view** (P, console `third_person`; `controller.third_person`). Only the picture changes: shots come from the eye along the aim as ever, and movement and input never look at the view.
+
+- *Key*: the action `toggle_third_person` in `project.godot`, the one line to change; menus and the console help read it from there. Not on the pad.
+- *Camera* (`ThirdPersonCamera`; numbers in `view.tres`, Third person): over the right shoulder, fixed to the eye without lag and without the leans of the first-person one. A ball is swept to the shoulder, up and back, so it
+  is never in a wall: with a wall at the shoulder it goes over the head, with one behind it comes in. Only coming back out is eased, plus an early pull at corners, in front of a window and where a house would hide the body.
+- *Reticle*: `get_reticle_position()` is the spot a shot without spread would hit (`aim_spot`, a ray from the eye every frame), so it moves a little off the centre by distance; it is in the centre at `third_person_cross` (20 m). `Crosshair`
+  draws it and the hit marker there, also while aiming: `aim` only zooms. Aim assist measures from the eye and so fits it.
+- *Scope*: a weapon with `scope` goes to the eye once `ScopeOverlay` covers the picture, and back out afterwards. `outside` tells which one is drawn now.
+- *Effects*: `CharacterFx.outside` takes the muzzle of the body. A shot is fired in a physics tick, before the body has its pose for the frame, so `follow_muzzle` (on `CharacterVisual.posed`) puts tracer, flash and lightning on the
+  muzzle as it is drawn. Flash and lightning stay on it, a trail for 0.1 s. The first picture of an own tracer starts at the muzzle (`held`). First person and other characters are drawn as before.
 
 **First-person arms** (`FirstPersonArms`, child of the viewmodel): the `SM_*_Arms` mesh of the player's own avatar on its
 own skeleton, posed once per frame after the weapon has its final transform. The hands are placed on the weapon and
@@ -441,6 +452,7 @@ writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--vi
 `--viewer=volt [--avatar=female]` `volt_*.png` (hip, both shots from a cell at the hip, shots in the sights, reload from an odd count and from empty, third person, pad; add `--fixed-fps 60` for exact moments),
 `--viewer=sea` `sea_*.png` (the open edges, somebody falling in, the view of the fallen),
 `--viewer=hammer [--part=fp|tp|impact|blast|pad] [--avatar=female]` `hammer_*.png` (idle, a smash as a strip, both avatars, the shockwave, the pad),
+`--viewer=third [--part=fire|aim|stance|walls|scope]` `third_*.png` (the third-person view; run it with `--fixed-fps 60`),
 `--viewer=aim [--avatar=female] [--weapon=pistol]` `aim_*.png` (in the sights with an enemy at 10, 15, 30 and 40 m, on the way up and down, firing, reloading, and at the hip). `--viewer=arms [--avatar=female] [--weapon=pistol]` writes `arms_*.png` of every weapon idle,
 firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots out of the repo.
 
@@ -621,6 +633,7 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `bot_god <name/all> [0/1]` | C; hits cost it no health |
 | `pickup <weapon> [place]`, `pad <weapon> <respawn_sec> [place]`, `pickup_clear` | C |
 | *`timescale`* `x`, `pause [0/1]`, `step [ticks]` | C |
+| `third_person [0/1]` | the view over the shoulder, like P; no cheat |
 | `freecam [0/1]` | C; the movement keys fly, Space up, Ctrl down, Shift faster |
 | `show <hitboxes/reach/damage/speed/distance> [0/1]`, `damage_reset` | C |
 | *`respawn_delay`* `sec`, `respawn_at [death/start/place]` | C |

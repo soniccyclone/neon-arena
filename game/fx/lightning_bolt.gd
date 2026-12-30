@@ -21,6 +21,8 @@ static var _ribbon: ArrayMesh = null
 var from: Vector3
 var to: Vector3
 var points: PackedVector3Array = PackedVector3Array()
+## Counts the strikes, for those who hold on to a pooled bolt.
+var serial: int = 0
 var life: float = 0.0
 var age: float = 0.0
 var wobble: float = 0.0
@@ -52,6 +54,7 @@ func use_weapon_view(view: ViewTuning) -> void:
 ## of the way from the start, for whoever looks along it.
 func strike(start: Vector3, end: Vector3, color: Color, seconds: float, width: float, swerve: float,
 		narrow: float = 1.0) -> void:
+	serial += 1
 	from = start
 	to = end
 	life = maxf(seconds, 0.02)
@@ -65,6 +68,17 @@ func strike(start: Vector3, end: Vector3, color: Color, seconds: float, width: f
 	visible = true
 	_roll()
 	advance(0.0)
+
+
+## Moves the near end, with the shape as it is: for a gun that moves on meanwhile.
+func move_start(start: Vector3) -> void:
+	var shift: Vector3 = start - from
+	from = start
+	for i: int in POINTS:
+		points[i] += shift * (1.0 - float(i) / (POINTS - 1))
+	points[POINTS - 1] = to
+	_material.set_shader_parameter(&"points", points)
+	custom_aabb = custom_aabb.expand(from)
 
 
 func _process(delta: float) -> void:

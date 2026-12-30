@@ -1,0 +1,18 @@
+{
+	"title": "Third person: shots from the gun, reticle always on",
+	"notes": [
+		"P switches between third and first person. Every weapon is in the selector (wheel or 1 2 3): fire each one. The shot leaves the muzzle in the hands of your body and lands on the reticle.",
+		"Hold the right mouse button on the dummies at 5, 15 and 40 m: it zooms in, the reticle stays, and neither body nor gun is in front of it. Also crouched (C), in a slide (C out of a sprint), in a jump and after a roll (V). The sniper rifle still goes to its scope.",
+		"Back into the wall behind you, and stand with your right shoulder against the one on the left: the camera comes closer or goes over the head, never through the wall."
+	],
+	"player": {"at": [0, 0, 7], "yaw": 0, "weapons": ["smg", "volt_rifle", "sniper", "pistol", "heavy_pistol", "katana", "hammer"], "hold": "smg"},
+	"cheats": {"infinite_ammo": true},
+	"bots": [
+		{"name": "Dummy 5", "at": [-2.5, 0, 2.7], "directives": {"dummy": true}},
+		{"name": "Dummy 15", "at": [0, 0, -8], "avatar": "female", "directives": {"dummy": true}},
+		{"name": "Dummy 40", "at": [1.5, 0, -33], "directives": {"dummy": true}}
+	],
+	"world": {"respawn_delay_sec": 1.5},
+	"overlays": {"show_damage_numbers": true},
+	"commands": ["third_person 1"]
+}

@@ -31,7 +31,6 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 | Ctrl | crouch while held (avoid in a browser: Ctrl+W closes the tab) |
 | C or Ctrl while sprinting | slide (costs no stamina); A / D steer a little, jump out of it to keep the speed |
 | V | dodge roll along the held direction, backwards without one (uses stamina; guns cannot fire during it, the katana and the hammer can swing). Also in the air, out of a slide, and in the middle of another roll to change direction, while stamina lasts; you keep the speed you had |
-| T | debug: third-person camera, to watch your own character's animation (shots still come from the eye) |
 | Space during a dodge roll | bullet jump: ends the roll and takes its speed into the jump. The earlier, the faster |
 | Left mouse | fire, swing, confirm the highlighted weapon |
 | Right mouse (hold) | iron sights for the machine gun, the pistols and the volt rifle, a 4x scope for the sniper rifle: zoom, tighter spread, slower walking and mouse. Also in the air, crouched and in a slide; a sprint, dodge roll, reload or weapon switch lowers them, and they come back while the button is held. Settings > Toggle aim makes it a click on, click off |
@@ -39,6 +38,7 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 | E | swap your weapon for the one on the ground in reach (primary for primary, and so on); yours stays there |
 | Mouse wheel, 1 2 3 | open the weapon bar at the top and move through it |
 | Q | last weapon |
+| P | third-person view on/off: the camera over your right shoulder. The reticle stays on the screen, also while aiming, and always marks where a shot lands; the sniper rifle still aims through its scope |
 | Tab (hold) | scoreboard |
 | Esc | pause: settings, restart, quit to menu |
 | G, ` | developer menu and console, only with Settings > Developer tools |
