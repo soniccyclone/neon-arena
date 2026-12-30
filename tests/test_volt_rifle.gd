@@ -405,6 +405,7 @@ func _rack_of(magazine: int) -> Array:
 
 ## On the tick of the shot: dimmed by the first from a cell, thrown off by the second, all the way down.
 func test_a_cell_dims_and_then_pops_over_ten_shots() -> void:
+	PerfSwitches.turn("pose_only_seen", false) # The other one stands beside the player, out of the picture.
 	var c: Character = _armed(Vector3(0, 0, 12), 10, 0)
 	var other: Character = _armed(Vector3(3, 0, 12), 10, 0) # Seen from outside.
 	var view: Viewmodel = _rig(c).viewmodel
@@ -434,6 +435,7 @@ func test_a_cell_dims_and_then_pops_over_ten_shots() -> void:
 			body._process(DT)
 		check(log == out and _looks(rack) == _rack_of(left), "%d left: and nothing more until the next shot" % left)
 		check(Fx._next_bolt == (bolts + 2) % Fx.LIGHTNING_POOL, "%d left: one flash of lightning for each shot" % left)
+	PerfSwitches.turn("pose_only_seen", true)
 
 
 ## Nothing but the kick, straight back and up: no turn to a side, both hands where they are, the rifle at rest again before the next shot.
