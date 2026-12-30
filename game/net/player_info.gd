@@ -8,6 +8,7 @@ var avatar: StringName = &"male"
 var bot: bool = false
 var kills: int = 0
 var deaths: int = 0
+var headshots: int = 0
 
 
 func _init(in_seat: int = 0, player_name: String = "", with_avatar: StringName = &"male") -> void:

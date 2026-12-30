@@ -7,17 +7,25 @@ extends Node
 ##   --probe-quit=SEC       end the program
 ##   --probe-fps=N          draw at that rate (default 60)
 ##   --probe-protocol=N     pretend to be another build
+##   --probe-fight          write down every hit, death and shot too, and stop on the results. The host lets both teams start close together
+##                          and return after a second
+##   --probe-menu           open the pause menu at once and leave it open (with --scripted instead of --autotest: nobody plays)
 
 const GIVE_UP_SEC: float = 45.0
 const LINGER_SEC: float = 0.5
+## On the results. The host stays longer, or the others would be sent to the menu.
+const RESULTS_SEC: Array[float] = [1.0, 2.5]
 
 var _app: App
-var _report: Dictionary = {"own": [], "seen": {}, "events": [], "seats": [], "ended": ""}
+var _report: Dictionary = {"own": [], "seen": {}, "events": [], "seats": [], "ended": "",
+		"hits": [], "kills": [], "own_deaths": [], "shots": {}, "confirmed_ms": []}
 var _since_seen: float = -1.0
 var _in_menu: float = 0.0
 var _restarted: bool = false
 var _last_screen: StringName = &""
 var _last_session: int = 0
+var _on_results: float = 0.0
+var _claimed_at: float = -1.0
 
 
 func _ready() -> void:
@@ -25,6 +33,12 @@ func _ready() -> void:
 	Net.player_joined.connect(func(p: PlayerInfo) -> void: _note("joined " + p.name))
 	Net.player_left.connect(func(p: PlayerInfo) -> void: _note("left " + p.name))
 	Net.closed.connect(func(reason: String) -> void: _note("closed " + reason))
+	if CmdArgs.extra.has("probe-fight"):
+		Game.character_registered.connect(_listen, CONNECT_DEFERRED)
+		Game.kill_reported.connect(func(killer: Character, victim: Character, weapon: StringName, headshot: bool) -> void:
+			_report.kills.append([killer.display_name if killer != null else "", victim.display_name, weapon, headshot]))
+		Game.damage_claimed.connect(func(_v: Character, _a: float, _by: Character, _w: StringName, _h: bool) -> void:
+			_claimed_at = Time.get_ticks_usec() / 1000.0)
 	_app = (load("res://game/match/app.tscn") as PackedScene).instantiate() as App
 	add_child(_app)
 	Engine.max_fps = int(_arg("fps", 60))
@@ -33,6 +47,84 @@ func _ready() -> void:
 
 func _arg(key: String, fallback: float) -> float:
 	return CmdArgs.extra["probe-" + key].to_float() if CmdArgs.extra.has("probe-" + key) else fallback
+
+
+func _listen(c: Character) -> void:
+	if not is_instance_valid(c):
+		return
+	c.damaged.connect(func(amount: float, by: Character, _from: Vector3, headshot: bool) -> void:
+		_report.hits.append([c.display_name, by.display_name if by != null else "", snappedf(amount, 0.01), snappedf(c.health, 0.01), headshot]))
+	c.fired.connect(func(_w: WeaponInstance, _s: ShotResult) -> void:
+		_report.shots[c.display_name] = _report.shots.get(c.display_name, 0) + 1)
+	c.died.connect(func(_k: Character, _w: StringName, _h: bool) -> void:
+		if c.puppet == null:
+			_report.own_deaths.append([c.life, _app.screen]))
+	c.hit_landed.connect(func(_v: Character, _a: float, _h: bool, _k: bool) -> void:
+		if c.puppet == null and _claimed_at >= 0.0:
+			_report.confirmed_ms.append(Time.get_ticks_usec() / 1000.0 - _claimed_at)
+			_claimed_at = -1.0)
+
+
+## Shoots at the nearest enemy it sees, always. The real bots would first have to find each other.
+class Gladiator extends Node:
+	var _age: float = 0.0
+
+	func _init() -> void:
+		process_physics_priority = -10
+
+	func _physics_process(delta: float) -> void:
+		_age += delta
+		var c: Character = get_parent() as Character
+		if not c.alive:
+			return
+		c.intent.clear()
+		c.intent.yaw = c.yaw
+		var nearest: Character = null
+		for enemy: Character in Game.get_living_enemies(c.team):
+			if c.has_line_of_sight(enemy.get_aim_point()) and (nearest == null
+					or enemy.global_position.distance_to(c.global_position) < nearest.global_position.distance_to(c.global_position)):
+				nearest = enemy
+		if nearest == null or Game.state != Game.MatchState.PLAYING:
+			return
+		c.intent.look_at_point(c.get_eye_position(), nearest.get_aim_point())
+		c.intent.move.x = 0.6 if fposmod(_age, 1.0) < 0.5 else -0.6
+		c.intent.fire = fposmod(_age, 0.8) < 0.4
+
+
+## Both teams start within sight of each other, at places of the first one.
+func _prepare_fight() -> void:
+	Game.config.respawn_delay_sec = 1.0
+	var places: Array[Node] = get_tree().get_nodes_in_group("spawn_team0")
+	for marker: Node in get_tree().get_nodes_in_group("spawn_team1"):
+		marker.remove_from_group("spawn_team1")
+	var home: Node3D = places[0]
+	var eyes: Vector3 = Vector3.UP * 1.3
+	places.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return a.global_position.distance_to(home.global_position) < b.global_position.distance_to(home.global_position))
+	var seen: int = 0
+	for place: Node3D in places:
+		var open: bool = Hitscan.is_open((_app.session as NetSession).player, home.global_position + eyes, place.global_position + eyes)
+		seen += int(open)
+		if place == home or (open and seen == 2):
+			continue
+		place.remove_from_group("spawn_team0")
+		if open and seen <= 5:
+			place.add_to_group("spawn_team1")
+
+
+func _arm(c: Character) -> void:
+	for child: Node in c.get_children():
+		if child is BotBrain:
+			child.free()
+	c.add_child(Gladiator.new())
+
+
+func _get_table(session: NetSession) -> Array:
+	var table: Array = [Game.scores.duplicate(), Game.get_leading_team()]
+	for team: int in 2:
+		for row: Dictionary in session.get_rows(team):
+			table.append([row.name, row.kills, row.deaths, row.headshots])
+	return table
 
 
 func _note(what: String) -> void:
@@ -49,6 +141,13 @@ func _physics_process(delta: float) -> void:
 		_in_menu += delta
 		if _in_menu > LINGER_SEC:
 			_finish(String(_app.screen))
+	elif _app.screen == &"results" and CmdArgs.extra.has("probe-fight"):
+		if _on_results == 0.0: # Later some have left.
+			_report.table = _get_table(_app.session as NetSession)
+			_report.seats = Net.roster.keys()
+		_on_results += delta
+		if _on_results > RESULTS_SEC[int(Net.is_host())]:
+			_finish("results")
 	elif _app.session is NetSession:
 		_watch(_app.session, delta)
 
@@ -58,6 +157,13 @@ func _watch(session: NetSession, delta: float) -> void:
 	if session.get_instance_id() != _last_session: # The loading screen between two matches can be shorter than a tick.
 		_last_session = session.get_instance_id()
 		_note("new match")
+		if CmdArgs.extra.has("probe-fight") and Net.is_host():
+			_prepare_fight()
+		if CmdArgs.extra.has("probe-fight") and CmdArgs.autotest:
+			session._brains.clear()
+			_arm(session.player)
+		if CmdArgs.extra.has("probe-menu"):
+			_app.do_action(&"back")
 	_report.own.append(_row(now, session.player))
 	for c: Character in session.by_seat.values():
 		if c.puppet == null:
@@ -94,7 +200,8 @@ func _row(now: float, c: Character) -> Array:
 func _finish(how: String) -> void:
 	set_physics_process(false)
 	_report.ended = how
-	_report.seats = Net.roster.keys()
+	if _report.seats.is_empty():
+		_report.seats = Net.roster.keys()
 	var file: FileAccess = FileAccess.open(CmdArgs.extra["probe-out"], FileAccess.WRITE)
 	file.store_string(JSON.stringify(_report))
 	file.close()

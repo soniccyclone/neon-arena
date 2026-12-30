@@ -22,7 +22,8 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 
 ### With friends on one network (LAN)
 
-Desktop build only, and so far a first stage: you see each other run, jump, slide and roll on the map, without bots, damage or weapons to pick up.
+Desktop build only. A team deathmatch between people: shooting, health, kills, respawns, the clock, the score and the results are the same on every machine. Not there yet: bots, and weapons to
+pick up, so everybody fights with the machine gun, the pistol and the katana.
 
 - **Host**: main menu > HOST > choose the match > pick a character. The address to type is in the top left corner until the first friend is there, and in the menu (Esc).
 - **Friends**: main menu > JOIN > the host's address > pick a character. They drop into the running match. Up to 16 people, all with the same version of the game.
@@ -30,7 +31,7 @@ Desktop build only, and so far a first stage: you see each other run, jump, slid
   or `amber`, `--map=rooftops` (host), `--net-stats` (prints ping and smoothness every 2 s).
 - **It does not connect?** Only the host has to be reachable, on **UDP port 24680**. Windows asks on the first start: allow it on private networks. On Linux open the port if a firewall runs,
   e.g. `sudo firewall-cmd --add-port=24680/udp`. Guest Wi-Fi often keeps devices from talking to each other: use the normal network or a cable.
-- The menu never stops a net match, and only the host can restart it. When the host leaves, it is over for all.
+- The menu never stops a net match: whoever has it open stands there and can be shot. Only the host can restart the match, and it takes everybody along. When the host leaves, it is over for all.
 
 ## Controls
 

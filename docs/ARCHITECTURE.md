@@ -62,7 +62,7 @@ a proportionally slower walk on the ground. Set `yaw` before calling `move_towar
 **Methods**: `respawn`, `kill(killer, weapon_id)`, `take_damage(amount, attacker, weapon_id, headshot) -> dealt`,
 `get_eye_position`, `get_aim_direction` (includes recoil), `get_aim_point` (chest), `get_head_position`,
 `has_line_of_sight(point)` (world only), `get_hull_height`, `can_stand`, `get_horizontal_speed`, `is_spawn_protected`.
-**State**: `health`, `alive`, `seat`, `puppet`, `on_ground` (use it instead of `is_on_floor()` for anything seen or heard, a puppet never touches the floor), `yaw`, `pitch`, `crouching`, `sprinting`, `wants_sprint`, `sliding`, `dodging`, `dodge_direction`, `dodge_cut_short`, `stamina`, `kills`, `deaths`, `velocity`, `weapons`, `visual`.
+**State**: `health`, `alive`, `seat`, `life` (net matches only), `puppet`, `on_ground` (use it instead of `is_on_floor()` for anything seen or heard, a puppet never touches the floor), `yaw`, `pitch`, `crouching`, `sprinting`, `wants_sprint`, `sliding`, `dodging`, `dodge_direction`, `dodge_cut_short`, `stamina`, `kills`, `deaths`, `velocity`, `weapons`, `visual`.
 
 **Signals**: `damaged(amount, attacker, from_position, headshot)`, `died(killer, weapon_id, headshot)`,
 `respawned`, `health_changed(health)`, `identity_changed`, `hit_landed(victim, amount, headshot, killed)`,
@@ -274,6 +274,7 @@ Give a new behaviour (shotgun, projectile) its own `WeaponDef.Kind` and branch i
 - `config: MatchConfig`: `kill_limit`, `time_limit_sec` (0 = none), `bot_count`, `difficulty`, `player_team`,
   `player_avatar`, `respawn_delay_sec`, `spawn_protection_sec`
 - `start_match()`, `end_match()`, `reset_match()`; `state` is `IDLE`, `PLAYING` or `ENDED`; `scores`, `time_left`, `time_elapsed`
+- `authority`: false on a client of a net match, see Networking
 - `characters` (all, maintained by Character itself), `local_player`, `get_team(t)`, `get_living_enemies(team)`
 - `report_kill(...)` is called by Character. Do not call it yourself.
 - `TEAM_COLORS`, `TEAM_NAMES`, `team_color(t)`: 0 cyan, 1 amber
@@ -555,12 +556,23 @@ card made no difference that could be told from noise at 550 fps.
 
 ## Networking
 
-LAN multiplayer over ENet (UDP 24680), desktop only. **Stage 1**: people join a running match and see each other move. No bots, damage or pickups in a net match yet; planned stages: 2 shooting, death,
-respawn and score, 3 bots in the empty seats, 4 pickups, hammer and sea, 5 polish.
+LAN multiplayer over ENet (UDP 24680), desktop only. Done: 1 people join a running match and see each other move, 2 shooting, death, respawn and score between them. Planned: 3 bots in the
+empty seats, 4 pickups, drops, hammer and knockback, 5 polish.
 
-**Who decides what.** Every machine loads the level and moves its own character with the usual code: no input delay, no prediction, no corrections. All others are *puppets* that show what their
-owner's machine reported a moment ago. The host owns everything else: clock, score, end of the match, and with the later stages health, deaths, respawns, bots and pickups. Until then death in
-the sea and the respawn after it are up to each player's own machine. Nothing is protected against cheating.
+**Who decides what.** Every machine loads the level and plays its own character with the usual code: no input delay, no prediction, no corrections. All others are *puppets* that show what their
+owner's machine reported a moment ago. Nothing is protected against cheating.
+
+| what | who |
+|---|---|
+| movement, weapon timing, ammo, recoil, spread, reloads, weapon in hand | the machine of that player |
+| whether a shot or a cut hit, and with what damage (distance, head) | the machine of the shooter, on what it saw |
+| whether that hit counts (team, protection, dead already, earlier life), health, death, a lethal blow | host |
+| having fallen into the sea or a pit | the machine of that player reports it, the host makes it a death |
+| respawn: when, where, how long protected | host |
+| kills, score, clock, end of the match, another match | host |
+
+`Game.authority` is false on a client. Then `take_damage` changes nothing and emits `Game.damage_claimed`, `kill_by_world` emits `Game.world_death_claimed`, `report_kill` counts for the scoreboard and feed only, and
+neither it nor the clock ends the match. On the host puppets are hurt and killed like anybody.
 
 | file (`game/net/`) | role |
 |---|---|
@@ -569,8 +581,10 @@ the sea and the respawn after it are up to each player's own machine. Nothing is
 | `net_state.gd` (`NetState`) | one character at one moment |
 | `net_seats.gd` (`NetSeats`) | 16 seats, 0..7 cyan, 8..15 amber |
 | `snapshot_buffer.gd` | the last states of one puppet, read `delay` seconds back |
-| `character_puppet.gd` | puts a Character where the buffer says; stance, steps, jumps, landings, rolls |
-| `net_session.gd` (`NetSession extends MatchSession`) | the match: makes puppets, sends and takes in states |
+| `character_puppet.gd` | puts a Character where the buffer says; stance, steps, jumps, landings, rolls, and its shots and reloads at their moment |
+| `net_messages.gd` (`NetMessages`) | the reliable messages about the fight, one class each |
+| `net_combat.gd` (`NetCombat`) | sends and acts on them: actions, claims, damage, deaths, respawns, end of the match |
+| `net_session.gd` (`NetSession extends MatchSession`) | the match: makes puppets, sends and takes in states, begins lives |
 
 **Messages.** Reliable ones go through one RPC, the first byte is the `NetCodec.Kind`. The two frequent ones have an RPC and a channel each, unreliable and ordered.
 
@@ -581,22 +595,48 @@ the sea and the respawn after it are up to each player's own machine. Nothing is
 | `WELCOME` | host, client | after HELLO, and again for every new match | seat, map and rules, roster |
 | `LOADED` | client, host | the map is up | |
 | `PLAYER`, `LEFT` | host, clients | somebody takes or leaves a seat | `PlayerInfo`; seat |
+| `BATCH` | both ways | end of a tick with more than one of the following | those messages, each with its length |
+| `ACTION` | owner, host, other clients | a shot, swing, landed cut, dry click, reload begun or over, cell out or in | seat, tick of the owner, weapon, rounds left, reloading; for a shot its end, normal, victim |
+| `CLAIM` | client, host | own shot or cut hit somebody | victim, their life, damage, weapon, head, place |
+| `WORLD_DEATH` | client, host | own character fell into the sea | life, cause |
+| `DAMAGE` | host, clients | a hit counted | victim, life, attacker, damage, health left, head |
+| `DEATH` | host, clients | | victim, life, killer, weapon or cause, head, the score after it |
+| `RESPAWN` | host, clients | also the first life of who has just joined | seat, new life, place, protection |
+| `MATCH` | host, clients | to who has just joined; to all at the end | phase, clock, score |
 | own state | client, host | every tick (64 Hz) | one `NetState`, 36 bytes |
-| snapshot | host, clients | every 2nd tick | tick, phase, clock, scores, a `NetState` for everybody (594 bytes with 16) |
+| snapshot | host, clients | every 2nd tick | tick, phase, clock, a `NetState` for everybody (590 bytes with 16), with health, alive and protected as the host has them |
 
 - A changed layout needs a new `PROTOCOL`. Do not add RPCs to `Net`: Godot numbers them by name, so builds of different age could no longer refuse each other properly. Add a `Kind`.
 - `NetState.stamp` is the tick of the *owner's* clock, and the host passes states on as they came. So each buffer runs on the clock of the character's owner, and uneven packets between client and host do
   not show on a third machine.
-- `NetState.life` goes up with each respawn: no gliding from the grave to the spawn. Stage 2 can use it to drop states from before a respawn that the host ordered.
+- `Net.post(bytes)` queues a message about the match (client: to the host, host: to all who play), `Net.flush()` sends one packet per machine at the end of the tick. Everything that must keep its order is on this one channel.
+- `Character.life` / `NetState.life` counts the lives, by the host's orders only. States, claims and falls from another life are dropped: a late packet neither drags anybody back to their grave nor hurts them after the respawn.
 - Delay: `NetSession.CLIENT_DELAY` 80 ms, `HOST_DELAY` 40 ms. Too low shows in `net_stats` (console) or `--net-stats` as `missed`: ticks in which the next state had not come. Then a puppet moves on for
   `EXTRAPOLATE_SEC` and waits.
 
-**Puppets.** `Character.follow(puppet)`: no motor, no weapon ticks, no intent; `_physics_process` only asks the puppet. `take_damage`, `apply_knockback` and `kill_by_world` do nothing on one. Its body is **not solid**: being put
+**A hit.** `WeaponHandler` calls `take_damage` on whom it hit, as always. On the host that is all. On a client the claim goes to the host in the packet of that tick, `NetCombat._on_claim` calls `take_damage` there with the shooter's
+puppet as the attacker, and `damaged` is sent on to everybody: the victim's machine lowers the health and shows the direction, the shooter's emits `hit_landed`. So the hit marker is the host's word and never lies; on a LAN it comes
+a round trip and a tick or two after the shot (10 to 35 ms in the test). A claim of a shooter who died meanwhile counts: they fired before they knew, so two people can kill each other.
+
+**A death.** Only `DEATH` kills, on every machine at once, with the killer for the feed and the overlay. Everybody counts the same kills from the same messages; the score comes along. `lie_dead` is for the dead whom a client meets on joining, or whose
+state overtook the message: it shows the body, and nothing is counted. The host's `MatchSession` clock calls them back: `NetSession._respawn` picks the place with `SpawnSelector`, raises `life`, tells everybody, and
+`begin_life` does the same thing on every machine: puppet emptied (`restart`), `Character.respawn`. A client that waits for the order only counts down. One fall is one death: the host ignores reports from the dead and from an earlier
+life, and `KillZone`'s own guard (`placed_at_frame`) works on the machine where the body is.
+
+**Shots of others.** `NetCombat.announce(character)` listens to the signals of a character that is moved here. An `ACTION` waits in the puppet until it is where its owner was at that tick, then the puppet emits the usual signal (`fired`, `reload_started`, ...), and
+`CharacterFx`, `CharacterAudio` and `AvatarVisual` do the rest; so a tracer starts at the drawn muzzle. Damage and deaths are not delayed. What was still waiting when somebody dies is shown first. The weapon in hand and the sights come with the states;
+`WeaponHandler.tick_remote` only runs their clock.
+
+**Puppets.** `Character.follow(puppet)`: no motor, no firing, no intent; `_physics_process` only asks the puppet. `apply_knockback` does nothing on one. Its body is **not solid**: being put
 somewhere without a move pushes others away (4.4 m in the test), and what is in the way would be in the past anyway. Hitboxes stay, so shots find it. In a net match people therefore run through enemies.
 
+**For stage 3, bots on the host**: an ordinary character with a seat, `NetSession._enlist(c)` (hits and deaths are told) and `combat.announce(c)` (shots are told); claims against it, its deaths and respawns then work. Missing are its state in the snapshot (now the host's own and
+`_latest`) and its place in the roster (`PlayerInfo.bot`). **For stage 4**: `apply_knockback` on a puppet has to go to its owner, `shockwave_released` and pickups have no message yet, `kill_by_world` on the host already credits `knocked_by` once
+that is set there, `_on_died` throws the drops away, and `ACTION` carries the rounds of the weapon in use.
+
 **Flow.** `App.net_role` is `&"host"`, `&"join"` or empty. The host's `launch_match` opens the port and starts a `NetSession`; REMATCH and RESTART do the same with the connection kept, and `Net.open_match` sends everybody a WELCOME, which
-makes their `App` load the match. The client's character enters its own match at once and everybody else's with its first state. `NetSession._on_seat_freed(seat)` is where a bot takes over in stage 3.
-A net match never pauses the tree: the menu holds the input (`InputHold`). Cheats are refused. A player counts as gone after 5 to 10 s without an answer, 40 s while loading a map.
+makes their `App` load the match. The client's character enters its own match at once; the host gives it a place with its first state (`_admit`), the other clients see it with theirs. `NetSession._on_seat_freed(seat)` is where a bot takes over in stage 3.
+A net match never pauses the tree: the menu holds the input (`InputHold`), and whoever has it open can be hurt and killed like anybody. Cheats are refused. A player counts as gone after 5 to 10 s without an answer, 40 s while loading a map.
 
 **Frame rate.** Every machine draws at its own rate, with its own settings; a net match changes neither vsync nor the frame limit of a window that is played in. Everything on the wire goes by the 64 Hz physics tick:
 sending the own state and the snapshots, and moving the puppets. At 30 fps a machine still runs 64 ticks a second, two or three per picture, so it sends just as many states, in small bunches that the buffers
@@ -604,8 +644,8 @@ of the others even out; at 300 fps it sends no more than that, and the engine dr
 Only while the window has no focus (`UserSettings.run_in_background`) is the wait for vsync lifted, since a covered window can wait for ever and would stop its ticks. Meanwhile it is limited to
 the refresh rate of its screen (64 at least), or it would take the graphics card from the window in front. On focus the player's settings are back at once. With vsync off in the settings nothing is touched at all.
 
-**Test.** `test_net.gd` has the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (11 s, in real time, so not in the suite; a merge runs it) starts a host and two clients without windows, played by
-bots, on a random port, and compares where everybody was with where the others saw them. `--keep` keeps logs and reports. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
+**Test.** `test_net.gd` and `test_net_combat.gd` have the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (32 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
+bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. `--keep` keeps logs and reports. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
 
 User args: `--host`, `--join=ADDRESS[:PORT]`, `--port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--kill-limit`, `--time-limit`.
 

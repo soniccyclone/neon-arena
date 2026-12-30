@@ -112,6 +112,16 @@ func sample(now: float, out: NetState) -> bool:
 	return true
 
 
+## Forgets the states, not the clock of their sender: another life begins somewhere else.
+func clear() -> void:
+	_count = 0
+
+
+## The moment shown last as a tick of the sender's clock.
+func get_shown_tick() -> float:
+	return _shown / tick_sec
+
+
 ## Of the state shown last, without the way to the next one.
 func get_reached_velocity() -> Vector3:
 	return _states[0].velocity if _count > 0 else Vector3.ZERO
