@@ -164,6 +164,8 @@ func _on_match_ended(winning_team: int) -> void:
 
 
 func _on_player_joined(info: PlayerInfo) -> void:
+	if info.seat == Net.seat:
+		player.display_name = info.name # The host may have changed it.
 	if info.seat != Net.seat and _address_line != null:
 		_address_line.visible = false # From now on it is in the menu.
 
