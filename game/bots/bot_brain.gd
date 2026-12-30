@@ -115,7 +115,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if nav == null:
 		_set_up()
-	if not world.prepare(get_tree(), nav.agent.get_navigation_map()):
+	if world.points.is_empty() and not world.prepare(get_tree(), nav.agent.get_navigation_map()):
 		return
 	if not _active:
 		_activate()

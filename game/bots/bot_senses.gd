@@ -41,6 +41,8 @@ func tick() -> void:
 	var me: Character = _brain.character
 	var eye: Vector3 = me.get_eye_position()
 	var facing: Vector3 = Basis.from_euler(Vector3(me.pitch, me.yaw, 0.0)) * Vector3.FORWARD
+	var sight_range: float = _brain.get_sight_range()
+	var half_view: float = deg_to_rad(_brain.skill.fov_deg) * 0.5
 	for c: Character in Game.characters:
 		if c.team == me.team:
 			continue
@@ -53,7 +55,7 @@ func tick() -> void:
 		if not c.alive:
 			_heard[id] = noise.shots
 			continue
-		_look(c, id, contact, noise, eye, facing)
+		_look(c, id, contact, noise, eye, facing, sight_range, half_view)
 		_listen(c, id, noise, eye)
 
 
@@ -118,13 +120,13 @@ func is_blocked(from: Vector3, to: Vector3) -> bool:
 	return not _brain.character.get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
 
 
-func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye: Vector3, facing: Vector3) -> void:
+func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye: Vector3, facing: Vector3,
+		sight_range: float, half_view: float) -> void:
 	var chest: Vector3 = c.get_aim_point()
 	var to: Vector3 = chest - eye
 	var distance: float = to.length()
-	var sight_range: float = _brain.get_sight_range()
 	var was_visible: bool = contact != null and contact.visible
-	var half: float = deg_to_rad(_brain.skill.fov_deg) * 0.5 + (PERIPHERAL_GRACE if was_visible else 0.0)
+	var half: float = half_view + (PERIPHERAL_GRACE if was_visible else 0.0)
 	var angle: float = facing.angle_to(to)
 	var seen: bool = distance < sight_range and (angle < half or distance < TOUCH_RANGE)
 	var head_only: bool = false
