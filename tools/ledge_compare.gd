@@ -1,5 +1,5 @@
 extends SceneTree
-## Steps, edges, ledges, seams and narrow gaps, one by one, with the engine settings for moving bodies as they come and with each switch for them
+## Steps, edges, ledges, seams and narrow gaps, one by one, with the engine's mover and its settings as they come, and with each switch for them
 ## (game/perf/perf_switches.gd):   godot --headless --path . -s tools/ledge_compare.gd
 ## Per kind of place: how many snags there were (more than half the speed gone from one tick to the next), in how many of the tries somebody ended up elsewhere (up or not, through or not, fallen or not), and the largest distance.
 
@@ -24,6 +24,7 @@ func _run() -> void:
 	_character = load("res://game/character/character.tscn")
 	_switches = load("res://game/perf/perf_switches.gd")
 	var kept: Dictionary = {}
+	_switches.turn("native_mover", false) # What all are held against is the engine's mover.
 	for switch: String in SWITCHES:
 		if switch != "":
 			_switches.turn(switch, true)
@@ -35,7 +36,7 @@ func _run() -> void:
 		await process_frame
 		if switch == "":
 			kept = _results
-			print("as it comes:")
+			print("the engine's mover:")
 			_count(kept)
 		else:
 			print("\n%s:" % switch)
