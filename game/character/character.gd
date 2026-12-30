@@ -122,8 +122,8 @@ func _ready() -> void:
 	stamina = CharacterStamina.new(tuning)
 	_motor = CharacterMotor.new(self)
 	_hull.radius = tuning.hull_radius
-	# Jolt rounds hull edges by the margin; a sharp rim is needed for clean step-ups and snapping.
-	_hull.margin = 0.0
+	add_to_group(&"characters")
+	update_hull_rim()
 	_collision.shape = _hull
 	weapons.character = self
 	head_hitbox.character = self
@@ -417,6 +417,12 @@ func set_avatar_id(value: StringName) -> void:
 	identity_changed.emit()
 
 
+## Jolt rounds hull edges by the margin. A sharp rim is what the step-ups and the floor snap were made with; a round one is cheaper to try
+## against the map (`PerfSwitches`). The size stays the same.
+func update_hull_rim() -> void:
+	_hull.margin = 0.0
+
+
 ## Resizes the hull and hitboxes. Call through the motor; it checks for headroom.
 func set_crouching(value: bool) -> void:
 	var changed: bool = crouching != value
@@ -492,6 +498,7 @@ func _update_collision_layers() -> void:
 	collision_layer = Layers.body_layer(team) if alive and puppet == null else 0
 	collision_mask = Layers.body_mask(team) if alive else Layers.WORLD
 	if is_node_ready():
+		_motor.wake()
 		head_hitbox.collision_layer = Layers.HITBOXES if alive else 0
 		body_hitbox.collision_layer = Layers.HITBOXES if alive else 0
 

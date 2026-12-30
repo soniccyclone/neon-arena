@@ -47,6 +47,8 @@ func _add_general() -> void:
 			func() -> bool: return _console.cheats, _set_cheats)
 	_console.add_variable("perf", "bool", "1 shows live numbers about the frame rate during a match", NONE,
 			func() -> bool: return UserSettings.perf_overlay, func(on: bool) -> void: UserSettings.set_value(&"perf_overlay", on))
+	_console.add("perf_switch", [_arg("[name]", func() -> PackedStringArray: return PackedStringArray(PerfSwitches.LIST.keys())), _arg("[on:bool]")],
+			"changes made for speed that might show: lists them, or switches one off or on at once", NONE, _perf_switch)
 	_console.add("net_stats", [], "in a net match: ping, and how smoothly the news of the others arrive", ["game"],
 			func(_args: Array) -> Variant:
 				return (_console.session as NetSession).get_stats() if _console.session is NetSession else DevConsole.fail("this is no net match"))
@@ -62,6 +64,17 @@ func _set_cheats(on: bool) -> Variant:
 		_tools().free() # Ends whatever was cheated.
 	_console.cheats = on
 	return null
+
+
+func _perf_switch(args: Array) -> Variant:
+	if args.is_empty():
+		var lines: PackedStringArray = []
+		for name: String in PerfSwitches.LIST:
+			lines.append("%-20s %d  (usually %d)  %s" % [name, int(PerfSwitches.is_on(name)), int(PerfSwitches.LIST[name][0]), PerfSwitches.LIST[name][1]])
+		return "\n".join(lines)
+	if args.size() > 1 and not PerfSwitches.turn(args[0], args[1]):
+		return DevConsole.fail("there is no switch %s" % args[0])
+	return "%s %d" % [args[0], int(PerfSwitches.is_on(args[0]))]
 
 
 func _names() -> PackedStringArray:

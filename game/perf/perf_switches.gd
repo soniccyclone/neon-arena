@@ -1,0 +1,45 @@
+class_name PerfSwitches
+extends RefCounted
+## Every change made for speed that somebody might see or feel, each with its own switch, so that the game can be played with and without it.
+## What loses nothing has no switch. The list with what each one does and saves: docs/research/performance/CHANGELOG.md.
+##   command line, also of an exported game:   -- --perf-off=NAME,NAME --perf-on=NAME    ("all" is all of them)
+##   console, at any time in a match:          perf_switch                 lists them
+##                                             perf_switch NAME 0|1
+## None of them needs a restart.
+
+## Name -> [on by default, what it does].
+const LIST: Dictionary[String, Array] = {
+	"rest_while_turning": [true, "bodies that stand still are not tried against the map again while they only turn"],
+}
+
+static var rest_while_turning: bool = LIST["rest_while_turning"][0]
+
+
+## From the command line, before anything else happens.
+static func read(args: Dictionary[String, String]) -> void:
+	for key: String in ["perf-off", "perf-on"]:
+		for switch: String in args.get(key, "").split(",", false):
+			for name: String in LIST.keys() if switch == "all" else [switch]:
+				if not turn(name, key == "perf-on"):
+					printerr("PerfSwitches: there is no \"%s\". There are: %s" % [name, ", ".join(LIST.keys())])
+
+
+## False if there is no such switch.
+static func turn(name: String, on: bool) -> bool:
+	if not LIST.has(name):
+		return false
+	(load("res://game/perf/perf_switches.gd") as GDScript).set(name, on)
+	return true
+
+
+static func is_on(name: String) -> bool:
+	return (load("res://game/perf/perf_switches.gd") as GDScript).get(name)
+
+
+## Those that are not as they come, for reports: "+hull_margin -pose_only_seen", or "".
+static func get_changed() -> String:
+	var parts: PackedStringArray = []
+	for name: String in LIST:
+		if is_on(name) != LIST[name][0]:
+			parts.append(("+" if is_on(name) else "-") + name)
+	return " ".join(parts)

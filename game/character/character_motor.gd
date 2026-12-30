@@ -15,6 +15,11 @@ const SPRINT_MARGIN: float = 0.1
 const FLOAT_DRAG: float = 10.0
 const FLOAT_LIFT: float = 45.0
 const FLOAT_HEIGHT: float = 0.12
+## A body that stands still is not tried against the map again (`_is_at_rest`) before anything can have changed: after so many moves in a row
+## that left everything exactly as it was, with no enemy this near, and for so many ticks (in a sandbox the floor itself may go).
+const REST_AFTER: int = 2
+const REST_ALONE: float = 1.6
+const REST_TICKS: int = 32
 
 var dodge: CharacterDodge
 
@@ -33,6 +38,11 @@ var _thrown_limit: float = 0.0
 var _throw_dir: Vector3 = Vector3.ZERO
 var _throw_speed: float = 0.0
 var _throw_left: float = 0.0
+## Moves in a row that changed nothing, where, and the ticks since that were spared.
+var _still_moves: int = 0
+var _still_at: Transform3D = Transform3D.IDENTITY
+var _still_normal: Vector3 = Vector3.ZERO
+var _rested: int = 0
 
 
 func _init(body: Character) -> void:
@@ -51,8 +61,14 @@ func reset() -> void:
 	_launched = false
 	_thrown_limit = 0.0
 	_throw_left = 0.0
+	_still_moves = 0
 	_slide.reset()
 	dodge.reset()
+
+
+## The next tick tries the body against the world again, however still it stands.
+func wake() -> void:
+	_still_moves = 0
 
 
 ## Takes the body off the ground. From there on it has its normal air control, dodges included, which for a moment
@@ -170,7 +186,11 @@ func tick_dead(delta: float) -> void:
 		velocity.y -= _tuning.gravity * delta
 	_body.set_velocity(velocity)
 	_clamp_velocity()
+	if _is_at_rest():
+		return
+	var before: Transform3D = _body.get_global_transform()
 	_body.move_and_slide()
+	_note_rest(before, velocity)
 
 
 ## A body in the sea: it dives a little, comes up and drifts to a stop, so the camera of the dead stays above the water.
@@ -242,9 +262,13 @@ func _clamp_velocity() -> void:
 
 func _move(grounded: bool, delta: float) -> void:
 	var body: Character = _body
-	var start: Vector3 = body.get_global_position()
 	var velocity_before: Vector3 = body.get_velocity()
+	if velocity_before == Vector3.ZERO and _is_at_rest():
+		return
+	var before: Transform3D = body.get_global_transform()
+	var start: Vector3 = before.origin
 	body.move_and_slide()
+	_note_rest(before, velocity_before)
 	if grounded:
 		if body.is_on_wall():
 			_try_step_up(start, velocity_before, delta)
@@ -261,6 +285,47 @@ func _move(grounded: bool, delta: float) -> void:
 		body.landed.emit(-velocity_before.y)
 	else:
 		body.velocity.y -= _tuning.gravity * delta * 0.5
+
+
+## The last moves left the body exactly where it was, without speed and on the same floor, and nothing has changed since: another one would do so again.
+func _is_at_rest() -> bool:
+	if _still_moves < REST_AFTER or _rested >= REST_TICKS or _body.get_velocity() != Vector3.ZERO:
+		_rested = 0
+		return false
+	var at: Transform3D = _body.get_global_transform()
+	if at.origin != _still_at.origin or (at.basis != _still_at.basis and not PerfSwitches.rest_while_turning) or not _is_alone():
+		_rested = 0
+		return false
+	_rested += 1
+	return true
+
+
+## After a move that began at `before` with `velocity`.
+func _note_rest(before: Transform3D, velocity: Vector3) -> void:
+	if velocity != Vector3.ZERO or not _body.is_on_floor():
+		_still_moves = 0
+		return
+	var at: Transform3D = _body.get_global_transform()
+	var normal: Vector3 = _body.get_floor_normal()
+	var same: bool = normal.is_equal_approx(_still_normal) if PerfSwitches.rest_while_turning else normal == _still_normal and at.basis == _still_at.basis
+	if at != before or not same or _body.get_velocity() != Vector3.ZERO or not _is_alone():
+		_still_moves = 0
+	_still_moves += 1
+	_still_at = at
+	_still_normal = normal
+
+
+## No enemy near enough to touch. The dead lie on the ground alone; teammates and the dead go through each other anyway.
+func _is_alone() -> bool:
+	if not _body.alive:
+		return true
+	var here: Vector3 = _body.get_global_position()
+	for c: Character in Game.characters:
+		if c.team != _body.team:
+			var at: Vector3 = c.get_global_position()
+			if absf(at.x - here.x) < REST_ALONE and absf(at.z - here.z) < REST_ALONE:
+				return false
+	return true
 
 
 ## Repeats a blocked ground move raised by the step height; keeps it only if it gets farther and
@@ -337,6 +402,7 @@ func _flat_distance(a: Vector3, b: Vector3) -> float:
 func _update_crouch(wanted: bool) -> void:
 	if wanted == _body.crouching:
 		return
+	_still_moves = 0
 	var shift: float = _tuning.stand_height - _tuning.crouch_height
 	var airborne: bool = not _body.is_on_floor()
 	if wanted:

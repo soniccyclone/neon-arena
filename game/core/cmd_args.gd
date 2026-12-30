@@ -8,6 +8,7 @@ extends Node
 ##   --perf-run[=SEC]      measure a match for SEC seconds (default 60) with a bot playing for the human and the saved settings, write
 ##                         the performance report, print it, quit
 ##   --max-seconds=N       hard limit for any of the above (default 90); the process is killed after it
+##   --perf-on=NAMES, --perf-off=NAMES     switch single changes made for speed (`PerfSwitches`)
 ## Unknown `--key=value` / `--key` args are available through `extra`.
 
 const DEFAULT_MAX_SECONDS: float = 90.0
@@ -35,6 +36,7 @@ func _init() -> void:
 			"frames": frames = value.to_int()
 			"screenshot": screenshot_path = value
 			_: extra[key] = value
+	PerfSwitches.read(extra)
 	if is_perf_run():
 		autotest = true
 	if not screenshot_path.is_empty() and frames <= 0:
