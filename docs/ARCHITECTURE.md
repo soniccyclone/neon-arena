@@ -92,7 +92,13 @@ jumping, walking and running never delay the refill. Refill starts `stamina_refi
 
 - *The throw*: `impulse` is a velocity in m/s. Speed the body already has in that direction adds to it, speed against it is lost, together at most
   `knockback_max_speed` (20). It takes the body off the ground and ends a slide or a roll; a roll leaves only the speed it was started with.
-  From then on it is normal air movement: strafing, dodging in the air and a jump on the landing tick all work. It costs no stamina.
+  It costs no stamina.
+- *The throw wins*: for `knockback_hold_sec` (0.6, 0 = off) the victim's own movement cannot take away the speed the throw gave it, and for
+  `knockback_fade_sec` (0.3) after that only part of it, less and less protected. `CharacterMotor._keep_throw(before)` gives back what the walking and air acceleration or
+  a dodge just took along the throw. Every action still starts on its tick: strafing bends the flight, movement along it adds as always, a jump on the landing tick
+  keeps the speed, and a dodge adds its roll across the throw, but one back towards the blast is spent without stopping it (`knockback_dodge_escapes` = true lets it).
+  The total never gets faster than the body was or the move alone would have made it, so resisting gains no speed. Friction, slides and walls are not held back: once the
+  throw has been stopped, control is complete, also before the time is up. The same for players and bots; without a throw the function returns at once.
 - *The speed limit*: until the body touches the ground or dodges, its limit is the speed of the throw where that is above `max_horizontal_speed`, and only
   ever falls. So a throw is not cut short, and steering gains nothing above the normal limit. On the ground the normal limit is back: a hop out of a throw
   goes on with 14 m/s at most.
@@ -697,7 +703,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
 - Without a melee weapon bots fight with their guns. Out of a fight they take one that is in reach (`BotGun.pick_up_blade`), but make no detour for a katana.
 - Hammer: drawn with the chance `hammer_use`, for an enemy within `hammer_range` or one within `hammer_ambush_range` who looks elsewhere. The bot runs in and swings when both will be
   in reach at the hit; after `hammer_patience_sec` the shockwave will do, then the guns are back. Enemies holding one are kept
-  (`shockwave_ahead` + `shockwave_radius` + `hammer_fear_margin`) x `hammer_caution` away, so that follows the weapon's data. Thrown bots plan a new path once they land. They hear the impact like a gunshot.
+  (`shockwave_ahead` + `shockwave_radius` + `hammer_fear_margin`) x `hammer_caution` away, so that follows the weapon's data. Thrown bots plan a new path once they land; they press on towards their goal in the air, which the motor overrules. They hear the impact like a gunshot.
 - Stamina: roaming and hunting use `brain.sprint_to_travel()`, which stops at `stamina_reserve` (0.4) and resumes at `stamina_resume`
   (0.9), so there is something left to reach cover or charge. Those two set `brain.sprint` directly and may run dry.
 - Jumping over cover (`BotVault`, owned by `BotNav`): the navmesh leads round cover and knows no jumps. While a bot follows a path, five times a second
