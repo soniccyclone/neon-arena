@@ -29,6 +29,8 @@ var depth_of: PackedFloat32Array = []
 ## Across the map: 0 at the outer edge of lane 0, 1 at that of the last lane.
 var across_of: PackedFloat32Array = []
 var vantages: BotVantages = BotVantages.new()
+## Where the floor goes on in every direction.
+var ground: BotGround = BotGround.new()
 var squads: Array[BotSquad] = [BotSquad.new(0), BotSquad.new(1)]
 ## Point index -> instance id of the bot using it.
 var claims: Dictionary[int, int] = {}
@@ -87,6 +89,10 @@ func prepare(tree: SceneTree, map: RID) -> bool:
 	if found.size() < MIN_POINTS:
 		_add_random_points(map, found, home[0])
 	_classify(found, home)
+	var regions: Array[Node] = tree.root.find_children("*", "NavigationRegion3D", true, false).filter(func(r: NavigationRegion3D) -> bool:
+		return r.navigation_mesh != null and r.get_navigation_map() == map)
+	if regions.size() == 1: # With more of them bots ask the engine every time.
+		ground.survey(regions[0])
 	_add_vantages(tree, map)
 	return not points.is_empty()
 

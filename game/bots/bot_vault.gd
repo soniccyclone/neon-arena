@@ -306,6 +306,8 @@ func _get_flight(speed: float) -> float:
 
 
 func _is_on_mesh(place: Vector3) -> bool:
+	if _brain.world.ground.is_on_mesh(place, 0.45):
+		return true
 	var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(_brain.nav.agent.get_navigation_map(), place)
 	return absf(on_mesh.y - place.y) < 0.5 and _flat(on_mesh, place) < 0.5
 

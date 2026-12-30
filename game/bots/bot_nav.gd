@@ -211,13 +211,15 @@ func keep_ashore(direction: Vector3) -> Vector3:
 		_leaping = false
 	if KillZone.drop_level == -INF or _thrown_at >= 0.0 or _leaping or me.dodging:
 		return direction
-	var way: Vector3 = Vector3(me.get_velocity().x, 0.0, me.get_velocity().z)
+	var velocity: Vector3 = me.get_velocity()
+	var here: Vector3 = me.get_global_position()
+	var way: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
 	var ahead: Vector3 = way * EDGE_SEC + direction * EDGE_METRES
 	if not grounded: # Where it comes down, if that is as high as where it took off.
-		var up: float = me.get_velocity().y
-		var above: float = maxf(0.0, me.get_global_position().y - _ground)
+		var up: float = velocity.y
+		var above: float = maxf(0.0, here.y - _ground)
 		ahead = way * (up + sqrt(maxf(0.0, up * up + 2.0 * me.tuning.gravity * above))) / me.tuning.gravity
-	if not _is_drop(me.get_global_position() + ahead, ahead):
+	if not _is_drop(here + ahead, ahead):
 		return direction
 	vault.give_up() # The line it measured is safe, but the bot has strayed from it.
 	var land: Vector3 = NavigationServer3D.map_get_closest_point(agent.get_navigation_map(), me.get_global_position())
@@ -239,6 +241,8 @@ func keep_ashore(direction: Vector3) -> Vector3:
 
 ## Nothing but the sea or the street below this place, seen from a bot that goes `way`. The face of a cliff counts as what lies at its foot.
 func _is_drop(place: Vector3, way: Vector3) -> bool:
+	if _brain.world.ground.is_floor_below(place, maxf(_ground - 1.0, KillZone.drop_level)):
+		return false
 	var space: PhysicsDirectSpaceState3D = _brain.character.get_world_3d().get_direct_space_state()
 	for i: int in 2:
 		var from: Vector3 = place if i == 0 else place + way.normalized() * 0.6
@@ -255,6 +259,8 @@ func _is_drop(place: Vector3, way: Vector3) -> bool:
 ## True when a short move from here stays on the navmesh.
 func is_walkable(direction: Vector3, distance: float) -> bool:
 	var to: Vector3 = _brain.character.get_global_position() + direction * distance
+	if _brain.world.ground.is_on_mesh(to, 0.29):
+		return true
 	var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(agent.get_navigation_map(), to)
 	return absf(on_mesh.y - to.y) < 0.9 and Vector2(on_mesh.x - to.x, on_mesh.z - to.z).length_squared() < 0.09
 
