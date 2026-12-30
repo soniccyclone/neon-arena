@@ -1,4 +1,4 @@
-# What was changed for speed (ticket #71, stages 1 and 2)
+# What was changed for speed (ticket #71, stages 1 to 3)
 
 Item by item: what the game does differently inside, what a player could notice, and what it saves.
 
@@ -86,3 +86,70 @@ No clear difference.
 - Changing weapons, dropping them and respawning cost 0.05 to 0.2 ms when it is not the first time. Keeping models in store would save less than 0.02 ms of that.
 - Sound: a voice that plays costs 0.6 µs per tick, a silent one nothing. In a real match few play at once.
 - A bot that measures a jump tries the hull some 20 times along the line. All of these are needed for the answer; only spreading them helped.
+
+# Stage 3: bots
+
+What bots do in a tick, on top of everything above. "Before" is the branch as stage 2 left it. No-loss items were proven with six seeded matches of 60 s (3 per map) that go the same way to the last bit
+with all three switches of this stage off (`tools/match_fingerprint.gd`).
+
+**How it was measured.** As above: 9 pairs of runs of 30 s per map, old and new in turns, nothing else running. "±" is the standard error of the difference.
+How bots play: `tools/bot_compare.gd`, seeded matches of 4 minutes, 8 against 8.
+
+| ms per tick | arena, before | arena, now | rooftops, before | rooftops, now |
+|---|---|---|---|---|
+| bot brains, mean | 0.355 | 0.316 (-0.039 ±0.004, -11 %) | 0.367 | 0.329 (-0.038 ±0.002, -10 %) |
+| bot brains, the dearest 5 % begin at | 0.581 | 0.511 | 0.625 | 0.525 |
+| bot brains, the dearest 1 % begin at | 0.812 | 0.605 (-0.207 ±0.016) | 0.828 | 0.627 (-0.201 ±0.011) |
+| bot brains, dearest tick of a run | 1.180 | 0.774 | 1.246 | 0.756 |
+| whole tick, mean | 1.217 | 1.189 (-0.028 ±0.010, -2 %) | 1.096 | 1.065 (-0.032 ±0.008, -3 %) |
+| whole tick, range of the 9 runs | 1.174 to 1.262 | 1.135 to 1.224 | 1.044 to 1.137 | 1.029 to 1.102 |
+| whole tick, the dearest 5 % begin at | 1.582 | 1.522 | 1.460 | 1.378 |
+| whole tick, the dearest 1 % begin at | 1.801 | 1.695 (-0.105 ±0.013) | 1.683 | 1.566 (-0.117 ±0.016) |
+
+So the mean gains little; what is gained is the peaks. One run of 60 s with every function timed: the dearest single call is still measuring a jump, 0.51 / 0.54 ms instead of 1.02 / 0.94; the dearest tick of one bot
+0.68 / 0.62 ms instead of 1.42 / 1.31; rays asked by bots 5.4 / 4.9 per tick instead of 8.8 / 8.9.
+
+## No-loss items (always on)
+
+| what is different inside | a player could notice | saves per tick, arena / rooftops | commit |
+|---|---|---|---|
+| **The chart of the ground knows the real floor**, from the faces of the map and not only the navmesh, and also whether there is floor everywhere within 3.5 m. In the middle of the map a bot then does not look for an edge for a tenth of a second. Rays for edges: 0.2 / 0.7 per tick instead of 4.1 / 4.9. | nothing | all items of this table together: 0.048 ±0.003 / 0.049 ±0.005 ms (5 pairs) | 5f2653c |
+| **Cheap questions first**: too far away before out of view before a ray; is there anything to fetch before where it is. | nothing | see above | 5f2653c |
+| **Picking a spawn place stops** at the fourth that nobody sees, since only four can win. | nothing | rare; not measurable in the mean | 5f2653c |
+| **Leaving a match no longer waits for the chart.** It takes longer to make now (0.8 / 0.4 s instead of 0.2 to 0.3, on another core), and whoever left or restarted a match within that time stood still until it was done. Now it is dropped, in about 1 ms. | a quick restart does not hang | nothing per tick | 865f979 |
+
+## Switch that is on
+
+| switch | what is different inside | a player could notice | saves | commit |
+|---|---|---|---|---|
+| `bots_take_turns` | Per tick at most 2 decisions and one dear search: a place to go to, cover, a jump over cover (24 tries of the hull per tick, a long line takes several ticks), a review of a squad. The others wait for the next tick, first come, first served. The answer to an enemy who has been noticed or lost waits for nobody. | A bot may set out for its next place some hundredths of a second later. | Costs 0.008 ±0.005 / 0.008 ±0.003 ms in the mean. The dearest 1 % of the ticks of the brains begin 0.159 ±0.017 / 0.140 ±0.013 ms lower, the dearest tick is 0.35 / 0.40 ms cheaper | b2ac2f7, fbafb24, 319a3d3 |
+
+60 matches per map before, 30 with the switch on (as it comes):
+
+| | arena, before | arena, now | rooftops, before | rooftops, now |
+|---|---|---|---|---|
+| kills a minute | 18.1 ±0.2 | 17.8 ±0.2 | 17.9 ±0.2 | 18.1 ±0.2 |
+| shots that hit, % | 15.8 ±0.2 | 15.5 ±0.2 | 14.1 ±0.1 | 13.9 ±0.1 |
+| from coming into view to being the target, s | 0.640 ±0.003 | 0.635 ±0.003 | 0.650 ±0.002 | 0.643 ±0.004 |
+| from coming into view to the first shot, s | 0.955 ±0.004 | 0.948 ±0.006 | 0.936 ±0.005 | 0.937 ±0.005 |
+| falls per match | 0.03 | 0 | 0.17 ±0.05 | 0.07 ±0.05 |
+| times stuck | 77.7 ±1.8 | 73.9 ±2.1 | 131.1 ±2.2 | 137.1 ±2.7 |
+| jumps over cover | 30.6 ±0.7 | 29.2 ±1.0 | 54.8 ±1.0 | 52.5 ±1.6 |
+| time on vantage points, % | 12.7 ±0.2 | 12.9 ±0.2 | 16.8 ±0.2 | 16.9 ±0.3 |
+| weapons fetched | 75.8 ±1.0 | 73.6 ±1.3 | 35.4 ±0.8 | 36.4 ±0.9 |
+
+Of 62 figures compared 4 differ by 2 to 2.4 standard errors, the rest by less; chance alone makes about 3. With 12 tries per tick instead of 24 bots made 11 % fewer jumps on the rooftops (3.6 standard errors): the answer came when the run-up was over.
+
+## Switches that are off
+
+| switch | what is different inside | a player could notice | saves | commit |
+|---|---|---|---|---|
+| `bots_think_when_due` | Bots with nobody to fight decide every 0.4 s instead of 0.2, and at once when something happens. | Nothing that can be seen, but measured on 30 matches on the rooftops: an enemy who comes into view is taken on 0.009 s later (2.2 standard errors), and bots walk 1.3 % less (3.4). An earlier version with both switches on was 0.008 / 0.012 s later over 60 matches per map. Slower is slower, so it is off. | 0.016 ±0.003 / 0.016 ±0.006 ms of the brains, next to nothing of the peaks | b2ac2f7 |
+| `bots_share_sight` | If a bot sees nothing of an enemy, the enemy does not look for it either for a tenth of a second. | An enemy may be noticed up to 0.1 s late. How bots play with it was not compared. | nothing: +0.001 ±0.003 / +0.004 ±0.003 ms. A quarter fewer rays, but keeping the books costs more than a ray | b2ac2f7 |
+
+## Looked at and left alone
+
+- **A table of what can be seen from where.** Built, tested against some 186,000 rays on both maps without one mistake, and thrown away. What can be proven hidden (pairs of boxes with one solid block between them) is 3 to 4 % of the lines
+  bots ask about. A lookup in script costs 1.5 µs, the ray 2.1. At best it would save 0.002 ms per tick, for half a megabyte and 4 to 8 s of work per map. A table from samples would catch 15 to 24 %, but hide up to 1.3 % of enemies who can be seen.
+- **Fewer sight rays.** There are about 3 to 4 per tick, some 200 a second for all 16 bots, 0.01 ms per tick. There is nothing left to gain.
+- **A budget in milliseconds.** The turns count decisions instead: a clock would make the same match go differently on every machine.

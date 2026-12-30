@@ -593,8 +593,8 @@ Since the first two stages of #71 the whole tick is 1.22 / 1.60 on the arena and
 A small laptop on battery takes about four and a half times as long.
 
 **What is left.** `move_and_slide` costs 25 to 40 µs a body, by far the most of anything, and most of it is the engine trying the hull against the map. A ray
-or an overlap test costs 1 to 2 µs, a function call in GDScript 0.1 µs, a path 50 to 150 µs. The dearest single calls are bots measuring a jump
-over cover (up to about 1.5 ms) and picking a place to go (up to 1 ms); each comes a few times a second, and they make the dearest ticks.
+or an overlap test costs 1 to 2 µs, a function call in GDScript 0.1 µs, a path 50 to 150 µs. The dearest single calls of bots are measuring a jump
+over cover (up to about 0.5 ms, cut into pieces) and picking a place to go (up to 0.4 ms); no two of them come in the same tick (`BotTurns`).
 
 **Switches.** Whatever was done for speed and somebody might see or feel has a switch in `game/perf/perf_switches.gd`: `-- --perf-off=NAME,NAME --perf-on=NAME` (or `all`) on the
 command line, `perf_switch NAME 0|1` in the console, at any time and without a restart. The performance report names those that are not as they come. What each does, saves and changes, and what was
