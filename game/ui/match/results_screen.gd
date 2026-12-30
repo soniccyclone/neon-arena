@@ -47,6 +47,7 @@ func _build() -> void:
 	if not Net.is_active():
 		_buttons.append(add_button("CHANGE SETUP", &"change_setup", actions, 220.0))
 	_buttons.append(add_button("MAIN MENU", &"menu", actions, 220.0, &"back"))
+	_buttons.append(add_button("PERFORMANCE REPORT", &"perf", actions, 250.0))
 	first_focus = null
 	for button: Button in _buttons:
 		button.disabled = true

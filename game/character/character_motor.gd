@@ -28,6 +28,11 @@ var _slide: CharacterSlide
 var _launched: bool = false
 ## Horizontal speed limit of the flight after a throw, or 0. It only ever falls, so nothing can be gained above the normal limit.
 var _thrown_limit: float = 0.0
+## Flat direction of the last throw, what is left of its speed, and how long that is still kept from the body's own
+## movement (`_keep_throw`).
+var _throw_dir: Vector3 = Vector3.ZERO
+var _throw_speed: float = 0.0
+var _throw_left: float = 0.0
 
 
 func _init(body: Character) -> void:
@@ -45,11 +50,13 @@ func reset() -> void:
 	_step_distance = 0.0
 	_launched = false
 	_thrown_limit = 0.0
+	_throw_left = 0.0
 	_slide.reset()
 	dodge.reset()
 
 
-## Takes the body off the ground. What it does from there is up to the normal air control, dodges included.
+## Takes the body off the ground. From there on it has its normal air control, dodges included, which for a moment
+## can bend and speed up the throw but not brake it.
 func knock_back(impulse: Vector3) -> void:
 	_slide.cancel()
 	dodge.cancel(_tuning.run_speed)
@@ -60,6 +67,9 @@ func knock_back(impulse: Vector3) -> void:
 	_body.velocity = flat + Vector3.UP * maxf(_body.velocity.y, impulse.y)
 	_thrown_limit = flat.length()
 	_launched = impulse.y > 0.0
+	_throw_dir = push.normalized()
+	_throw_speed = flat.dot(_throw_dir)
+	_throw_left = _tuning.knockback_hold_sec + _tuning.knockback_fade_sec if _tuning.knockback_hold_sec > 0.0 else 0.0
 	_jump_buffer = 0.0
 	_body.sprinting = false
 
@@ -84,7 +94,10 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	if was_dodging and not dodge.active:
 		# It neither costs the speed brought in nor adds any beyond the normal limit, except by a jump out of it.
 		var speed: float = dodge.take_exit_speed(_get_max_speed(intent))
+		var rolled: Vector3 = _body.velocity
 		_body.velocity = _body.dodge_direction * speed + Vector3.UP * _body.velocity.y
+		if not _tuning.knockback_dodge_escapes:
+			_keep_throw(rolled)
 		# At sprint pace: a slide can start out of it.
 		_body.sprinting = true
 	# Jumping skips this tick's friction, so a well-timed landing or a jump out of a slide keeps its speed.
@@ -101,7 +114,10 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	var wish_speed: float = wish.length() * _get_max_speed(intent)
 	var wish_dir: Vector3 = wish.normalized()
 	if dodge.active:
+		var before: Vector3 = _body.velocity
 		dodge.apply(delta)
+		if not _tuning.knockback_dodge_escapes:
+			_keep_throw(before)
 		_body.velocity.y = 0.0 if grounded else _body.velocity.y - _tuning.gravity * delta * 0.5
 	elif _slide.active:
 		_slide.apply(intent, delta)
@@ -118,6 +134,7 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 		_body.velocity.y -= _tuning.gravity * delta * 0.5
 		_accelerate(wish_dir, minf(wish_speed, _tuning.air_wish_speed_cap), wish_speed,
 				_tuning.air_accelerate, delta)
+	_throw_left = maxf(0.0, _throw_left - delta)
 	_clamp_velocity()
 	_move(grounded, delta)
 	_update_sprint(intent, grounded, delta)
@@ -177,7 +194,26 @@ func _apply_friction(delta: float) -> void:
 func _accelerate(dir: Vector3, target_speed: float, wish_speed: float, accel: float, delta: float) -> void:
 	var missing: float = target_speed - _body.velocity.dot(dir)
 	if missing > 0.0:
+		var before: Vector3 = _body.velocity
 		_body.velocity += dir * minf(missing, accel * wish_speed * delta)
+		_keep_throw(before)
+
+
+## Gives back what the body's own movement (walking, steering, a dodge, never friction or a wall) has just taken from the speed
+## along the throw, all of it during `knockback_hold_sec` and less and less during `knockback_fade_sec`. Movement across or
+## along the throw stays, as long as the sum is not faster than the body was or would have been: resisting gains nothing.
+func _keep_throw(before: Vector3) -> void:
+	if _throw_left <= 0.0:
+		return
+	_throw_speed = minf(_throw_speed, before.dot(_throw_dir))
+	var now: float = _body.velocity.dot(_throw_dir)
+	if _throw_speed <= 0.0 or now >= _throw_speed:
+		return # Stopped already (by the ground, by a wall), or not resisting.
+	var kept: float = lerpf(now, _throw_speed, minf(1.0, _throw_left / maxf(_tuning.knockback_fade_sec, 0.001)))
+	var flat: Vector3 = Vector3(_body.velocity.x, 0.0, _body.velocity.z)
+	var fastest: float = maxf(flat.length(), Vector2(before.x, before.z).length())
+	var across: Vector3 = (flat - _throw_dir * now).limit_length(sqrt(maxf(0.0, fastest * fastest - kept * kept)))
+	_body.velocity = _throw_dir * kept + across + Vector3.UP * _body.velocity.y
 
 
 func _clamp_velocity() -> void:

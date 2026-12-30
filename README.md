@@ -22,7 +22,8 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 
 ### With friends on one network (LAN)
 
-Desktop build only, and so far a first stage: you see each other run, jump, slide and roll on the map, without bots, damage or weapons to pick up.
+Desktop build only. A team deathmatch between people: shooting, health, kills, respawns, the clock, the score and the results are the same on every machine. Not there yet: bots, and weapons to
+pick up, so everybody fights with the machine gun, the pistol and the katana.
 
 - **Host**: main menu > HOST > choose the match > pick a character. The address to type is in the top left corner until the first friend is there, and in the menu (Esc).
 - **Friends**: main menu > JOIN > the host's address > pick a character. They drop into the running match. Up to 16 people, all with the same version of the game.
@@ -30,7 +31,7 @@ Desktop build only, and so far a first stage: you see each other run, jump, slid
   or `amber`, `--map=rooftops` (host), `--net-stats` (prints ping and smoothness every 2 s).
 - **It does not connect?** Only the host has to be reachable, on **UDP port 24680**. Windows asks on the first start: allow it on private networks. On Linux open the port if a firewall runs,
   e.g. `sudo firewall-cmd --add-port=24680/udp`. Guest Wi-Fi often keeps devices from talking to each other: use the normal network or a cable.
-- The menu never stops a net match, and only the host can restart it. When the host leaves, it is over for all.
+- The menu never stops a net match: whoever has it open stands there and can be shot. Only the host can restart the match, and it takes everybody along. When the host leaves, it is over for all.
 
 ## Controls
 
@@ -108,7 +109,7 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 |---|---|
 | Bots: aim, reaction, aggression, how often they push and jump over cover | `game/bots/bot_tuning.tres` |
 | Weapons: damage, rate, spread, recoil, ammo, position on screen, iron sights (zoom, spread, walking speed, raise and lower time) | `game/weapons/defs/*.tres` |
-| Weapons on the ground: time until a pad has the next one, how long dropped ones lie there and how many at most, reach, whether it goes straight into the hands, look | `game/pickups/pickup_tuning.tres` |
+| Weapons on the ground: time until a pad has the next one, how long dropped ones lie there and how many at most, reach, how long you cannot take back the one you just swapped away, whether it goes straight into the hands, look | `game/pickups/pickup_tuning.tres` |
 | Hammer: reach, damage, shockwave radius and damage, how hard it throws, charges | `game/weapons/defs/hammer.tres` |
 | How often a weapon drops when its owner dies | `death_drop_chance` in `game/weapons/defs/*.tres` (katana 0.35, all others 1) |
 | Which weapon floats where, and how long until the next one | `pickups` and `pickup_respawn_sec` on the root of `game/maps/arena/arena.tscn` and `game/maps/rooftops/rooftops.tscn` |
@@ -141,6 +142,24 @@ For a weapon with a shockwave set the Shockwave group (`shockwave_radius` above 
 
 Pressing the slot number again steps through several weapons in one slot.
 
+## Performance report
+
+Is the game too slow on your computer? Every match is measured. **Esc > PERFORMANCE REPORT** (also on the results screen and under Settings) shows the frame rate, what limits it
+and what costs the most. COPY puts the whole report on the clipboard to paste into a message or an issue; OPEN FOLDER shows the saved files, one for each of the last 10 matches (in a browser DOWNLOAD
+saves the file). It lists your hardware, driver, screen and video settings, and nothing that names you or your computer. LIVE NUMBERS shows a few of them during the match.
+
+For a run that can be repeated, start the download from a terminal in its folder. A bot plays for you for 60 seconds with your own settings, then the game prints a summary and
+the place of the full report, and closes:
+
+```
+./neon-arena.x86_64 -- --perf-run --map=rooftops                               # Linux
+.\neon-arena.exe -- --perf-run --map=rooftops                                  # Windows; prints nothing, the report is in %APPDATA%\Godot\app_userdata\Neon Arena\perf
+"Neon Arena.app/Contents/MacOS/Neon Arena" -- --perf-run --map=rooftops        # macOS
+godot --path . -- --perf-run --map=rooftops                                    # from this folder
+```
+
+`--perf-run=30` measures for 30 seconds; without `--map` it is the lighthouse arena.
+
 ## Developer tools
 
 For trying things out without playing a match until the right moment comes up. Switch them on under Settings > DEVELOPER TOOLS; they are off by default,
@@ -156,7 +175,7 @@ and nothing of them exists then. They add
 In a normal match the cheats need `cheats 1` first (the menu asks); that ends with the match.
 
 A *recipe* is a saved situation: where you start, with what, which bots do what, and notes on what to try. They are the JSON files in `sandbox/recipes/`:
-`dummy_range`, `iron_sights`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_ledge`, `katana_roll`, `controller`, `volt_rifle`, `sea_edges`. Open one from the menu, or directly, also with
+`dummy_range`, `iron_sights`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `weapon_juggle`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_ledge`, `hammer_walk_in`, `katana_roll`, `controller`, `volt_rifle`, `sea_edges`. Open one from the menu, or directly, also with
 the developer tools off:
 
 ```
@@ -171,7 +190,7 @@ https://soniccyclone.github.io/neon-arena/?sandbox=hammer_ledge
 | weapons on the ground | `pickup`, `pad`, `pickup_clear` |
 | world | `timescale`, `pause`, `step`, `freecam`, `show`, `damage_reset`, `respawn_at`, `respawn_delay` |
 | recipes | `recipe_load`, `recipe_save`, `recipe_list`, `notes`, `map` |
-| console | `help`, `clear`, `cheats` |
+| console | `help`, `clear`, `cheats`, `perf` |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section Sandbox, has the details, the format of recipes and how to add commands.
 

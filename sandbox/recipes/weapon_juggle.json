@@ -1,0 +1,18 @@
+{
+	"title": "No juggling of weapons",
+	"notes": [
+		"Take the sniper rifle ahead with E, then hammer E while you run down the lane: your machine gun stays behind. For 1 s you cannot take it back.",
+		"Swap and stand still: the weapon you left lies still, without glow or prompt. After 1 s it turns and glows again, and E takes it back.",
+		"The BREAKER lies next to the rifle: right after the swap E still takes that one. Kill the dummy: what it drops can be taken at once."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "weapons": ["smg", "pistol", "katana"], "hold": "smg"},
+	"bots": [
+		{"name": "Hammer", "at": [4, 0, -12], "avatar": "female", "weapon": "hammer", "directives": {"dummy": true}}
+	],
+	"pickups": [
+		{"weapon": "sniper", "at": [0, 0, -4]},
+		{"weapon": "heavy_pistol", "at": [1, 0, -4]}
+	],
+	"overlays": {"show_speed": true},
+	"world": {"respawn_delay_sec": 4}
+}

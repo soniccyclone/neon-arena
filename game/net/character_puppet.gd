@@ -2,7 +2,7 @@ class_name CharacterPuppet
 extends RefCounted
 ## Moves a Character that belongs to another machine. `Character.puppet` holds it, and with one the character has no motor, no weapon
 ## ticks and no intent: every physics tick it is put where its owner had it a moment ago (`SnapshotBuffer`), with the stance
-## and the signals (steps, jumps, landings, rolls) that pictures and sounds follow.
+## and the signals (steps, jumps, landings, rolls, shots, reloads) that pictures and sounds follow.
 
 ## Upward speed gained between two states in the air: it touched the ground in between, for a tick that no packet told of, and jumped.
 const BOUNCE_SPEED: float = 3.0
@@ -11,29 +11,53 @@ const JUMP_CUT: float = 2.0
 
 var buffer: SnapshotBuffer
 var on_ground: bool = true
+## On the host: when it dies, returns and is protected is decided here, whatever the states say.
+var on_host: bool = false
 ## The state shown now.
 var shown: NetState = NetState.new()
 
 var _character: Character
 var _clock: float = 0.0
-var _life: int = 0
+## Actions whose moment has not come yet, the oldest first.
+var _actions: Array[NetMessages.Action] = []
 ## Vertical speed of the last state reached, not blended.
 var _vertical: float = 0.0
 var _stamp: int = -1
 var _step_distance: float = 0.0
 
 
-## `first`: the state that `c` has been placed at.
+## `first`: the state that `c` has been placed at. Null if its owner has not sent any yet: it stands there until then.
 func _init(c: Character, first: NetState, delay: float) -> void:
 	_character = c
-	_life = first.life
 	buffer = SnapshotBuffer.new(delay)
 	buffer.crouch_shift = c.tuning.stand_height - c.tuning.crouch_height
-	buffer.push(first, 0.0)
+	if first != null:
+		c.life = first.life
+		buffer.push(first, 0.0)
 
 
+## Takes in the news of its owner, unless they are about an earlier life. On the host about a later one neither: it alone begins those.
 func push(state: NetState) -> void:
-	buffer.push(state, _clock)
+	if state.life == _character.life or (not on_host and NetState.is_newer_life(state.life, _character.life)):
+		buffer.push(state, _clock)
+
+
+## To be shown when the puppet is where its owner was when it did this.
+func push_action(action: NetMessages.Action) -> void:
+	_actions.append(action)
+
+
+## A new life begins, by order of the host: nothing of the old one is shown any more.
+func restart() -> void:
+	buffer.clear()
+	_actions.clear()
+	_forget_way()
+
+
+## It dies now: whatever it did just before is shown at once.
+func finish_actions() -> void:
+	while not _actions.is_empty():
+		_play(_actions.pop_front())
 
 
 func tick(delta: float) -> void:
@@ -42,18 +66,20 @@ func tick(delta: float) -> void:
 		return
 	var c: Character = _character
 	var before: Vector3 = c.global_position
-	if shown.life != _life:
-		_life = shown.life
+	if shown.life != c.life: # The host's own word for it is late.
+		c.life = shown.life
 		c.respawn(Transform3D(Basis(Vector3.UP, shown.yaw), shown.position))
 		before = shown.position
-		_vertical = 0.0
-		_step_distance = 0.0
+		_forget_way()
 	c.global_position = shown.position
 	if before.distance_to(shown.position) > JUMP_CUT:
 		c.reset_physics_interpolation()
 		before = shown.position
 	c.velocity = shown.velocity
-	_update_life(c)
+	if c.alive and not on_host and not shown.has(NetState.ALIVE):
+		c.sliding = false
+		c.dodging = false
+		c.lie_dead()
 	if not c.alive:
 		on_ground = shown.has(NetState.ON_GROUND)
 		return
@@ -61,20 +87,20 @@ func tick(delta: float) -> void:
 	c.pitch = shown.pitch
 	c.rotation.y = shown.yaw
 	c.sprinting = shown.has(NetState.SPRINTING)
-	c.set_spawn_protection(1.0 if shown.has(NetState.PROTECTED) else 0.0)
+	if not on_host:
+		c.set_spawn_protection(1.0 if shown.has(NetState.PROTECTED) else 0.0)
 	_update_ground(c, before)
 	_update_stance(c)
-	_update_weapon(c)
+	_hold(c, shown.weapon)
+	c.weapons.tick_remote(shown.has(NetState.AIMING), delta)
+	while not _actions.is_empty() and _actions[0].stamp <= buffer.get_shown_tick():
+		_play(_actions.pop_front())
 
 
-func _update_life(c: Character) -> void:
-	if c.alive and not shown.has(NetState.ALIVE):
-		c.sliding = false
-		c.dodging = false
-		c.kill(null, &"sea" if c.global_position.y < KillZone.sea_level + KillZone.SPLASH_HEIGHT else &"world")
-	elif c.alive and c.health != shown.health:
-		c.health = shown.health
-		c.health_changed.emit(c.health)
+func _forget_way() -> void:
+	_vertical = 0.0
+	_step_distance = 0.0
+	on_ground = true
 
 
 func _update_ground(c: Character, before: Vector3) -> void:
@@ -109,10 +135,44 @@ func _update_stance(c: Character) -> void:
 	c.show_dodge(shown.has(NetState.DODGING), shown.dodge_direction, shown.dodge_progress)
 
 
-func _update_weapon(c: Character) -> void:
-	if shown.weapon.is_empty() or c.weapons.current == null or c.weapons.current.def.id == shown.weapon:
+func _hold(c: Character, id: StringName) -> void:
+	if id.is_empty() or c.weapons.current == null or c.weapons.current.def.id == id:
 		return
-	if c.weapons.get_weapon(shown.weapon) == null:
-		var def: WeaponDef = WeaponDef.find(shown.weapon)
+	if c.weapons.get_weapon(id) == null:
+		var def: WeaponDef = WeaponDef.find(id)
 		c.weapons.take(def, def.magazine_size, def.reserve_ammo)
-	c.weapons.equip(shown.weapon)
+	c.weapons.equip(id)
+
+
+## Tells everybody who listens to the character, as its own weapon handler does on the machine of its owner.
+func _play(action: NetMessages.Action) -> void:
+	var c: Character = _character
+	if not c.alive:
+		return
+	_hold(c, action.weapon)
+	var weapon: WeaponInstance = c.weapons.current
+	weapon.magazine = action.magazine
+	c.weapons.show_reload(action.reloading)
+	match action.what:
+		NetMessages.Action.What.FIRED: c.fired.emit(weapon, _get_shot(action))
+		NetMessages.Action.What.SWUNG: c.melee_swung.emit(weapon)
+		NetMessages.Action.What.LANDED: c.melee_landed.emit(weapon, _get_shot(action))
+		NetMessages.Action.What.DRY_FIRED: c.dry_fired.emit(weapon)
+		NetMessages.Action.What.RELOAD_STARTED: c.reload_started.emit(weapon)
+		NetMessages.Action.What.RELOAD_FINISHED: c.reload_finished.emit(weapon)
+		NetMessages.Action.What.ROUND_EJECTED: c.round_ejected.emit(weapon, action.slot)
+		NetMessages.Action.What.ROUND_LOADED: c.round_loaded.emit(weapon, action.slot)
+
+
+func _get_shot(action: NetMessages.Action) -> ShotResult:
+	var shot: ShotResult = ShotResult.new()
+	shot.from = _character.get_eye_position()
+	shot.end = action.end
+	shot.normal = action.normal
+	shot.headshot = action.headshot
+	shot.hit_world = action.hit_world
+	if action.victim != NetMessages.NOBODY:
+		for c: Character in Game.characters:
+			if c.seat == action.victim:
+				shot.victim = c
+	return shot

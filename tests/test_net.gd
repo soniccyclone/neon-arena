@@ -67,7 +67,6 @@ func test_snapshot_round_trip() -> void:
 	sent.phase = Game.MatchState.ENDED
 	sent.time_left = 12.5
 	sent.time_elapsed = 587.5
-	sent.scores = [49, 50]
 	sent.count = NetSeats.COUNT
 	var bytes: PackedByteArray = []
 	bytes.resize(NetCodec.get_snapshot_size(sent.count))
@@ -78,7 +77,7 @@ func test_snapshot_round_trip() -> void:
 	var got: NetCodec.Header = NetCodec.Header.new()
 	check(NetCodec.read_header(bytes, got), "readable")
 	check(got.tick == sent.tick and got.phase == sent.phase and got.time_left == sent.time_left and got.time_elapsed == sent.time_elapsed
-			and got.scores == sent.scores and got.count == sent.count, "the state of the match")
+			and got.count == sent.count, "the state of the match")
 	var state: NetState = NetState.new()
 	for i: int in got.count:
 		check(NetCodec.read_state(bytes, NetCodec.get_snapshot_size(i), state), "character %d" % i)
@@ -103,6 +102,7 @@ func test_reliable_messages_round_trip() -> void:
 	var ann: PlayerInfo = PlayerInfo.new(3, "Ann", &"female")
 	ann.kills = 12
 	ann.deaths = 700
+	ann.headshots = 11
 	var bob: PlayerInfo = PlayerInfo.new(15, "Bob")
 	bob.bot = true
 	var welcome: NetCodec.Welcome = NetCodec.Welcome.new()
@@ -126,7 +126,7 @@ func test_reliable_messages_round_trip() -> void:
 	bytes = NetCodec.pack_player(ann)
 	var got_ann: PlayerInfo = NetCodec.unpack_player(bytes)
 	check(NetCodec.get_kind(bytes) == NetCodec.Kind.PLAYER and got_ann.seat == 3 and got_ann.name == "Ann" and got_ann.avatar == &"female"
-			and not got_ann.bot and got_ann.kills == 12 and got_ann.deaths == 700 and got_ann.get_team() == 0, "player")
+			and not got_ann.bot and got_ann.kills == 12 and got_ann.deaths == 700 and got_ann.headshots == 11 and got_ann.get_team() == 0, "player")
 	bytes = NetCodec.pack_left(11)
 	check(NetCodec.get_kind(bytes) == NetCodec.Kind.LEFT and NetCodec.unpack_left(bytes) == 11, "left")
 	bytes = NetCodec.pack_refused("The match is full")
@@ -371,7 +371,7 @@ func test_puppets_never_push_anybody() -> void:
 	check(me.global_position.z < 46.0 and absf(me.global_position.x - 100.0) < 0.001, "runs straight through: %s" % me.global_position)
 
 
-## Shots find it, but what they do is for its own machine (later the host) to say.
+## Shots find it, but what they do is for the host to say.
 func test_puppet_is_hit_but_not_hurt() -> void:
 	await _add_plank()
 	var me: Character = spawn(Vector3(100, TOP, 50))
@@ -382,10 +382,17 @@ func test_puppet_is_hit_but_not_hurt() -> void:
 	step([me], 1)
 	var shot: ShotResult = Hitscan.shoot(me, me.get_eye_position(), me.get_aim_direction(), 100.0)
 	check(shot.victim == puppet, "the ray ends at it")
-	check(puppet.take_damage(50.0, me, &"smg") == 0.0 and puppet.health == 100.0, "no damage here")
+	var claims: Array[float] = []
+	var note: Callable = func(who: Character, amount: float, by: Character, _w: StringName, _h: bool) -> void:
+		claims.append(amount if who == puppet and by == me else -1.0)
+	Game.damage_claimed.connect(note)
+	Game.authority = false
+	check(puppet.take_damage(50.0, me, &"smg") == 0.0 and puppet.health == 100.0 and claims == [50.0], "no damage here, but a claim: %s" % [claims])
 	puppet.apply_knockback(Vector3(10, 5, 0), me)
 	puppet.kill_by_world(&"sea")
 	check(puppet.alive and puppet.velocity == Vector3.ZERO, "nor a throw, nor the sea")
+	Game.authority = true
+	Game.damage_claimed.disconnect(note)
 
 
 func test_puppet_dies_and_returns_as_told() -> void:

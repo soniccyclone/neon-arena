@@ -4,7 +4,6 @@ extends Node
 ##   --watch=CAMERA@SEC,CAMERA@SEC,...   screenshots at those match times, then quit
 ##   --watch-name=PREFIX                 files are docs/shots/PREFIX_CAMERA_SEC.png (default "watch")
 ##   --stamina=FRACTION                  holds the player's stamina there; below the recovery mark = exhausted
-##   --perf=SEC                          frame and tick times over SEC seconds, then quit
 ## Cameras: fp (the player's view), action (behind a bot in a fight), side (beside a fighting bot),
 ## and the fixed ones in FIXED.
 
@@ -25,13 +24,6 @@ var _camera: Camera3D = Camera3D.new()
 var _shots: Array[Array] = []
 var _posed: bool = false
 var _name: String = "watch"
-var _perf_sec: float = 0.0
-var _frame_ms: PackedFloat32Array = []
-var _gpu_ms: PackedFloat32Array = []
-var _tick_ms: PackedFloat32Array = []
-var _process_ms: PackedFloat32Array = []
-var _last_usec: int = 0
-var _drawn_before: int = 0
 
 
 func _init(session: MatchSession) -> void:
@@ -40,7 +32,6 @@ func _init(session: MatchSession) -> void:
 
 func _ready() -> void:
 	_name = CmdArgs.extra.get("watch-name", _name)
-	_perf_sec = CmdArgs.extra.get("perf", "0").to_float()
 	for spec: String in CmdArgs.extra.get("watch", "").split(",", false):
 		_shots.append([spec.get_slice("@", 1).to_float(), spec.get_slice("@", 0)])
 	_shots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -48,7 +39,6 @@ func _ready() -> void:
 	_camera.far = 4000.0
 	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_camera)
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 
 
 func _process(_delta: float) -> void:
@@ -56,9 +46,7 @@ func _process(_delta: float) -> void:
 		return
 	if CmdArgs.extra.has("stamina"):
 		_hold_stamina(CmdArgs.extra["stamina"].to_float())
-	if _perf_sec > 0.0:
-		_measure()
-	elif not _shots.is_empty() and Game.time_elapsed >= float(_shots[0][0]):
+	if not _shots.is_empty() and Game.time_elapsed >= float(_shots[0][0]):
 		var shot: Array = _shots[0]
 		if not _posed:
 			# Fight cameras wait for a fight. The camera takes effect on the next frame.
@@ -109,43 +97,3 @@ func _show_hud(shown: bool) -> void:
 	for child: Node in _session.get_children():
 		if child is MatchHud:
 			(child as MatchHud).visible = shown
-
-
-func _measure() -> void:
-	var now: int = Time.get_ticks_usec()
-	if Game.time_elapsed < 3.0: # Shader compilation and the first spawns.
-		_last_usec = now
-		_drawn_before = Engine.get_frames_drawn()
-		return
-	_frame_ms.append((now - _last_usec) / 1000.0)
-	_last_usec = now
-	_gpu_ms.append(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
-	_tick_ms.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
-	_process_ms.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
-	if Game.time_elapsed < _perf_sec + 3.0:
-		return
-	print("PERF %d frames, %d drawn, window %s, draw calls %d, primitives %d, nodes %d" % [_frame_ms.size(),
-			Engine.get_frames_drawn() - _drawn_before, DisplayServer.window_get_size(),
-			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
-			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
-			Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
-	print("PERF frame   %s" % _summary(_frame_ms))
-	print("PERF gpu     %s" % _summary(_gpu_ms))
-	print("PERF process %s (engine monitor, updated once a second)" % _summary(_process_ms))
-	print("PERF physics %s (engine monitor, updated once a second)" % _summary(_tick_ms))
-	_perf_sec = 0.0
-	get_tree().quit()
-
-
-static func _summary(values: PackedFloat32Array) -> String:
-	var sorted: PackedFloat32Array = values.duplicate()
-	sorted.sort()
-	var sum: float = 0.0
-	for v: float in sorted:
-		sum += v
-	var slow: int = maxi(1, sorted.size() / 100)
-	var slow_sum: float = 0.0
-	for v: float in sorted.slice(sorted.size() - slow):
-		slow_sum += v
-	return "mean %.2f ms, slowest 1%% average %.2f ms, worst %.2f ms" % [
-			sum / sorted.size(), slow_sum / slow, sorted[-1]]

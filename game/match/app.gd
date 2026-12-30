@@ -24,6 +24,8 @@ var session: MatchSession
 var console: DevConsole
 ## Its screen and the developer menu. Comes and goes with `console`.
 var dev_ui: DevUi
+## Measures every match; `PerfReport` makes the report.
+var perf: PerfRecorder = PerfRecorder.new()
 
 var _ui: CanvasLayer = CanvasLayer.new()
 var _menu: Control
@@ -32,6 +34,8 @@ var _team: int = 0
 var _in_sandbox: bool = false
 ## The sandbox opens straight from a link or argument, not from the menu.
 var _by_link: bool = false
+## Where the performance report was opened from.
+var _perf_from: StringName = &""
 ## Client: the match that the host has called us into.
 var _welcome: NetCodec.Welcome
 
@@ -41,6 +45,7 @@ func _ready() -> void:
 	_ui.layer = 10
 	add_child(_ui)
 	_read_args()
+	_add_perf()
 	UserSettings.changed.connect(_update_console)
 	InputDevice.pad_lost.connect(on_focus_lost)
 	Net.welcomed.connect(_on_welcomed)
@@ -54,6 +59,8 @@ func _ready() -> void:
 		launch_sandbox(SandboxRecipe.load_id(recipe))
 	elif CmdArgs.extra.has("host") or CmdArgs.extra.has("join"):
 		net_role = &"host" if CmdArgs.extra.has("host") else &"join"
+		launch_match()
+	elif CmdArgs.is_perf_run():
 		launch_match()
 	elif CmdArgs.autotest:
 		start_match()
@@ -119,6 +126,7 @@ func do_action(action: StringName) -> void:
 		&"dev_menu" when dev_ui != null:
 			dev_ui.open(DevUi.MENU)
 			resume()
+		&"perf": show_perf()
 		&"menu": show_main()
 		&"back": _back()
 		_: push_warning("App: unknown action %s" % action)
@@ -147,6 +155,9 @@ func _back() -> void:
 		&"pause_settings":
 			UserSettings.save_settings()
 			_show_pause_menu()
+		&"perf" when _perf_from == &"results": _show_results(Game.get_leading_team(), session)
+		&"perf" when _perf_from == &"pause": _show_pause_menu()
+		&"perf": show_settings(_perf_from == &"pause_settings")
 		&"results" when Net.is_active(): show_main()
 		&"results": show_setup()
 
@@ -185,6 +196,12 @@ func show_settings(from_pause: bool = false) -> void:
 	_show(&"pause_settings" if from_pause else &"settings", SettingsMenu.new(from_pause))
 
 
+func show_perf() -> void:
+	var over_game: bool = session != null
+	_perf_from = screen
+	_show(&"perf", PerfScreen.new(save_perf_report() if perf.has_data() else null, over_game))
+
+
 ## Loading screen, then a fresh match with the current options. Also used for rematch and restart. To join one we have to ask first;
 ## then only the host starts matches.
 func launch_match() -> void:
@@ -206,6 +223,7 @@ func _launch(start: Callable) -> void:
 	if screen == &"loading":
 		return
 	end_session()
+	perf.mark_loading()
 	_show(&"loading", LoadingScreen.new())
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -235,8 +253,9 @@ func start_match() -> void:
 	session.add_child(MatchHud.new(session))
 	AudioHook.music(&"match")
 	take_mouse()
-	if CmdArgs.extra.has("watch") or CmdArgs.extra.has("perf"):
+	if CmdArgs.extra.has("watch"):
 		session.add_child(MatchWatch.new(session))
+	perf.start(session)
 	if dev_ui != null:
 		dev_ui.on_session_started()
 
@@ -251,6 +270,7 @@ func start_sandbox(recipe: SandboxRecipe) -> void:
 	session = sandbox
 	add_child(sandbox)
 	AudioHook.music(&"match")
+	perf.start(session)
 	# A browser refuses the mouse to a page nobody has clicked yet; the first click takes it.
 	if not (_by_link and OS.has_feature("web")):
 		take_mouse()
@@ -262,6 +282,7 @@ func start_sandbox(recipe: SandboxRecipe) -> void:
 func end_session() -> void:
 	if session == null:
 		return
+	_end_perf()
 	Net.shut_match()
 	get_tree().paused = false
 	_release_mouse()
@@ -350,6 +371,7 @@ func _on_match_finished(winning_team: int) -> void:
 func _show_results(winning_team: int, of: MatchSession) -> void:
 	if session == null or session != of:
 		return
+	_end_perf()
 	get_tree().paused = false
 	_release_mouse()
 	_show(&"results", ResultsScreen.new(session, winning_team))
@@ -358,6 +380,50 @@ func _show_results(winning_team: int, of: MatchSession) -> void:
 func _release_mouse() -> void:
 	if session != null and session.controller != null:
 		session.controller.set_mouse_captured(false)
+
+
+# --- Performance report -------------------------------------------------------------------------
+
+func _add_perf() -> void:
+	add_child(perf)
+	add_child(PerfOverlay.new(perf))
+	perf.run_sec = CmdArgs.get_perf_run_sec()
+	perf.run_ended.connect(_on_perf_run_ended)
+	get_tree().create_timer(0.0).timeout.connect(perf.mark_launched)
+
+
+## Files belong to matches somebody played: not to tests, scripted runs and the sandbox.
+func _end_perf() -> void:
+	if not perf.recording:
+		return
+	var is_match: bool = not session is SandboxSession and not CmdArgs.is_automated() and DisplayServer.get_name() != "headless"
+	perf.stop()
+	if CmdArgs.is_perf_run() or (is_match and perf.recorded_sec > PerfRecorder.OPENING_SEC):
+		save_perf_report()
+
+
+## The same match keeps its one file, however often the report is looked at.
+func save_perf_report() -> PerfReport:
+	var report: PerfReport = PerfReport.from_recorder(perf)
+	report.file_path = perf.file_path
+	var error: Error = report.save()
+	if error != OK:
+		push_warning("App: cannot write the performance report: %s" % error_string(error))
+		report.file_path = ""
+	perf.file_path = report.file_path
+	return report
+
+
+## `--perf-run`: the report is out, the game closes. A browser tab stays, with the report to copy.
+func _on_perf_run_ended() -> void:
+	perf.stop()
+	var report: PerfReport = save_perf_report()
+	print("\n%s\n\nfull report: %s" % [report.text.get_slice("\nMATCH\n", 0).strip_edges(), ProjectSettings.globalize_path(report.file_path)])
+	if OS.has_feature("web"):
+		show_main()
+		show_perf()
+	else:
+		get_tree().quit()
 
 
 # --- Net matches --------------------------------------------------------------------------------
@@ -410,6 +476,9 @@ func _apply_config() -> void:
 	config.difficulty = options[&"difficulty"]
 	if screen != &"loading" and screen != &"results" and options[&"team"] >= 0:
 		_team = options[&"team"]
+	if CmdArgs.is_perf_run(): # Goes on for as long as asked.
+		config.kill_limit = 999
+		config.time_limit_sec = 0.0
 	config.player_team = _team
 	config.player_avatar = options[&"avatar"]
 	config.map = options[&"map"]
@@ -430,7 +499,7 @@ func _read_args() -> void:
 		_team = team
 
 
-## `--menu-shot=main|setup|settings|character|loading|pause|results`
+## `--menu-shot=main|setup|settings|character|loading|pause|perf|results`
 func _show_for_screenshot(shot: StringName) -> void:
 	match shot:
 		&"setup": show_setup()
@@ -441,6 +510,10 @@ func _show_for_screenshot(shot: StringName) -> void:
 			start_match()
 			await get_tree().create_timer(1.0).timeout
 			pause()
+		&"perf":
+			start_match()
+			await get_tree().create_timer(6.0).timeout
+			show_perf()
 		&"results":
 			start_match()
 			await get_tree().create_timer(1.5).timeout
