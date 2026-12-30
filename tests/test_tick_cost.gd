@@ -7,7 +7,7 @@ const PROFILE: Array[String] = ["--headless", "--fixed-fps", "64", "-s", "tools/
 		"--top=1000"]
 ## About half as many again as in ticket #64.
 const LIMITS: Dictionary[String, float] = {
-	"engine: move_and_slide": 16.5,
+	"engine: move_and_slide": 10.0 if CharacterGlide.ENABLED else 16.5,
 	"engine: intersect_ray": 50.0,
 	"engine: intersect_shape": 18.0,
 	"engine: cast_motion": 3.0,

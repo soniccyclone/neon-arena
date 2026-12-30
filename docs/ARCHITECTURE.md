@@ -577,10 +577,12 @@ kept cheap. Bots-only match of 16, milliseconds per tick, headless on a desktop 
 
 | | arena, before #64 | arena, now | rooftops, before #64 | rooftops, now |
 |---|---|---|---|---|
-| bot brains | 0.50 / 0.93 | 0.41 / 0.69 | 0.53 / 1.09 | 0.42 / 0.77 |
-| characters, weapons, pickups | 1.11 / 1.46 | 0.88 / 1.13 | 0.94 / 1.26 | 0.72 / 0.96 |
-| physics engine, navigation | 0.19 / 0.23 | 0.07 / 0.08 | 0.20 / 0.23 | 0.07 / 0.08 |
-| whole tick | 1.80 / 2.35 | 1.35 / 1.75 | 1.66 / 2.31 | 1.21 / 1.63 |
+| bot brains | 0.50 / 0.94 | 0.41 / 0.69 | 0.52 / 1.05 | 0.42 / 0.71 |
+| characters, weapons, pickups | 1.10 / 1.44 | 0.64 / 0.90 | 0.92 / 1.20 | 0.58 / 0.82 |
+| physics engine, navigation | 0.19 / 0.23 | 0.07 / 0.08 | 0.19 / 0.23 | 0.07 / 0.08 |
+| whole tick | 1.79 / 2.36 | 1.13 / 1.52 | 1.63 / 2.25 | 1.06 / 1.47 |
+
+(Without `CharacterGlide`, see below: 1.34 / 1.73 and 1.20 / 1.61.)
 
 A small laptop on battery takes about four and a half times as long.
 
@@ -593,6 +595,7 @@ over cover (up to about 1.5 ms) and picking a place to go (up to 1 ms); each com
 - Bots think and look at random moments (`BotBrain._activate`), so that they do not all do it in the same tick. Anything new that is dear goes there, not into `tick()`.
 - Ask first whether anybody wants the answer, then work it out: `BotVault.is_due`, `BotGrab._find`, `WeaponPickup._physics_process`.
 - Query objects (`PhysicsRayQueryParameters3D`) are made once and used again. Setting the size of a shape makes the engine build it anew, so only do that on a change.
+- `CharacterGlide`: bots on open, all but level floor skip the full movement 15 times out of 16. Never the player at this machine. `ENABLED` in that file switches it off.
 - `threading/worker_pool/max_threads` is 2. With a thread for every core the physics engine woke them all in every tick, for work too small to share.
 - Nothing that is only seen or heard is worked out per tick, apart from starting sounds and effects on the tick they belong to. Poses, HUD, camera run once per frame, and
   the HUD draws a part again only when it has changed.
@@ -611,7 +614,8 @@ godot --headless --path . -s tools/lag_trace.gd -- --slow=4.4 --frame-ms=11 --hi
 ```
 
 The first says what each part, script or function costs per tick (more with a higher level) and prints a fingerprint of the match: a change that is to lose nothing must
-leave it as it is, for several seeds and on both maps. The second pretends to be a slow processor, holds up a frame now and then and shows the frames that follow.
+leave it as it is, for several seeds and on both maps. Half a minute does not show everything: compare the reports of whole matches as well (`bot_sim.tscn -- --minutes=4
+--seed=N`, all but its line about milliseconds). The second pretends to be a slow processor, holds up a frame now and then and shows the frames that follow.
 `tests/test_tick_cost.gd` counts what the bots ask of the engine, `tests/test_movement_record.gd` compares every move of a player with a recording.
 
 ## Networking
