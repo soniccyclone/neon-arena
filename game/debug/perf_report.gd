@@ -28,6 +28,11 @@ const SINKS: Dictionary[String, String] = {
 	"deferred": "skeleton poses and HUD drawing", "tick_bots": "bot brains", "tick_characters": "movement and weapons of the characters",
 	"tick_engine": "the physics engine", "draw_setup": "preparing the scene for drawing", "draw_cpu": "handing the picture to the graphics driver",
 	"gpu": "the graphics card"}
+## The average frame may be this much longer than a picture of the screen while the game still counts as keeping up with it. The median
+## alone does not tell: every third frame can be late without moving it.
+const KEEPS_UP: float = 1.08
+## A frame with this many ticks makes up for a late one before it. Two are normal now and then: there are 64 a second.
+const CATCHING_UP: int = 3
 const USUAL_REFRESH_RATES: Array[float] = [60.0, 75.0, 90.0, 120.0, 144.0, 165.0, 240.0]
 const EVENTS: Array[String] = ["spawn", "death", "hammer shockwave"]
 
@@ -117,7 +122,7 @@ func _judge() -> void:
 		limit = "nothing was drawn, so only the processor's share is real"
 	elif data.max_fps > 0 and data.main.median <= 1050.0 / data.max_fps:
 		limit = "the frame limit of %d: the processor needs %.1f ms of each %.1f ms" % [data.max_fps, busy, frame]
-	elif synced and interval > 0.0 and data.main.median <= interval * 1.05:
+	elif synced and interval > 0.0 and data.main.median <= interval * 1.05 and frame <= interval * KEEPS_UP:
 		limit = "the screen: the game keeps up with it (vsync), the processor needs %.1f ms of each %.1f ms" % [busy, frame]
 	elif data.channels.draw_cpu.worst <= 0.0 and _mean("draw") > frame * 0.2:
 		limit = "not known: drawing takes %.1f ms of each %.1f ms frame, and how much of that is waiting cannot be measured here" % [_mean("draw"), frame]
@@ -150,6 +155,7 @@ func _write(hardware: Array[Array], settings: Array[Array]) -> void:
 	_row("limited by", limit)
 	_row("biggest cost", sink)
 	_row("hitches", _get_hitch_line())
+	_row("catching up", _get_catch_up_line())
 	_row("game speed", "%.0f %% of real time%s" % [100.0 * data.speed, "" if data.speed > 0.97 else ": too slow to run every tick"])
 	_section("HARDWARE")
 	for row: Array in hardware:
@@ -193,6 +199,28 @@ func _get_hitch_line() -> String:
 	var names: Dictionary[String, String] = {"scripts": "scripts", "deferred": "skeleton poses and HUD drawing", "physics": "ticks",
 			"draw": "drawing", "outside": "waiting, input or sound"}
 	return "%d frames over 50 ms after the first 5 s, up to %.0f ms, mostly in %s" % [count, data.main.worst, names[most]]
+
+
+## Late frames that make the next ones late: whether that happens, and what it costs.
+func _get_catch_up_line() -> String:
+	var frames: int = 0
+	var late: int = 0
+	for count: int in data.steps.size():
+		frames += data.steps[count]
+		if count >= CATCHING_UP:
+			late += data.steps[count]
+	if late == 0:
+		return "never: no frame had to run %d ticks or more" % CATCHING_UP
+	return "%.1f %% of the frames ran %d or more ticks to make up for a late one, about %.0f ms of work each time" % [
+			100.0 * late / frames, CATCHING_UP, CATCHING_UP * _get_tick_ms()]
+
+
+func _get_tick_ms() -> float:
+	return _mean("physics") / maxf(0.001, float(data.ticks) / _count_frames())
+
+
+func _count_frames() -> int:
+	return maxi(1, data.main.frames + data.opening.frames if data.main.frames != data.opening.frames else data.main.frames)
 
 
 func _write_match() -> void:
@@ -251,12 +279,15 @@ func _write_parts() -> void:
 
 func _write_ticks() -> void:
 	var steps: Array = data.steps
-	var frames: int = maxi(1, data.main.frames + data.opening.frames if data.main.frames != data.opening.frames else data.main.frames)
+	var frames: int = _count_frames()
 	var physics: Dictionary = data.channels.physics
-	var ticks_per_frame: float = float(data.ticks) / frames
 	_section("TICKS", "%d a second are due; a slow machine runs several per frame" % data.tick_rate)
 	_row("all ticks, ms/frame", "average %.2f   95%% %.2f   worst %.2f" % [physics.mean, physics.p95, physics.worst])
-	_row("one tick, ms", "%.2f on average, %.1f %% of all time" % [physics.mean / maxf(0.001, ticks_per_frame), 100.0 * physics.mean / maxf(0.001, _mean("frame"))])
+	_row("one tick, ms", "%.2f on average, %.1f %% of all time" % [_get_tick_ms(), 100.0 * physics.mean / maxf(0.001, _mean("frame"))])
+	var inside: PackedStringArray = []
+	for part: String in data.tick_parts:
+		inside.append("%s %.2f" % [part, data.tick_parts[part]])
+	_row("of that, ms", "   ".join(inside))
 	var parts: PackedStringArray = []
 	var many: int = 0
 	for count: int in steps.size():
@@ -266,7 +297,7 @@ func _write_ticks() -> void:
 			parts.append("%d: %.1f%%" % [count, 100.0 * steps[count] / frames])
 	parts.append("4 or more: %.1f%%" % (100.0 * many / frames))
 	_row("ticks in a frame", "   ".join(parts))
-	_row("limit of %d reached" % data.max_steps, "%d times%s" % [data.max_step_hits, ": the game ran slower than it should then" if data.max_step_hits > 0 else ""])
+	_row("limit of %d reached" % data.max_steps, "%d times%s" % [data.max_step_hits, ": what more was due then was let go, and the game ran slower for a moment" if data.max_step_hits > 0 else ""])
 	_row("navigation, ms", "%.2f, worst of each second on average" % data.navigation_ms if data.navigation_ms > 0.0 else MISSING)
 
 

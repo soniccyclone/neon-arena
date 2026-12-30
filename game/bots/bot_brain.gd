@@ -119,12 +119,18 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _active:
 		_activate()
+	var began: int = Time.get_ticks_usec() if TickCost.on else 0
 	senses.tick()
+	if TickCost.on:
+		TickCost.usec[TickCost.Part.SENSES] += Time.get_ticks_usec() - began
 	if target != null and not (target.is_engageable() and senses.contacts.has(target.who.get_instance_id())):
 		target = null
 		_next_think = minf(_next_think, now)
 	if now >= _next_think:
+		began = Time.get_ticks_usec() if TickCost.on else 0
 		_think()
+		if TickCost.on:
+			TickCost.usec[TickCost.Part.DECISIONS] += Time.get_ticks_usec() - began
 	move = Vector3.ZERO
 	sprint = false
 	crouch = false

@@ -213,6 +213,7 @@ func start(session: MatchSession) -> void:
 	_weapons_swung.clear()
 	_load_frames.fill(0)
 	_event_ticks.fill(-1000)
+	TickCost.clear()
 	file_path = ""
 	recorded_sec = 0.0
 	_next_sample = 0.0
@@ -243,6 +244,7 @@ func stop() -> void:
 	if not recording:
 		return
 	recording = false
+	TickCost.on = false
 	_set_active(false)
 	session_info = _describe_session()
 	RenderingServer.viewport_set_measure_render_time(_viewport, false)
@@ -302,6 +304,8 @@ func _physics_process(_delta: float) -> void:
 		_engine_usec += now - _tick_scripts_ended
 	_steps += 1
 	_tick_began = now
+	TickCost.on = Engine.get_physics_frames() % TickCost.EVERY == 0
+	TickCost.ticks += int(TickCost.on)
 
 
 func _end_tick_scripts() -> void:
@@ -550,6 +554,7 @@ func snapshot() -> Dictionary:
 		"max_steps": Engine.max_physics_steps_per_frame,
 		"max_step_hits": _max_step_hits,
 		"ticks": ticks,
+		"tick_parts": TickCost.get_parts(),
 		"speed": _get_speed(1 if main == banks[1] else 0),
 		"tick_rate": Engine.physics_ticks_per_second,
 		"draw_calls": _view(0, all_frames), "primitives": _view(1, all_frames), "objects": _view(2, all_frames),

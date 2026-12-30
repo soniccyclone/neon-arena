@@ -157,7 +157,10 @@ func _physics_process(delta: float) -> void:
 		yaw = wrapf(intent.yaw, -PI, PI)
 		pitch = clampf(intent.pitch, -PI * 0.494, PI * 0.494)
 		rotation.y = yaw
+		var began: int = Time.get_ticks_usec() if TickCost.on else 0
 		_motor.tick(intent, delta)
+		if TickCost.on:
+			TickCost.usec[TickCost.Part.MOVEMENT] += Time.get_ticks_usec() - began
 		if _knock_left > 0.0:
 			_tick_knock_credit(delta)
 		if _motor.dodge.progress < _previous_dodge:
@@ -166,7 +169,10 @@ func _physics_process(delta: float) -> void:
 			_previous_dodge = 1.0 # The rest is skipped, not hurried through.
 		if intent.use:
 			WeaponPickup.use(self)
+		began = Time.get_ticks_usec() if TickCost.on else 0
 		weapons.tick(intent, delta)
+		if TickCost.on:
+			TickCost.usec[TickCost.Part.WEAPONS] += Time.get_ticks_usec() - began
 	elif in_sea:
 		_motor.tick_afloat(KillZone.sea_level, delta)
 		weapons.lower_sights(delta)
