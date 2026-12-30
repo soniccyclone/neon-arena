@@ -11,7 +11,8 @@ enum Part {
 }
 
 const NAMES: Array[String] = ["movement", "weapons", "bots seeing and hearing", "bots deciding"]
-const EVERY: int = 8
+## Not a multiple of how often bots look about, or it would always meet the same ones.
+const EVERY: int = 7
 
 static var on: bool = false
 static var usec: PackedInt64Array = [0, 0, 0, 0]

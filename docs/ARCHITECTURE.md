@@ -549,7 +549,7 @@ deferred work (skeleton poses, HUD drawing), drawing, waiting, and the ticks (br
 `process_physics_priority` below -1 and characters 0; keep it so, or the split between them is wrong. `Performance.TIME_PROCESS` and `TIME_PHYSICS_PROCESS`
 are not used: they are the worst value of the last second, and the first includes drawing.
 
-`TickCost` (`game/debug/tick_cost.gd`) times what is inside a tick, in one of eight: movement, weapons, the bots' senses and decisions.
+`TickCost` (`game/debug/tick_cost.gd`) times what is inside a tick, in one of seven: movement, weapons, the bots' senses and decisions.
 
 The first 5 s are kept apart, because shaders are compiled when something is first seen. The longest frames say what happened within 6 ticks before them
 (spawn, death, shockwave; `*` = the first shot or swing of a weapon, the first death). Paused frames are left out.
