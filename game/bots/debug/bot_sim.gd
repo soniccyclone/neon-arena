@@ -3,6 +3,7 @@ extends Node3D
 ## Bots-only match with statistics, for tests and balancing. As a scene:
 ##   godot --headless --path . --fixed-fps 64 res://game/bots/debug/bot_sim.tscn -- --minutes=3 --per-team=8
 ##       [--map=res://...tscn] [--difficulty=0|1|2] [--team1=0|1|2] [--bot-debug] [--seed=N]
+##       [--no-pads]                        no weapons on the map and none dropped, as in a net match so far
 ##       [--proxy]                          the first bot plays like an average person (HUMAN)
 ##       [--set=normal.aim_error_deg:2,roam_linger_sec:4,...]   try BotTuning values without editing files
 ## It drives the brains itself (just before the characters) so their cost can be measured.
@@ -102,6 +103,11 @@ func _ready() -> void:
 	await wait_for_navigation(get_tree())
 	_apply_overrides(args.get("set", ""))
 	use_proxy = args.has("proxy")
+	if args.has("no-pads"):
+		for pickup: WeaponPickup in WeaponPickup.all.duplicate():
+			pickup.free()
+		Game.character_registered.connect(func(c: Character) -> void:
+			c.died.connect(func(_k: Character, _w: StringName, _h: bool) -> void: c.weapons.death_drops.clear()))
 	if args.has("seed"):
 		base_seed = args["seed"].to_int()
 	var level_0: int = args.get("difficulty", "1").to_int()

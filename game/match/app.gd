@@ -3,18 +3,22 @@ extends Node
 ## Main scene and screen router. Menus emit actions; every button ends up in `do_action`.
 ## Owns at most one MatchSession.
 
+## `--join` without an address: how long to look for a match on the local network.
+const FIND_SEC: float = 4.0
+
 const CHOICES: Dictionary[StringName, Array] = {
 	&"kill_limit": [25, 50, 75, 100, 150],
 	&"time_limit_min": [5, 10, 15, 20],
 	&"difficulty": [MatchConfig.Difficulty.EASY, MatchConfig.Difficulty.NORMAL, MatchConfig.Difficulty.HARD],
 	&"team": [0, 1, -1],
+	&"bots": [true, false],
 	&"map": [&"arena", &"rooftops"],
 }
 
-## What the menus have chosen. team -1 = auto.
+## What the menus have chosen. team -1 = auto. bots: of a net match that we host; kept in `UserSettings.host_bots`.
 var options: Dictionary[StringName, Variant] = {
 	&"kill_limit": 50, &"time_limit_min": 10, &"difficulty": MatchConfig.Difficulty.NORMAL,
-	&"team": -1, &"avatar": &"male", &"map": MapList.DEFAULT}
+	&"team": -1, &"avatar": &"male", &"map": MapList.DEFAULT, &"bots": true}
 ## What the menus lead to: a match alone (""), or a net match as its &"host" or to &"join" one.
 var net_role: StringName = &""
 ## main, setup, join, settings, character, connecting, loading, match, pause, pause_settings, results
@@ -138,6 +142,9 @@ func set_option(key: StringName, value: Variant) -> void:
 		UserSettings.save_settings()
 		return
 	options[key] = value
+	if key == &"bots":
+		UserSettings.set_value(&"host_bots", value)
+		UserSettings.save_settings()
 
 
 func _back() -> void:
@@ -436,15 +443,40 @@ func _introduce_ourselves() -> void:
 
 
 func _connect() -> void:
+	if screen.is_empty() and CmdArgs.extra.get("join", "-").is_empty(): # `--join` alone, at the start.
+		_find_and_join()
+		return
 	var address: String = UserSettings.join_address
 	if screen.is_empty() and not CmdArgs.extra.get("join", "").is_empty(): # Only at the start.
 		address = CmdArgs.extra["join"]
+	_join(address)
+
+
+func _join(address: String) -> void:
 	_introduce_ourselves()
 	var error: String = Net.join(address, CmdArgs.extra.get("port", str(Net.DEFAULT_PORT)).to_int())
 	if not error.is_empty():
 		show_join(error)
 		return
 	_show(&"connecting", ConnectingScreen.new(address))
+
+
+## The first match on the local network that can be joined. Cancel ends the search with the screen.
+func _find_and_join() -> void:
+	var waiting: ConnectingScreen = ConnectingScreen.new("A match on this network", "SEARCHING")
+	_show(&"connecting", waiting)
+	var finder: LanBeacon = LanBeacon.new()
+	waiting.add_child(finder)
+	finder.first_found.connect(func(entry: LanBeacon.Entry) -> void:
+		if entry == null:
+			var reason: String = "No match found on this network" if finder.entries.is_empty() else "No match on this network can be joined"
+			print("Net: ", reason)
+			show_main(reason)
+		else:
+			print("Net: found %s's match, joining" % entry.name)
+			_join(entry.get_address(true)), CONNECT_DEFERRED) # Not while the finder is reading its packets.
+	if not finder.search(FIND_SEC):
+		show_main("Cannot look for matches here")
 
 
 ## Also in the middle of a match or on its results: the host has started another one.
@@ -483,16 +515,25 @@ func _apply_config() -> void:
 	config.player_avatar = options[&"avatar"]
 	config.map = options[&"map"]
 	if Net.is_host():
-		config.bot_count = 0
+		if not options[&"bots"]:
+			config.bot_count = 0
 		config.player_team = NetSeats.team_of(Net.seat)
 	Game.config = config
 
 
 func _read_args() -> void:
+	options[&"bots"] = UserSettings.host_bots
+	if CmdArgs.extra.has("no-bots"): # For this run only, like the others here.
+		options[&"bots"] = false
+	elif CmdArgs.extra.has("bots"):
+		options[&"bots"] = true
 	if CmdArgs.extra.has("kill-limit"):
 		options[&"kill_limit"] = CmdArgs.extra["kill-limit"].to_int()
 	if MapList.SCENES.has(StringName(CmdArgs.extra.get("map", ""))):
 		options[&"map"] = StringName(CmdArgs.extra["map"])
+	var difficulty: int = ["easy", "normal", "hard"].find(CmdArgs.extra.get("difficulty", "").to_lower())
+	if difficulty >= 0:
+		options[&"difficulty"] = difficulty
 	var team: int = ["cyan", "amber"].find(CmdArgs.extra.get("team", "").to_lower())
 	if team >= 0:
 		options[&"team"] = team

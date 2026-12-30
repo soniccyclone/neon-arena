@@ -464,7 +464,7 @@ func _sample() -> void:
 	var pacing: int = int(UserSettings.is_unwatched())
 	_vsync_modes[pacing] = DisplayServer.window_get_vsync_mode()
 	_frame_limits[pacing] = Engine.max_fps
-	_players_peak = maxi(_players_peak, Net.roster.size())
+	_players_peak = maxi(_players_peak, Net.count_people())
 	_count_alive()
 	_alive_sum += _alive
 	if _session != null and _session.controller != null and _session.controller.third_person:
@@ -573,7 +573,7 @@ func snapshot() -> Dictionary:
 func _describe_session() -> Dictionary:
 	var role: String = "none, played alone"
 	if _net_mode != Net.Mode.OFF:
-		role = "%s, players at most: %d" % ["host" if _net_mode == Net.Mode.HOST else "client", maxi(_players_peak, Net.roster.size())]
+		role = "%s, players at most: %d" % ["host" if _net_mode == Net.Mode.HOST else "client", maxi(_players_peak, Net.count_people())]
 	return {
 		"map": String(Game.config.map),
 		"kind": "sandbox" if _session is SandboxSession else "match",

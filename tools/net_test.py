@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """LAN multiplayer, tried for real: a headless host and headless clients on 127.0.0.1, each played by a bot.
 
-    tools/heavy.sh python3 tools/net_test.py            (about 35 s; --keep prints where the logs and reports are)
+    tools/heavy.sh python3 tools/net_test.py            (about 60 s; --keep prints where the logs and reports are)
 
 First they run about. Every one of them writes down where it was itself and where it saw the others (tests/net/net_probe.gd). This script compares: did
 everybody (the host drawing at 30 fps, one client as fast as it can without a window, one at 60) see everybody move, how far in the past, and how far off. On the way the host starts a second match, one client leaves, a
 player with another build is refused, and in the end the host quits.
 
-Then they fight until the clock runs out: Cid and the host shoot at Bea and she at them, Bob only sits there with his pause menu open, and Cid leaves in the middle of it. Every
+Last, at the same time on both maps, a host with 15 bots and two friends, of whom one leaves: always 8 against 8, bots and people kill each other, and
+again one story on every machine.
+
+Before that they fight until the clock runs out: Cid and the host shoot at Bea and she at them, Bob only sits there with his pause menu open, and Cid leaves in the middle of it. Every
 machine must tell the same story: each hit with the health it left, each death, the score, the table and the winner. Not part of tests/run_tests.gd, because it needs real time.
 """
 import bisect
 import json
 import math
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -25,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIMIT_SEC = 60
 # Metres between where a player was and where others saw them, after taking out the delay, and the delay itself in seconds.
 MEAN_OFF, WORST_OFF = 0.15, 0.6
+MAPS = ["arena", "rooftops"]
 MOST_DELAY = {"host": 0.12, "client": 0.2}
 
 out = Path(tempfile.mkdtemp(prefix="neon-net-"))
@@ -43,7 +48,7 @@ def start(name, *args, player="--autotest"):
     log = open(out / f"{name}.log", "w")
     running[name] = subprocess.Popen(
         ["godot", "--headless", "--path", str(ROOT), "res://tests/net/net_probe.tscn", "--", player, f"--name={name}",
-         f"--port={port}", f"--probe-out={out / name}.json", *args], stdout=log, stderr=subprocess.STDOUT)
+         f"--port={port}", "--no-announce", f"--probe-out={out / name}.json", *args], stdout=log, stderr=subprocess.STDOUT)
 
 
 def wait_for_text(name, text, limit):
@@ -122,7 +127,7 @@ def run(launch, limit):
 
 
 def run_about():
-    start("Host", "--host", "--team=cyan", "--probe-restart=4", "--probe-fps=30", "--probe-quit=9")
+    start("Host", "--host", "--no-bots", "--team=cyan", "--probe-restart=4", "--probe-fps=30", "--probe-quit=9")
     check(wait_for_text("Host", "Net: hosting", 20), f"the host opens port {port}")
     start("Ann", "--join=127.0.0.1", "--team=amber", "--probe-leave=7", "--probe-fps=300")
     start("Bob", f"--join=127.0.0.1:{port}")
@@ -130,11 +135,55 @@ def run_about():
 
 
 def fight():
-    start("Hal", "--host", "--team=cyan", "--probe-fight", "--probe-fps=30", "--time-limit=17", "--kill-limit=100")
+    start("Hal", "--host", "--no-bots", "--team=cyan", "--probe-fight", "--probe-fps=30", "--time-limit=17", "--kill-limit=100")
     check(wait_for_text("Hal", "Net: hosting", 20), f"the host of the fight opens port {port}")
     start("Bea", "--join=127.0.0.1", "--team=amber", "--probe-fight", "--probe-fps=300")
     start("Bob", "--join=127.0.0.1", "--team=amber", "--probe-fight", "--probe-menu", player="--scripted")
     start("Cid", "--join=127.0.0.1", "--team=cyan", "--probe-fight", "--probe-leave=6")
+
+
+def with_bots():
+    global port
+    first = port
+    for map_name in MAPS:
+        port = first + MAPS.index(map_name)
+        # Hal only stands there: with a gun the host would do all the killing.
+        start("Hal-" + map_name, "--host", "--team=cyan", f"--map={map_name}", "--difficulty=hard", "--probe-fight", "--probe-bots", "--time-limit=13", "--kill-limit=500", player="--scripted")
+    for map_name in MAPS:
+        port = first + MAPS.index(map_name)
+        check(wait_for_text("Hal-" + map_name, "Net: hosting", 20), f"the host on the {map_name} opens port {port}")
+        start("Ann-" + map_name, "--join=127.0.0.1", "--team=amber", "--probe-fight", "--probe-bots")
+        # Ben only stands there.
+        start("Ben-" + map_name, "--join=127.0.0.1", "--probe-fight", "--probe-bots", "--probe-leave=7", player="--scripted")
+
+
+def compare_with_bots(map_name, found):
+    print("  " + map_name)
+    names = [f"{who}-{map_name}" for who in ("Hal", "Ann", "Ben")]
+    hal, ann, ben = (found.get(name) for name in names)
+    if not hal or not ann or not ben or "table" not in hal or "table" not in ann:
+        check(False, "everybody but Ben came to the results: %s" % {n: r["ended"] for n, r in found.items()})
+        return
+    bots = {who[0] for who in hal["all"].values() if who[2]}
+    print(f"      score {hal['table'][0]}, winner {hal['table'][1]}, {len(hal['kills'])} deaths, {len(hal['hits'])} hits")
+    for name, r in zip(names, (hal, ann, ben)):
+        check(r.get("was_full") and r.get("not_full", 0) <= 3, f"{name}: 8 against 8 all the time ({r.get('not_full', 0)} ticks without)")
+        check(r.get("brains", 0) == 0, f"{name}: no bot AI on a client")
+    check(len(hal["all"]) == 16 and hal["all"] == ann["all"], "the same 16 in the same seats and teams at the end")
+    check(all(who[0] == who[3] for who in hal["all"].values()), "characters and roster agree")
+    check(ben["ended"] == "main" and names[2] not in [who[0] for who in hal["all"].values()] and len(bots) == 14, "Ben left, and a bot has his seat everywhere")
+    check(ann["kills"] and is_end_of(ann["kills"], hal["kills"]), f"the same deaths ({len(ann['kills'])})")
+    check(is_end_of(ann["hits"], hal["hits"]), f"the same hits ({len(ann['hits'])})")
+    check(ann["table"] == hal["table"], "the same score, table and winner")
+    missed = [float(x) for x in re.findall(r"missed ([0-9.]+) %", ann["stats"])]
+    check(len(missed) == 15 and sum(missed) / 15 < 5, f"news of all 15 others in time ({sum(missed) / max(1, len(missed)):.1f} % of the ticks without)")
+    people = set(names)
+    check(any(k[0] and k[0] not in people and k[1] in names[1:] for k in hal["kills"]), "a bot killed a client")
+    check(any(k[0] in names[1:] and k[1] not in people for k in hal["kills"]), "a client killed a bot")
+    fired = {n: c for n, c in hal["shots"].items() if n in bots and c > 20}
+    seen = {n: ann["shots"].get(n, 0) for n in fired}
+    check(fired and all(seen[n] <= fired[n] for n in fired) and sum(seen.values()) > 0.7 * sum(fired.values()),
+          f"Ann saw {sum(seen.values())} of the {sum(fired.values())} shots of the bots")
 
 
 def is_end_of(part, whole):
@@ -219,6 +268,14 @@ if len(reports) == 4 and all("table" in reports[n] for n in ("Hal", "Bea", "Bob"
     check(not any(row[0] == "Cid" for row in host["table"][2:]) and len(host["seats"]) == 3, "his seat is free")
 elif not problems:
     check(False, "everybody but Cid came to the results: %s" % {n: r["ended"] for n, r in reports.items()})
+
+print("\nWith bots")
+reports = run(with_bots, LIMIT_SEC)
+for map_name in MAPS:
+    compare_with_bots(map_name, {n: r for n, r in reports.items() if n.endswith(map_name)})
+
+print("\nThe list of matches")
+check(subprocess.call([sys.executable, str(ROOT / "tools" / "lan_test.py")]) == 0, "tools/lan_test.py")
 
 print("\n%s in %.0f s%s" % ("%d problems" % len(problems) if problems else "all good", time.time() - began,
                             f", files in {out}" if problems or "--keep" in sys.argv else ""))

@@ -31,10 +31,11 @@ func _freeze(c: Character) -> void:
 	c.set_physics_process(false)
 
 
-## The host, cyan, with nobody else yet.
+## The host, cyan, with nobody else yet. No bots: they have a file of their own, test_net_bots.gd.
 func _start_host(kill_limit: int = 50) -> void:
 	Game.config = MatchConfig.new()
 	Game.config.kill_limit = kill_limit
+	Game.config.bot_count = 0
 	Net.me = NetCodec.Hello.new()
 	Net.me.name = "Hal"
 	Net.me.team = 0
@@ -567,6 +568,7 @@ func test_paused_host_is_killed() -> void:
 	app.net_role = &"host"
 	app.set_option(&"team", 0)
 	CmdArgs.extra["port"] = str(randi_range(30000, 60000))
+	app.options[&"bots"] = false
 	app.start_match()
 	CmdArgs.extra.erase("port")
 	_session = app.session as NetSession

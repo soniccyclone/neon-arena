@@ -10,6 +10,11 @@ const EDGE_METRES: float = 0.35
 ## Farther than this from the navmesh, with a deadly drop in the way, a bot has to jump to get back: it was thrown onto a boat, say.
 const MAROONED_METRES: float = 1.0
 const LEAP_SPEED: float = 4.5
+## An enemy from another machine is not solid (`Character.follow`). Bots keep this far from its middle all the same, a little more than two
+## hulls side by side: from inside each other neither can hit with a gun.
+const BODY_GAP: float = 0.9
+## Those nearer than this are watched, looking for them ten times a second.
+const BODY_WATCH: float = 4.0
 
 var agent: NavigationAgent3D
 var vault: BotVault
@@ -29,6 +34,9 @@ var _sidestep_until: float = 0.0
 var _sidestep: Vector3
 var _separation: Vector3
 var _next_separation: float = 0.0
+## The nearest enemy who is not solid, or null.
+var _ghost: Character = null
+var _next_ghost: float = 0.0
 ## Tick in which the behaviour last asked for the way.
 var _followed_at: float = -1.0
 ## Thrown by a shockwave at this time and not yet back on the ground, or negative.
@@ -67,6 +75,7 @@ func reset() -> void:
 	_separation = Vector3.ZERO
 	_thrown_at = -1.0
 	_leaping = false
+	_ghost = null
 	vault.reset()
 
 
@@ -162,6 +171,34 @@ func adjust(wish: Vector3) -> Vector3:
 	var push: Vector3 = _get_separation()
 	push -= wish * minf(0.0, push.dot(wish)) # Spread sideways; never brake for a teammate.
 	return (wish + push).normalized()
+
+
+## In a net match: does what the bodies of others would do if they were solid. No step into an enemy who is, and out of one who has run into the bot.
+func keep_apart(direction: Vector3) -> Vector3:
+	if not Net.is_active():
+		return direction
+	var me: Character = _brain.character
+	if _brain.now >= _next_ghost:
+		_next_ghost = _brain.now + 0.1
+		_ghost = null
+		var nearest: float = BODY_WATCH
+		for c: Character in Game.characters:
+			if c.puppet != null and c.alive and c.team != me.team and c.global_position.distance_to(me.global_position) < nearest:
+				nearest = c.global_position.distance_to(me.global_position)
+				_ghost = c
+	if not is_instance_valid(_ghost) or not _ghost.is_inside_tree() or not _ghost.alive: # It may have left the match this moment.
+		return direction
+	var to: Vector3 = _ghost.global_position - me.global_position
+	if absf(to.y) > me.get_hull_height():
+		return direction
+	to.y = 0.0
+	var distance: float = to.length()
+	if distance >= BODY_GAP:
+		return direction
+	to = to / distance if distance > 0.05 else me.global_basis.z
+	if distance < BODY_GAP * 0.8:
+		return -to
+	return direction - to * maxf(0.0, direction.dot(to))
 
 
 ## Last word on the direction: a bot that would walk, slide or jump into the sea or off a roof brakes and turns back, at every

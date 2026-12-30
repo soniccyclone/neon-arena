@@ -321,7 +321,7 @@ func _switch(next: BotBehaviour) -> void:
 
 func _write_movement() -> void:
 	var intent: CharacterIntent = character.intent
-	var direction: Vector3 = nav.keep_ashore(nav.adjust(move))
+	var direction: Vector3 = nav.keep_ashore(nav.keep_apart(nav.adjust(move)))
 	intent.dodge = _roll != Vector3.ZERO
 	if intent.dodge:
 		direction = _roll
@@ -373,3 +373,4 @@ func _on_character_unregistered(c: Character) -> void:
 	if target != null and target.who == c:
 		target = null
 	senses.forget(c.get_instance_id())
+	aim.forget(c)

@@ -260,7 +260,7 @@ func test_net_match() -> void:
 	check(app.session is NetSession and app.perf.recording, "a net match is measured")
 	var report: PerfReport = PerfReport.from_recorder(app.perf)
 	check(report.text.contains("host, players at most: 1"), "says which side this is: %s" % report.data.match.net)
-	check(report.text.contains("no bots"), "and that there are no bots")
+	check(report.text.contains("15 bots") and report.data.match.bots == 15, "and how many bots it runs")
 	check(not report.text.contains("Zebulon"), "not what the player is called")
 	for address: String in Net.get_addresses():
 		check(not report.text.contains(address), "nor the address")

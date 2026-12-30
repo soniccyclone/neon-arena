@@ -4,7 +4,8 @@ extends MatchSession
 ## puppets (`CharacterPuppet`). The host sends what everybody does to everybody, and owns health, deaths, respawns, the clock, the score and
 ## the end of the match (`Game.authority`; `NetCombat` has the messages about all that).
 ##
-## So far without bots and weapons on the map.
+## Nobody but the host has bots. There they are ordinary characters with a seat, one in every seat that no human holds, so that it is always
+## 8 against 8; the other machines see them as they see anybody. There are no weapons on the map so far (`_has_pads`).
 
 ## How far in the past other people are shown, seconds: on a client, whose news come every `SNAPSHOT_TICKS` by way of the host, and on the
 ## host, which hears of everybody 64 times a second. Lower is more up to date, too low stutters: see `get_stats`.
@@ -17,9 +18,15 @@ const STATS_SEC: float = 2.0
 var by_seat: Dictionary[int, Character] = {}
 
 var combat: NetCombat
+## Client: the host has given our character its first life.
+var called_in: bool = false
 
 ## Host: the newest state of every other player as it came in. None between the order to respawn and the first state of that life.
 var _latest: Dictionary[int, NetState] = {}
+## Host: what its bots do now, by seat. The records are used again and again.
+var _bot_states: Dictionary[int, NetState] = {}
+## Host: the last life of whoever sat there before, by seat. Whoever is next goes on counting, or late news would mix the two up.
+var _last_lives: PackedInt32Array = []
 var _own: NetState = NetState.new()
 var _incoming: NetState = NetState.new()
 var _header: NetCodec.Header = NetCodec.Header.new()
@@ -33,6 +40,7 @@ var _address_line: Label
 func _init() -> void:
 	process_physics_priority = 100 # Sends what the characters did in this tick.
 	_own_bytes.resize(NetCodec.STATE_SIZE)
+	_last_lives.resize(NetSeats.COUNT)
 
 
 func _ready() -> void:
@@ -41,6 +49,7 @@ func _ready() -> void:
 	combat = NetCombat.new(self)
 	Net.player_joined.connect(_on_player_joined)
 	Net.player_left.connect(_on_player_left)
+	Net.player_updated.connect(_on_player_updated)
 	super()
 	if Net.is_host():
 		for info: PlayerInfo in Net.roster.values():
@@ -48,6 +57,7 @@ func _ready() -> void:
 			info.deaths = 0
 			info.headshots = 0
 		Net.own_state_received.connect(_on_own_state)
+		Net.seat_rank = _rank_seat
 		_add_address_line()
 		Net.open_match(Game.config)
 	else:
@@ -57,6 +67,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Game.authority = true
+	Net.seat_rank = Callable()
 
 
 func _physics_process(delta: float) -> void:
@@ -81,11 +92,18 @@ func _physics_process(delta: float) -> void:
 
 func _load_level() -> Node3D:
 	var scene: Node3D = super()
-	# No weapons on the map yet. Before anything can take one.
-	scene.ready.connect(func() -> void:
-		for pickup: WeaponPickup in WeaponPickup.all.duplicate():
-			pickup.queue_free())
+	if not _has_pads():
+		# Before anything can take one.
+		scene.ready.connect(func() -> void:
+			for pickup: WeaponPickup in WeaponPickup.all.duplicate():
+				pickup.queue_free())
 	return scene
+
+
+## Whether weapons lie on the map. Nothing tells the other machines about them yet. The bots need no word about it: they fetch what
+## there is, and `BotSquad` hands out no role that nobody could arm.
+func _has_pads() -> bool:
+	return false
 
 
 func _spawn_everyone() -> void:
@@ -95,6 +113,10 @@ func _spawn_everyone() -> void:
 	combat.announce(player)
 	if CmdArgs.autotest:
 		_add_brain(player)
+	if Net.is_host() and Game.config.bot_count > 0:
+		for seat: int in NetSeats.COUNT:
+			if seat != Net.seat:
+				_add_bot(seat)
 
 
 func _get_player_name() -> String:
@@ -117,6 +139,8 @@ func _add_puppet(info: PlayerInfo, at: Transform3D, first: NetState = null) -> C
 	c.kills = info.kills
 	c.deaths = info.deaths
 	_headshots[c] = info.headshots
+	if info.bot:
+		_bots[c] = true
 	_enlist(c)
 	return c
 
@@ -166,28 +190,77 @@ func _on_match_ended(winning_team: int) -> void:
 func _on_player_joined(info: PlayerInfo) -> void:
 	if info.seat == Net.seat:
 		player.display_name = info.name # The host may have changed it.
-	if info.seat != Net.seat and _address_line != null:
+	elif not info.bot and _address_line != null:
 		_address_line.visible = false # From now on it is in the menu.
+	if Net.is_host() and info.seat != Net.seat:
+		_remove_character(info.seat) # The bot that has kept the seat.
+		_admit(info.seat)
 
 
 func _on_player_left(info: PlayerInfo) -> void:
-	_latest.erase(info.seat)
+	if by_seat.has(info.seat):
+		_remove_character(info.seat)
+		_on_seat_freed(info.seat)
+
+
+func _on_player_updated(info: PlayerInfo) -> void:
 	var c: Character = by_seat.get(info.seat)
+	if c != null:
+		c.kills = info.kills
+		c.deaths = info.deaths
+		_headshots[c] = info.headshots
+
+
+func _remove_character(seat: int) -> void:
+	_latest.erase(seat)
+	_bot_states.erase(seat)
+	var c: Character = by_seat.get(seat)
 	if c == null:
 		return
-	by_seat.erase(info.seat)
+	_last_lives[seat] = c.life
+	by_seat.erase(seat)
 	forget_character(c)
 	remove_child(c)
 	c.queue_free()
-	_on_seat_freed(info.seat)
 
 
-## The place of somebody who has left, on every machine. Later the host lets a bot play there.
-func _on_seat_freed(_seat: int) -> void:
-	pass
+## The place of somebody who has left, on every machine. On the host a bot takes over, a new one with nothing on its account. On the results
+## the seat stays empty: the next match fills it.
+func _on_seat_freed(seat: int) -> void:
+	if not Net.is_host() or _over or Game.config.bot_count <= 0:
+		return
+	var bot: Character = _add_bot(seat)
+	_respawn(bot, bot.global_transform, Game.config.spawn_protection_sec)
 
 
 # --- Host ---------------------------------------------------------------------------------------
+
+## An ordinary character of this machine with the usual brain, which the others get to see.
+func _add_bot(seat: int) -> Character:
+	var taken: Array = Net.roster.values().map(func(p: PlayerInfo) -> String: return p.name)
+	var names: Array[String] = Callsigns.pick(Callsigns.NAMES.size()).filter(func(n: String) -> bool: return not taken.has(n))
+	var male: int = 0
+	for info: PlayerInfo in Net.roster.values():
+		male += (1 if info.avatar == AVATARS[0] else -1) if info.bot else 0
+	var bot: PlayerInfo = PlayerInfo.new(seat, names[0], AVATARS[randi() % 2 if male == 0 else int(male > 0)]) # As many of each.
+	bot.bot = true
+	Net.add_bot(bot)
+	var c: Character = _spawn(bot.name, bot.get_team(), bot.avatar)
+	c.seat = seat
+	c.life = _last_lives[seat]
+	_bots[c] = true
+	_bot_states[seat] = NetState.new()
+	_enlist(c)
+	combat.announce(c)
+	_add_brain(c)
+	return c
+
+
+## Which bot goes first when a human joins: the one with the fewest kills, of those the one with the most deaths, of those one that is dead.
+func _rank_seat(seat: int) -> float:
+	var c: Character = by_seat.get(seat)
+	return c.kills * 1000.0 - c.deaths - 0.5 * float(not c.alive) if c != null else -INF
+
 
 func _on_own_state(from_seat: int, state: NetState) -> void:
 	if not Net.roster.has(from_seat):
@@ -195,7 +268,7 @@ func _on_own_state(from_seat: int, state: NetState) -> void:
 	if not by_seat.has(from_seat):
 		_admit(from_seat)
 	var c: Character = by_seat[from_seat]
-	if state.life != c.life:
+	if c.puppet == null or state.life != c.life:
 		return # From before a respawn.
 	if not _latest.has(from_seat):
 		_latest[from_seat] = NetState.new()
@@ -205,19 +278,20 @@ func _on_own_state(from_seat: int, state: NetState) -> void:
 	c.puppet.push(state)
 
 
-## The first word of somebody who has loaded the match: they get a place, and hear how things stand.
+## Somebody has loaded the match: they get a place, a life of their own, and hear how things stand.
 func _admit(seat: int) -> void:
 	var info: PlayerInfo = Net.roster[seat]
 	var c: Character = _add_puppet(info, SpawnSelector.pick(get_tree(), info.get_team()))
+	c.life = _last_lives[seat]
 	_respawn(c, c.global_transform, Game.config.spawn_protection_sec)
 	combat.tell_match(seat)
 
 
 ## The states of the others go out as they came in, with the clock of their owners. Passing on what this machine shows would add its delay.
-## Only what the host decides is put in.
+## Only what the host decides is put in. Its own character and its bots go out as they are now.
 func _send_snapshot() -> void:
 	_fill_header(_header)
-	_header.count = 1 + _latest.size()
+	_header.count = 1 + _latest.size() + _bot_states.size()
 	var size: int = NetCodec.get_snapshot_size(_header.count)
 	if _snapshot.size() != size:
 		_snapshot.resize(size)
@@ -231,6 +305,11 @@ func _send_snapshot() -> void:
 		state.set_flag(NetState.ALIVE, c.alive)
 		state.set_flag(NetState.PROTECTED, c.is_spawn_protected())
 		NetCodec.write_state(_snapshot, NetCodec.get_snapshot_size(i), state)
+		i += 1
+	for seat: int in _bot_states:
+		var bot: Character = by_seat[seat]
+		_bot_states[seat].capture(bot, bot.life, _header.tick)
+		NetCodec.write_state(_snapshot, NetCodec.get_snapshot_size(i), _bot_states[seat])
 		i += 1
 	Net.broadcast_snapshot(_snapshot)
 
@@ -262,6 +341,13 @@ func _show(state: NetState) -> void:
 		return
 	var c: Character = _add_puppet(Net.roster[state.seat], Transform3D(Basis(Vector3.UP, state.yaw), state.position), state)
 	c.health = state.health
+
+
+## Client: a life of somebody whom no snapshot has shown yet.
+func call_in(r: NetMessages.Respawn) -> Character:
+	var c: Character = _add_puppet(Net.roster[r.seat], Transform3D(Basis(Vector3.UP, r.yaw), r.position))
+	c.life = (r.life - 1) & 0xff
+	return c
 
 
 ## The clock. That the match is over is a message of its own, which comes after the kill that decided it.

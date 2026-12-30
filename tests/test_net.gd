@@ -112,12 +112,14 @@ func test_reliable_messages_round_trip() -> void:
 	welcome.config.time_limit_sec = 300.0
 	welcome.config.respawn_delay_sec = 2.5
 	welcome.config.spawn_protection_sec = 1.5
+	welcome.config.difficulty = MatchConfig.Difficulty.HARD
 	welcome.players = [ann, bob]
 	bytes = NetCodec.pack_welcome(welcome)
 	var got: NetCodec.Welcome = NetCodec.unpack_welcome(bytes)
 	check(NetCodec.get_kind(bytes) == NetCodec.Kind.WELCOME and got.seat == 8, "welcome")
 	check(got.config.map == &"rooftops" and got.config.kill_limit == 75 and got.config.time_limit_sec == 300.0
-			and got.config.respawn_delay_sec == 2.5 and got.config.spawn_protection_sec == 1.5, "the match")
+			and got.config.respawn_delay_sec == 2.5 and got.config.spawn_protection_sec == 1.5
+			and got.config.difficulty == MatchConfig.Difficulty.HARD, "the match")
 	check(got.players.size() == 2 and got.players[0].name == "Ann" and got.players[1].bot, "the others")
 	for length: int in bytes.size():
 		if NetCodec.unpack_welcome(bytes.slice(0, length)) != null:
@@ -159,7 +161,8 @@ func test_seats() -> void:
 	for peer: int in range(100, 106):
 		check(NetSeats.team_of(seats.take(peer, 0)) == 0, "cyan has room")
 	check(NetSeats.team_of(seats.take(106, 0)) == 1, "cyan is full: the other team")
-	for peer: int in range(107, 112):
+	check(seats.take(107, 1, func(seat: int) -> float: return absf(seat - 13)) == 13, "of the free seats the one that is ranked first")
+	for peer: int in range(108, 112):
 		seats.take(peer)
 	check(seats.take(200) == NetSeats.NONE, "all 16 taken")
 
@@ -435,7 +438,8 @@ func _make_app() -> App:
 
 func _host(app: App) -> NetSession:
 	app.do_action(&"host")
-	check(app.screen == &"setup", "HOST leads to the setup")
+	check(app.screen == &"setup" and (app._menu as SetupMenu).buttons.has(&"difficulty"), "HOST leads to the setup, with the skill of the bots")
+	app.set_option(&"difficulty", MatchConfig.Difficulty.HARD)
 	app.set_option(&"team", 1)
 	app.set_option(&"avatar", &"female")
 	app.do_action(&"to_character")
@@ -459,7 +463,9 @@ func test_host_match_never_freezes() -> void:
 	var app: App = await _make_app()
 	var session: NetSession = await _host(app)
 	check(session != null and Net.is_host(), "hosting")
-	check(Game.characters.size() == 1 and WeaponPickup.all.is_empty(), "alone, without bots and weapons on the map")
+	check(Game.characters.size() == 16 and Net.count_people() == 1 and WeaponPickup.all.is_empty(), "with 15 bots, without weapons on the map")
+	check(Game.config.difficulty == MatchConfig.Difficulty.HARD and session._brains.all(func(b: BotBrain) -> bool:
+		return b.difficulty == MatchConfig.Difficulty.HARD), "of the skill chosen")
 	check(session.player.team == 1 and session.player.seat == 8 and session.player.avatar_id == &"female", "as chosen")
 	check(session.player.display_name == "Player 1" and Game.state == Game.MatchState.PLAYING, "running at once")
 	var clock: float = Game.time_left
@@ -512,6 +518,12 @@ func test_no_cheats_in_a_net_match() -> void:
 	await _host(app)
 	check(not app.console.execute("cheats 1").ok and not app.console.may_cheat(), "refused")
 	check(not app.console.execute("god").ok and not app.console.execute("timescale 0.5").ok and not app.console.execute("noclip").ok, "all of them")
+	var bot: Character = (app.session as NetSession).by_seat[0]
+	for line: String in ["bot_add", "bot_dummy", "bot_kick all", "bot_do all hold", "bot_do \"%s\" clear" % bot.display_name, "bot_god all", "show roles 1",
+			"respawn_delay 0", "give sniper", "pad hammer 5"]:
+		check(not app.console.execute(line).ok, "nobody gives orders to bots or the match: %s" % line)
+	check(Game.characters.size() == 16 and not bot.invulnerable and app.console.execute("bot_list").ok, "looking at the list is no order")
+	check(app.session.get_children().filter(func(n: Node) -> bool: return n is SandboxTools).is_empty(), "no tools in the match")
 	check(app.console.execute("net_stats").ok, "the numbers of the connection are none")
 	await _close(app)
 	UserSettings.set_value(&"developer_tools", false)
@@ -524,17 +536,18 @@ func test_host_shows_who_joins_and_frees_the_seat() -> void:
 	var ann: PlayerInfo = PlayerInfo.new(2, "Ann")
 	var state: NetState = _state(5, session.player.global_position + Vector3(0, 0, 3))
 	state.seat = 2
+	state.life = 1
 	Net.own_state_received.emit(2, state)
-	check(session.by_seat.size() == 1, "nobody without a name in the roster")
+	check(session.by_seat[2].puppet == null, "nobody but the bot without a name in the roster")
 	Net.roster[2] = ann
 	Net.player_joined.emit(ann)
 	Net.own_state_received.emit(2, state)
 	var c: Character = session.by_seat.get(2)
 	check(c != null and c.puppet != null and c.display_name == "Ann" and c.team == 0 and c.seat == 2, "there")
-	check(session.get_rows(0).size() == 1 and session.get_rows(0)[0].name == "Ann", "on the scoreboard")
+	check(session.get_rows(0).size() == 8 and session.get_rows(0).any(func(r: Dictionary) -> bool: return r.name == "Ann" and not r.bot), "on the scoreboard")
 	Net.roster.erase(2)
 	Net.player_left.emit(ann)
-	check(session.by_seat.size() == 1 and Game.characters.size() == 1, "gone")
+	check(session.by_seat.size() == 16 and Game.characters.size() == 16 and session.by_seat[2].puppet == null and Net.roster[2].bot, "gone, and a bot is there")
 	await _close(app)
 
 
@@ -575,4 +588,137 @@ func test_join_menu() -> void:
 	app.do_action(&"play")
 	check(app.net_role == &"" and app.screen == &"setup", "PLAY is a match alone again")
 	UserSettings.join_address = remembered
+	await _close(app)
+
+
+# --- Looking for matches on the local network ---------------------------------------------------
+
+func _offer(changes: Dictionary = {}) -> LanBeacon.Entry:
+	var entry: LanBeacon.Entry = LanBeacon.Entry.new()
+	entry.name = "Ann"
+	entry.map = &"arena"
+	entry.humans = 2
+	for key: String in changes:
+		entry.set(key, changes[key])
+	return entry
+
+
+func test_discovery_packets_round_trip() -> void:
+	check(LanBeacon.is_query(LanBeacon.pack_query()), "a question")
+	var sent: LanBeacon.Entry = _offer({"protocol": 7, "port": 40000, "phase": LanBeacon.Phase.RESULTS, "name": "Zoë ✓", "map": &"rooftops"})
+	var bytes: PackedByteArray = LanBeacon.pack_reply(sent)
+	var got: LanBeacon.Entry = LanBeacon.unpack_reply(bytes)
+	check(got != null and got.protocol == 7 and got.port == 40000 and got.humans == 2 and got.seats == 16 and got.phase == sent.phase
+			and got.name == sent.name and got.map == sent.map, "the answer")
+	var longest: PackedByteArray = LanBeacon.pack_reply(_offer({"name": "😀".repeat(99), "map": StringName("a".repeat(99))}))
+	check(longest.size() <= LanBeacon.MAX_REPLY and longest.size() < LanBeacon.QUERY_SIZE, "no answer is longer than the question")
+	check(LanBeacon.unpack_reply(longest).name.length() == NetCodec.NAME_LENGTH, "a long name is cut")
+
+
+func test_discovery_ignores_what_is_not_a_reply() -> void:
+	var good: PackedByteArray = LanBeacon.pack_reply(_offer())
+	check(LanBeacon.unpack_reply(good) != null, "the one to spoil")
+	var bad: Array[PackedByteArray] = [[], good.slice(0, -1), good + PackedByteArray([0]), LanBeacon.pack_query()]
+	for spoil: Array in [[0, 88], [3, 50], [9, 0], [8, 17], [10, 3], [11, 200], [11, 0], [good.size() - 1, 32], [12, 0xff], [12, 0]]:
+		var copy: PackedByteArray = good.duplicate()
+		copy[spoil[0]] = spoil[1]
+		bad.append(copy)
+	var no_port: PackedByteArray = good.duplicate()
+	no_port.encode_u16(6, 0)
+	bad.append(no_port)
+	var huge: PackedByteArray = good.duplicate()
+	huge.resize(2000)
+	bad.append(huge)
+	var random: RandomNumberGenerator = RandomNumberGenerator.new()
+	random.seed = 60
+	for i: int in 300:
+		var noise: PackedByteArray = good.slice(0, 4) if i % 2 == 0 else PackedByteArray()
+		for k: int in random.randi_range(0, 150):
+			noise.append(random.randi_range(0, 255))
+		bad.append(noise)
+	for i: int in bad.size():
+		check(LanBeacon.unpack_reply(bad[i]) == null, "packet %d is ignored" % i)
+	check(not LanBeacon.is_query(good) and not LanBeacon.is_query(LanBeacon.pack_query().slice(0, 4)), "nor is that a question")
+
+
+func test_discovery_cleans_names() -> void:
+	var name: String = "  A\tn\nn" + String.chr(0x1b) + String.chr(0x202e) + String.chr(0x85) + "  "
+	check(LanBeacon.unpack_reply(LanBeacon.pack_reply(_offer({"name": name}))).name == "Ann", "no control characters")
+	for ip: String in ["127.0.0.1", "192.168.1.20", "10.1.2.3", "172.31.0.1", "100.64.0.1"]:
+		check(LanBeacon.is_local_network(ip), ip)
+	for ip: String in ["8.8.8.8", "172.32.0.1", "192.169.0.1", "fe80::1", ""]:
+		check(not LanBeacon.is_local_network(ip), "not " + ip)
+
+
+func test_discovery_list() -> void:
+	var list: LanBeacon = LanBeacon.new()
+	add_child(list)
+	var ann: PackedByteArray = LanBeacon.pack_reply(_offer())
+	list.take(ann, "192.168.1.20", 10.0)
+	list.take(ann, "8.8.8.8", 10.0)
+	list.take(LanBeacon.pack_reply(_offer({"protocol": NetCodec.PROTOCOL + 1, "name": "Old"})), "192.168.1.21", 11.0)
+	check(list.entries.size() == 2, "two hosts, none from outside")
+	var first: LanBeacon.Entry = list.entries.values()[0]
+	check(first.get_problem().is_empty() and first.get_address() == "192.168.1.20" and first.get_address(true) == "192.168.1.20:24680", "joinable")
+	check(list.entries.values()[1].get_problem().contains("different version"), "another build is marked")
+	list.take(LanBeacon.pack_reply(_offer({"humans": 16})), "192.168.1.20", 12.0)
+	check(list.entries.size() == 2 and list.entries.values()[0].get_problem() == "full", "updated in place")
+	list.expire(11.0 + LanBeacon.EXPIRE_SEC + 0.1)
+	check(list.entries.size() == 1 and list.entries.values()[0].name == "Ann", "who is silent is gone")
+	list.expire(30.0)
+	check(list.entries.is_empty(), "all of them")
+	for i: int in 40:
+		list.take(ann, "10.0.0.%d" % i, 30.0)
+	check(list.entries.size() == LanBeacon.MAX_ENTRIES, "no endless list")
+	list.free()
+
+
+func test_a_reply_says_nothing_personal() -> void:
+	CmdArgs.extra.erase("no-announce")
+	CmdArgs.extra["discovery-port"] = str(randi_range(20000, 29000))
+	var app: App = await _make_app()
+	await _host(app)
+	var entry: LanBeacon.Entry = Net.beacon._describe() if Net.beacon != null else null
+	check(entry != null and entry.name == "Player 1" and entry.humans == 1 and entry.seats == 16 and entry.port == Net.port
+			and entry.phase == LanBeacon.Phase.PLAYING and MapList.SCENES.has(entry.map), "what the host says")
+	var text: String = LanBeacon.pack_reply(entry).get_string_from_ascii().to_lower() if entry != null else ""
+	var host_name: Array = []
+	OS.execute("hostname", [], host_name)
+	var personal: Array = [OS.get_environment("USER"), OS.get_environment("USERNAME"), OS.get_environment("HOME"),
+			OS.get_environment("HOSTNAME"), OS.get_environment("COMPUTERNAME"), OS.get_user_data_dir()]
+	personal.append_array(host_name)
+	for secret: String in personal:
+		if secret.strip_edges().length() > 2:
+			check(not text.contains(secret.strip_edges().to_lower()), "the reply holds nothing of this computer")
+	await _close(app)
+	check(Net.beacon == null, "silent once the match is over")
+	CmdArgs.extra["no-announce"] = ""
+	CmdArgs.extra.erase("discovery-port")
+
+
+func test_join_menu_lists_matches() -> void:
+	CmdArgs.extra["discovery-port"] = str(randi_range(20000, 29000)) # Where nobody is.
+	var remembered: String = UserSettings.join_address
+	UserSettings.join_address = ""
+	var app: App = await _make_app()
+	app.do_action(&"join")
+	var menu: JoinMenu = app._menu as JoinMenu
+	await get_tree().process_frame
+	check(menu.found.is_empty() and menu._empty.visible, "says that there is nothing yet")
+	var now: float = Time.get_ticks_usec() / 1000000.0
+	menu.finder.take(LanBeacon.pack_reply(_offer({"protocol": NetCodec.PROTOCOL + 1})), "192.168.1.21", now)
+	menu.finder.take(LanBeacon.pack_reply(_offer({"port": 1234})), "192.168.1.20", now)
+	check(menu.found.size() == 2 and not menu._empty.visible, "listed")
+	var old: Button = menu.found["192.168.1.21:24680"]
+	var ann: Button = menu.found["192.168.1.20:1234"]
+	check(old.disabled and old.text.contains("different version"), "another build cannot be joined")
+	check(not ann.disabled and ann.text.contains("Ann") and ann.text.contains("ARENA") and ann.text.contains("2/16"), ann.text)
+	check(ann.has_focus(), "the first match has the focus")
+	menu.finder.take(LanBeacon.pack_reply(_offer({"name": "Cid"})), "192.168.1.22", now)
+	check(ann.has_focus(), "and keeps it when another one shows up")
+	check((menu.body.get_combined_minimum_size().y) <= 700.0, "fits 720 rows: %.0f" % menu.body.get_combined_minimum_size().y)
+	ann.pressed.emit()
+	check(app.screen == &"character" and UserSettings.join_address == "192.168.1.20:1234", "picked: on to the character")
+	UserSettings.join_address = remembered
+	CmdArgs.extra.erase("discovery-port")
 	await _close(app)
