@@ -160,6 +160,7 @@ func _write(hardware: Array[Array], settings: Array[Array]) -> void:
 	_section("HARDWARE")
 	for row: Array in hardware:
 		_row(row[0], row[1])
+	_row("speed while playing", _get_clock_line())
 	_section("SETTINGS")
 	for row: Array in settings:
 		_row(row[0], row[1])
@@ -199,6 +200,15 @@ func _get_hitch_line() -> String:
 	var names: Dictionary[String, String] = {"scripts": "scripts", "deferred": "skeleton poses and HUD drawing", "physics": "ticks",
 			"draw": "drawing", "outside": "waiting, input or sound"}
 	return "%d frames over 50 ms after the first 5 s, up to %.0f ms, mostly in %s" % [count, data.main.worst, names[most]]
+
+
+## What the processor really did, next to what it could do.
+func _get_clock_line() -> String:
+	var clock: Dictionary = data.clock
+	if clock.samples == 0:
+		return MISSING
+	return "%.2f GHz on average (lowest %.2f, highest %.2f) on the core of the game, looked at %d times" % [
+			clock.mean, clock.lowest, clock.highest, clock.samples]
 
 
 ## Late frames that make the next ones late: whether that happens, and what it costs.

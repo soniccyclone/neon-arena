@@ -63,6 +63,10 @@ Read docs/BRIEF.md, docs/ARCHITECTURE.md and `gh issue view N` first. Never touc
 - Commit on your branch, in both folders, in sensible steps. Never commit to master or main, never push, never merge or rebase, never deploy,
   never touch docs/LEDGER.md or docs/ledger_sessions.json. The only commands that leave this machine, and only when your brief says so:
   tools/ticket.sh preview N and tools/ticket.sh pr N.
+- Other games' source code is for learning how something is done, never for copying. This repo is MIT; most published engine source is
+  GPL or under a publisher's own licence. Read it for the technique, describe the technique in your own words, and write our code from that
+  description. Never copy or translate their code, never paste excerpts into the repo, and never read leaked or reverse-engineered code.
+  Name what you read in your report. If your code ends up following one particular function of theirs closely, say so.
 - When done, write <game worktree>/.ticket/handover.md (the headings are there): what was built, test results with numbers, what was not
   verified, what to judge when playing.
 ```

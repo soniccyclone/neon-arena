@@ -569,7 +569,7 @@ card made no difference that could be told from noise at 550 fps.
 | graphics card time | browsers, headless, and wherever OpenGL runs without timer queries (OpenGL ES, so probably macOS, not tried) |
 | waiting for the screen | where it happens depends on the system: on Wayland and in browsers outside drawing, elsewhere it may be inside it. Both parts are in the table |
 | the engine's memory count, orphan nodes | release builds. The peak of the whole process is there on Linux |
-| power supply, processor speed and governor, cores, all graphics cards, process memory | everywhere but Linux, where they are read from `/proc` and `/sys` |
+| power supply, processor speed (what it could do, and once a second what it really does on the core of the game) and governor, cores, all graphics cards, process memory | everywhere but Linux, where they are read from `/proc` and `/sys` |
 | processor name, memory, refresh rate | browsers; Firefox also rounds times to 1 ms and gives only a rough name for the graphics card |
 | loading of sounds and other files during a match | not tagged |
 
@@ -615,7 +615,7 @@ godot --headless --path . --fixed-fps 64 -s tools/tick_profile.gd -- --level=0|1
 godot --headless --path . -s tools/lag_trace.gd -- --slow=4.4 --frame-ms=11 --hitch-ms=100 --limit=3
 ```
 
-The first says what each part, script or function costs per tick (more with a higher level) and prints a fingerprint of the match: a change that is to lose nothing must
+The first says what each part, script or function costs per tick (more with a higher level; level 2 also who asks the engine what, how often and how far) and prints a fingerprint of the match: a change that is to lose nothing must
 leave it as it is, for several seeds and on both maps. The second pretends to be a slow processor, holds up a frame now and then and shows the frames that follow.
 `tests/test_tick_cost.gd` counts what the bots ask of the engine, `tests/test_movement_record.gd` compares every move of a player with a recording.
 

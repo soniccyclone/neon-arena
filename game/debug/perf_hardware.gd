@@ -102,6 +102,16 @@ static func _get_cpu_policy() -> String:
 	return ", ".join(parts)
 
 
+## How fast the core runs that this program's main thread is on, GHz, right now. 0 where the system does not say. A laptop that saves
+## power may stay far below what `get_rows` calls its speed. Asking takes the kernel a moment, so only this one core, and not every frame.
+static func read_clock() -> float:
+	if OS.get_name() != "Linux":
+		return 0.0
+	# Field 39, counted from behind the program's name, which may have spaces in it.
+	var fields: PackedStringArray = _read("/proc/self/stat").get_slice(") ", 1).split(" ")
+	return _read("/sys/devices/system/cpu/cpu%s/cpufreq/scaling_cur_freq" % fields[36]).to_float() / 1e6 if fields.size() > 36 else 0.0
+
+
 static func _get_memory() -> String:
 	if OS.has_feature("web"):
 		var gigabytes: Variant = JavaScriptBridge.eval("navigator.deviceMemory || 0", true)
