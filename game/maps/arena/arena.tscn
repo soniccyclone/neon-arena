@@ -37,6 +37,12 @@ size = Vector2(3000, 3000)
 [sub_resource type="BoxShape3D" id="kill_box"]
 size = Vector3(800, 6, 800)
 
+[sub_resource type="BoxShape3D" id="sea_long"]
+size = Vector3(800, 4, 380)
+
+[sub_resource type="BoxShape3D" id="sea_side"]
+size = Vector3(380, 4, 40)
+
 [node name="Arena" type="Node3D"]
 script = ExtResource("1")
 pickups = {
@@ -76,11 +82,30 @@ cast_shadow = 0
 mesh = SubResource("sea_mesh")
 
 [node name="KillZone" type="Area3D" parent="."]
-position = Vector3(0, -4, 0)
+editor_description = "The sea. Deadly from the first touch: up to 0.3 m above its surface, higher than any rock awash (KILL_TOP in arena.py). The middle of the island is left out down to -1, because a new Character sits at the origin until it is placed."
 script = ExtResource("4")
+cause = &"sea"
+is_sea = true
 
-[node name="Shape" type="CollisionShape3D" parent="KillZone"]
+[node name="Deep" type="CollisionShape3D" parent="KillZone"]
+position = Vector3(0, -4, 0)
 shape = SubResource("kill_box")
+
+[node name="North" type="CollisionShape3D" parent="KillZone"]
+position = Vector3(0, -1.7, -210)
+shape = SubResource("sea_long")
+
+[node name="South" type="CollisionShape3D" parent="KillZone"]
+position = Vector3(0, -1.7, 210)
+shape = SubResource("sea_long")
+
+[node name="West" type="CollisionShape3D" parent="KillZone"]
+position = Vector3(-210, -1.7, 0)
+shape = SubResource("sea_side")
+
+[node name="East" type="CollisionShape3D" parent="KillZone"]
+position = Vector3(210, -1.7, 0)
+shape = SubResource("sea_side")
 
 [node name="Beacon" type="Node3D" parent="."]
 position = Vector3(0, 22.1, -6.6)

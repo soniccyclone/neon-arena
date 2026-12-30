@@ -28,7 +28,7 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
     to about 56 m or four to the body, exact in the sights on the ground, ten rounds in five cells loaded one by one)
   - slot 2, secondary: pistol (semi-auto, accurate), or the heavy pistol from the map (as accurate, much more damage, slower, few rounds)
   - slot 3, melee: katana (fast swing, high damage, short range), or the shock hammer from the map (slow overhead smash, kills
-    whoever it hits, shockwave of 5 m that takes a third of full health and throws enemies away, 5 charges, then the slot is empty until a melee weapon is picked up)
+    whoever it hits, shockwave of 7.5 m that takes a third of full health and throws enemies away, 5 charges, then the slot is empty until a melee weapon is picked up)
 - The dead drop their guns with the rounds left (and a hammer with its charges; the katana only about one time in three). Walking over a gun you carry takes its rounds;
   swapping takes a press of E. Dropped weapons vanish after a while.
 - Weapon selection works like HL2 deathmatch: a selector row at the top of the screen showing the
@@ -39,7 +39,7 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
 - No grenades.
 
 Controls: WASD move, mouse look, Space jump, C toggles crouch (Ctrl holds it), Shift sprint, either crouch key while sprinting slides, V dodge-rolls along the held direction (backwards without one; also in the air, out of a slide, and cancelling another roll; jump during a roll on the ground = bullet jump with the speed of the roll), LMB fire, RMB hold for iron sights (guns only; optional toggle in the settings), R reload,
-1/2/3 + wheel selector, E swaps for the weapon on the ground, Q last weapon, Tab scoreboard (hold), Esc pause.
+1/2/3 + wheel selector, E swaps for the weapon on the ground, Q last weapon, P third-person view, Tab scoreboard (hold), Esc pause.
 A gamepad works next to that; its layout is in `ARCHITECTURE.md`, section Input.
 
 ## Teams and characters

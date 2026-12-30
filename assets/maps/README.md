@@ -34,13 +34,18 @@ same surfaces. Change the look freely; changing a primitive means rebaking the n
 
 | Object | Collision |
 |---|---|
-| `Ground`, `Ramps`, `Cliffs`, `Walls`, `Buildings`, `Lighthouse`, `Props`, `Rocks`, `Boats`, `Roofs`, `Landmark` | child trimesh body `<Name>Body` (`Rocks/StaticBody3D` for the rocks: a test uses that path) |
-| `Boundary-colonly` | invisible 12 m walls around island and pier; the sea is unreachable |
+| `Ground`, `Ramps`, `Cliffs`, `Walls`, `Buildings`, `Lighthouse`, `Props`, `Rocks`, `Boats`, `Roofs`, `Landmark`, `IslandSides` | child trimesh body `<Name>Body` (`Rocks/StaticBody3D` for the rocks: a test uses that path) |
 | `Pier-colonly` | pier deck slab |
 | `Decor` | `DecorBody` for the pieces big enough to stand on or bump into (boat keels, wall crenels, flags, pier posts); thin trim (frames, base bands, banners) and the short posts along the ramps have none, so nothing on a ramp gets in the way |
-| `IslandSides`, `Scenery`, `Sea`, `PickupPads` | none (shoreline and water outside the boundary, thin plates under the pickups) |
+| `Scenery`, `Sea`, `PickupPads` | none (rocks awash and far sea stacks, water, thin plates under the pickups) |
 
 About 38k triangles drawn, 8.5k in collision. The game hides `Sea` and draws its own.
+
+## Edges
+
+Open all round, no wall, kerb or railing: over the edge is the sea, which kills (`KillZone` in `arena.tscn`, up to 0.3 m above the water, `KILL_TOP` in the script).
+The island's sides are solid and too steep to stand on. The rocks along the shore stay below 0.3 m, so nobody ever stands on one. The two boats at the pier are solid
+and can be boarded. The sea stacks are 35 m or more away, out of reach, and not solid. `shore_check` in the script reports anything that breaks this.
 
 ## Look
 

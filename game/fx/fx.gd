@@ -8,6 +8,10 @@ const TRACER_POOL: int = 48
 const TRACER_SPEED: float = 260.0
 const TRACER_LENGTH: float = 5.0
 const TRACER_WIDTH: float = 0.018
+## A trail that began `held` stays on the muzzle for this long. Then it clears from there at this speed, in m/s, so that no loose
+## end floats beside a gun that has moved on.
+const TRAIL_HANG_SEC: float = 0.1
+const TRAIL_CLEAR_SPEED: float = 60.0
 const IMPACT_POOL: int = 32
 const FLASH_POOL: int = 12
 const FLASH_SEC: float = 0.045
@@ -18,11 +22,14 @@ const SHOCKWAVE_POOL: int = 4
 const SHOCKWAVE_GROW_SEC: float = 0.26
 const SHOCKWAVE_SEC: float = 0.6
 const SHOCKWAVE_WALL: float = 0.55
+## Wall and flash are this high and wide for a shockwave of this radius, and grow and shrink with it.
+const SHOCKWAVE_SIZED_FOR: float = 5.0
 const SHOCKWAVE_FLASH: float = 3.4
 const SHOCKWAVE_FLASH_SEC: float = 0.16
 ## Above the ground, which is not quite even.
 const SHOCKWAVE_LIFT: float = 0.1
 
+const SPLASH_POOL: int = 3
 const LIGHTNING_POOL: int = 12
 const CELL_POOL: int = 10
 const CELL_SEC: float = 0.9
@@ -40,15 +47,23 @@ var _impacts: Array[GPUParticles3D] = []
 var _shockwaves: Array[Shockwave] = []
 var _bolts: Array[LightningBolt] = []
 var _cells: Array[Cell] = []
+var _splashes: Array[Splash] = []
 var _next_shockwave: int = 0
 var _next_bolt: int = 0
 var _next_cell: int = 0
+var _next_splash: int = 0
 var _next_tracer: int = 0
 var _next_flash: int = 0
 var _next_impact: int = 0
 
 
 class Tracer:
+	## Counts its uses, for those who hold on to a pooled effect.
+	var serial: int = 0
+	## Not to move before it has been drawn once.
+	var held: bool
+	## It began that way.
+	var hangs: bool
 	var mesh: MeshInstance3D
 	var material: StandardMaterial3D
 	var from: Vector3
@@ -63,6 +78,7 @@ class Tracer:
 
 
 class Flash:
+	var serial: int = 0
 	var mesh: MeshInstance3D
 	var time_left: float
 
@@ -106,6 +122,9 @@ func _ready() -> void:
 		add_child(_bolts[i])
 	for i: int in CELL_POOL:
 		_cells.append(_make_cell())
+	for i: int in SPLASH_POOL:
+		_splashes.append(Splash.new())
+		add_child(_splashes[i])
 	add_child(sounds)
 
 
@@ -126,13 +145,18 @@ func _process(delta: float) -> void:
 			_advance_cell(c, delta)
 
 
-## `width_scale` thickens it. With `trail_sec` the path stays behind it for that long, fading.
-func tracer(from: Vector3, to: Vector3, color: Color, width_scale: float = 1.0, trail_sec: float = 0.0) -> void:
+## `width_scale` thickens it. With `trail_sec` the path stays behind it for that long, fading. With `held` its first picture is the one
+## at the start, not where it has got to one frame later. Null if it would be too short to see.
+func tracer(from: Vector3, to: Vector3, color: Color, width_scale: float = 1.0, trail_sec: float = 0.0,
+		held: bool = false) -> Tracer:
 	var length: float = from.distance_to(to)
 	if length < 1.0:
-		return
+		return null
 	var t: Tracer = _tracers[_next_tracer]
 	_next_tracer = (_next_tracer + 1) % TRACER_POOL
+	t.serial += 1
+	t.held = held
+	t.hangs = held
 	t.from = from
 	t.length = length
 	t.direction = (to - from) / length
@@ -142,10 +166,10 @@ func tracer(from: Vector3, to: Vector3, color: Color, width_scale: float = 1.0, 
 	t.trail_sec = trail_sec
 	t.trail_left = trail_sec
 	t.material.albedo_color = t.color
-	var up: Vector3 = Vector3.UP if absf(t.direction.y) < 0.99 else Vector3.RIGHT
-	t.mesh.basis = Basis.looking_at(t.direction, up)
+	_turn_tracer(t)
 	t.mesh.visible = true
-	_advance_tracer(t, 0.0)
+	_place_tracer(t)
+	return t
 
 
 ## Burst of sparks. `normal` is the surface normal, `scale_factor` grows the burst.
@@ -161,14 +185,36 @@ func impact(at: Vector3, normal: Vector3, color: Color, scale_factor: float = 1.
 	p.restart()
 
 
-func muzzle_flash(at: Vector3, color: Color, size: float = 1.0) -> void:
+func muzzle_flash(at: Vector3, color: Color, size: float = 1.0) -> Flash:
 	var f: Flash = _flashes[_next_flash]
 	_next_flash = (_next_flash + 1) % FLASH_POOL
+	f.serial += 1
 	f.time_left = FLASH_SEC
 	f.mesh.global_position = at
 	f.mesh.scale = Vector3.ONE * randf_range(0.8, 1.25) * size
 	f.mesh.visible = true
 	(f.mesh.material_override as StandardMaterial3D).albedo_color = flash_color(color)
+	return f
+
+
+## Moves the near end of a tracer, flash or bolt to `muzzle`; the far end stays where the shot landed. False once it is over or,
+## for a tracer, on its own way.
+func hang(effect: Variant, muzzle: Vector3) -> bool:
+	if effect is Flash:
+		(effect as Flash).mesh.global_position = muzzle
+		return (effect as Flash).time_left > 0.0
+	if effect is LightningBolt:
+		(effect as LightningBolt).move_start(muzzle)
+		return (effect as LightningBolt).visible
+	var t: Tracer = effect
+	var end: Vector3 = t.from + t.direction * t.length
+	if muzzle.distance_to(end) > 0.1:
+		t.from = muzzle
+		t.length = muzzle.distance_to(end)
+		t.direction = (end - muzzle) / t.length
+		_turn_tracer(t)
+		_place_tracer(t)
+	return t.trail_sec > 0.0 and t.trail_sec - t.trail_left < TRAIL_HANG_SEC
 
 
 ## A ring running outwards over the ground to `radius`, with a flash in the middle.
@@ -177,8 +223,7 @@ func shockwave(at: Vector3, radius: float, color: Color) -> void:
 	_next_shockwave = (_next_shockwave + 1) % SHOCKWAVE_POOL
 	s.age = 0.0
 	s.root.position = at + Vector3.UP * SHOCKWAVE_LIFT
-	s.root.scale = Vector3(radius, 1.0, radius)
-	s.flash.scale = Vector3.ONE / s.root.scale
+	s.root.scale = Vector3(radius, radius / SHOCKWAVE_SIZED_FOR, radius)
 	var hot: Color = color.lerp(Color.WHITE, 0.25)
 	s.ring.set_shader_parameter(&"color", hot)
 	s.wall_material.set_shader_parameter(&"color", hot)
@@ -195,6 +240,12 @@ func lightning(from: Vector3, to: Vector3, color: Color, seconds: float, width: 
 	_next_bolt = (_next_bolt + 1) % LIGHTNING_POOL
 	bolt.strike(from, to, color, seconds, width, swerve, narrow)
 	return bolt
+
+
+## Somebody falls into the sea at `at`, a point on its surface.
+func splash(at: Vector3) -> void:
+	_splashes[_next_splash].burst(at)
+	_next_splash = (_next_splash + 1) % SPLASH_POOL
 
 
 ## Throws the spent cell `source` of a weapon model out from `at`, dimmed as it was in the rack. It tumbles, goes dark and is gone within a second.
@@ -278,7 +329,22 @@ static func make_additive_material() -> StandardMaterial3D:
 	return material
 
 
+func _turn_tracer(t: Tracer) -> void:
+	var up: Vector3 = Vector3.UP if absf(t.direction.y) < 0.99 else Vector3.RIGHT
+	t.mesh.basis = Basis.looking_at(t.direction, up)
+
+
+func _place_tracer(t: Tracer) -> void:
+	var held: bool = t.held
+	t.held = false
+	_advance_tracer(t, 0.0)
+	t.held = held
+
+
 func _advance_tracer(t: Tracer, delta: float) -> void:
+	if t.held:
+		t.held = false
+		return
 	t.travelled += TRACER_SPEED * delta
 	if t.trail_sec > 0.0:
 		_advance_trail(t, delta)
@@ -298,8 +364,12 @@ func _advance_trail(t: Tracer, delta: float) -> void:
 		return
 	var head: float = minf(t.travelled + TRACER_LENGTH, t.length)
 	var left: float = t.trail_left / t.trail_sec
-	t.mesh.global_position = t.from + t.direction * head * 0.5
-	t.mesh.scale = Vector3(t.width, t.width, head)
+	var tail: float = maxf(0.0, t.trail_sec - t.trail_left - TRAIL_HANG_SEC) * TRAIL_CLEAR_SPEED if t.hangs else 0.0
+	if tail >= head:
+		t.mesh.visible = false
+		return
+	t.mesh.global_position = t.from + t.direction * (tail + head) * 0.5
+	t.mesh.scale = Vector3(t.width, t.width, head - tail)
 	t.material.albedo_color = Color(t.color, left * left)
 
 
@@ -337,7 +407,7 @@ func _advance_shockwave(s: Shockwave, delta: float) -> void:
 	var flash: float = 1.0 - s.age / SHOCKWAVE_FLASH_SEC
 	s.flash.visible = flash > 0.0
 	var size: float = SHOCKWAVE_FLASH * (1.0 - flash * flash * 0.5)
-	s.flash.scale = Vector3(size, size, size) / s.root.scale
+	s.flash.scale = Vector3.ONE * size * s.root.scale.y / s.root.scale
 	(s.flash.material_override as StandardMaterial3D).albedo_color.a = maxf(0.0, flash)
 
 

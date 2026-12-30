@@ -30,10 +30,10 @@ func _draw() -> void:
 		HudStyle.text_centered(self, at + Vector2(0, 26), "Respawn in %.1f" % _respawn_in, 15, HudStyle.DIM)
 
 
-func _on_died(killer: Character, _weapon_id: StringName, headshot: bool) -> void:
+func _on_died(killer: Character, weapon_id: StringName, headshot: bool) -> void:
 	_respawn_in = Game.config.respawn_delay_sec
 	if killer == null or killer == _hud.character:
-		_message = "You died"
+		_message = "You fell into the sea" if weapon_id == &"sea" else "You died"
 		_color = HudStyle.DANGER
 	else:
 		_message = "Eliminated by %s%s" % [killer.display_name, " (headshot)" if headshot else ""]

@@ -88,7 +88,8 @@ func test_scope_zoom_mouse_and_overlay() -> void:
 	check_near(hip / -rig.get_view().x, 4.0, 0.001, "and the mouse as much slower")
 	check(overlay.get_progress() == 1.0 and not view._models[&"sniper"].visible and not view._arms.visible, "scope picture instead of the rifle")
 	rig.third_person = true
-	check(overlay.get_progress() == 0.0, "not from outside")
+	rig._update_camera(0.0)
+	check(overlay.get_progress() == 1.0 and not rig.outside, "the same in third person")
 	rig.third_person = false
 	c.intent.reload = true
 	c.weapons.current.magazine = 1

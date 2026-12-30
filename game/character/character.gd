@@ -42,6 +42,8 @@ signal dodge_changed(dodging: bool)
 signal jumped()
 signal landed(fall_speed: float)
 signal footstep()
+## Fell into the sea of the map, at this point of its surface.
+signal splashed(at: Vector3)
 
 const MAX_HEALTH: float = 100.0
 
@@ -83,6 +85,10 @@ var visual: CharacterVisual
 ## Who threw this character last, and with what. They get the kill if the world finishes it. Null once that is over.
 var knocked_by: Character = null
 var knocked_with: StringName = &""
+## Fell into the sea of the map (`KillZone.sea_level`), alive or dead.
+var in_sea: bool = false
+## Physics frame of the last `respawn`.
+var placed_at_frame: int = -100
 
 var _motor: CharacterMotor
 var _hull: CylinderShape3D = CylinderShape3D.new()
@@ -144,9 +150,13 @@ func _physics_process(delta: float) -> void:
 		if intent.use:
 			WeaponPickup.use(self)
 		weapons.tick(intent, delta)
+	elif in_sea:
+		_motor.tick_afloat(KillZone.sea_level, delta)
+		weapons.lower_sights(delta)
 	else:
 		_motor.tick_dead(delta)
 		weapons.lower_sights(delta)
+	_update_sea()
 	_update_eye(delta)
 	intent.clear_one_shots()
 
@@ -208,6 +218,7 @@ func kill(killer: Character = null, weapon_id: StringName = &"world") -> void:
 ## Brings the character back (or teleports it, if alive) with full health and a fresh loadout.
 func respawn(at: Transform3D, protection_sec: float = 0.0) -> void:
 	global_position = at.origin
+	placed_at_frame = Engine.get_physics_frames()
 	yaw = at.basis.get_euler().y
 	pitch = 0.0
 	rotation.y = yaw
@@ -338,6 +349,13 @@ func set_crouching(value: bool) -> void:
 		crouch_changed.emit(crouching)
 
 
+func _update_sea() -> void:
+	var was_in: bool = in_sea
+	in_sea = global_position.y < KillZone.sea_level + KillZone.SPLASH_HEIGHT and (in_sea or velocity.y <= 0.0)
+	if in_sea and not was_in:
+		splashed.emit(Vector3(global_position.x, KillZone.sea_level, global_position.z))
+
+
 func _tick_knock_credit(delta: float) -> void:
 	if _knock_left <= 0.0:
 		return
@@ -355,6 +373,7 @@ func _clear_knock_credit() -> void:
 
 func _reset_state() -> void:
 	alive = true
+	in_sea = false
 	_clear_knock_credit()
 	health = MAX_HEALTH
 	velocity = Vector3.ZERO
