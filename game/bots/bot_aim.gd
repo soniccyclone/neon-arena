@@ -38,6 +38,12 @@ func track(contact: BotContact) -> void:
 	_aims_at_head = _brain.rng.randf() < _brain.skill.head_aim_chance
 
 
+## `who` has left the match: looks on at where they were.
+func forget(who: Character) -> void:
+	if _contact != null and _contact.who == who:
+		look_at(_contact.position + Vector3.UP * 1.2)
+
+
 ## Look at a place without aiming.
 func look_at(point: Vector3) -> void:
 	_contact = null

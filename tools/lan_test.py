@@ -87,8 +87,8 @@ else:
     for who, label in ((pick, "Pick"), (watch, "Watch")):
         shown, row = first_with(who, "Host")
         check(row is not None and shown["after_ms"] < 3000, f"{label} finds the match in {shown['after_ms'] if shown else '-'} ms")
-        if row:
-            check(row["map"] == "rooftops" and row["seats"] == 16 and row["humans"] >= 1 and row["joinable"], f"{label} reads: {row['line']}")
+        if row: # The host has 15 bots, who are not people.
+            check(row["map"] == "rooftops" and row["seats"] == 16 and 1 <= row["humans"] <= 3 and row["joinable"], f"{label} reads: {row['line']}")
     rows = [row for shown in watch.get("lists", []) for row in shown["rows"] if row["name"] == "Old" or "different version" in row["line"]]
     check(rows and not rows[0]["joinable"] and "theirs 999" in rows[0]["line"], "the other build is listed as not joinable" + (f": {rows[0]['line']}" if rows else ""))
     events = lambda who: [e[1] for e in who["events"]]

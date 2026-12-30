@@ -17,6 +17,8 @@ signal welcomed(welcome: NetCodec.Welcome)
 signal closed(reason: String)
 signal player_joined(player: PlayerInfo)
 signal player_left(player: PlayerInfo)
+## Client: somebody who is here already, with the numbers as the host has them now.
+signal player_updated(player: PlayerInfo)
 ## Host: a player's own character. Read it at once, the object is used again.
 signal own_state_received(seat: int, state: NetState)
 ## Client: bytes of a whole snapshot.
@@ -51,10 +53,12 @@ var mode: Mode = Mode.OFF
 var port: int = DEFAULT_PORT
 ## Our own place, once there is one.
 var seat: int = NetSeats.NONE
-## Everybody in the match, ourselves included, by seat.
+## Everybody in the match by seat, ourselves and the bots of the host included. Somebody who is still loading is not in it yet.
 var roster: Dictionary[int, PlayerInfo] = {}
 ## Host: which machine has which seat.
 var seats: NetSeats = NetSeats.new()
+## Host: which free seat of a team a newcomer gets, the one with the lowest `rank.call(seat)`. The running match sets it.
+var seat_rank: Callable = Callable()
 ## What we tell the host about ourselves.
 var me: NetCodec.Hello = NetCodec.Hello.new()
 ## Host: answers those who look for a match. Null otherwise.
@@ -223,6 +227,8 @@ func get_map() -> StringName:
 ## The host is between two matches. Whoever comes now is called in when the next one begins.
 func shut_match() -> void:
 	_config = null
+	if mode == Mode.HOST: # The others are back in it when they have loaded the next one; bots play in their seats until then.
+		roster = {seat: roster[seat]}
 	for peer: int in _clients: # Now, as loading may stop us from hearing them.
 		_set_timeout(peer, TIMEOUT_LOADING)
 
@@ -239,7 +245,7 @@ func _on_hello(peer: int, hello: NetCodec.Hello) -> void:
 	if hello.protocol != NetCodec.PROTOCOL:
 		_refuse(peer, "Different game versions (yours %d, host %d). Both need the same build" % [hello.protocol, NetCodec.PROTOCOL])
 		return
-	if seats.take(peer, hello.team) == NetSeats.NONE:
+	if seats.take(peer, hello.team, seat_rank) == NetSeats.NONE:
 		_refuse(peer, "The match is full")
 		return
 	var client: Client = Client.new()
@@ -259,7 +265,7 @@ func _welcome(peer: int) -> void:
 	var welcome: NetCodec.Welcome = NetCodec.Welcome.new()
 	welcome.seat = seats.find(peer)
 	welcome.config = _config
-	welcome.players.assign(roster.values())
+	welcome.players.assign(roster.values().filter(func(p: PlayerInfo) -> bool: return p.seat != welcome.seat)) # Not the bot that is there still.
 	_send(peer, NetCodec.pack_welcome(welcome))
 
 
@@ -270,8 +276,9 @@ func _on_loaded(peer: int) -> void:
 	client.playing = true
 	_set_timeout(peer, TIMEOUT_PLAYING)
 	var own_seat: int = seats.find(peer)
-	if not roster.has(own_seat):
+	if not roster.has(own_seat) or roster[own_seat].bot: # A bot has kept the seat warm.
 		roster[own_seat] = _make_player(own_seat, client.hello)
+		client.hello.name = roster[own_seat].name # The same one in the next match.
 		print("Net: %s joined, seat %d" % [roster[own_seat].name, own_seat])
 		player_joined.emit(roster[own_seat])
 	# Also to the newcomer, about everybody: some may have come while it was loading.
@@ -279,6 +286,23 @@ func _on_loaded(peer: int) -> void:
 		_send(other, NetCodec.pack_player(roster[own_seat]))
 	for player: PlayerInfo in roster.values():
 		_send(peer, NetCodec.pack_player(player))
+
+
+## The match has put a bot into a free seat. Before `open_match` nobody is told: the WELCOME has all of them.
+func add_bot(bot: PlayerInfo) -> void:
+	roster[bot.seat] = bot
+	if _config == null:
+		return
+	for peer: int in _clients:
+		_send(peer, NetCodec.pack_player(bot))
+
+
+## People in the match, without the bots.
+func count_people() -> int:
+	var count: int = 0
+	for player: PlayerInfo in roster.values():
+		count += int(not player.bot)
+	return count
 
 
 ## Without a name they are PLAYER 1, 2 and so on, in the order in which they came.
@@ -299,16 +323,19 @@ func _on_peer_disconnected(peer: int) -> void:
 	var free_seat: int = seats.release(peer)
 	if free_seat == NetSeats.NONE:
 		return
-	_forget(free_seat)
-	for other: int in _clients:
+	if _config != null and roster.has(free_seat) and roster[free_seat].bot:
+		return # Gone before it had loaded the match: the bot plays on.
+	for other: int in _clients: # Before the news of the bot that takes over.
 		_send(other, NetCodec.pack_left(free_seat))
+	_forget(free_seat)
 
 
 func _forget(of_seat: int) -> void:
 	var player: PlayerInfo = roster.get(of_seat)
 	if player != null:
 		roster.erase(of_seat)
-		print("Net: %s left, seat %d is free" % [player.name, of_seat])
+		if not player.bot:
+			print("Net: %s left, seat %d is free" % [player.name, of_seat])
 		player_left.emit(player)
 
 
@@ -352,11 +379,15 @@ func _on_welcome(welcome: NetCodec.Welcome) -> void:
 func _on_player(player: PlayerInfo) -> void:
 	if player == null:
 		return
-	if roster.has(player.seat): # From the WELCOME. There may have been kills while we were loading.
-		roster[player.seat].kills = player.kills
-		roster[player.seat].deaths = player.deaths
-		roster[player.seat].headshots = player.headshots
+	var known: PlayerInfo = roster.get(player.seat)
+	if known != null and known.name == player.name and known.bot == player.bot: # From the WELCOME. There may have been kills while we were loading.
+		known.kills = player.kills
+		known.deaths = player.deaths
+		known.headshots = player.headshots
+		player_updated.emit(known)
 		return
+	if known != null: # Somebody takes over the seat of a bot.
+		_forget(player.seat)
 	roster[player.seat] = player
 	player_joined.emit(player)
 
@@ -372,6 +403,11 @@ func post(bytes: PackedByteArray, except_seat: int = NetSeats.NONE) -> void:
 	for peer: int in _clients:
 		if _clients[peer].playing and (except_seat == NetSeats.NONE or seats.find(peer) != except_seat):
 			_clients[peer].outbox.append(bytes)
+
+
+## False on a host whose friends have not come yet.
+func has_listeners() -> bool:
+	return mode == Mode.CLIENT or not _clients.is_empty()
 
 
 ## Host: the same to one player only.
@@ -465,6 +501,9 @@ func _set_timeout(peer: int, limits: Array[int]) -> void:
 	var link: PacketPeer = _get_link(peer)
 	if link != null:
 		link.call(&"set_timeout", 32, limits[0], limits[1])
+		# ENet holds back unreliable packets, up to all of them for seconds, when answers get slower, as they do while somebody loads the map. Never
+		# here: 20 kB a second for each friend are nothing to a LAN, and a missing state shows. (Interval in ms, steps up, steps down.)
+		link.call(&"throttle_configure", 5000, 32, 0)
 
 
 ## Round trip to the machine of that seat (a client: to the host), or -1.

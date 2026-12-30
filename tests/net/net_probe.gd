@@ -9,12 +9,19 @@ extends Node
 ##   --probe-protocol=N     pretend to be another build
 ##   --probe-fight          write down every hit, death and shot too, and stop on the results. The host lets both teams start close together
 ##                          and return after a second
+##   --probe-bots           with --probe-fight, on the host: its bots are part of it, and also start close to each other. Everybody writes down the 16
+##   --probe-cost=SEC       time the scripts of every tick of a match, with or without friends, print it and end after so many seconds
 ##   --probe-browse         open JOIN and join the match of the host called Host from the list (with --scripted)
 ##   --probe-watch          stay on JOIN, write down the list, and end once Host's match has been on it and is gone (with --scripted)
 ##   --probe-menu           open the pause menu at once and leave it open (with --scripted instead of --autotest: nobody plays)
 
 const GIVE_UP_SEC: float = 45.0
 const LINGER_SEC: float = 0.5
+## --probe-bots: nobody has more, so that friends and bots are sure to kill each other in a short match.
+const LESS_HEALTH: float = 36.0
+## And this often a bot appears right in front of every friend, safe for a moment, until a bot has killed one of them.
+## Then they turn their backs and are almost dead, until a friend has killed one.
+const VISIT_SEC: float = 1.0
 ## On the results. The host stays longer, or the others would be sent to the menu.
 const RESULTS_SEC: Array[float] = [1.0, 2.5]
 
@@ -28,21 +35,44 @@ var _last_screen: StringName = &""
 var _last_session: int = 0
 var _on_results: float = 0.0
 var _claimed_at: float = -1.0
+## Physics ticks with another number of characters than 16, since all were there once.
+var _was_full: bool = false
+var _visit_left: float = VISIT_SEC
+var _bot_killed_friend: bool = false
+var _friend_killed_bot: bool = false
+var _tick_began: int = 0
+var _ticks_usec: PackedInt32Array = []
 ## --probe-browse, --probe-watch: when JOIN was opened, and the list as it was last.
 var _opened_at: float = -1.0
 var _listed: String = ""
 var _picked: bool = false
 
 
+## Runs before everything else in a tick.
+class TickStart extends Node:
+	func _init() -> void:
+		process_physics_priority = -1000
+
+	func _physics_process(_delta: float) -> void:
+		get_parent()._tick_began = Time.get_ticks_usec()
+
+
 func _ready() -> void:
 	process_physics_priority = 200
+	add_child(TickStart.new())
 	Net.player_joined.connect(func(p: PlayerInfo) -> void: _note("joined " + p.name))
 	Net.player_left.connect(func(p: PlayerInfo) -> void: _note("left " + p.name))
 	Net.closed.connect(func(reason: String) -> void: _note("closed " + reason))
 	if CmdArgs.extra.has("probe-fight"):
 		Game.character_registered.connect(_listen, CONNECT_DEFERRED)
 		Game.kill_reported.connect(func(killer: Character, victim: Character, weapon: StringName, headshot: bool) -> void:
-			_report.kills.append([killer.display_name if killer != null else "", victim.display_name, weapon, headshot]))
+			if Game.state == Game.MatchState.ENDED: # Somebody can still fall while the host shows the results and the others have gone.
+				return
+			_report.kills.append([killer.display_name if killer != null else "", victim.display_name, weapon, headshot])
+			if _app.session is NetSession and killer != null:
+				var bots: Array = _bots(_app.session)
+				_bot_killed_friend = _bot_killed_friend or (killer in bots and victim.puppet != null)
+				_friend_killed_bot = _friend_killed_bot or (killer.puppet != null and victim in bots))
 		Game.damage_claimed.connect(func(_v: Character, _a: float, _by: Character, _w: StringName, _h: bool) -> void:
 			_claimed_at = Time.get_ticks_usec() / 1000.0)
 	_app = (load("res://game/match/app.tscn") as PackedScene).instantiate() as App
@@ -59,6 +89,8 @@ func _listen(c: Character) -> void:
 	if not is_instance_valid(c):
 		return
 	c.damaged.connect(func(amount: float, by: Character, _from: Vector3, headshot: bool) -> void:
+		if Game.state == Game.MatchState.ENDED:
+			return
 		_report.hits.append([c.display_name, by.display_name if by != null else "", snappedf(amount, 0.01), snappedf(c.health, 0.01), headshot]))
 	c.fired.connect(func(_w: WeaponInstance, _s: ShotResult) -> void:
 		_report.shots[c.display_name] = _report.shots.get(c.display_name, 0) + 1)
@@ -121,8 +153,47 @@ func _prepare_fight() -> void:
 func _arm(c: Character) -> void:
 	for child: Node in c.get_children():
 		if child is BotBrain:
+			(_app.session as NetSession)._brains.erase(child)
 			child.free()
 	c.add_child(Gladiator.new())
+
+
+func _bots(session: NetSession) -> Array:
+	return session._bot_states.keys().map(func(seat: int) -> Character: return session.by_seat.get(seat))
+
+
+func _send_visitor(session: NetSession) -> void:
+	if _bot_killed_friend and _friend_killed_bot:
+		return
+	for c: Character in session.by_seat.values():
+		if c.puppet == null or not c.alive:
+			continue
+		for seat: int in session._bot_states:
+			var bot: Character = session.by_seat[seat]
+			if bot.alive and bot.team != c.team:
+				bot.respawn(Transform3D(Basis(Vector3.UP, c.yaw + (0.0 if _bot_killed_friend else PI)), c.global_position - c.global_basis.z * 1.5 + Vector3.UP * 0.1))
+				bot.set_spawn_protection(0.0 if _bot_killed_friend else VISIT_SEC)
+				if _bot_killed_friend:
+					bot.health = 1.0
+				break
+
+
+## Who is in the match on this machine, by seat, and which of them think here.
+func _write_down_all(session: NetSession) -> void:
+	var full: bool = session.by_seat.size() == 16 and Game.get_team(0).size() == 8 and Net.roster.size() == 16
+	if not full and _was_full:
+		_report.not_full = _report.get("not_full", 0) + 1
+	_was_full = _was_full or full
+	_report.was_full = _was_full
+	var all: Dictionary = {}
+	for seat: int in session.by_seat:
+		var c: Character = session.by_seat[seat]
+		var info: PlayerInfo = Net.roster.get(seat)
+		all[seat] = [c.display_name, c.team, info != null and info.bot, info.name if info != null else ""]
+		for child: Node in c.get_children():
+			if child is BotBrain and not Net.is_host():
+				_report.brains = _report.get("brains", 0) + 1
+	_report.all = all
 
 
 func _get_table(session: NetSession) -> Array:
@@ -137,7 +208,22 @@ func _note(what: String) -> void:
 	_report.events.append([Time.get_unix_time_from_system(), what])
 
 
+func _time_tick() -> void:
+	if Game.state != Game.MatchState.PLAYING:
+		return
+	_ticks_usec.append(Time.get_ticks_usec() - _tick_began)
+	if _ticks_usec.size() < _arg("cost", 0.0) * 64.0:
+		return
+	var sorted: Array = Array(_ticks_usec.slice(64)) # The first second builds what the bots share.
+	sorted.sort()
+	print("COST %d characters, %d people: %.2f ms a tick in the middle, %.2f mean, 99 %% under %.2f" % [Game.characters.size(), maxi(1, Net.count_people()),
+			sorted[sorted.size() / 2] / 1000.0, sorted.reduce(func(a: int, b: int) -> int: return a + b, 0) / 1000.0 / sorted.size(), sorted[int(sorted.size() * 0.99)] / 1000.0])
+	_finish("cost")
+
+
 func _physics_process(delta: float) -> void:
+	if CmdArgs.extra.has("probe-cost"):
+		_time_tick()
 	if _app.screen != _last_screen:
 		_last_screen = _app.screen
 		_note("screen " + _app.screen)
@@ -168,10 +254,22 @@ func _watch(session: NetSession, delta: float) -> void:
 		if CmdArgs.extra.has("probe-fight") and Net.is_host():
 			_prepare_fight()
 		if CmdArgs.extra.has("probe-fight") and CmdArgs.autotest:
-			session._brains.clear()
 			_arm(session.player)
+		if CmdArgs.extra.has("probe-bots") and Net.is_host():
+			for seat: int in session._bot_states:
+				var bot: Character = session.by_seat[seat]
+				session._respawn(bot, session._spawn_transform(bot), 0.5)
 		if CmdArgs.extra.has("probe-menu"):
 			_app.do_action(&"back")
+	if CmdArgs.extra.has("probe-bots"):
+		_write_down_all(session)
+	if CmdArgs.extra.has("probe-bots") and Net.is_host():
+		for c: Character in session.by_seat.values():
+			c.health = minf(c.health, LESS_HEALTH)
+		_visit_left -= delta
+		if _visit_left <= 0.0:
+			_visit_left = VISIT_SEC
+			_send_visitor(session)
 	_report.own.append(_row(now, session.player))
 	for c: Character in session.by_seat.values():
 		if c.puppet == null:

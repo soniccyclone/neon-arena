@@ -112,12 +112,14 @@ func test_reliable_messages_round_trip() -> void:
 	welcome.config.time_limit_sec = 300.0
 	welcome.config.respawn_delay_sec = 2.5
 	welcome.config.spawn_protection_sec = 1.5
+	welcome.config.difficulty = MatchConfig.Difficulty.HARD
 	welcome.players = [ann, bob]
 	bytes = NetCodec.pack_welcome(welcome)
 	var got: NetCodec.Welcome = NetCodec.unpack_welcome(bytes)
 	check(NetCodec.get_kind(bytes) == NetCodec.Kind.WELCOME and got.seat == 8, "welcome")
 	check(got.config.map == &"rooftops" and got.config.kill_limit == 75 and got.config.time_limit_sec == 300.0
-			and got.config.respawn_delay_sec == 2.5 and got.config.spawn_protection_sec == 1.5, "the match")
+			and got.config.respawn_delay_sec == 2.5 and got.config.spawn_protection_sec == 1.5
+			and got.config.difficulty == MatchConfig.Difficulty.HARD, "the match")
 	check(got.players.size() == 2 and got.players[0].name == "Ann" and got.players[1].bot, "the others")
 	for length: int in bytes.size():
 		if NetCodec.unpack_welcome(bytes.slice(0, length)) != null:
@@ -159,7 +161,8 @@ func test_seats() -> void:
 	for peer: int in range(100, 106):
 		check(NetSeats.team_of(seats.take(peer, 0)) == 0, "cyan has room")
 	check(NetSeats.team_of(seats.take(106, 0)) == 1, "cyan is full: the other team")
-	for peer: int in range(107, 112):
+	check(seats.take(107, 1, func(seat: int) -> float: return absf(seat - 13)) == 13, "of the free seats the one that is ranked first")
+	for peer: int in range(108, 112):
 		seats.take(peer)
 	check(seats.take(200) == NetSeats.NONE, "all 16 taken")
 
@@ -435,7 +438,8 @@ func _make_app() -> App:
 
 func _host(app: App) -> NetSession:
 	app.do_action(&"host")
-	check(app.screen == &"setup", "HOST leads to the setup")
+	check(app.screen == &"setup" and (app._menu as SetupMenu).buttons.has(&"difficulty"), "HOST leads to the setup, with the skill of the bots")
+	app.set_option(&"difficulty", MatchConfig.Difficulty.HARD)
 	app.set_option(&"team", 1)
 	app.set_option(&"avatar", &"female")
 	app.do_action(&"to_character")
@@ -459,7 +463,9 @@ func test_host_match_never_freezes() -> void:
 	var app: App = await _make_app()
 	var session: NetSession = await _host(app)
 	check(session != null and Net.is_host(), "hosting")
-	check(Game.characters.size() == 1 and WeaponPickup.all.is_empty(), "alone, without bots and weapons on the map")
+	check(Game.characters.size() == 16 and Net.count_people() == 1 and WeaponPickup.all.is_empty(), "with 15 bots, without weapons on the map")
+	check(Game.config.difficulty == MatchConfig.Difficulty.HARD and session._brains.all(func(b: BotBrain) -> bool:
+		return b.difficulty == MatchConfig.Difficulty.HARD), "of the skill chosen")
 	check(session.player.team == 1 and session.player.seat == 8 and session.player.avatar_id == &"female", "as chosen")
 	check(session.player.display_name == "Player 1" and Game.state == Game.MatchState.PLAYING, "running at once")
 	var clock: float = Game.time_left
@@ -512,6 +518,12 @@ func test_no_cheats_in_a_net_match() -> void:
 	await _host(app)
 	check(not app.console.execute("cheats 1").ok and not app.console.may_cheat(), "refused")
 	check(not app.console.execute("god").ok and not app.console.execute("timescale 0.5").ok and not app.console.execute("noclip").ok, "all of them")
+	var bot: Character = (app.session as NetSession).by_seat[0]
+	for line: String in ["bot_add", "bot_dummy", "bot_kick all", "bot_do all hold", "bot_do \"%s\" clear" % bot.display_name, "bot_god all", "show roles 1",
+			"respawn_delay 0", "give sniper", "pad hammer 5"]:
+		check(not app.console.execute(line).ok, "nobody gives orders to bots or the match: %s" % line)
+	check(Game.characters.size() == 16 and not bot.invulnerable and app.console.execute("bot_list").ok, "looking at the list is no order")
+	check(app.session.get_children().filter(func(n: Node) -> bool: return n is SandboxTools).is_empty(), "no tools in the match")
 	check(app.console.execute("net_stats").ok, "the numbers of the connection are none")
 	await _close(app)
 	UserSettings.set_value(&"developer_tools", false)
@@ -524,17 +536,18 @@ func test_host_shows_who_joins_and_frees_the_seat() -> void:
 	var ann: PlayerInfo = PlayerInfo.new(2, "Ann")
 	var state: NetState = _state(5, session.player.global_position + Vector3(0, 0, 3))
 	state.seat = 2
+	state.life = 1
 	Net.own_state_received.emit(2, state)
-	check(session.by_seat.size() == 1, "nobody without a name in the roster")
+	check(session.by_seat[2].puppet == null, "nobody but the bot without a name in the roster")
 	Net.roster[2] = ann
 	Net.player_joined.emit(ann)
 	Net.own_state_received.emit(2, state)
 	var c: Character = session.by_seat.get(2)
 	check(c != null and c.puppet != null and c.display_name == "Ann" and c.team == 0 and c.seat == 2, "there")
-	check(session.get_rows(0).size() == 1 and session.get_rows(0)[0].name == "Ann", "on the scoreboard")
+	check(session.get_rows(0).size() == 8 and session.get_rows(0).any(func(r: Dictionary) -> bool: return r.name == "Ann" and not r.bot), "on the scoreboard")
 	Net.roster.erase(2)
 	Net.player_left.emit(ann)
-	check(session.by_seat.size() == 1 and Game.characters.size() == 1, "gone")
+	check(session.by_seat.size() == 16 and Game.characters.size() == 16 and session.by_seat[2].puppet == null and Net.roster[2].bot, "gone, and a bot is there")
 	await _close(app)
 
 

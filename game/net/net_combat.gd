@@ -53,6 +53,8 @@ func announce(c: Character) -> void:
 
 
 func _tell(c: Character, weapon: WeaponInstance, what: NetMessages.Action.What, shot: ShotResult = null, slot: int = 0) -> void:
+	if not Net.has_listeners():
+		return
 	var a: NetMessages.Action = NetMessages.Action.new()
 	a.seat = c.seat
 	a.what = what
@@ -210,8 +212,15 @@ func _on_death(d: NetMessages.Death) -> void:
 
 
 func _on_respawn(r: NetMessages.Respawn) -> void:
-	var c: Character = _session.by_seat.get(r.seat) if r != null else null
-	if c != null and NetState.is_newer_life(r.life, c.life):
+	if r == null:
+		return
+	var c: Character = _session.by_seat.get(r.seat)
+	if c == null and Net.roster.has(r.seat) and r.seat != Net.seat:
+		c = _session.call_in(r)
+	# Whoever had our seat may have died any number of times: the first order is right whatever its number.
+	var first: bool = c == _session.player and not _session.called_in
+	if c != null and (first or NetState.is_newer_life(r.life, c.life)):
+		_session.called_in = _session.called_in or first
 		_session.begin_life(c, r.life, Transform3D(Basis(Vector3.UP, r.yaw), r.position), r.protection_sec)
 
 
