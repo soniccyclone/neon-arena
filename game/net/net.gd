@@ -28,6 +28,8 @@ const CONNECT_SEC: float = 10.0
 ## Milliseconds without an answer until a player counts as gone: [at least, at most]. Loading a map blocks a slow machine for long.
 const TIMEOUT_PLAYING: Array[int] = [5000, 10000]
 const TIMEOUT_LOADING: Array[int] = [40000, 60000]
+## For the host, who loads as well before another match and cannot say so meanwhile.
+const TIMEOUT_HOST: Array[int] = [15000, 20000]
 ## Channels, so that a lost packet of one kind never holds up the others.
 const OWN_STATE_CHANNEL: int = 1
 const SNAPSHOT_CHANNEL: int = 2
@@ -199,6 +201,8 @@ func open_match(config: MatchConfig) -> void:
 ## The host is between two matches. Whoever comes now is called in when the next one begins.
 func shut_match() -> void:
 	_config = null
+	for peer: int in _clients: # Now, as loading may stop us from hearing them.
+		_set_timeout(peer, TIMEOUT_LOADING)
 
 
 func broadcast_snapshot(bytes: PackedByteArray) -> void:
@@ -290,7 +294,7 @@ func _forget(of_seat: int) -> void:
 
 ## The map is loaded and the character stands on it.
 func report_loaded() -> void:
-	_set_timeout(HOST_PEER, TIMEOUT_PLAYING)
+	_set_timeout(HOST_PEER, TIMEOUT_HOST)
 	_send(HOST_PEER, NetCodec.pack_loaded())
 
 

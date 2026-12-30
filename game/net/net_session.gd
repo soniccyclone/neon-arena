@@ -155,6 +155,8 @@ func _on_died(killer: Character, weapon_id: StringName, headshot: bool, victim: 
 # --- Host ---------------------------------------------------------------------------------------
 
 func _on_own_state(from_seat: int, state: NetState) -> void:
+	if not Net.roster.has(from_seat):
+		return
 	if not _latest.has(from_seat):
 		_latest[from_seat] = NetState.new()
 	elif state.stamp <= _latest[from_seat].stamp:

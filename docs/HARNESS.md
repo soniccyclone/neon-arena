@@ -50,6 +50,7 @@ Read docs/BRIEF.md, docs/ARCHITECTURE.md and `gh issue view N` first. Never touc
     cd <game worktree>    && tools/heavy.sh godot --headless --path . --import
     cd <game worktree>    && tools/heavy.sh godot --headless --path . -s tests/run_tests.gd
     cd <game worktree>    && tools/heavy.sh godot --headless --path . --fixed-fps 64 res://tests/e2e/e2e.tscn -- --scripted
+    cd <game worktree>    && tools/heavy.sh python3 tools/net_test.py       (after changes to characters, sessions or game/net)
     cd <Blender worktree> && <game worktree>/tools/heavy.sh blender -b --python-exit-code 1 --python scenes/arena.py -- --no-render
   It waits for a free slot, sets NEON_ARENA_DIR to your game worktree so that Blender exports land there, and gives the tests a user folder
   of their own. If you ever run a Blender script without it: export NEON_ARENA_DIR=<game worktree> first.
@@ -79,7 +80,7 @@ kept in the pull request. What the tools themselves remember is in `.git/tickets
 ## Merging
 
 `tools/ticket.sh merge 19` merges the current `origin/master` (and `origin/main` of the Blender repo) into the ticket's branch, sorts out generated files,
-imports, runs the tests and the playthrough in the worktree, squash-merges the pull requests (Blender first), closes the issue and removes preview, worktrees and
+imports, runs the tests, the playthrough and the LAN test (`tools/net_test.py`, three processes on 127.0.0.1) in the worktree, squash-merges the pull requests (Blender first), closes the issue and removes preview, worktrees and
 branches. `master` gets one commit per ticket.
 
 It merges instead of rebasing: a rebased branch could only be pushed by force, and conflicts, and with them the Blender runs, would come once per commit
