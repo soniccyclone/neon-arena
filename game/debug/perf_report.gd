@@ -211,8 +211,8 @@ func _get_catch_up_line() -> String:
 			late += data.steps[count]
 	if late == 0:
 		return "never: no frame had to run %d ticks or more" % CATCHING_UP
-	return "%.1f %% of the frames ran %d or more ticks to make up for a late one, about %.0f ms of work each time" % [
-			100.0 * late / frames, CATCHING_UP, CATCHING_UP * _get_tick_ms()]
+	return "%d frames (%.1f %%) ran %d or more ticks to make up for a late one, about %.0f ms of work each time" % [
+			late, 100.0 * late / frames, CATCHING_UP, CATCHING_UP * _get_tick_ms()]
 
 
 func _get_tick_ms() -> float:

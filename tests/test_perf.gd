@@ -186,7 +186,7 @@ func test_verdict() -> void:
 	report = _report_of(shot)
 	check(report.limit.begins_with("the processor"), "late frames count, not only the usual one: %s" % report.limit)
 	shot.steps = [0, 700, 200, 60, 20, 0, 0, 0, 20]
-	check(_report_of(shot).text.contains("10.0 % of the frames ran 3 or more ticks"), "and it says that late frames made others late")
+	check(_report_of(shot).text.contains("100 frames (10.0 %) ran 3 or more ticks"), "and it says that late frames made others late")
 	shot.steps = [0, 900, 100]
 	check(_report_of(shot).text.contains("never: no frame had to run 3 ticks"), "or that they did not")
 	await _done()
