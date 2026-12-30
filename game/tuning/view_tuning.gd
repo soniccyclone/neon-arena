@@ -19,6 +19,15 @@ extends Resource
 @export var slam_kick_deg: float = 1.8
 @export var slam_kick_return: float = 11.0
 
+@export_group("Third person")
+## Of the camera from the eye: right, up and back along the aim, metres. The shoulder keeps the avatar off the aim point.
+@export var third_person_offset: Vector3 = Vector3(0.65, 0.3, 2.7)
+## Shots cross the middle of the picture this far out. Nearer or further away the reticle is a little beside it, where the shot lands.
+@export var third_person_cross: float = 20.0
+## How fast the camera comes in when a corner gets near, and goes back out when there is room again (1/s). It never waits to leave a wall.
+@export var third_person_in_rate: float = 18.0
+@export var third_person_out_rate: float = 6.0
+
 @export_group("Viewmodel")
 @export var viewmodel_fov: float = 54.0
 ## Depth compression that stops the weapon clipping into walls (1 = off).

@@ -13,8 +13,6 @@ const PAD_SLOT_ACTIONS: Array[StringName] = [&"pad_slot_1", &"pad_slot_2", &"pad
 ## The lean of a dodge roll that another one cuts short is gone after this long, and after a jump.
 const CANCEL_EASE_SEC: float = 0.2
 const JUMP_EASE_SEC: float = 0.1
-## Where the debug third-person camera sits, from the eye, in view space.
-const THIRD_PERSON_OFFSET: Vector3 = Vector3(0.0, 0.45, 3.4)
 
 @export var tuning: ViewTuning = preload("res://game/tuning/view.tres")
 ## false: the player's keys and mouse do nothing (menus, match over).
@@ -23,9 +21,14 @@ const THIRD_PERSON_OFFSET: Vector3 = Vector3(0.0, 0.45, 3.4)
 @export var look_while_disabled: bool = false
 ## true: something else writes the character's intent (a bot, a test) and the camera just follows.
 @export var spectate: bool = false
-## Debug view: the camera sits behind the character and the body is drawn in place of the first-person
-## arms and weapon, to watch the third-person animation. Shots still come from the eye. Toggled with T.
+## Third-person view: the camera sits over the shoulder (`ThirdPersonCamera`) and the body is drawn in place of the first-person
+## arms and weapon. Only the picture changes: shots come from the eye as ever, and the reticle is drawn where they land.
+## The key is the input action `toggle_third_person` in project.godot.
 var third_person: bool = false: set = set_third_person
+## The picture is taken from outside the body: third person, but for the look through a telescopic sight.
+var outside: bool = false
+## Third person: where a shot without spread would land now.
+var aim_spot: Vector3 = Vector3.ZERO
 
 var character: Character
 var selector: WeaponSelector
@@ -66,6 +69,7 @@ var _dodge_tilt_age: float = INF
 @onready var hud: Hud = $Hud
 var _fx: CharacterFx
 var _rumble: PadRumble
+var _shoulder: ThirdPersonCamera
 
 
 func _ready() -> void:
@@ -80,8 +84,10 @@ func _ready() -> void:
 	_fx = character.get_node("CharacterFx") as CharacterFx
 	_fx.is_local = true
 	_fx.muzzle_provider = viewmodel.get_muzzle_position
+	_shoulder = ThirdPersonCamera.new(character, tuning)
 	if character.visual != null:
 		character.visual.set_first_person(true)
+		character.visual.posed.connect(_fx.follow_muzzle)
 	character.respawned.connect(_on_respawned)
 	character.dodge_changed.connect(_on_dodge_changed)
 	character.weapon_picked_up.connect(func(_w: WeaponInstance) -> void: selector.close()) # It may show the old one.
@@ -101,8 +107,40 @@ func set_third_person(enabled: bool) -> void:
 	if viewmodel == null or character == null:
 		return
 	viewmodel.visible = character.alive and not enabled
+	_shoulder.reset()
+	_set_outside(enabled and not _is_scoped())
+
+
+## The rifle's scope is a picture of its own, from the eye. A free camera sees the body all the same.
+func _is_scoped() -> bool:
+	var aimed: WeaponDef = character.weapons.aim.weapon
+	return character.alive and aimed != null and aimed.scope and character.get_interpolated_aim() >= ScopeOverlay.COVERED \
+			and camera.is_current()
+
+
+func _set_outside(value: bool) -> void:
+	outside = value
+	_fx.outside = value
 	if character.visual != null:
-		character.visual.set_first_person(not enabled)
+		character.visual.set_first_person(not value or _shoulder.too_near)
+
+
+## Where on a screen of this size the shots go: the middle, but in third person the point that a shot from the eye would hit.
+func get_reticle_position(screen: Vector2) -> Vector2:
+	if not outside or not camera.is_current():
+		return screen * 0.5
+	var local: Vector3 = camera.global_transform.affine_inverse() * aim_spot
+	if local.z > -0.1:
+		return screen * 0.5
+	return screen * 0.5 + Vector2(local.x, -local.y) / -local.z / tan(deg_to_rad(camera.fov) * 0.5) * screen.y * 0.5
+
+
+## Size on the screen of something at the aim spot, as a share of what it would be seen from the eye.
+func get_reticle_scale() -> float:
+	if not outside or not camera.is_current():
+		return 1.0
+	var depth: float = -(camera.global_transform.affine_inverse() * aim_spot).z
+	return character.get_eye_position().distance_to(aim_spot) / maxf(depth, 0.1)
 
 
 ## Locks the pointer for play or frees it for menus.
@@ -326,19 +364,22 @@ func _update_camera(delta: float) -> void:
 			feet + Vector3.UP * character.get_interpolated_view_height())
 	if third_person:
 		viewmodel.visible = false # A respawn shows it again.
-		_pull_camera_back()
+		if _is_scoped():
+			_shoulder.reset()
+			_set_outside(false)
+		else:
+			_watch_from_outside(delta)
 
 
-## Moves the camera behind and a little above the eye, stopping short of walls.
-func _pull_camera_back() -> void:
+## The body shows its rolls, slides and falls itself, so the camera does not lean with them as the first-person one does.
+func _watch_from_outside(delta: float) -> void:
 	var eye: Vector3 = camera.global_position
-	var wanted: Vector3 = eye + camera.global_basis * THIRD_PERSON_OFFSET
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, wanted, 1)
-	query.exclude = [character.get_rid()]
-	var hit: Dictionary = character.get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty():
-		wanted = eye.lerp(hit.position, maxf(0.0, 1.0 - 0.25 / maxf(0.25, eye.distance_to(hit.position))))
-	camera.global_position = wanted
+	var recoil: Vector2 = character.get_interpolated_recoil()
+	var aim: Basis = Basis.from_euler(Vector3(_pitch + recoil.y, _yaw + recoil.x, 0.0))
+	camera.global_transform = _shoulder.place(eye, aim, delta)
+	camera.global_basis *= Basis.from_euler(Vector3(-_slam * deg_to_rad(tuning.slam_kick_deg), 0.0, _roll))
+	aim_spot = Hitscan.shoot(character, eye, -aim.z, camera.far).end
+	_set_outside(true)
 
 
 ## Lean towards the roll: x = about the view axis, y = pitch, radians. Exactly zero at the end of the
@@ -374,6 +415,7 @@ func _clear_latches() -> void:
 
 func _on_respawned() -> void:
 	pad.reset()
+	_shoulder.reset()
 	_crouch_toggled = false
 	_aim_toggled = false
 	_was_sprinting = false

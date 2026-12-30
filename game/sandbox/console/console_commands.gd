@@ -261,6 +261,11 @@ func _add_world() -> void:
 				var camera: SandboxFreecam = _tools().freecam
 				camera.active = args[0] if not args.is_empty() else not camera.active
 				return "freecam = %d" % int(camera.active)).state = func(_choice: String) -> bool: return _tools().freecam.active
+	_console.add("third_person", [_arg("[on:bool]")], "looks at yourself from over the shoulder, or through your eyes again; the same as the key %s" % InputDevice.get_key_name(&"toggle_third_person"),
+			["game"], func(args: Array) -> String:
+				var controller: PlayerController = _console.session.controller
+				controller.third_person = args[0] if not args.is_empty() else not controller.third_person
+				return "third_person = %d" % int(controller.third_person)).state = func(_choice: String) -> bool: return _console.session.controller.third_person
 	_console.add("show", [_arg("overlay", func() -> PackedStringArray: return PackedStringArray(OVERLAY_WORDS.keys())), _arg("[on:bool]")],
 			"switches a debug overlay", CHEAT, func(args: Array) -> String:
 				var flag: StringName = OVERLAY_WORDS[args[0]]

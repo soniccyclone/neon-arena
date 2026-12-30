@@ -398,6 +398,38 @@ func test_hammer_recipe_throws_dummies_into_the_pit() -> void:
 	await _close()
 
 
+func test_hammer_blast_recipe_shows_the_edge() -> void:
+	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("hammer_blast"))
+	await _ticks(40)
+	app.session.controller.spectate = true
+	for i: int in 30:
+		tools.player.intent.fire_pressed = i < 3
+		await get_tree().physics_frame
+	var hurt: float = Character.MAX_HEALTH - tools.player.weapons.current.def.shockwave_damage
+	for spec: Array in [["Old 5 m", hurt], ["New 7.4 m", hurt], ["Beyond 8 m", Character.MAX_HEALTH]]:
+		var bot: Character = tools.bots.find(spec[0])
+		check(bot.health == spec[1], "%s: %.0f health" % [spec[0], bot.health])
+	await _close()
+
+
+## On the arena: the dummy on the pier flies into the sea, then the player walks off and comes back.
+func test_sea_recipe() -> void:
+	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("sea_edges"))
+	await _ticks(40)
+	app.session.controller.spectate = true
+	for i: int in 130:
+		tools.player.intent.fire_pressed = i < 3
+		await get_tree().physics_frame
+	check(tools.player.kills == 1 and tools.bots.find("Pier").deaths == 1, "the kill in the water: %d" % tools.player.kills)
+	tools.player.intent.yaw = -PI * 0.5
+	for i: int in 200:
+		tools.player.intent.move = Vector2(0, 1) if tools.player.deaths == 0 else Vector2.ZERO
+		await get_tree().physics_frame
+	check(tools.player.deaths == 1 and tools.player.kills == 1, "walked off")
+	check(tools.player.alive and _flat(tools.player.global_position, Vector3(1.3, 0, 37)) < 0.3, "back on the pier: %s" % tools.player.global_position)
+	await _close()
+
+
 func test_state_round_trip() -> void:
 	var source: Dictionary = {"title": "Round trip", "notes": ["one", "two"],
 		"player": {"at": "lane_25", "yaw": 90, "team": "amber", "avatar": "female", "health": 70,

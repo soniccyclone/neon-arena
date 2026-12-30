@@ -1,6 +1,7 @@
 class_name Crosshair
 extends Control
-## Crosshair whose gap equals the real spread cone, plus the hit marker. The weapon's own sights replace it.
+## Crosshair whose gap equals the real spread cone, plus the hit marker. The weapon's own sights replace it, but not in third person,
+## where it is drawn on the spot that a shot from the eye would hit.
 
 const MARKER_SEC: float = 0.28
 const HIT_SOUND: AudioStream = preload("res://assets/audio/hit_marker.wav")
@@ -24,7 +25,7 @@ func _process(delta: float) -> void:
 		return
 	var fov: float = _hud.controller.camera.fov
 	var spread: float = _hud.character.weapons.get_spread_deg()
-	var wanted: float = tan(deg_to_rad(spread)) / tan(deg_to_rad(fov) * 0.5) * size.y * 0.5
+	var wanted: float = tan(deg_to_rad(spread)) / tan(deg_to_rad(fov) * 0.5) * size.y * 0.5 * _hud.controller.get_reticle_scale()
 	_gap = lerpf(_gap, maxf(3.0, wanted), 1.0 - exp(-30.0 * delta))
 	_marker_left = maxf(0.0, _marker_left - delta)
 	queue_redraw()
@@ -33,8 +34,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if _hud == null or not _hud.character.alive:
 		return
-	var c: Vector2 = size * 0.5
-	var color: Color = Color(_hud.get_accent().lerp(Color.WHITE, 0.55), 0.95 * (1.0 - _hud.character.get_interpolated_aim()))
+	var c: Vector2 = _hud.controller.get_reticle_position(size)
+	var color: Color = Color(_hud.get_accent().lerp(Color.WHITE, 0.55), 0.95 * _get_strength())
 	if color.a > 0.0:
 		_dot(c, 1.5, color)
 	if color.a > 0.0 and _hud.character.weapons.current.def.kind != WeaponDef.Kind.MELEE:
@@ -47,6 +48,14 @@ func _draw() -> void:
 		for dir: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			var n: Vector2 = dir.normalized()
 			_tick(c + n * inner, c + n * (inner + reach), Color(_marker_color, minf(1.0, t * 1.8)), 2.0)
+
+
+## The sights of the gun or the picture of the scope replace it. From outside there are no sights to see, so there it stays.
+func _get_strength() -> float:
+	var aimed: WeaponDef = _hud.character.weapons.aim.weapon
+	if _hud.controller.outside and not (aimed != null and aimed.scope):
+		return 1.0
+	return 1.0 - _hud.character.get_interpolated_aim()
 
 
 func _tick(from: Vector2, to: Vector2, color: Color, width: float) -> void:

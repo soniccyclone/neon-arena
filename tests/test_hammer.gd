@@ -69,6 +69,17 @@ func test_the_shockwave_takes_a_third() -> void:
 	check(c.health == Character.MAX_HEALTH and c.velocity.length() < 0.1, "nor for the wielder")
 
 
+func test_the_edge_of_the_shockwave() -> void:
+	var c: Character = _armed()
+	var centre: Vector3 = SPOT + Vector3(0, 0, -HAMMER.shockwave_ahead)
+	var inside: Character = spawn(centre + Vector3(HAMMER.shockwave_radius - 0.1, 0, 0), 1)
+	var outside: Character = spawn(centre + Vector3(-HAMMER.shockwave_radius - 0.1, 0, 0), 1)
+	_smash(c)
+	check(inside.health == Character.MAX_HEALTH - HAMMER.shockwave_damage, "just inside is hurt: %.0f" % inside.health)
+	check_near(Vector2(inside.velocity.x, inside.velocity.z).length(), HAMMER.knockback_speed * HAMMER.knockback_at_edge, 0.3, "and thrown")
+	check(outside.health == Character.MAX_HEALTH and outside.velocity.length() < 0.1, "just outside is not touched")
+
+
 func test_walls_block_it() -> void:
 	await _wall(SPOT + Vector3(0, 1.5, -2.6), Vector3(8, 3, 0.2))
 	var c: Character = _armed()

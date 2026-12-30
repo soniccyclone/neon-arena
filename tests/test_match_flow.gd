@@ -275,7 +275,7 @@ func test_settings_round_trip() -> void:
 	await _finish()
 
 
-func test_third_person_debug_view() -> void:
+func test_third_person_view() -> void:
 	var session: MatchSession = await _start()
 	var controller: PlayerController = session.controller
 	var eye: Vector3 = controller.camera.global_position

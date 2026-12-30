@@ -257,11 +257,22 @@ def weapons():
     single("weapons", "volt_draw", "Volt rifle drawn, its cells humming",
            lambda: mix((slide(0.24, 450, 1700), 1.4, 0), (clack(600, 0.022), 1.1, 0.21), (charge(0.36, 160, 980), 0.26, 0.05),
                        (crackle(0.2, 0.03, 0.06), 0.9, 0.2)), -5.0)
-    # The pistol's crack over a much longer, lower push; shorter and drier than the rifle, so the two are told apart by ear.
-    variants("weapons", "heavy_pistol_fire", 3, "Heavy pistol shot",
-             lambda i: mix((shot(0.36, 0.014, 0.075, 190, 2600, 4.6, 0.26), 1.0, 0),
-                           (sweep(0.36, 150, 42, 0.035) * env(0.36, 0.085, 0.001), 0.75, 0),
-                           (bp(noise(0.36), 480, 1.2) * env(0.36, 0.05, 0.002), 0.9, 0.004)), -0.7)
+    # An explosion more than a pop: a bright crack and a burst of grit over a deep, saturated push, then a low roll.
+    # Weighted between the pistol and the sniper rifle, and gone by the next shot (0.35 s).
+    def blast(i):
+        d = 0.4
+        body = mix((shot(d, 0.014, 0.085, 190, 2600, 4.0, 0.3), 1.0, 0),
+                   (sweep(d, 150, 40, 0.04) * env(d, 0.11, 0.001), 0.7, 0),
+                   (bp(noise(d), 480, 1.2) * env(d, 0.06, 0.002), 0.9, 0.004),
+                   (lp(noise(d), 900) * env(d, 0.13, 0.01), 1.0, 0.02))
+        snap = mix((hp(noise(0.05), 1800) * env(0.05, 0.0045, 0.0001), 1.0, 0),
+                   (bp(noise(0.05), 3200, 0.9) * env(0.05, 0.009, 0.0002), 1.0, 0))
+        grit = hp(noise(d), 2500) * env(d, 0.035, 0.001)
+        x = sat(mix((sat(body, 1.6), 1.0, 0), (snap / np.abs(snap).max(), 2.0, 0), (grit, 1.0, 0.003)), 3.0)
+        roll = lp(noise(d), 550) * env(d, 0.14, 0.05)
+        x = mix((x, 1.0, 0), (roll / np.abs(roll).max(), 0.3, 0.05))[:n_of(0.5)]
+        return x * np.exp(-np.maximum(0, np.arange(len(x)) / SR - 0.3) / 0.04)
+    variants("weapons", "heavy_pistol_fire", 3, "Heavy pistol shot", blast, -1.0)
     variants("weapons", "heavy_pistol_far", 2, "Distant heavy pistol", lambda i: far_shot(0.5, 0.1), -2.2)
     single("weapons", "heavy_pistol_reload_out", "Heavy pistol magazine released",
            lambda: mix((clack(760, 0.018), 1.2, 0), (slide(0.16, 1500, 450), 1.5, 0.04), (clack(420, 0.02), 0.5, 0.15)), -4.0)
@@ -432,6 +443,18 @@ def characters():
            lambda: room(sat(mix((sweep(0.4, 180, 40, 0.05) * env(0.4, 0.11), 1.6, 0),
                                 (lp(noise(0.35), 900) * env(0.35, 0.07), 1.5, 0),
                                 (clack(650, 0.02), 0.45, 0.025), (clack(1200, 0.012), 0.25, 0.07)), 2.0), 0.1, 0.07), -1.5)
+    def splash():
+        d = 1.15
+        slap = lp(noise(0.12), 2200) * env(0.12, 0.025)
+        plunge = sweep(0.45, 170, 46, 0.09) * env(0.45, 0.13, 0.004)
+        spray = bp(noise(d), 900 + 2600 * np.exp(-t_of(d) / 0.2), 0.8) * env(d, 0.23, 0.012)
+        x = [(slap, 1.3, 0), (plunge, 1.3, 0.01), (spray, 1.6, 0.015)]
+        for k in range(9):  # drops falling back, and air coming up
+            f = RNG.uniform(480, 1300)
+            x.append((osc(f * (1 + 5.0 * t_of(0.05))) * env(0.05, 0.014, 0.003), RNG.uniform(0.08, 0.2), RNG.uniform(0.3, 0.95)))
+        return sat(mix(*x), 1.5)
+    single("character", "splash", "Somebody falls into the sea", splash, -2.0)
+
     single("character", "hurt", "Local player takes damage (thud and suit crackle)",
            lambda: sat(mix((sweep(0.28, 210, 52, 0.03) * env(0.28, 0.07), 1.5, 0),
                            (lp(noise(0.25), 800) * env(0.25, 0.04), 1.4, 0),
