@@ -6,7 +6,8 @@ extends RefCounted
 const SHIPPED_DIR: String = "res://sandbox/recipes"
 const USER_DIR: String = "user://sandbox/recipes"
 const MAPS: Dictionary[String, String] = {
-	"sandbox": "res://game/sandbox/sandbox_map.tscn", "arena": "res://game/maps/arena/arena.tscn"}
+	"sandbox": "res://game/sandbox/sandbox_map.tscn", "arena": "res://game/maps/arena/arena.tscn",
+	"rooftops": "res://game/maps/rooftops/rooftops.tscn"}
 const TEAMS: Array[String] = ["cyan", "amber"]
 const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 const AVATARS: Array[String] = ["male", "female"]
@@ -14,7 +15,7 @@ const OVERLAYS: Array[String] = ["show_hitboxes", "show_reach", "show_damage_num
 const LINE_LENGTH: int = 110
 
 const FIELDS: Dictionary[String, String] = {
-	"title": "string", "notes": "lines", "map": "enum:sandbox|arena", "player": "section", "cheats": "section",
+	"title": "string", "notes": "lines", "map": "enum:sandbox|arena|rooftops", "player": "section", "cheats": "section",
 	"bots": "list", "pickups": "list", "world": "section", "overlays": "section", "commands": "lines",
 }
 const SECTIONS: Dictionary[String, Dictionary] = {

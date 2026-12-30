@@ -8,12 +8,13 @@ const CHOICES: Dictionary[StringName, Array] = {
 	&"time_limit_min": [5, 10, 15, 20],
 	&"difficulty": [MatchConfig.Difficulty.EASY, MatchConfig.Difficulty.NORMAL, MatchConfig.Difficulty.HARD],
 	&"team": [0, 1, -1],
+	&"map": [&"arena", &"rooftops"],
 }
 
 ## What the menus have chosen. team -1 = auto.
 var options: Dictionary[StringName, Variant] = {
 	&"kill_limit": 50, &"time_limit_min": 10, &"difficulty": MatchConfig.Difficulty.NORMAL,
-	&"team": -1, &"avatar": &"male"}
+	&"team": -1, &"avatar": &"male", &"map": MapList.DEFAULT}
 ## main, setup, settings, character, loading, match, pause, pause_settings, results
 var screen: StringName = &""
 var session: MatchSession
@@ -320,12 +321,15 @@ func _apply_config() -> void:
 		_team = options[&"team"]
 	config.player_team = _team
 	config.player_avatar = options[&"avatar"]
+	config.map = options[&"map"]
 	Game.config = config
 
 
 func _read_args() -> void:
 	if CmdArgs.extra.has("kill-limit"):
 		options[&"kill_limit"] = CmdArgs.extra["kill-limit"].to_int()
+	if MapList.SCENES.has(StringName(CmdArgs.extra.get("map", ""))):
+		options[&"map"] = StringName(CmdArgs.extra["map"])
 
 
 ## `--menu-shot=main|setup|settings|character|loading|pause|results`

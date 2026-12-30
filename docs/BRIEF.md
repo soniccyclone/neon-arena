@@ -57,7 +57,7 @@ team colour, so team is readable at a glance regardless of model. No friendly fi
   `M_Glow_*`. Rest pose is a T-pose, character faces -Y in Blender (so -Z... check on import).
   Animations are baked into the GLB by the animation agent; see `assets/avatars/README.md`.
 - `assets/weapons/*.glb` — katana, pistol, smg, sniper, hammer, heavy_pistol, volt_rifle; see `assets/weapons/README.md`.
-- `assets/maps/arena.glb` — the lighthouse arena; see `assets/maps/README.md`.
+- `assets/maps/arena.glb` — the lighthouse arena; `assets/maps/rooftops.glb` — city rooftops at night; see `assets/maps/README.md`.
 
 ## Map conventions (Blender → Godot)
 
@@ -69,6 +69,7 @@ Empties mark gameplay points, named:
 - `cover_01` … — good cover positions for bots (40+)
 - `pickup_01` … `pickup_06`, `pickup_13` … `pickup_16` — weapon pickups, on the pad (01 and 02 sniper rifle, 03 hammer, 04 and 13 to 16 heavy pistol, 05 and 06 volt rifle)
 - `lighthouse_top`, `map_center` — reference points
+- the rooftops have `pickup_07` … `pickup_12` (07 and 08 sniper rifle, 09 hammer, 10 heavy pistol, 11 and 12 volt rifle), `spot_*` (high places) and `halo_*` (red lights)
 
 In Godot the map scene exposes them as Marker3D nodes in groups `spawn_team0`, `spawn_team1`,
 `cover_point`, `pickup_point`, and contains one baked `NavigationRegion3D`. 1 Blender unit = 1 m. Player is about

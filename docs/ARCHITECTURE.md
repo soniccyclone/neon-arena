@@ -402,7 +402,8 @@ post-processing or MSAA. All materials are swapped at runtime by `CheapMaterials
 | `apply_lit(root, team, false, view_tuning)` | first-person arms and weapons | `lit_viewmodel.gdshader`: the same with its own field of view and depth |
 
 `M_Glow*` becomes unlit team colour, other emissive materials unlit in their own colour or texture. Paint and gloss per
-material name are in `CheapMaterials.FINISH`. Sun and ambient are constants in `lit.gdshaderinc`; the sun direction must match
+material name are in `CheapMaterials.FINISH`. Sun and ambient are the global shader parameters `world_to_sun`, `world_sun`, `world_sky` and `world_ground`
+(`project.godot`: the evening of the lighthouse map); a map with another light sets them while it is in the tree (`Rooftops.LIGHT`). The sun direction must match
 the light baked into the map. In this renderer shaders see display (sRGB) colours, while glTF `COLOR_0` is linear, so
 the shaders convert it. Culling is forced on because the GLBs mark everything double-sided.
 
@@ -438,12 +439,19 @@ Set `model` in the `.tres`, then tune `viewmodel_offset` / `viewmodel_rotation_d
 hides the flat sea, converts the materials (`CheapMaterials.apply_world`) and sets the navigation map cell size (0.2 / 0.125, restored on exit). The navmesh syncs a few physics
 frames after loading. After changing the GLB or movement hull, run `godot --headless --path . -s tools/bake_arena_nav.gd`.
 
-**Add a map**: collision on layer 1 (`-col` / `-colonly` suffixes), Marker3Ds in the three groups (-Z = facing), a baked
+**Rooftops** (`game/maps/rooftops/`, layout and numbers in `assets/maps/README.md`). `rooftops.gd` does the same for its GLB, makes markers of the `spot_*` empties
+(places worth climbing to, e.g. `tp spot_crane_jib`), hangs blinking halos on the `halo_*` ones and sets the moonlight. One `KillZone` lies under the whole city, its top at
+`Rooftops.KILL_TOP`: nothing outside the roofs can be stood on. `night_sky.gd` is its `SkyDome`. After changing the GLB run `tools/bake_rooftops_nav.gd`. Pictures and draw calls:
+`godot --path . res://game/maps/rooftops/rooftops_shots.tscn --resolution 1280x720 -- --autotest` (writes `docs/shots/rooftops_*.png`; `--shot=NAME`, `--empty`, `--shot-dir=DIR`).
+
+**Which map a match is on** is `MatchConfig.map`, a name in `MapList.SCENES` (`game/maps/map_list.gd`); the MAP row of the match setup sets it, or `--map=rooftops` on the command line.
+
+**Add a map**: a line in `MapList` (its header names the three other places that list maps), collision on layer 1 (`-col` / `-colonly` suffixes), Marker3Ds in the three groups (-Z = facing), a baked
 `NavigationRegion3D`, and `KillZone`s. Keep KillZones below y = -0.5 around the world origin: a new Character sits at the
 origin until `respawn()` moves it.
 
 **Tunables**: exports on `AvatarVisual` (clip ground speeds, playback caps, and so on), fog in `arena.tscn`, `sea.gdshader`
-uniforms, `beacon.gd` exports, sky colours in `sky_dome.gd`, sun and ambient in `lit.gdshaderinc`, finishes in `cheap_materials.gd`.
+uniforms, `beacon.gd` exports, sky colours in `sky_dome.gd`, sun and ambient in `project.godot` (`shader_globals`), finishes in `cheap_materials.gd`.
 
 **Screenshots**: `godot --path . res://game/visuals/viewer.tscn --resolution 1280x720 -- --autotest --viewer=arena|avatars|fp|all`
 writes `docs/shots/vis_*.png`. `--viewer=shadows` checks the blob shadows, `--viewer=slide` writes `slide_tp.png` and `slide_fp.png`, `--viewer=roll` `roll_tp.png` and `roll_fp.png`,
@@ -477,7 +485,7 @@ follows `Game.match_ended`. Rules and scores stay in `Game`.
 unpauses and calls `Game.reset_match()`. Anything per-match belongs under the session; respawn timers are plain
 numbers in it, not SceneTree timers.
 
-**Optional pieces, picked up by path:** `game/maps/arena/arena.tscn` (else `levels/greybox.tscn`),
+**Optional pieces, picked up by path:** the scene of the chosen map (else `levels/greybox.tscn`),
 `game/bots/bot_brain.gd` (else a standing `DummyBrain` shooter), `Audio` autoload (else silent),
 `assets/avatars/*.glb` previews (else text cards). Spawn characters at their position *before* `add_child`,
 or the arena's sea `KillZone` sees them at the origin.
@@ -489,7 +497,7 @@ or the arena's sea `KillZone` sees them at the origin.
 `mode` setup option, and instantiate that class in `App.start_match`. Scoring other than team kills goes through
 `Game.report_kill`, which is core.
 
-**Scripted runs** (after `--`): `--autotest`, `--kill-limit=N`, `--time-limit=SEC`, `--warmup=SEC`, `--scoreboard`,
+**Scripted runs** (after `--`): `--autotest`, `--map=arena|rooftops`, `--kill-limit=N`, `--time-limit=SEC`, `--warmup=SEC`, `--scoreboard`,
 `--menu-shot=main|setup|settings|character|loading|pause|results`. `--max-seconds=N` (default 90)
 kills an automated run that does not end. `--scripted` marks a run as driven by simulated input: no mouse capture, no saved settings.
 `--watch=fp@6,action@12,street@20` saves pictures of a running match and `--perf=12` prints frame times (`game/debug/match_watch.gd`).
@@ -536,7 +544,7 @@ An unknown or broken recipe opens the empty map, shows what is wrong on the scre
 **Map.** Built from the tables at the top of `sandbox_map.gd` into one mesh with one material; -Z is down the lane. Markers: `start`, `lane_0`, `lane_5`, `lane_10`,
 `lane_25`, `lane_50`, `lane_80` (metres from `lane_0`), `cover` (behind the 1.35 m wall), `cover_front`, `cover_160`, `cover_205` (in front of the 1.35, 1.6 and
 2.05 m walls), `ramp_bottom`, `ramp_top`, `stairs_bottom`, `low_ceiling` (1.5 m), `open_floor`, `ledge`, `ledge_far` (the pit, deadly 4 m down), and the spawn and
-cover points. On the arena the markers are those of its GLB (`spawn_t0_01`, `cover_05`, `pickup_01`, `lighthouse_top`), and `start` is `spawn_t0_01`.
+cover points. On the arena the markers are those of its GLB (`spawn_t0_01`, `cover_05`, `pickup_01`, `lighthouse_top`), and `start` is `spawn_t0_01`; the rooftops add `spot_*`, the high places.
 
 **API** (`SandboxTools`). A *place* is a marker name, `[x, y, z]`, a Vector3 or `"crosshair"`. What can fail returns an error text ("" = done), or null with the
 reason in `last_error`.
@@ -637,7 +645,7 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `freecam [0/1]` | C; the movement keys fly, Space up, Ctrl down, Shift faster |
 | `show <hitboxes/reach/damage/speed/distance> [0/1]`, `damage_reset` | C |
 | *`respawn_delay`* `sec`, `respawn_at [death/start/place]` | C |
-| `map <sandbox/arena>`, `recipe_list`, `recipe_load <id>` | open the sandbox |
+| `map <sandbox/arena/rooftops>`, `recipe_list`, `recipe_load <id>` | open the sandbox |
 | `recipe_save <id> [title] [note...]` | C, sandbox only; overwrites. Every further quoted text is a line of the notes |
 | `notes [0/1]` | C; shows or hides the notes |
 

@@ -9,4 +9,4 @@
 
 Playback: gameplay sounds go through `Fx.play_at` / `Fx.play_flat` (pools in `game/audio/world_audio.gd`),
 per-character triggers are in `game/audio/character_audio.gd`, menus, stingers and music use the `Audio`
-autoload, and the arena bed is `game/audio/arena_ambience.tscn`.
+autoload, and the arena bed is `game/audio/arena_ambience.tscn`. The rooftop map loops `ambience_city.wav` (hum, wind, distant traffic) itself.

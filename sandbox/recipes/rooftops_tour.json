@@ -1,0 +1,12 @@
+{
+	"title": "Rooftops: the tour",
+	"notes": [
+		"Nobody shoots here. Left over the helipad (sniper rifle), straight on past the hotel (hammer), right over the building site (sniper rifle, heavy pistol). Volt rifles in both homes.",
+		"Jumps: middle roof to hotel past the footbridge (5 m, a sprint) or along the yellow girder; high roof to helipad beside the bridge (8.5 m, more than a sprint).",
+		"Climbs: from the units beside the hotel to its roof, its sign, the crane and the container on its hook. Water towers, billboards and the rotor hold you too. In the console: tp spot_crane_jib"
+	],
+	"map": "rooftops",
+	"player": {"at": "spawn_t0_01", "yaw": -90, "weapons": ["smg", "pistol", "katana"], "hold": "smg"},
+	"world": {"respawn": "spawn_t0_01", "respawn_delay_sec": 0.5},
+	"overlays": {"show_speed": true}
+}

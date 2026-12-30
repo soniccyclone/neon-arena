@@ -2,7 +2,7 @@ extends TestBase
 ## Every sound file is sane, every name resolves, and every gameplay trigger requests its sound.
 
 const AUDIO_DIR: String = "res://assets/audio/"
-const LOOPS: Array[String] = ["ambience_sea_wind.wav", "lamp_hum.wav"]
+const LOOPS: Array[String] = ["ambience_sea_wind.wav", "lamp_hum.wav", "ambience_city.wav"]
 
 var _heard: Array[AudioStream] = []
 

@@ -4,6 +4,8 @@ extends Resource
 
 enum Difficulty { EASY, NORMAL, HARD }
 
+## A key of `MapList.SCENES`.
+@export var map: StringName = &"arena"
 @export var kill_limit: int = 50
 ## 0 = no time limit.
 @export var time_limit_sec: float = 600.0

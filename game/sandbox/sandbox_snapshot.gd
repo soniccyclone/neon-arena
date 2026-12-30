@@ -8,7 +8,7 @@ const SAME_PLACE: float = 0.05
 
 static func take(tools: SandboxTools, id: String, title: String, notes: Array) -> SandboxRecipe:
 	var data: Dictionary = {"title": title if not title.is_empty() else id, "notes": notes}
-	data["map"] = (tools.session as SandboxSession).map if tools.session is SandboxSession else "arena"
+	data["map"] = (tools.session as SandboxSession).map if tools.session is SandboxSession else String(Game.config.map)
 	var kit: Dictionary = SandboxKit.read(tools.player)
 	var at_start: bool = tools.player.global_position.distance_to(tools.start.origin) < SAME_PLACE
 	data["player"] = {"at": tools.start_spec if at_start else SandboxTools.to_spec(tools.player.global_position),
