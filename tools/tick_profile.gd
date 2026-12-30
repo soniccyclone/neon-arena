@@ -14,7 +14,7 @@ extends SceneTree
 
 const WARM_UP: int = 64 * 6
 const FILES: Array[String] = [
-	"res://game/character/character.gd", "res://game/character/character_motor.gd", "res://game/character/character_glide.gd", "res://game/character/character_dodge.gd",
+	"res://game/character/character.gd", "res://game/character/character_motor.gd", "res://game/character/character_dodge.gd",
 	"res://game/character/character_slide.gd", "res://game/character/character_stamina.gd",
 	"res://game/weapons/weapon_handler.gd", "res://game/weapons/weapon_aim.gd", "res://game/weapons/hitscan.gd",
 	"res://game/pickups/weapon_pickup.gd", "res://game/audio/character_audio.gd", "res://game/fx/character_fx.gd",

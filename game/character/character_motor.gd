@@ -24,7 +24,6 @@ var _jump_was_held: bool = false
 var _jump_buffer: float = 0.0
 var _step_distance: float = 0.0
 var _slide: CharacterSlide
-var _glide: CharacterGlide = null
 ## Thrown since the last tick: it starts in the air, whatever the floor check of the last move says.
 var _launched: bool = false
 ## Horizontal speed limit of the flight after a throw, or 0. It only ever falls, so nothing can be gained above the normal limit.
@@ -41,8 +40,6 @@ func _init(body: Character) -> void:
 	_tuning = body.tuning
 	_slide = CharacterSlide.new(body)
 	dodge = CharacterDodge.new(body)
-	if CharacterGlide.ENABLED:
-		_glide = CharacterGlide.new(body)
 	body.floor_max_angle = deg_to_rad(_tuning.max_slope_deg)
 	body.floor_snap_length = _tuning.step_height
 
@@ -243,9 +240,6 @@ func _clamp_velocity() -> void:
 
 func _move(grounded: bool, delta: float) -> void:
 	var start: Vector3 = _body.global_position
-	if grounded and _glide != null and _glide.step(delta):
-		_track_footsteps(start)
-		return
 	var velocity_before: Vector3 = _body.velocity
 	_body.move_and_slide()
 	if grounded:

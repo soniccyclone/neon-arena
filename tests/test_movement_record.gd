@@ -11,10 +11,7 @@ const TOLERANCE: float = 0.01
 
 
 func test_every_move_goes_where_it_went_before() -> void:
-	var player: Character = spawn(Vector3(0, 0, 15))
-	Game.local_player = player # Bots may take a shortcut (`CharacterGlide`), players never.
-	var way: PackedVector3Array = MovesRun.play(player, DT)
-	Game.local_player = null
+	var way: PackedVector3Array = MovesRun.play(spawn(Vector3(0, 0, 15)), DT)
 	if not FileAccess.file_exists(RECORD):
 		var kept: PackedVector3Array = []
 		for i: int in range(0, way.size(), EVERY * 2):
