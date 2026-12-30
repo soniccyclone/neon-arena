@@ -102,8 +102,19 @@ heavy() {
 	(cd "$dir" && HEAVY_ROOT=$(wt_of game) "$TOOLS/heavy.sh" "$@") > "$log" 2>&1
 }
 
+# The C++ part. Nothing changed: done at once. Without it the game runs on its scripts, so a failure is no reason to stop.
+native() {
+	local wt; wt=$(wt_of game)
+	[ -x "$wt/tools/native_build.sh" ] || return 0
+	mkdir -p "$STATE/$N/log"
+	(cd "$wt" && tools/native_build.sh "$@") > "$STATE/$N/log/native.log" 2>&1 && return
+	say "note: the C++ part was not built ($STATE/$N/log/native.log)"
+	return 1
+}
+
 import() {
 	local wt; wt=$(wt_of game)
+	native || true
 	# The first import of a fresh checkout can stop early; the second finishes it.
 	[ -d "$wt/.godot/imported" ] || heavy import "$wt" godot --headless --path . --import || true
 	heavy import "$wt" godot --headless --path . --import || die "the import failed: $STATE/$N/log/import.log"
@@ -266,6 +277,8 @@ cmd_play() {
 	if [ "$(cat "$wt/.godot/ticket_import" 2>/dev/null)" != "$(git -C "$wt" rev-parse HEAD)" ] || [ -n "$(dirty "$wt")" ]; then
 		say "preparing ..."
 		import
+	else
+		native || true
 	fi
 	if dry; then say "DRY RUN: godot --path $wt${recipe:+ -- --sandbox=$recipe}"; return; fi
 	if [ -n "$recipe" ]; then exec godot --path "$wt" -- "--sandbox=$recipe"; else exec godot --path "$wt"; fi
@@ -689,7 +702,7 @@ $(dirty "$(wt_of "$repo")")"
 #$N is merged: $title
 Next, by the main session:
   1. git -C '$GAME' pull --ff-only
-     godot --headless --path '$GAME' --import    (or the game does not start from the main folder)"
+     '$GAME/tools/native_build.sh' && godot --headless --path '$GAME' --import    (or the game does not start from the main folder)"
 	if [ -n "$BLENDER" ]; then say "     git -C '$BLENDER' pull --ff-only"; fi
 	say "  2. update the ledger in the main folder, commit and push it
   3. only when the owner wants it live: gh workflow run release.yml"

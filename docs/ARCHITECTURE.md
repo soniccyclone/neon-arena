@@ -23,6 +23,8 @@ game/levels/              greybox.* (code-built test level), test_range.* (weapo
 game/net/                 net.gd (autoload Net) and the rest of LAN multiplayer. See Networking
 game/bots, match, maps, visuals, ui, audio, debug    see the sections below
 game/sandbox/             developer tools: test map, bot directives, recipes, console, menu, overlays. See Sandbox
+game/native/              native.gd, the way to the C++ part; bin/ holds its libraries (built, not committed)
+native/                   the C++ part itself. See The C++ part
 sandbox/recipes/          saved test situations, one JSON file each
 assets/audio, assets/fonts   sounds (tools/gen_audio.py), music, , PT Sans (OFL)
 tests/                    run_tests.gd, test_base.gd (helpers), test_*.gd, e2e/ (scripted playthrough), net/ (one machine of tools/net_test.py)
@@ -618,6 +620,61 @@ godot --headless --path . -s tools/lag_trace.gd -- --slow=4.4 --frame-ms=11 --hi
 The first says what each part, script or function costs per tick (more with a higher level; level 2 also who asks the engine what, how often and how far) and prints a fingerprint of the match: a change that is to lose nothing must
 leave it as it is, for several seeds and on both maps. The second pretends to be a slow processor, holds up a frame now and then and shows the frames that follow.
 `tests/test_tick_cost.gd` counts what the bots ask of the engine, `tests/test_movement_record.gd` compares every move of a player with a recording.
+
+## The C++ part
+
+`native/` holds C++ classes that the scripts use through Godot's extension interface (GDExtension). It is for what runs for everybody in every tick.
+The engine is the official one and is not rebuilt.
+
+```
+tools/native_build.sh                    # linux, debug and release: to play and test here
+tools/native_build.sh windows release    # or all, macos (only on a Mac), clean (back to the scripts alone)
+godot --headless --path . -s tools/native_bench.gd
+```
+
+| where | what |
+|---|---|
+| `native/src/` | the classes; `register_types.cpp` lists them |
+| `native/godot-cpp.version` | the C++ bindings (godot-cpp), pinned to a commit. Fetched into the cache, not a submodule: every worktree and clone would have to fetch it again |
+| `native/build_profile.json` | the engine classes that C++ may use. Few of them keep a first build at seconds |
+| `native/Containerfile` | compilers for a machine without them, and for the release |
+| `game/native/native.gd` | `Native`: the only way from the scripts to the classes |
+| `game/native/bin/` | the libraries and the list of them for Godot. Ignored by git |
+| `~/.cache/neon-arena-native/` | what is downloaded and compiled, shared by all worktrees. May be deleted |
+
+**The game runs without it.** The library is missing in a fresh clone, or where nobody built it. So no script names a C++ class, which would not
+compile then; it calls `Native.make(&"NeonThing")` once, keeps the object, and does the work itself when that is null. `--no-native` turns the library off,
+to compare. The build writes `neon_native.gdextension` with only the libraries that are there, because Godot logs an error for one that is listed and missing;
+without a build there is no such file and no error. The first line of the game's log and the performance report say what runs: `C++ part: linux release, works`.
+
+**Libraries are built, not committed.** Every change would add some 1.5 MB to the history, two tickets with C++ would conflict in files that cannot be merged, and the
+one for macOS cannot be made here. `ticket.sh start`, `play` and `merge` build (nothing changed: 0.05 s); in the main folder run the script after a pull. A library left over from
+before a pull is not used if `INTERFACE` has gone up.
+
+**A new class**
+
+1. `native/src/neon_thing.h/.cpp`, `GDCLASS(NeonThing, godot::RefCounted)`, methods bound in `_bind_methods`; one line in `register_types.cpp`.
+2. An include `godot_cpp/classes/x.hpp` that is not found: add the class to `native/build_profile.json`.
+3. Methods added, removed or changed: `INTERFACE` up by one, in `neon_native.h` and `native.gd`.
+4. In script `Native.make(&"NeonThing")` and the same thing in script for null.
+5. A test that compares both (`tests/test_native.gd`). A script's `float` is a `double`, the parts of a `Vector3` are single: keep that in C++ and the results are the
+   same to the last bit, as the profile's fingerprint wants them. `-ffp-contract=off` is set for that reason.
+6. `tools/native_build.sh`, then the tests, also after `tools/native_build.sh clean`.
+
+**What it gains** (desktop, release build; the same to the last bit; `tools/native_bench.gd`)
+
+| | script | C++ |
+|---|---|---|
+| friction, acceleration, limit for 16 characters | 1.94 µs | 0.19 µs |
+| a ray, `intersect_ray` | 1.10 µs | 1.09 µs |
+| the same with a `RayCast3D` | 0.67 µs | 0.65 µs |
+| a hull tried against the map, `body_test_motion` | 0.91 µs | 0.89 µs |
+
+A call from a script into C++ costs 0.05 µs (0.1 in `godot` itself), one from C++ to the engine under 0.01. So sums gain ten times and questions to the engine nothing: C++ pays
+where it saves questions or does much between them, with one call for everybody instead of one each.
+
+**The release workflow** builds Linux and Windows in the container (an old system, so that the library runs on others: one built here wants a glibc as new as here), macOS on a Mac in a job of
+its own, and puts all three into `game/native/bin` before the import. It stops if one is missing from a download or was not signed.
 
 ## Networking
 

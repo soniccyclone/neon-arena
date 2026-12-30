@@ -78,7 +78,8 @@ In Godot the map scene exposes them as Marker3D nodes in groups `spawn_team0`, `
 
 ## Engineering rules
 
-- Godot 4.7.1 at `/usr/bin/godot`. No addons, no GDExtensions, no C#.
+- Godot 4.7.1 at `/usr/bin/godot`. No addons, no C#. Rules and decisions in GDScript; what runs for everybody in every tick may be C++
+  (`native/`, see "The C++ part" in `ARCHITECTURE.md`), and the game has to run without it too.
 - The demo this project started from lives in `demo/` (CC-BY assets, MIT code — keep
   `demo/LICENSE.md`). Reuse its menu styling, audio and effects where useful; move what you use
   into `game/` or `assets/` and delete what ends up unused only if you own that area.
