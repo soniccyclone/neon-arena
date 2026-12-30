@@ -33,7 +33,12 @@ var jumped: bool = false
 var done_count: int = 0
 var miss_count: int = 0
 
+## Physics tick in which a bot last measured a line: one per tick is enough (`PerfSwitches.one_dear_thought`).
+static var _measured_in: int = -1
+
 var _brain: BotBrain
+## Lines of this look that were measured in earlier ticks and led to nothing.
+var _tried: int = 0
 var _next_look: float = 0.0
 var _started: float = 0.0
 var _jumped_at: float = 0.0
@@ -123,6 +128,8 @@ func look(corners: PackedVector3Array) -> bool:
 		if walked > _brain.tuning.vault_range * 2.0:
 			break
 	landings.sort()
+	var tried: int = _tried
+	_tried = 0
 	var surveys: int = 0
 	for i: int in range(landings.size() - 1, -1, -1):
 		var landing: Vector3 = points[int(landings[i].y)]
@@ -131,6 +138,14 @@ func look(corners: PackedVector3Array) -> bool:
 		if surveys == MAX_SURVEYS:
 			break
 		surveys += 1
+		if PerfSwitches.one_dear_thought:
+			if surveys <= tried:
+				continue
+			if _measured_in == Engine.get_physics_frames(): # The rest of the look in the next tick.
+				_tried = surveys - 1
+				_next_look = _brain.now
+				return false
+			_measured_in = Engine.get_physics_frames()
 		if not _survey(landing):
 			continue
 		if _brain.rng.randf() >= _brain.skill.vault_use:
