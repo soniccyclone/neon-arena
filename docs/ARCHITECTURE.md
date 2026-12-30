@@ -328,7 +328,7 @@ back; during a cut it lets go of the hilt. Grips are numbers in `WeaponDef`, gro
 | `bolt_hand_offset`, `bolt_hand_rotation_deg`, `bolt_hand_curl` | where the right hand goes after a shot, for weapons with a `cycle_sound` |
 
 Shoulders, elbow directions and the reload path are constants at the top of `first_person_arms.gd`. The mesh has a
-`custom_aabb` around the camera: without it the Compatibility renderer (web build) culled the arms.
+`custom_aabb` around the camera: without it the Compatibility renderer culled the arms.
 
 HUD widgets are full-screen Controls bound by `Hud.bind(controller)`. They read the Character, `controller.selector`
 and `Game.kill_reported`. Hide everything with `controller.hud.visible = false`. New widgets: use `HudStyle`.
@@ -566,11 +566,10 @@ card made no difference that could be told from noise at 550 fps.
 
 | what | where not |
 |---|---|
-| graphics card time | browsers, headless, and wherever OpenGL runs without timer queries (OpenGL ES, so probably macOS, not tried) |
-| waiting for the screen | where it happens depends on the system: on Wayland and in browsers outside drawing, elsewhere it may be inside it. Both parts are in the table |
+| graphics card time | headless, and wherever OpenGL runs without timer queries (OpenGL ES, so probably macOS, not tried) |
+| waiting for the screen | where it happens depends on the system: on Wayland outside drawing, elsewhere it may be inside it. Both parts are in the table |
 | the engine's memory count, orphan nodes | release builds. The peak of the whole process is there on Linux |
 | power supply, processor speed (what it could do, and once a second what it really does on the core of the game) and governor, cores, all graphics cards, process memory | everywhere but Linux, where they are read from `/proc` and `/sys` |
-| processor name, memory, refresh rate | browsers; Firefox also rounds times to 1 ms and gives only a rough name for the graphics card |
 | loading of sounds and other files during a match | not tagged |
 
 **Version.** `application/config/version` is `dev` in the repository; the Release workflow writes the tag and the commit into it before it exports.
@@ -776,13 +775,11 @@ User args: `--host`, `--no-announce`, `--join` (first match found) or `--join=AD
 `game/sandbox/`: a level without match rules, tools to set situations up, recipes that describe them, a developer console and a menu on top of it.
 With the option off none of it exists in a normal match. With it on a match has the console and the menu, and the tools only after `cheats 1`.
 
-**The switch** is the saved option Settings > DEVELOPER TOOLS (`UserSettings.developer_tools`, in `user://settings.cfg`, off by default; the same in the
-web build). `DevTools.is_enabled()` is the only place that reads it. On: the main menu has SANDBOX, and `App.console` and `App.dev_ui` exist. A recipe can also be opened
+**The switch** is the saved option Settings > DEVELOPER TOOLS (`UserSettings.developer_tools`, in `user://settings.cfg`, off by default). `DevTools.is_enabled()` is the only place that reads it. On: the main menu has SANDBOX, and `App.console` and `App.dev_ui` exist. A recipe can also be opened
 directly, whatever the option says; that opens the sandbox and its console until it is left and never changes the option:
 
 ```
 godot --path . -- --sandbox=hammer_ledge        # --sandbox alone: the empty map
-https://.../?sandbox=hammer_ledge               # the web build
 godot --path . --resolution 1280x720 -- --autotest --sandbox=hammer_ledge --frames=150 --screenshot=docs/shots/x.png
 ```
 
@@ -854,7 +851,7 @@ Labels on the screen go through `SandboxOverlays.keep_clear`, and the hitbox out
 
 Add one: the flag in `SandboxRecipe.OVERLAYS` and `SECTIONS`, its word in `ConsoleCommands.OVERLAY_WORDS`, a Control or Node3D that takes the `SandboxTools`, and a line in `SandboxOverlays.CLASSES`.
 
-**Recipes** are JSON: readable in a diff, writable by hand or by an agent without the engine, no resource ids or script paths, and plain text in the web build. The
+**Recipes** are JSON: readable in a diff, writable by hand or by an agent without the engine, no resource ids or script paths. The
 file name is the id. Everything is optional except `at` of bots and pickups and `weapon` of pickups. An unknown field, a wrong value or a marker that is not on the map is an error that names the
 recipe and the field, and nothing is set up. The complete list of fields is `FIELDS` and `SECTIONS` in `sandbox_recipe.gd`. With everything in it:
 
@@ -920,7 +917,7 @@ a function that tells its present value. For a better place on the tab, add a `b
 **On the screen** (`App.dev_ui`, a child of the console, layer 20). Two input actions, `dev_console` (the key left of 1) and `dev_menu` (G), that only `DevUi` listens to. `open(DevUi.CONSOLE / DevUi.MENU)`,
 `close()`; one at a time. While one is open the mouse is free, `controller.input_enabled` is false and the game runs on (also without focus); closing gives both back, unless a menu, the
 countdown, the end of the match or the free camera says otherwise. `InputHold` does the counting: `hold(controller, reason)`, `release(controller, reason)`. Every other place that wants the mouse for the
-game calls `App.take_mouse()`. In a browser the mouse can only be locked after a click or a key other than Escape; then CLICK TO TAKE THE MOUSE shows until it is.
+game calls `App.take_mouse()`.
 
 - `ConsoleScreen` shows every line that goes through `execute`, whoever ran it: typed, from the menu, from a recipe.
 - `DevMenu` holds no logic. Its controls run console lines and read back `DevCommand.state` four times a second. Lists come from the arguments of the commands (`words_of("give")`), orders for

@@ -112,7 +112,7 @@ func is_host() -> bool:
 
 ## The only place that knows how machines are connected: another MultiplayerPeer (WebSocket) needs a change here, and `_set_timeout` and
 ## `get_ping_ms` then have nothing to do. `address` empty: be the host. Null if it does not work.
-## By name, because a browser build has no ENet.
+## By name, because an engine build may be without ENet.
 func _create_peer(address: String, on_port: int) -> MultiplayerPeer:
 	if not is_available():
 		return null
@@ -122,9 +122,9 @@ func _create_peer(address: String, on_port: int) -> MultiplayerPeer:
 	return peer if error == OK else null
 
 
-## A browser can neither listen nor speak UDP.
+## Whether this build of the engine can play over a network.
 static func is_available() -> bool:
-	return not OS.has_feature("web") and ClassDB.class_exists(&"ENetMultiplayerPeer")
+	return ClassDB.class_exists(&"ENetMultiplayerPeer")
 
 
 ## Opens the port and takes a seat. Returns what went wrong, or "".

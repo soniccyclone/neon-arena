@@ -6,7 +6,7 @@ performance: everything here is cheap on purpose. See issue #10.
 
 ## Rules
 
-1. **One renderer.** Compatibility (OpenGL 3.3 / WebGL 2) on desktop and web. No Forward+ features.
+1. **One renderer.** Compatibility (OpenGL 3.3). No Forward+ features.
 2. **No post-processing.** No SSAO, bloom/glow, MSAA, screen-space anything, volumetrics.
 3. **No real-time shadows and no per-pixel lights.**
    - The world's lighting is baked into vertex colours in Blender (sun, sky ambient, and darkening

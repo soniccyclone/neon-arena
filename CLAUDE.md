@@ -27,7 +27,8 @@ the full working rules. If that repo is checked out (on the original machine it 
 
 ## Publishing
 
-- The browser build is republished with `tools/deploy_web.sh`. Only run it when asked.
+- Releases are made by the `Release` workflow, started by hand only (`gh workflow run release.yml`).
+  Only run it when asked.
 
 ## The build ledger
 

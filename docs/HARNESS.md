@@ -1,14 +1,13 @@
 # Building tickets in parallel
 
-Each ticket gets its own branch and its own folder (a git worktree), an agent builds it there, and the owner plays it from a link or with
-one command. Nothing reaches `master`, the live browser build or the ledger before the owner has approved it.
+Each ticket gets its own branch and its own folder (a git worktree), an agent builds it there, and the owner plays it with
+one command. Nothing reaches `master` or the ledger before the owner has approved it.
 
 The owner only ever needs these:
 
 ```
 tools/play.sh                 # which tickets are waiting
 tools/play.sh 19              # play ticket 19, straight in the situation to judge
-https://soniccyclone.github.io/neon-arena/preview/     # the same in the browser
 ```
 
 and then says "approve 19", "drop 19", or what should be different. Everything below is done by the main session (`tools/ticket.sh help` lists
@@ -21,12 +20,11 @@ the commands). Run the tools from the main folder. They never change its files o
 | start | `tools/ticket.sh start 19` (`--blender` when models, animations or the map change) | branch `ticket/19-<title>` from `origin/master`, worktree `../neon-arena-wt/19`, first import. With `--blender` the same branch in the Blender repo, worktree `../blender-mcp-wt/19`. `ticket.sh blender 19` adds that later |
 | numbers | `tools/ticket.sh reserve 19 pickup 2` | the next free `pickup_NN` names, which no other ticket will get |
 | build | brief an agent with the text below | it works and commits on the ticket's branch |
-| preview | `tools/ticket.sh preview 19` | web export of the worktree, published at `/preview/19/` |
 | hand over | `tools/ticket.sh pr 19` | pushes the branch, opens the pull request with the text of `.ticket/handover.md`, a second linked one in the Blender repo if there are commits. Run again, it updates them |
 | look | `tools/ticket.sh status` | every ticket: building, waiting for review, changes requested; links and folders |
-| change | `tools/ticket.sh changes 19 "slower reload"` | noted in the pull request and in `.ticket/changes.md`; the agent goes on, then `preview` and `pr` again |
+| change | `tools/ticket.sh changes 19 "slower reload"` | noted in the pull request and in `.ticket/changes.md`; the agent goes on, then `pr` again |
 | approve | `tools/ticket.sh merge 19` | see Merging |
-| reject | `tools/ticket.sh drop 19`, then with `--yes` | first shows what goes; then closes the pull requests and removes preview, worktrees and branches. The issue stays open |
+| reject | `tools/ticket.sh drop 19`, then with `--yes` | first shows what goes; then closes the pull requests and removes worktrees and branches. The issue stays open |
 | tidy | `tools/ticket.sh clean` | removes the leftovers of tickets that were merged or closed on GitHub. Work that was never merged only with `--yes` |
 
 After a merge the main session does what the tool does not:
@@ -34,7 +32,7 @@ After a merge the main session does what the tool does not:
 1. `git pull --ff-only` in both main folders, then `godot --headless --path . --import` in the game folder: without it the game
    does not start there when the ticket added scripts, because Godot's list of classes is still the old one.
 2. Update the ledger in the main folder, commit it and push. The ledger is only ever changed on `master`; `pr` and `merge` refuse a branch that touches it.
-3. Only when the owner wants it live: `gh workflow run release.yml`.
+3. Only when the owner wants a release: `gh workflow run release.yml`.
 
 ## Text for an agent's brief
 
@@ -54,15 +52,15 @@ Read docs/BRIEF.md, docs/ARCHITECTURE.md and `gh issue view N` first. Never touc
     cd <Blender worktree> && <game worktree>/tools/heavy.sh blender -b --python-exit-code 1 --python scenes/arena.py -- --no-render
   It waits for a free slot, sets NEON_ARENA_DIR to your game worktree so that Blender exports land there, and gives the tests a user folder
   of their own. If you ever run a Blender script without it: export NEON_ARENA_DIR=<game worktree> first.
-- Never open a game window. heavy.sh hides the desktop from what it runs; tools/web_boot_test.py needs HEAVY_DISPLAY=1 in front (Firefox stays headless).
+- Never open a game window. heavy.sh hides the desktop from what it runs;
 - Generated files (assets/**/*.glb, *_navmesh.tres, *.blend, exports/) only ever change by running their script. Commit script and result
   together. A new generator script gets a line in tools/generators.txt.
 - Things that must be unique, such as pickup markers: tools/ticket.sh reserve N pickup [count]. Do not pick numbers yourself.
 - Tests check that named things are there, never how many there are in total.
 - Ship a sandbox recipe that drops the owner into the situation to judge. Its id goes into <game worktree>/.ticket/recipe (one line).
 - Commit on your branch, in both folders, in sensible steps. Never commit to master or main, never push, never merge or rebase, never deploy,
-  never touch docs/LEDGER.md or docs/ledger_sessions.json. The only commands that leave this machine, and only when your brief says so:
-  tools/ticket.sh preview N and tools/ticket.sh pr N.
+  never touch docs/LEDGER.md or docs/ledger_sessions.json. The only command that leaves this machine, and only when your brief says so:
+  tools/ticket.sh pr N.
 - Other games' source code is for learning how something is done, never for copying. This repo is MIT; most published engine source is
   GPL or under a publisher's own licence. Read it for the technique, describe the technique in your own words, and write our code from that
   description. Never copy or translate their code, never paste excerpts into the repo, and never read leaked or reverse-engineered code.
@@ -76,7 +74,7 @@ conversations and token use end up in the ledger by themselves.
 
 ## `.ticket/`
 
-`.ticket/` in the game worktree holds `handover.md`, `recipe` and `changes.md`. `preview`, `pr` and `play` read them. It is ignored by git on purpose:
+`.ticket/` in the game worktree holds `handover.md`, `recipe` and `changes.md`. `pr` and `play` read them. It is ignored by git on purpose:
 every ticket would otherwise bring the same file names, so every second merge would conflict, and the text would stay behind on `master`. The hand-over is
 kept in the pull request. What the tools themselves remember is in `.git/tickets/<issue>/` of the main folder, with logs in `log/`; finished tickets move to
 `.git/tickets-done/`.
@@ -84,7 +82,7 @@ kept in the pull request. What the tools themselves remember is in `.git/tickets
 ## Merging
 
 `tools/ticket.sh merge 19` merges the current `origin/master` (and `origin/main` of the Blender repo) into the ticket's branch, sorts out generated files,
-imports, runs the tests, the playthrough and the LAN test (`tools/net_test.py`, three processes on 127.0.0.1) in the worktree, squash-merges the pull requests (Blender first), closes the issue and removes preview, worktrees and
+imports, runs the tests, the playthrough and the LAN test (`tools/net_test.py`, three processes on 127.0.0.1) in the worktree, squash-merges the pull requests (Blender first), closes the issue and removes worktrees and
 branches. `master` gets one commit per ticket.
 
 It merges instead of rebasing: a rebased branch could only be pushed by force, and conflicts, and with them the Blender runs, would come once per commit
@@ -112,17 +110,12 @@ again stops the merge. Of the pictures in `renders/` the ticket's version stays;
 
 Good neighbours: separate weapons, a new map, sounds, menus. Expect conflicts in the shared lists; they are quick to resolve. Merge one ticket at a time.
 
-## Load, previews
+## Load
 
 - `tools/heavy.sh` also hides gamepads from what it runs, so that playing meanwhile does not steer the tests.
 - `tools/heavy.sh` lets 3 heavy jobs run at once on this machine, over all worktrees (`HEAVY_SLOTS` changes that; use the same value everywhere). `ticket.sh` uses it too.
-- At most 5 previews are up (`MAX_PREVIEWS`). One more takes the oldest down; `ticket.sh preview` brings it back.
-- `tools/publish_pages.sh` is the only thing that writes `gh-pages`: for the main build (`tools/deploy_web.sh`, the Release workflow) and for previews. It replaces only
-  its own part, keeps the branch at a single commit, and starts again when somebody else published in the meantime.
-- `gh workflow run preview.yml -f issue=19 -f branch=ticket/19-... -f recipe=...` builds a preview on GitHub instead of on this machine, after `ticket.sh pr`.
-  `status` does not know about those; the page at `/preview/` does.
 
 ## Trying the tools
 
-`TICKET_DRY_RUN=1` prints GitHub calls and pushes instead of doing them; worktrees and builds are still made. For a full rehearsal point `origin` of two clones at
+`TICKET_DRY_RUN=1` prints GitHub calls and pushes instead of doing them; worktrees are still made. For a full rehearsal point `origin` of two clones at
 bare repositories on the same machine.

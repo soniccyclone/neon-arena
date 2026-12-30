@@ -127,7 +127,7 @@ func get_vsync_mode() -> DisplayServer.VSyncMode:
 ## screen shows, and enough for the ticks.
 func _update_pacing() -> void:
 	var headless: bool = DisplayServer.get_name() == "headless"
-	if OS.has_feature("web") or (CmdArgs.is_automated() and not headless): # CmdArgs has set those runs up.
+	if CmdArgs.is_automated() and not headless: # CmdArgs has set those runs up.
 		return
 	var unwatched: bool = run_in_background and vsync and not _focused
 	if unwatched == _unwatched:

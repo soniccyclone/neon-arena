@@ -1,16 +1,11 @@
 # Builds the game and publishes it. Started by hand: the "Run workflow" button on the Actions page,
-# or `gh workflow run release.yml` (add e.g. `-f tag=v0.2 -f web=false`).
-#   web:       the browser build, pushed to the gh-pages branch (GitHub Pages)
+# or `gh workflow run release.yml` (add e.g. `-f tag=v0.2`).
 #   downloads: Windows, Linux and macOS builds, attached to a new GitHub release
 name: Release
 
 on:
   workflow_dispatch:
     inputs:
-      web:
-        description: Publish the browser build to GitHub Pages
-        type: boolean
-        default: true
       downloads:
         description: Create a release with Windows, Linux and macOS downloads
         type: boolean
@@ -89,27 +84,6 @@ jobs:
           sed -i "s|^config/version=.*|config/version=\"${{ steps.tag.outputs.tag }} ($(git rev-parse --short HEAD))\"|" project.godot
           grep "^config/version=" project.godot
 
-      - name: Build the browser version
-        if: inputs.web
-        run: |
-          mkdir -p build/web
-          godot --headless --path . --export-release Web build/web/index.html
-          test -s build/web/index.wasm
-          touch build/web/.nojekyll
-
-      - name: Publish the browser version to GitHub Pages
-        if: inputs.web
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GIT_AUTHOR_NAME: github-actions[bot]
-          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-          GIT_COMMITTER_NAME: github-actions[bot]
-          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-        # Replaces the main build only: the previews of open tickets under /preview/ stay.
-        run: |
-          export PAGES_URL="https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}.git"
-          tools/publish_pages.sh build/web root
-
       - name: Build the downloads
         if: inputs.downloads
         run: |
@@ -135,7 +109,7 @@ jobs:
         run: |
           tag="${{ steps.tag.outputs.tag }}"
           cat > notes.md <<NOTES
-          Downloads for Windows, Linux and macOS, built from $(git rev-parse --short HEAD). Play in the browser: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          Downloads for Windows, Linux and macOS, built from $(git rev-parse --short HEAD).
 
           - **Windows:** unzip and run \`neon-arena.exe\`. Windows may warn about an unknown publisher: choose "More info", then "Run anyway".
           - **Linux:** unzip and run \`neon-arena.x86_64\`.
