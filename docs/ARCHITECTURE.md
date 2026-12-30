@@ -549,6 +549,8 @@ deferred work (skeleton poses, HUD drawing), drawing, waiting, and the ticks (br
 `process_physics_priority` below -1 and characters 0; keep it so, or the split between them is wrong. `Performance.TIME_PROCESS` and `TIME_PHYSICS_PROCESS`
 are not used: they are the worst value of the last second, and the first includes drawing.
 
+`TickCost` (`game/debug/tick_cost.gd`) times what is inside a tick, in one of eight: movement, weapons, the bots' senses and decisions.
+
 The first 5 s are kept apart, because shaders are compiled when something is first seen. The longest frames say what happened within 6 ticks before them
 (spawn, death, shockwave; `*` = the first shot or swing of a weapon, the first death). Paused frames are left out.
 
@@ -567,6 +569,50 @@ card made no difference that could be told from noise at 550 fps.
 | loading of sounds and other files during a match | not tagged |
 
 **Version.** `application/config/version` is `dev` in the repository; the Release workflow writes the tag and the commit into it before it exports.
+
+## Where the time of a tick goes
+
+64 times a second everything of a match is worked out: 16 bodies, 15 bots, weapons, pickups. On a slow processor that is what the frame rate hangs on, so it is
+kept cheap. Bots-only match of 16, milliseconds per tick, headless on a desktop processor, mean of three seeds (dearest 5 % of the ticks behind the stroke):
+
+| | arena, before #64 | arena, now | rooftops, before #64 | rooftops, now |
+|---|---|---|---|---|
+| bot brains | 0.50 / 0.93 | 0.41 / 0.69 | 0.53 / 1.09 | 0.42 / 0.77 |
+| characters, weapons, pickups | 1.11 / 1.46 | 0.88 / 1.13 | 0.94 / 1.26 | 0.72 / 0.96 |
+| physics engine, navigation | 0.19 / 0.23 | 0.07 / 0.08 | 0.20 / 0.23 | 0.07 / 0.08 |
+| whole tick | 1.80 / 2.35 | 1.35 / 1.75 | 1.66 / 2.31 | 1.21 / 1.63 |
+
+A small laptop on battery takes about four and a half times as long.
+
+**What is left.** `move_and_slide` costs 25 to 40 µs a body, by far the most of anything, and most of it is the engine trying the hull against the map. A ray
+or an overlap test costs 1 to 2 µs, a function call in GDScript 0.1 µs, a path 50 to 150 µs. The dearest single calls are bots measuring a jump
+over cover (up to about 1.5 ms) and picking a place to go (up to 1 ms); each comes a few times a second, and they make the dearest ticks.
+
+**What keeps it cheap.**
+
+- Bots think and look at random moments (`BotBrain._activate`), so that they do not all do it in the same tick. Anything new that is dear goes there, not into `tick()`.
+- Ask first whether anybody wants the answer, then work it out: `BotVault.is_due`, `BotGrab._find`, `WeaponPickup._physics_process`.
+- Query objects (`PhysicsRayQueryParameters3D`) are made once and used again. Setting the size of a shape makes the engine build it anew, so only do that on a change.
+- `threading/worker_pool/max_threads` is 2. With a thread for every core the physics engine woke them all in every tick, for work too small to share.
+- Nothing that is only seen or heard is worked out per tick, apart from starting sounds and effects on the tick they belong to. Poses, HUD, camera run once per frame, and
+  the HUD draws a part again only when it has changed.
+
+**Late frames.** A frame that took long is followed by one with several ticks, to catch up. `physics/common/max_physics_steps_per_frame` is 3: with 8, the engine's default, those
+ticks made that frame late as well, and so on. Down to 21 frames a second the game runs at full speed. Below that, and in a single frame longer than 47 ms, the time beyond
+is let go: the game runs slower for that moment. In a net match every machine runs its own player: after a hitch of 100 ms its player is about 50 ms behind where they would have
+been, which the others see as a moment of slower movement (`SnapshotBuffer` follows the sender's clock). If the machine of the host is too slow, the clock of the match and all
+bots run slower for everybody.
+
+**Measuring.**
+
+```
+godot --headless --path . --fixed-fps 64 -s tools/tick_profile.gd -- --level=0|1|2 --map=arena|rooftops|both --seed=1
+godot --headless --path . -s tools/lag_trace.gd -- --slow=4.4 --frame-ms=11 --hitch-ms=100 --limit=3
+```
+
+The first says what each part, script or function costs per tick (more with a higher level) and prints a fingerprint of the match: a change that is to lose nothing must
+leave it as it is, for several seeds and on both maps. The second pretends to be a slow processor, holds up a frame now and then and shows the frames that follow.
+`tests/test_tick_cost.gd` counts what the bots ask of the engine, `tests/test_movement_record.gd` compares every move of a player with a recording.
 
 ## Networking
 
