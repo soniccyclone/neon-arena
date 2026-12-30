@@ -555,8 +555,13 @@ somewhere without a move pushes others away (4.4 m in the test), and what is in 
 
 **Flow.** `App.net_role` is `&"host"`, `&"join"` or empty. The host's `launch_match` opens the port and starts a `NetSession`; REMATCH and RESTART do the same with the connection kept, and `Net.open_match` sends everybody a WELCOME, which
 makes their `App` load the match. The client's character enters its own match at once and everybody else's with its first state. `NetSession._on_seat_freed(seat)` is where a bot takes over in stage 3.
-A net match never pauses the tree: the menu holds the input (`InputHold`). Cheats are refused. `Net` sets `UserSettings.never_wait`, which turns vsync off and holds the frame rate at that of the screen
-(60 at least): a covered window can wait for the screen for ever, and with it everybody who looks at that host. A player counts as gone after 5 to 10 s without an answer, 40 s while loading a map.
+A net match never pauses the tree: the menu holds the input (`InputHold`). Cheats are refused. A player counts as gone after 5 to 10 s without an answer, 40 s while loading a map.
+
+**Frame rate.** Every machine draws at its own rate, with its own settings; a net match changes neither vsync nor the frame limit of a window that is played in. Everything on the wire goes by the 64 Hz physics tick:
+sending the own state and the snapshots, and moving the puppets. At 30 fps a machine still runs 64 ticks a second, two or three per picture, so it sends just as many states, in small bunches that the buffers
+of the others even out; at 300 fps it sends no more than that, and the engine draws the puppets in between ticks like everything else.
+Only while the window has no focus (`UserSettings.run_in_background`) is the wait for vsync lifted, since a covered window can wait for ever and would stop its ticks. Meanwhile it is limited to
+the refresh rate of its screen (64 at least), or it would take the graphics card from the window in front. On focus the player's settings are back at once. With vsync off in the settings nothing is touched at all.
 
 **Test.** `test_net.gd` has the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (11 s, in real time, so not in the suite; a merge runs it) starts a host and two clients without windows, played by
 bots, on a random port, and compares where everybody was with where the others saw them. `--keep` keeps logs and reports. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.

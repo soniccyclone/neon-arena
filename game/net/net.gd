@@ -184,8 +184,7 @@ func _fail_now(reason: String, of: MultiplayerPeer) -> void:
 func _set_active(active: bool) -> void:
 	set_process(active)
 	set_physics_process(active)
-	# A window behind another one may be shown only now and then or never, and with vsync the whole game would wait for that.
-	UserSettings.never_wait = active
+	UserSettings.run_in_background = active
 
 
 # --- Host ---------------------------------------------------------------------------------------

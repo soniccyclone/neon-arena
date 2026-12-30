@@ -466,6 +466,39 @@ func test_host_match_never_freezes() -> void:
 	await _close(app)
 
 
+func _tell_focus(focused: bool) -> void:
+	UserSettings.notification(NOTIFICATION_WM_WINDOW_FOCUS_IN if focused else NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+
+
+## A window that is played in keeps the player's own settings; only one in the background stops waiting for the screen.
+func test_frame_pacing_is_the_players_own() -> void:
+	var before: int = Engine.max_fps
+	var vsync: bool = UserSettings.vsync
+	_tell_focus(true)
+	for limit: int in [0, 144]:
+		for wanted: bool in [true, false]:
+			var what: String = "vsync %s, limit %d" % [wanted, limit]
+			var own: DisplayServer.VSyncMode = DisplayServer.VSYNC_ENABLED if wanted else DisplayServer.VSYNC_DISABLED
+			UserSettings.set_value(&"vsync", wanted)
+			Engine.max_fps = limit
+			_tell_focus(false)
+			check(UserSettings.get_vsync_mode() == own and Engine.max_fps == limit, what + ": without a net match focus changes nothing")
+			_tell_focus(true)
+			Net.host(randi_range(30000, 60000))
+			check(UserSettings.get_vsync_mode() == own and Engine.max_fps == limit, what + ": as set, in a net match")
+			_tell_focus(false)
+			check(UserSettings.get_vsync_mode() == DisplayServer.VSYNC_DISABLED, what + ": no waiting in the background")
+			check(Engine.max_fps == (64 if wanted and limit == 0 else limit), what + ": %d fps there" % Engine.max_fps)
+			_tell_focus(true)
+			check(UserSettings.get_vsync_mode() == own and Engine.max_fps == limit, what + ": as set again")
+			_tell_focus(false)
+			Net.close()
+			check(UserSettings.get_vsync_mode() == own and Engine.max_fps == limit, what + ": also when the match ends in the background")
+			_tell_focus(true)
+	UserSettings.set_value(&"vsync", vsync)
+	Engine.max_fps = before
+
+
 func test_no_cheats_in_a_net_match() -> void:
 	UserSettings.set_value(&"developer_tools", true)
 	var app: App = await _make_app()

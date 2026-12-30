@@ -5,6 +5,7 @@ extends Node
 ##   --probe-restart=SEC    the host starts another match
 ##   --probe-leave=SEC      back to the menu, as with QUIT TO MENU
 ##   --probe-quit=SEC       end the program
+##   --probe-fps=N          draw at that rate (default 60)
 ##   --probe-protocol=N     pretend to be another build
 
 const GIVE_UP_SEC: float = 45.0
@@ -16,6 +17,7 @@ var _since_seen: float = -1.0
 var _in_menu: float = 0.0
 var _restarted: bool = false
 var _last_screen: StringName = &""
+var _last_session: int = 0
 
 
 func _ready() -> void:
@@ -25,6 +27,7 @@ func _ready() -> void:
 	Net.closed.connect(func(reason: String) -> void: _note("closed " + reason))
 	_app = (load("res://game/match/app.tscn") as PackedScene).instantiate() as App
 	add_child(_app)
+	Engine.max_fps = int(_arg("fps", 60))
 	Net.me.protocol = _arg("protocol", NetCodec.PROTOCOL)
 
 
@@ -52,6 +55,9 @@ func _physics_process(delta: float) -> void:
 
 func _watch(session: NetSession, delta: float) -> void:
 	var now: float = Time.get_unix_time_from_system()
+	if session.get_instance_id() != _last_session: # The loading screen between two matches can be shorter than a tick.
+		_last_session = session.get_instance_id()
+		_note("new match")
 	_report.own.append(_row(now, session.player))
 	for c: Character in session.by_seat.values():
 		if c.puppet == null:
@@ -62,6 +68,7 @@ func _watch(session: NetSession, delta: float) -> void:
 		_report.seen[c.display_name].append(_row(now, c))
 		_since_seen = maxf(_since_seen, 0.0)
 	_report.name = session.player.display_name
+	_report.fps = Engine.get_frames_per_second()
 	_report.team = session.player.team
 	_report.stats = session.get_stats()
 	_report.paused = _report.get("paused", false) or get_tree().paused

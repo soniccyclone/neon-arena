@@ -4,7 +4,7 @@
     tools/heavy.sh python3 tools/net_test.py            (about 25 s; --keep prints where the logs and reports are)
 
 Every one of them writes down where it was itself and where it saw the others (tests/net/net_probe.gd). This script compares: did
-everybody see everybody move, how far in the past, and how far off. On the way the host starts a second match, one client leaves, a
+everybody (the host drawing at 30 fps, one client as fast as it can without a window, one at 60) see everybody move, how far in the past, and how far off. On the way the host starts a second match, one client leaves, a
 player with another build is refused, and in the end the host quits. Not part of tests/run_tests.gd, because it needs real time.
 """
 import bisect
@@ -91,9 +91,9 @@ def path_length(track):
 
 began = time.time()
 try:
-    start("Host", "--host", "--team=cyan", "--probe-restart=4", "--probe-quit=9")
+    start("Host", "--host", "--team=cyan", "--probe-restart=4", "--probe-fps=30", "--probe-quit=9")
     check(wait_for_text("Host", "Net: hosting", 20), f"the host opens port {port}")
-    start("Ann", "--join=127.0.0.1", "--team=amber", "--probe-leave=7")
+    start("Ann", "--join=127.0.0.1", "--team=amber", "--probe-leave=7", "--probe-fps=300")
     start("Bob", f"--join=127.0.0.1:{port}")
     start("Old", "--join=127.0.0.1", "--probe-protocol=999")
     for process in running.values():
@@ -143,9 +143,16 @@ if len(reports) == 4:
     for name in players:
         print("      %s: %s" % (name, reports[name]["stats"].replace("\n", "\n      " + " " * (len(name) + 2))))
     check(reports["Host"]["team"] == 0 and reports["Ann"]["team"] == 1, "teams as wished")
+    for name, fps in (("Host", (25, 35)), ("Ann", (100, 310)), ("Bob", (50, 63))):
+        # Without the gap between two matches. The ticks must not follow the pictures.
+        times = [row[0] for row in reports[name]["own"]]
+        steps = [b - a for a, b in zip(times, times[1:]) if b - a < 0.1]
+        ticks = len(steps) / sum(steps)
+        check(abs(ticks - 64) < 3 and fps[0] <= reports[name]["fps"] <= fps[1],
+              f"{name} draws {reports[name]['fps']:.0f} fps and runs {ticks:.1f} ticks a second")
     check(not any(reports[n]["paused"] for n in players), "nobody ever froze")
     for name in ("Ann", "Bob"):
-        check(events(name).count("screen match") == 2, f"{name} was taken along into the second match")
+        check(events(name).count("new match") == 2, f"{name} was taken along into the second match")
     check(reports["Ann"]["ended"] == "main", "Ann is back in the main menu")
     check("left Ann" in events("Host") and "left Ann" in events("Bob"), "the host and Bob saw Ann leave")
     check("closed Host left" in events("Bob") and reports["Bob"]["ended"] == "main", "the host quit: Bob is told and back in the main menu")

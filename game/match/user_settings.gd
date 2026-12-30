@@ -9,8 +9,6 @@ const KEYS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"fov", &"ma
 		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height", &"aim_toggle",
 		&"developer_tools", &"pad_look_x", &"pad_look_y", &"pad_invert_y", &"pad_dead_zone", &"pad_curve",
 		&"pad_aim_assist", &"pad_sprint_toggle", &"pad_vibration", &"join_address"]
-## Frames per second without vsync (`never_wait`) if the screen does not say how many it shows.
-const USUAL_REFRESH_RATE: float = 60.0
 ## Buses a volume slider drives.
 const BUSES: Dictionary[StringName, Array] = {
 	&"master_volume": [&"Master"], &"sfx_volume": [&"SFX", &"UI"], &"music_volume": [&"Music"]}
@@ -49,10 +47,16 @@ var pad_sprint_toggle: bool = true
 var pad_vibration: bool = true
 ## The host joined last.
 var join_address: String = ""
-## Not an option and not saved: `Net` sets it for as long as a net match runs. A hidden window can wait for the screen for ever, so then
-## the picture does not wait for it, whatever `vsync` says, and the frame rate is held at that of the screen instead.
-var never_wait: bool = false: set = set_never_wait
+## Not an option and not saved: `Net` sets it while a net match runs. It changes nothing for a window that is being played in. Only while
+## the window is not focused does it stop waiting for the screen, which may never ask a covered window for another picture: the other
+## players would see this one freeze, or with the host everybody.
+var run_in_background: bool = false: set = set_run_in_background
 
+## By the events of the window only. `Window.has_focus()` was seen to say no when there was focus, and in doubt nothing is touched.
+var _focused: bool = true
+## The wait for the screen is lifted now, and the frame limit to go back to.
+var _unwatched: bool = false
+var _max_fps_before: int = 0
 var _base_db: Dictionary[StringName, float] = {}
 
 
@@ -87,15 +91,47 @@ func set_value(key: StringName, value: Variant) -> void:
 	changed.emit()
 
 
-func set_never_wait(value: bool) -> void:
-	if never_wait == value:
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT: _on_focus_changed(false)
+		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN: _on_focus_changed(true)
+
+
+func _on_focus_changed(focused: bool) -> void:
+	_focused = focused
+	_update_pacing()
+
+
+func set_run_in_background(value: bool) -> void:
+	run_in_background = value
+	_update_pacing()
+
+
+## The player's own setting, but for a window nobody plays in during a net match.
+func get_vsync_mode() -> DisplayServer.VSyncMode:
+	return DisplayServer.VSYNC_ENABLED if vsync and not _unwatched else DisplayServer.VSYNC_DISABLED
+
+
+## Without vsync the setting asks for no waiting anyway, so there is nothing to lift. The limit is only there because a window in the
+## background would otherwise draw as fast as it can and take the graphics card from the one in front. It is no less than the
+## screen shows, and enough for the ticks.
+func _update_pacing() -> void:
+	var headless: bool = DisplayServer.get_name() == "headless"
+	if OS.has_feature("web") or (CmdArgs.is_automated() and not headless): # CmdArgs has set those runs up.
 		return
-	never_wait = value
-	if not CmdArgs.is_automated() or DisplayServer.get_name() == "headless": # Else CmdArgs has seen to it.
-		var rate: float = DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else 0.0
-		# Whoever plays without vsync wants every picture there is.
-		Engine.max_fps = ceili(maxf(rate, USUAL_REFRESH_RATE)) if value and vsync else 0
-	_apply_window()
+	var unwatched: bool = run_in_background and vsync and not _focused
+	if unwatched == _unwatched:
+		return
+	_unwatched = unwatched
+	if unwatched:
+		_max_fps_before = Engine.max_fps
+		var rate: float = 0.0 if headless else DisplayServer.screen_get_refresh_rate()
+		if _max_fps_before == 0:
+			Engine.max_fps = ceili(maxf(rate, Engine.physics_ticks_per_second))
+	else:
+		Engine.max_fps = _max_fps_before
+	if not headless:
+		DisplayServer.window_set_vsync_mode(get_vsync_mode())
 
 
 func apply() -> void:
@@ -110,6 +146,7 @@ func apply() -> void:
 				AudioServer.set_bus_volume_db(index, _base_db[bus] + linear_to_db(maxf(volume, 0.0001)))
 				AudioServer.set_bus_mute(index, volume <= 0.001)
 	_apply_render_scale()
+	_update_pacing()
 	_apply_window()
 
 
@@ -151,5 +188,4 @@ func _apply_window() -> void:
 	if is_full != fullscreen:
 		DisplayServer.window_set_mode(
 				DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
-	DisplayServer.window_set_vsync_mode(
-			DisplayServer.VSYNC_ENABLED if vsync and not never_wait else DisplayServer.VSYNC_DISABLED)
+	DisplayServer.window_set_vsync_mode(get_vsync_mode())
