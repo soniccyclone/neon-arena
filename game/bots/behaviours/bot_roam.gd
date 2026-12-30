@@ -146,29 +146,44 @@ func _pick_point() -> void:
 	for s: BotWorld.Sighting in world.get_sightings(team):
 		if Game.time_elapsed - s.time < tuning.sighting_sec and (_turned_in or world.get_lane_at(s.position) == brain.lane):
 			fresh.append(s)
-	for i: int in world.points.size():
-		if not world.is_free(i, brain.id) or _recent.has(i):
-			continue
-		var p: Vector3 = world.points[i]
+	# Read once: there are some hundred points on a map.
+	var id: int = brain.id
+	var lane: int = brain.lane
+	var rng: RandomNumberGenerator = brain.rng
+	var points: PackedVector3Array = world.points
+	var depths: PackedFloat32Array = world.depth_of
+	var nearest: float = tuning.roam_min_distance
+	var farthest: float = tuning.roam_max_distance
+	var lane_discipline: float = tuning.lane_discipline
+	var flank_discipline: float = tuning.flank_discipline
+	var pull: float = tuning.sighting_pull
+	var company: float = 1.0 - brain.personality.aggression
+	var depth_weight: float = 8.0 if flanking else 4.0
+	var seen_at: PackedVector3Array = []
+	var freshness: Array[float] = []
+	for s: BotWorld.Sighting in fresh:
+		seen_at.append(s.position)
+		freshness.append(1.0 - (Game.time_elapsed - s.time) / tuning.sighting_sec)
+	for i: int in points.size():
+		var p: Vector3 = points[i]
 		var distance: float = me.distance_to(p)
-		if distance < tuning.roam_min_distance * 0.4:
+		if distance < nearest * 0.4 or not world.is_free(i, id) or _recent.has(i):
 			continue
-		var depth: float = world.depth_of[i] if team == 0 else 1.0 - world.depth_of[i]
-		var value: float = brain.rng.randf() * 1.2
+		var depth: float = depths[i] if team == 0 else 1.0 - depths[i]
+		var value: float = rng.randf() * 1.2
 		if not flanking:
-			value -= absf(world.lane_of[i] - brain.lane) * tuning.lane_discipline
+			value -= absf(world.lane_of[i] - lane) * lane_discipline
 		elif not _turned_in:
-			value -= absf(world.across_of[i] - edge) * tuning.flank_discipline
-		value -= absf(depth - wanted_depth) * (8.0 if flanking else 4.0)
+			value -= absf(world.across_of[i] - edge) * flank_discipline
+		value -= absf(depth - wanted_depth) * depth_weight
 		if depth > 0.85:
 			value -= 3.0
-		value -= maxf(0.0, distance - tuning.roam_max_distance) * 0.05
-		value -= maxf(0.0, tuning.roam_min_distance - distance) * 0.15
-		for s: BotWorld.Sighting in fresh:
-			value += tuning.sighting_pull * maxf(0.0, 1.0 - s.position.distance_to(p) / 18.0) \
-					* (1.0 - (Game.time_elapsed - s.time) / tuning.sighting_sec)
+		value -= maxf(0.0, distance - farthest) * 0.05
+		value -= maxf(0.0, nearest - distance) * 0.15
+		for k: int in freshness.size():
+			value += pull * maxf(0.0, 1.0 - seen_at[k].distance_to(p) / 18.0) * freshness[k]
 		if not flanking:
-			value += (1.0 - brain.personality.aggression) * maxf(0.0, 1.0 - friends.distance_to(p) / 20.0)
+			value += company * maxf(0.0, 1.0 - friends.distance_to(p) / 20.0)
 		if value > best_score:
 			best_score = value
 			best = i

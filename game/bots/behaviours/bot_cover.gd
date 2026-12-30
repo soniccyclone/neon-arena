@@ -107,13 +107,14 @@ func _find_point(threat_eye: Vector3) -> int:
 	var radius: float = brain.tuning.cover_search_radius
 	var found: PackedInt32Array = []
 	var costs: PackedFloat32Array = []
-	for i: int in world.points.size():
-		var to: Vector3 = world.points[i] - me
+	var points: PackedVector3Array = world.points
+	for i: int in points.size():
+		var to: Vector3 = points[i] - me
 		var distance: float = to.length()
 		if distance > radius or not world.is_free(i, brain.id):
 			continue
 		var cost: float = distance + maxf(0.0, to.dot(to_threat)) * 0.8
-		if world.points[i].distance_to(threat_eye) < 5.0:
+		if points[i].distance_to(threat_eye) < 5.0:
 			cost += 15.0
 		var at: int = costs.bsearch(cost)
 		if at < CANDIDATES:
