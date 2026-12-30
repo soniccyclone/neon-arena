@@ -436,7 +436,7 @@ turns to face the roll, and for one to the rear it turns away and the clip runs 
 Set `model` in the `.tres`, then tune `viewmodel_offset` / `viewmodel_rotation_deg`. Third person picks the grip by `kind`
 (melee vs gun) and the hold pose by kind and slot (slot 2 = pistol), unless `hold_pose` / `swing_clip` name others. Glow parts need a material named `M_Glow*`.
 
-**Arena** (`game/maps/arena/arena.tscn`). `arena.gd` turns the GLB empties into `Marker3D`s in `spawn_team0/1`, `cover_point` and `pickup_point`,
+**Arena** (`game/maps/arena/arena.tscn`). `arena.gd` turns the GLB empties into `Marker3D`s in `spawn_team0/1`, `cover_point`, `pickup_point` and `vantage_point`,
 hides the flat sea, converts the materials (`CheapMaterials.apply_world`) and sets the navigation map cell size (0.2 / 0.125, restored on exit). The navmesh syncs a few physics
 frames after loading. After changing the GLB or movement hull, run `godot --headless --path . -s tools/bake_arena_nav.gd`.
 
@@ -447,9 +447,13 @@ frames after loading. After changing the GLB or movement hull, run `godot --head
 
 **Which map a match is on** is `MatchConfig.map`, a name in `MapList.SCENES` (`game/maps/map_list.gd`); the MAP row of the match setup sets it, or `--map=rooftops` on the command line.
 
-**Add a map**: a line in `MapList` (its header names the three other places that list maps), collision on layer 1 (`-col` / `-colonly` suffixes), Marker3Ds in the three groups (-Z = facing), a baked
+**Add a map**: a line in `MapList` (its header names the three other places that list maps), collision on layer 1 (`-col` / `-colonly` suffixes), Marker3Ds in the groups of `Arena.GROUPS` (-Z = facing), a baked
 `NavigationRegion3D`, and `KillZone`s. One below open edges gets `is_drop` (or `is_sea`, with water) and the height of its top as `surface`, else bots walk off. Keep KillZones below y = -0.5 around the world origin: a new Character sits at the
 origin until `respawn()` moves it.
+
+**Add vantage points**: a line in `VANTAGES` of the map's Blender script (name, place, heading as seen by the west team); it makes a mirrored pair of `vantage_NN` empties. Choose places that overlook ground 12 to 45 m away, with
+cover in front if possible, reachable without a jump, at least four per team and some on each side of the map. The script reports an ERROR for one without room to stand or with too little in view, `test_vantage_markers` checks that
+bots can walk there. No navmesh bake is needed, and nothing in the game names a map. A map without them works: its LONG bots roam. They are placed by hand because the best view is often a bad place (a bare edge, a spawn).
 
 **Tunables**: exports on `AvatarVisual` (clip ground speeds, playback caps, and so on), fog in `arena.tscn`, `sea.gdshader`
 uniforms, `beacon.gd` exports, sky colours in `sky_dome.gd`, sun and ambient in `project.godot` (`shader_globals`), finishes in `cheap_materials.gd`.
@@ -647,6 +651,7 @@ Labels on the screen go through `SandboxOverlays.keep_clear`, and the hitbox out
 | `show_damage_numbers` | a number beside each hit (headshots yellow, with an H); over a `dummy` its last hit, total and count until `damage_reset` |
 | `show_speed` | horizontal and vertical speed and stamina, above the stamina bar |
 | `show_distance` | metres to what a bullet would hit, its name, and whether it is the head |
+| `show_roles` | over each bot its role, lane or vantage point and what it is doing; at each vantage point its name and who has it. Through walls, but never near the crosshair |
 
 Add one: the flag in `SandboxRecipe.OVERLAYS` and `SECTIONS`, its word in `ConsoleCommands.OVERLAY_WORDS`, a Control or Node3D that takes the `SandboxTools`, and a line in `SandboxOverlays.CLASSES`.
 
@@ -669,7 +674,7 @@ recipe and the field, and nothing is set up. The complete list of fields is `FIE
 	],
 	"pickups": [{"weapon": "sniper", "at": "cover", "respawn_sec": 20}, {"weapon": "hammer", "at": [2, 0, -5]}],
 	"world": {"time_scale": 1, "paused": false, "respawn": "death", "respawn_delay_sec": 0},
-	"overlays": {"show_hitboxes": true, "show_reach": false, "show_damage_numbers": true, "show_speed": false, "show_distance": false},
+	"overlays": {"show_hitboxes": true, "show_reach": false, "show_damage_numbers": true, "show_speed": false, "show_distance": false, "show_roles": false},
 	"commands": ["tp lane_5"]
 }
 ```
@@ -703,7 +708,7 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `net_stats` | in a net match: ping and how smoothly the others' states arrive; no cheat |
 | `third_person [0/1]` | the view over the shoulder, like P; no cheat |
 | `freecam [0/1]` | C; the movement keys fly, Space up, Ctrl down, Shift faster |
-| `show <hitboxes/reach/damage/speed/distance> [0/1]`, `damage_reset` | C |
+| `show <hitboxes/reach/damage/speed/distance/roles> [0/1]`, `damage_reset` | C |
 | *`respawn_delay`* `sec`, `respawn_at [death/start/place]` | C |
 | `map <sandbox/arena/rooftops>`, `recipe_list`, `recipe_load <id>` | open the sandbox |
 | `recipe_save <id> [title] [note...]` | C, sandbox only; overwrites. Every further quoted text is a line of the notes |
@@ -732,12 +737,30 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
 
 | behaviour | score | when |
 |---|---|---|
-| `BotRoam` | 1 | default: holds its own half of its lane, now and then pushes into contested ground (`push_chance`) |
+| `BotRoam` | 1 | default: holds its own half of its lane, now and then pushes into contested ground (`push_chance`). A CLOSE bot goes round by an outer lane when it is its turn |
+| `BotPerch` | 1.2 | a LONG bot: takes a vantage point, watches, shoots from there, moves on |
 | `BotGrab` | 1.5 | a weapon lies near that is better than its own, or has rounds it needs, and no teammate is on the way: go and take it |
 | `BotHunt` | 2 | an enemy was seen or heard but is out of view: hold the angle, go there, search |
 | `BotFight` | 3 | a noticed enemy is in view: strafe at the preferred range, or charge with the katana or the hammer; back off from an enemy with a hammer |
 | `BotCover` | 4 | badly hurt or reloading under threat: run to a point that blocks the threat's line of sight |
 
+- **Roles** (`BotRole`, given out by `BotSquad`, one per team in `BotWorld.squads`). One for each life, in every difficulty:
+
+  | role | share | what it does |
+  |---|---|---|
+  | MID | the rest | holds a lane from cover, as described above |
+  | LONG | `long_share` | fetches a volt rifle or sniper rifle from up to `role_pickup_range`, then goes from vantage point to vantage point. Without such a weapon it uses points farther back |
+  | CLOSE | `close_share` | goes for the hammer; round by an outer lane to the enemy's side and in from there, lies in wait at some points, passes by enemies beyond `flank_ignore_range`, holds its fire at close ones who look elsewhere (`stalk_chance`), draws the blade from farther off |
+
+  The squad looks 0.3 s after a spawn and every `squad_review_sec`. Free places go to the bots that have just spawned, by `BotPersonality.get_fit`. Whoever picks up the weapon of a role takes the role, up to
+  one more than its share; without the weapon the extra one goes back to MID. A bot in a team of one or two is MID. Weapons on the own side of `hold_line` that a teammate needs for its role are left to it (`is_spoken_for`).
+- Lanes: a MID bot takes the lane with the fewest teammates, less what the enemies seen there call for; one at a time moves over when they are uneven. CLOSE bots alternate between the two outer lanes.
+- Pace: only one bot per role and team at a time goes past `hold_line` (round the flank, or for a weapon in the middle), and the next one `raid_interval_sec` later. Holders let go of enemies who are back behind that line.
+- **Vantage points** (`BotVantages`): the `vantage_point` markers, -Z = the view. One bot per team and point; after use or a death there the team stays away for `vantage_rest_sec`. A point that looks towards a team's own side is
+  not for that team. A bot picks one that is near, high, unused lately, not beyond `vantage_depth`, with enemies seen in its view and none beside it. It leaves when shot at by somebody it does not see (after `relocate_sec` of the skill), when an
+  enemy comes within `vantage_flank_range`, when hurt, after `vantage_idle_sec` without a target, and after `vantage_hold_min_sec` to `vantage_hold_max_sec` by its patience. It shifts and strafes on the point, so it can be seen.
+- Difficulty scales `relocate_sec` and `stalk_chance` besides aim and reaction, not whether there are roles. `show roles 1` in the console shows role, lane and vantage point of every bot.
+- Cost: roles and points only compare numbers, a few times a second; no ray and no navmesh query besides the usual path to the chosen point. The brains of 16 bots take as long as before, about 0.55 ms a tick.
 - Helpers: `BotSenses` (view cone, line of sight, hearing; the only source of enemy knowledge), `BotAim`, `BotGun`,
   `BotNav` (NavigationAgent3D, separation, stuck recovery). `BotWorld` is shared by all bots: `cover_point` markers sorted
   into three lanes between the team spawns, claims, sightings. Maps with fewer than 16 cover points get random navmesh points.
@@ -773,8 +796,9 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.
 - Balance: `godot --headless --path . --fixed-fps 64 res://game/bots/debug/bot_sim.tscn -- --minutes=3 [--per-team=8]
-  [--difficulty=0|1|2] [--team1=0|1|2] [--map=res://...]` plays a bots-only match and prints kills, brain cost, time spent sprinting and exhausted, jumps over cover, shots, hits and kills per weapon, idle and stuck spots.
+  [--difficulty=0|1|2] [--team1=0|1|2] [--map=res://...]` plays a bots-only match and prints kills, brain cost, time spent sprinting and exhausted, jumps over cover, shots, hits and kills per weapon, idle and stuck spots, and how the map is used (`BotCensus`: squares visited, crowding, time on high ground, in the middle and on vantage points, kill ranges, pads, kills and deaths per role).
   `--seed=N` makes a run repeatable, `--proxy` lets the first bot play like an average person, and
   `--set=normal.push_chance:0.09,chase_range:15` tries tuning values without editing files.
-- Pace is set mainly by `push_chance`, `hold_depth_*`, `chase_range` and `advance_range`, and by `respawn_delay_sec` in `MatchConfig`.
-  Targets for normal: 10 to 14 kills a minute in total, so that 50 kills take 7 to 10 minutes.
+- "STILL" leaves out bots that hold a vantage point; those have a line of their own.
+- Pace is set mainly by `raid_interval_sec`, `push_chance`, `hold_depth_*`, `chase_range` and `advance_range`, and by `respawn_delay_sec` in `MatchConfig`.
+  Normal, bots only: 17 to 19 kills a minute in total since there are roles, 50 kills in 5 to 6 minutes (before: 11 to 12, and 7 to 9 minutes).

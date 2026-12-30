@@ -2,6 +2,8 @@ class_name BotGrab
 extends BotBehaviour
 ## Nobody to fight: fetch a weapon that lies nearby, to swap for it or for its rounds. One bot per team goes for
 ## each, and whether a bot cares for a map pickup at all is drawn once each time it appears (`BotSkill.pickup_interest`).
+## Weapons that belong to the bot's role (`BotRole.of_weapon`) are fetched from far away; those on the own side that a
+## teammate needs for its role are left to it.
 ## Rounds that lie on a bot's way it takes without this, like anyone who walks over them.
 
 var _goal: WeaponPickup = null
@@ -18,6 +20,11 @@ func reset() -> void:
 	_verdicts.clear()
 
 
+## Another role wants other weapons.
+func think_again() -> void:
+	_verdicts.clear()
+
+
 func score() -> float:
 	if brain.target != null or brain.was_hurt_recently(2.0):
 		return 0.0
@@ -26,6 +33,8 @@ func score() -> float:
 
 
 func exit() -> void:
+	if brain.role == BotRole.Kind.LONG:
+		brain.world.squads[brain.character.team].end_raid(brain.id)
 	brain.world.release_pickups(brain.id)
 
 
@@ -44,6 +53,8 @@ func tick(_delta: float) -> void:
 	if there and _goal.is_in_reach(brain.character) and WeaponPickup.find_usable(brain.character) == _goal:
 		brain.character.intent.use = true
 	brain.move = brain.nav.follow()
+	if there and brain.move == Vector3.ZERO and not brain.nav.failed:
+		brain.move = brain.flat_direction_to(_goal.global_position) # The last step, right onto it.
 	if there and brain.nav.distance_left() < 1.5:
 		brain.aim.look_at(_goal.get_centre()) # Of several weapons, `use` takes the one looked at.
 		return
@@ -63,18 +74,37 @@ func _find() -> WeaponPickup:
 			continue
 		var distance: float = me.global_position.distance_to(pickup.global_position)
 		var limit: float = brain.tuning.dropped_pickup_range if pickup.dropped else brain.skill.pickup_range
+		var for_role: bool = _is_for_role(pickup)
+		if for_role:
+			limit = brain.tuning.role_dropped_range if pickup.dropped else brain.tuning.role_pickup_range
 		if pickup == _goal:
 			limit *= 1.4 # The way there may lead round a corner.
-		if distance > limit or distance > best_distance:
+		if distance > limit:
 			continue
-		if brain.world.is_pickup_free(pickup, me.team, brain.id) and _is_interested(pickup):
+		if for_role and pickup.def.scope:
+			distance -= brain.tuning.scope_detour # Worth going past a rifle for.
+		if distance > best_distance:
+			continue
+		if brain.world.is_pickup_free(pickup, me.team, brain.id) and (for_role or _is_interested(pickup)) \
+				and (_is_far_out(pickup) or not brain.world.squads[me.team].is_spoken_for(pickup.def, brain)):
+			if for_role and _is_far_out(pickup) and not brain.world.squads[me.team].may_raid(brain):
+				continue
 			best = pickup
 			best_distance = distance
 	return best
 
 
+## In the middle of the map or beyond, where whoever goes will be seen.
+func _is_far_out(pickup: WeaponPickup) -> bool:
+	return brain.get_depth(pickup.global_position) > brain.tuning.hold_line
+
+
+func _is_for_role(pickup: WeaponPickup) -> bool:
+	return brain.role != BotRole.Kind.MID and BotRole.of_weapon(pickup.def) == brain.role
+
+
 ## Rounds for a gun that runs low, any gun for one without rounds, and something special for a gun that
-## everyone starts with. Never the other way round.
+## everyone starts with. Never the other way round. A bot in the LONG role also trades a rifle without a telescopic sight for one with it.
 func _is_better(pickup: WeaponPickup) -> bool:
 	var weapons: WeaponHandler = brain.character.weapons
 	var held: WeaponInstance = weapons.get_in_slot(pickup.def.slot)
@@ -85,6 +115,8 @@ func _is_better(pickup: WeaponPickup) -> bool:
 	if held.def.id == pickup.def.id:
 		return held.def.uses_ammo() and not held.def.infinite_reserve \
 				and held.get_rounds() < brain.tuning.restock_below * (held.def.magazine_size + held.def.get_max_reserve())
+	if brain.role == BotRole.Kind.LONG and pickup.def.scope and not held.def.scope:
+		return true
 	return weapons.loadout.weapons.has(held.def) and not weapons.loadout.weapons.has(pickup.def)
 
 

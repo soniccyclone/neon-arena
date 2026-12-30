@@ -242,8 +242,10 @@ func _wants_hammer(target: BotContact, distance: float, already: bool) -> bool:
 	if already and not handler.is_ready_to_fire() and _brain.now - _hammer_since > handler.current.def.draw_time:
 		return true
 	var reach: float = tuning.hammer_give_up_range if already else tuning.hammer_range
-	if _is_distracted(target.who):
+	if is_distracted(target.who):
 		reach = tuning.hammer_ambush_range
+	if _is_flanker():
+		reach *= tuning.close_reach_scale
 	if distance > reach or absf(target.position.y - _brain.character.global_position.y) > 1.5:
 		return false
 	if already:
@@ -252,28 +254,33 @@ func _wants_hammer(target: BotContact, distance: float, already: bool) -> bool:
 		return true
 	if _brain.now >= _next_hammer:
 		_next_hammer = _brain.now + tuning.hammer_rethink_sec
-		_hammer_wanted = _brain.rng.randf() < _brain.skill.hammer_use
+		var chance: float = _brain.skill.hammer_use
+		_hammer_wanted = _brain.rng.randf() < (lerpf(chance, 1.0, 0.5) if _is_flanker() else chance)
 	return _hammer_wanted
 
 
 func _wants_blade(target: BotContact, distance: float, already: bool) -> bool:
 	if already:
 		return distance < _brain.tuning.katana_give_up_range
-	var reach: float = _brain.tuning.katana_range
+	var reach: float = _brain.tuning.katana_range * (_brain.tuning.close_reach_scale if _is_flanker() else 1.0)
 	if is_helpless() and _held_slot() == SIDEARM:
 		return distance < reach * 1.6 # Both guns are empty.
 	var who: Character = target.who
-	var distracted: bool = _is_distracted(who)
+	var distracted: bool = is_distracted(who)
 	if distance > reach * (1.0 + 0.7 * _brain.personality.blade if distracted else 1.0):
 		return false
 	var enemy_has_blade: bool = who.weapons.current.def.kind == WeaponDef.Kind.MELEE
 	if enemy_has_blade and not is_helpless():
 		return false # Backing off with a gun beats trading cuts.
-	return distracted or is_helpless() or _brain.personality.blade > 0.8
+	return distracted or is_helpless() or _brain.personality.blade > 0.8 or _is_flanker()
+
+
+func _is_flanker() -> bool:
+	return _brain.role == BotRole.Kind.CLOSE
 
 
 ## Looking elsewhere.
-func _is_distracted(who: Character) -> bool:
+func is_distracted(who: Character) -> bool:
 	return (-who.global_basis.z).angle_to(_brain.character.global_position - who.global_position) > 1.1
 
 

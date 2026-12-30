@@ -68,6 +68,7 @@ Empties mark gameplay points, named:
 - `spawn_t0_01` … (at least 10 per team), `spawn_t1_01` … — on the ground, +Y up, facing into the map
 - `cover_01` … — good cover positions for bots (40+)
 - `pickup_01` … `pickup_06`, `pickup_13` … `pickup_16` — weapon pickups, on the pad (01 and 02 sniper rifle, 03 hammer, 04 and 13 to 16 heavy pistol, 05 and 06 volt rifle)
+- `vantage_01` … — places with a view for bots with long-range weapons, facing the view (group `vantage_point`)
 - `lighthouse_top`, `map_center` — reference points
 - the rooftops have `pickup_07` … `pickup_12` (07 and 08 sniper rifle, 09 hammer, 10 heavy pistol, 11 and 12 volt rifle), `spot_*` (high places) and `halo_*` (red lights)
 

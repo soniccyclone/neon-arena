@@ -41,6 +41,8 @@ push_chance = 0.05
 dodge = 0.35
 dodge_jumps_per_sec = 0.02
 dodge_rolls_per_sec = 0.0
+relocate_sec = 4.0
+stalk_chance = 0.2
 vault_use = 0.15
 retreat_health = 30.0
 
@@ -78,10 +80,12 @@ pickup_interest = 0.3
 hammer_use = 0.5
 hammer_caution = 0.8
 aggression = 0.5
-push_chance = 0.06
+push_chance = 0.03
 dodge = 0.6
 dodge_jumps_per_sec = 0.08
 dodge_rolls_per_sec = 0.4
+relocate_sec = 2.0
+stalk_chance = 0.6
 vault_use = 0.6
 retreat_health = 40.0
 
@@ -123,6 +127,8 @@ push_chance = 0.03
 dodge = 0.85
 dodge_jumps_per_sec = 0.15
 dodge_rolls_per_sec = 1.0
+relocate_sec = 0.8
+stalk_chance = 0.9
 vault_use = 1.0
 retreat_health = 45.0
 
