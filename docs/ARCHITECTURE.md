@@ -20,14 +20,15 @@ game/player/              player_rig.tscn = player_controller.gd + camera + view
 game/ui/hud/              hud.tscn and one script per widget, hud_style.gd (colours, panel, text)
 game/fx/                  fx.gd (autoload Fx: pooled tracers, sparks, flashes, sounds), character_fx.gd
 game/levels/              greybox.* (code-built test level), test_range.* (weapon range, open by path), dummy_brain.gd
+game/net/                 net.gd (autoload Net) and the rest of LAN multiplayer. See Networking
 game/bots, match, maps, visuals, ui, audio, debug    see the sections below
 game/sandbox/             developer tools: test map, bot directives, recipes, console, menu, overlays. See Sandbox
 sandbox/recipes/          saved test situations, one JSON file each
 assets/audio, assets/fonts   sounds (tools/gen_audio.py), music, , PT Sans (OFL)
-tests/                    run_tests.gd, test_base.gd (helpers), test_*.gd, e2e/ (scripted playthrough)
+tests/                    run_tests.gd, test_base.gd (helpers), test_*.gd, e2e/ (scripted playthrough), net/ (one machine of tools/net_test.py)
 ```
 
-Autoloads: `CmdArgs`, `Game`, `Fx`, `Audio`, `UserSettings`, `InputDevice`.
+Autoloads: `CmdArgs`, `Game`, `Fx`, `Audio`, `UserSettings`, `InputDevice`, `Net`.
 
 ## Physics layers (`Layers` constants)
 
@@ -38,7 +39,7 @@ Autoloads: `CmdArgs`, `Game`, `Fx`, `Audio`, `UserSettings`, `InputDevice`.
 | 4 | Hitboxes | head and body `Hitbox` areas | hitscan rays only |
 | 5 | Triggers | `KillZone` | monitors 2 and 3 |
 
-Teammates walk through each other, and bullets pass through teammates. Corpses have no layer.
+In a net match the characters of other machines (puppets) have no body layer: see Networking. Teammates walk through each other, and bullets pass through teammates. Corpses have no layer.
 
 ## Character
 
@@ -61,7 +62,7 @@ a proportionally slower walk on the ground. Set `yaw` before calling `move_towar
 **Methods**: `respawn`, `kill(killer, weapon_id)`, `take_damage(amount, attacker, weapon_id, headshot) -> dealt`,
 `get_eye_position`, `get_aim_direction` (includes recoil), `get_aim_point` (chest), `get_head_position`,
 `has_line_of_sight(point)` (world only), `get_hull_height`, `can_stand`, `get_horizontal_speed`, `is_spawn_protected`.
-**State**: `health`, `alive`, `yaw`, `pitch`, `crouching`, `sprinting`, `wants_sprint`, `sliding`, `dodging`, `dodge_direction`, `dodge_cut_short`, `stamina`, `kills`, `deaths`, `velocity`, `weapons`, `visual`.
+**State**: `health`, `alive`, `seat`, `puppet`, `on_ground` (use it instead of `is_on_floor()` for anything seen or heard, a puppet never touches the floor), `yaw`, `pitch`, `crouching`, `sprinting`, `wants_sprint`, `sliding`, `dodging`, `dodge_direction`, `dodge_cut_short`, `stamina`, `kills`, `deaths`, `velocity`, `weapons`, `visual`.
 
 **Signals**: `damaged(amount, attacker, from_position, headshot)`, `died(killer, weapon_id, headshot)`,
 `respawned`, `health_changed(health)`, `identity_changed`, `hit_landed(victim, amount, headshot, killed)`,
@@ -247,7 +248,7 @@ empty one stays in its slot and can be drawn and restocked.
 weapons (`pickups` in `arena.tscn`) and calls `WeaponPickup.place(marker, def)`. There is no physics area: every pickup compares distances with
 `Game.characters` each tick. `WeaponPickup.all` lists the ones in the level, `get_drops()` the dropped ones, oldest first.
 
-- *Reach*: two checks. `is_in_reach` (for `use`, the prompt and bots) is a straight line of `reach` (2.2 m) in any direction, height included,
+- *Reach*: two checks. `is_in_reach` (for `use`, the prompt and bots) is a straight line of `reach` (1.5 m) in any direction, height included,
   from the feet to the pickup's origin on the floor; walls are not checked. `is_underfoot` (rounds taken without a key) is a cylinder:
   `walk_over_reach` (1.1 m) around and `walk_over_height` (1.3 m) up or down.
 - *Rounds*: whoever walks over a weapon they carry gets its rounds into the reserve, up to `WeaponDef.get_max_reserve()` (`max_reserve`, or
@@ -490,6 +491,8 @@ numbers in it, not SceneTree timers.
 `assets/avatars/*.glb` previews (else text cards). Spawn characters at their position *before* `add_child`,
 or the arena's sea `KillZone` sees them at the origin.
 
+**Net matches** go the same way with a `NetSession`: see Networking.
+
 **Add a setup option:** values in `App.CHOICES`, default in `App.options`, a row in `SetupMenu.ROWS`, apply it in
 `App._apply_config` (add a `MatchConfig` field if the match needs it).
 
@@ -508,6 +511,62 @@ With either, `--stamina=0.5` holds the player's stamina at that share (below the
 and add `--shots` to refresh `docs/shots/final_*.png`.
 
 The weapon selector row moved down (`SelectorView.TOP` = 62) to clear the score bar.
+
+## Networking
+
+LAN multiplayer over ENet (UDP 24680), desktop only. **Stage 1**: people join a running match and see each other move. No bots, damage or pickups in a net match yet; planned stages: 2 shooting, death,
+respawn and score, 3 bots in the empty seats, 4 pickups, hammer and sea, 5 polish.
+
+**Who decides what.** Every machine loads the level and moves its own character with the usual code: no input delay, no prediction, no corrections. All others are *puppets* that show what their
+owner's machine reported a moment ago. The host owns everything else: clock, score, end of the match, and with the later stages health, deaths, respawns, bots and pickups. Until then death in
+the sea and the respawn after it are up to each player's own machine. Nothing is protected against cheating.
+
+| file (`game/net/`) | role |
+|---|---|
+| `net.gd` (autoload `Net`) | connection, joining, seats, roster (`PlayerInfo` by seat), time-outs, ping. Knows nothing of characters. `_create_peer` is the only place that names ENet |
+| `net_codec.gd` (`NetCodec`) | every message as bytes, `PROTOCOL` |
+| `net_state.gd` (`NetState`) | one character at one moment |
+| `net_seats.gd` (`NetSeats`) | 16 seats, 0..7 cyan, 8..15 amber |
+| `snapshot_buffer.gd` | the last states of one puppet, read `delay` seconds back |
+| `character_puppet.gd` | puts a Character where the buffer says; stance, steps, jumps, landings, rolls |
+| `net_session.gd` (`NetSession extends MatchSession`) | the match: makes puppets, sends and takes in states |
+
+**Messages.** Reliable ones go through one RPC, the first byte is the `NetCodec.Kind`. The two frequent ones have an RPC and a channel each, unreliable and ordered.
+
+| message | from, to | when | content |
+|---|---|---|---|
+| `HELLO` | client, host | connected | protocol number, name, team wish, avatar |
+| `REFUSED` | host, client | | reason: other protocol number, match full |
+| `WELCOME` | host, client | after HELLO, and again for every new match | seat, map and rules, roster |
+| `LOADED` | client, host | the map is up | |
+| `PLAYER`, `LEFT` | host, clients | somebody takes or leaves a seat | `PlayerInfo`; seat |
+| own state | client, host | every tick (64 Hz) | one `NetState`, 36 bytes |
+| snapshot | host, clients | every 2nd tick | tick, phase, clock, scores, a `NetState` for everybody (594 bytes with 16) |
+
+- A changed layout needs a new `PROTOCOL`. Do not add RPCs to `Net`: Godot numbers them by name, so builds of different age could no longer refuse each other properly. Add a `Kind`.
+- `NetState.stamp` is the tick of the *owner's* clock, and the host passes states on as they came. So each buffer runs on the clock of the character's owner, and uneven packets between client and host do
+  not show on a third machine.
+- `NetState.life` goes up with each respawn: no gliding from the grave to the spawn. Stage 2 can use it to drop states from before a respawn that the host ordered.
+- Delay: `NetSession.CLIENT_DELAY` 80 ms, `HOST_DELAY` 40 ms. Too low shows in `net_stats` (console) or `--net-stats` as `missed`: ticks in which the next state had not come. Then a puppet moves on for
+  `EXTRAPOLATE_SEC` and waits.
+
+**Puppets.** `Character.follow(puppet)`: no motor, no weapon ticks, no intent; `_physics_process` only asks the puppet. `take_damage`, `apply_knockback` and `kill_by_world` do nothing on one. Its body is **not solid**: being put
+somewhere without a move pushes others away (4.4 m in the test), and what is in the way would be in the past anyway. Hitboxes stay, so shots find it. In a net match people therefore run through enemies.
+
+**Flow.** `App.net_role` is `&"host"`, `&"join"` or empty. The host's `launch_match` opens the port and starts a `NetSession`; REMATCH and RESTART do the same with the connection kept, and `Net.open_match` sends everybody a WELCOME, which
+makes their `App` load the match. The client's character enters its own match at once and everybody else's with its first state. `NetSession._on_seat_freed(seat)` is where a bot takes over in stage 3.
+A net match never pauses the tree: the menu holds the input (`InputHold`). Cheats are refused. A player counts as gone after 5 to 10 s without an answer, 40 s while loading a map.
+
+**Frame rate.** Every machine draws at its own rate, with its own settings; a net match changes neither vsync nor the frame limit of a window that is played in. Everything on the wire goes by the 64 Hz physics tick:
+sending the own state and the snapshots, and moving the puppets. At 30 fps a machine still runs 64 ticks a second, two or three per picture, so it sends just as many states, in small bunches that the buffers
+of the others even out; at 300 fps it sends no more than that, and the engine draws the puppets in between ticks like everything else.
+Only while the window has no focus (`UserSettings.run_in_background`) is the wait for vsync lifted, since a covered window can wait for ever and would stop its ticks. Meanwhile it is limited to
+the refresh rate of its screen (64 at least), or it would take the graphics card from the window in front. On focus the player's settings are back at once. With vsync off in the settings nothing is touched at all.
+
+**Test.** `test_net.gd` has the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (11 s, in real time, so not in the suite; a merge runs it) starts a host and two clients without windows, played by
+bots, on a random port, and compares where everybody was with where the others saw them. `--keep` keeps logs and reports. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
+
+User args: `--host`, `--join=ADDRESS[:PORT]`, `--port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--kill-limit`, `--time-limit`.
 
 ## Sandbox
 
@@ -641,6 +700,7 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `bot_god <name/all> [0/1]` | C; hits cost it no health |
 | `pickup <weapon> [place]`, `pad <weapon> <respawn_sec> [place]`, `pickup_clear` | C |
 | *`timescale`* `x`, `pause [0/1]`, `step [ticks]` | C |
+| `net_stats` | in a net match: ping and how smoothly the others' states arrive; no cheat |
 | `third_person [0/1]` | the view over the shoulder, like P; no cheat |
 | `freecam [0/1]` | C; the movement keys fly, Space up, Ctrl down, Shift faster |
 | `show <hitboxes/reach/damage/speed/distance> [0/1]`, `damage_reset` | C |
