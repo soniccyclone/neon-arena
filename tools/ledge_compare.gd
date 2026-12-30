@@ -3,7 +3,7 @@ extends SceneTree
 ## (game/perf/perf_switches.gd):   godot --headless --path . -s tools/ledge_compare.gd
 ## Per kind of place: how many snags there were (more than half the speed gone from one tick to the next), in how many of the tries somebody ended up elsewhere (up or not, through or not, fallen or not), and the largest distance.
 
-const SWITCHES: Array[String] = ["", "hull_margin", "fewer_pushouts", "no_edge_removal"]
+const SWITCHES: Array[String] = ["", "native_mover", "hull_margin", "fewer_pushouts", "no_edge_removal"]
 const DT: float = 1.0 / 64.0
 ## Every try has its own patch of world, this far from the next.
 const APART: float = 60.0

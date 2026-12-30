@@ -274,7 +274,7 @@ func test_cancelling_never_adds_to_the_speed_brought_in() -> void:
 				if not c.dodging:
 					top = maxf(top, c.get_horizontal_speed())
 			if every <= 27:
-				check(c._motor.dodge._entry_speed >= fast - 0.01, "nothing lost: %.2f" % c._motor.dodge._entry_speed)
+				check(c._motor.show().dodge._entry_speed >= fast - 0.01, "nothing lost: %.2f" % c._motor.show().dodge._entry_speed)
 			c.intent.move = Vector2(0, 1)
 			while c.dodging:
 				step([c], 1)
@@ -403,7 +403,7 @@ func test_only_a_press_during_the_roll_is_a_bullet_jump() -> void:
 		var buffered: bool = false
 		for i: int in 15:
 			check(d.dodging, "no jump out of it: %s, tick %d" % [jump_first, i])
-			buffered = buffered or (d.is_on_floor() and d._motor._jump_buffer > DT)
+			buffered = buffered or (d.is_on_floor() and d._motor.show()._jump_buffer > DT)
 			step([d], 1)
 		check(buffered and d.is_on_floor(), "landed while the jump was still buffered")
 		# Let go and pressed again, it is one.
@@ -756,10 +756,10 @@ func _travel(c: Character, dodges: String, hops: bool, strafes: bool, duration: 
 		var free: bool = not c.dodging or c._motor.dodge.progress > 0.99
 		c.intent.jump = hops and grounded and free and not c.intent.jump and not due and c.get_horizontal_speed() > c.tuning.run_speed + 0.2
 		if dodges == "bullet" and c.dodging:
-			c.intent.jump = c._motor.dodge._tick == 2
+			c.intent.jump = c._motor.show().dodge._tick == 2
 		var was: bool = c.dodging
 		step([c], 1)
-		rolls += int(c.dodging and (not was or c._motor.dodge._tick == 1))
+		rolls += int(c.dodging and (not was or c._motor.show().dodge._tick == 1))
 		if not c.dodging:
 			last = c.get_horizontal_speed()
 			top = maxf(top, last)

@@ -44,7 +44,7 @@ func _stand(floor_at: Vector3) -> Array:
 
 
 func _rests(c: Character) -> bool:
-	return c._motor._rested > 0
+	return c._motor.show()._rested > 0
 
 
 func test_a_body_at_rest_wakes() -> void:

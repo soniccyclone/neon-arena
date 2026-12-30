@@ -1,6 +1,7 @@
 extends TestBase
 ## The movement of a player, tick by tick, against a recording made before the ticks were made cheaper (ticket #64): 90 seconds of every move there is
-## (`moves_run.gd`). Whoever changes movement on purpose records it again: delete the file and run this test twice.
+## (`moves_run.gd`), with the engine's mover: how near `PerfSwitches.native_mover` stays to that one is in
+## `test_native_motor.gd`. Whoever changes movement on purpose records it again: delete the file and run this test twice.
 
 const MovesRun: GDScript = preload("res://tests/moves_run.gd")
 const RECORD: String = "res://tests/data/moves.bin"
@@ -11,7 +12,9 @@ const TOLERANCE: float = 0.01
 
 
 func test_every_move_goes_where_it_went_before() -> void:
+	PerfSwitches.turn("native_mover", false)
 	var way: PackedVector3Array = MovesRun.play(spawn(Vector3(0, 0, 15)), DT)
+	PerfSwitches.turn("native_mover", PerfSwitches.LIST["native_mover"][0])
 	if not FileAccess.file_exists(RECORD):
 		var kept: PackedVector3Array = []
 		for i: int in range(0, way.size(), EVERY * 2):

@@ -7,10 +7,10 @@ const STARTS: Array[Vector3] = [Vector3(0, 0, 15), Vector3(-14, 0, -6), Vector3(
 
 
 ## Where the character is after each tick, and next to it its velocity. `c` must not tick by itself.
-## Every six seconds it goes on from the next of `starts`.
-static func play(c: Character, delta: float, starts: Array[Vector3] = STARTS) -> PackedVector3Array:
+## Every six seconds it goes on from the next of `starts`. Another `seed_value` is another 90 seconds; `after` is called after each tick with its number.
+static func play(c: Character, delta: float, starts: Array[Vector3] = STARTS, seed_value: int = 64, after: Callable = Callable()) -> PackedVector3Array:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 64
+	rng.seed = seed_value
 	c.weapons.seed_spread(64)
 	var way: PackedVector3Array = []
 	var turn: float = 0.0
@@ -43,4 +43,6 @@ static func play(c: Character, delta: float, starts: Array[Vector3] = STARTS) ->
 		c._physics_process(delta)
 		way.append(c.global_position)
 		way.append(c.velocity)
+		if after.is_valid():
+			after.call(tick)
 	return way
