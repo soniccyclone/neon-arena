@@ -45,7 +45,8 @@ func _add_general() -> void:
 	_console.add("help", [_arg("[command]", _names)], "lists the commands, or explains one", NONE, _help)
 	_console.add_variable("cheats", "bool", "1 allows cheats in a normal match, until it ends", ["game"],
 			func() -> bool: return _console.cheats, _set_cheats)
-
+	_console.add_variable("perf", "bool", "1 shows live numbers about the frame rate during a match", NONE,
+			func() -> bool: return UserSettings.perf_overlay, func(on: bool) -> void: UserSettings.set_value(&"perf_overlay", on))
 
 	_console.add("clear", [], "empties the console", NONE, func(_args: Array) -> String:
 		_console.clear_requested.emit()

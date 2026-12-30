@@ -7,7 +7,7 @@ signal changed()
 const SECTION: String = "settings"
 const KEYS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"fov", &"master_volume",
 		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height", &"aim_toggle",
-		&"developer_tools", &"pad_look_x", &"pad_look_y", &"pad_invert_y", &"pad_dead_zone", &"pad_curve",
+		&"developer_tools", &"perf_overlay", &"pad_look_x", &"pad_look_y", &"pad_invert_y", &"pad_dead_zone", &"pad_curve",
 		&"pad_aim_assist", &"pad_sprint_toggle", &"pad_vibration"]
 ## Buses a volume slider drives.
 const BUSES: Dictionary[StringName, Array] = {
@@ -32,6 +32,8 @@ var vsync: bool = true
 var render_height: int = 0
 ## The switch for everything in `game/sandbox/`: the menu entry, the sandbox and the console. See `DevTools`.
 var developer_tools: bool = false
+## A few live numbers about the frame rate during a match. See `PerfOverlay`.
+var perf_overlay: bool = false
 ## Gamepad. Degrees per second with the right stick fully tilted.
 var pad_look_x: float = 220.0
 var pad_look_y: float = 140.0
@@ -127,7 +129,7 @@ func _apply_render_scale() -> void:
 
 
 func _apply_window() -> void:
-	if DisplayServer.get_name() == "headless" or CmdArgs.is_automated():
+	if DisplayServer.get_name() == "headless" or (CmdArgs.is_automated() and not CmdArgs.is_perf_run()):
 		return
 	var is_full: bool = DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
 	if is_full != fullscreen:

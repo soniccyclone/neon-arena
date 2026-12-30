@@ -1,0 +1,367 @@
+class_name PerfReport
+extends RefCounted
+## Turns what `PerfRecorder` measured into text that reads well in a chat, with everything as one line of JSON at its end, and
+## keeps the last few as files. Nothing personal may get in: see `PerfHardware`.
+
+const FOLDER: String = "user://perf"
+const KEEP: int = 10
+const MISSING: String = PerfHardware.NOT_AVAILABLE
+const SECTIONS: Array[String] = ["SUMMARY", "HARDWARE", "SETTINGS", "MATCH", "FRAME TIMES", "WHERE THE TIME GOES", "TICKS", "DRAWING",
+		"MEMORY", "LONGEST FRAMES", "THE FIRST 5 SECONDS", "OVER TIME", "DATA"]
+## [channel, label]. An indented one is part of the one before it that is not.
+const PARTS: Array[Array] = [
+	["own_scripts", "scripts: player, HUD, effects"],
+	["other_scripts", "scripts: other characters, animation"],
+	["deferred", "skeleton poses, HUD drawing, timers"],
+	["tick_bots", "ticks: bot brains, player input"],
+	["tick_characters", "ticks: characters, weapons, pickups"],
+	["tick_engine", "ticks: physics engine, navigation"],
+	["draw", "drawing, may include waiting"],
+	["draw_setup", "  preparing the scene"],
+	["draw_cpu", "  handing it to the graphics driver"],
+	["wait", "  the rest: driver, graphics card, screen"],
+	["outside", "waiting for the screen, input, sound"],
+]
+## What each part is called when it is the biggest.
+const SINKS: Dictionary[String, String] = {
+	"own_scripts": "scripts of the player, HUD and effects", "other_scripts": "scripts and animation of the other characters",
+	"deferred": "skeleton poses and HUD drawing", "tick_bots": "bot brains", "tick_characters": "movement and weapons of the characters",
+	"tick_engine": "the physics engine", "draw_setup": "preparing the scene for drawing", "draw_cpu": "handing the picture to the graphics driver",
+	"gpu": "the graphics card"}
+const USUAL_REFRESH_RATES: Array[float] = [60.0, 75.0, 90.0, 120.0, 144.0, 165.0, 240.0]
+const EVENTS: Array[String] = ["spawn", "death", "hammer shockwave"]
+
+var text: String = ""
+var data: Dictionary = {}
+## "limit" and "sink" in words, for the screen of the game.
+var limit: String = ""
+var sink: String = ""
+var file_path: String = ""
+var _lines: PackedStringArray = []
+
+
+## `snapshot` as made by `PerfRecorder.snapshot`, the rest as made by `PerfHardware`.
+func _init(snapshot: Dictionary, hardware: Array[Array], settings: Array[Array], refresh_rate: float) -> void:
+	data = snapshot.duplicate()
+	data["hardware"] = _to_dictionary(hardware)
+	data["settings"] = _to_dictionary(settings)
+	data["refresh_rate"] = refresh_rate
+	data["made"] = Time.get_datetime_string_from_system(false, true)
+	_judge()
+	_write(hardware, settings)
+	text = "\n".join(_lines) + "\n"
+
+
+static func from_recorder(recorder: PerfRecorder) -> PerfReport:
+	return PerfReport.new(recorder.snapshot(), PerfHardware.get_rows(), PerfHardware.get_settings(recorder.get_window()),
+			PerfHardware.get_refresh_rate())
+
+
+# --- Files --------------------------------------------------------------------------------------
+
+## Writes the report into `folder` and removes the oldest ones there. Saving again replaces its own file.
+func save(folder: String = FOLDER) -> Error:
+	DirAccess.make_dir_recursive_absolute(folder)
+	if file_path.is_empty():
+		var stem: String = "perf_%s_%s" % [str(data.made).replace(" ", "_").replace(":", "-"), data.match.map]
+		file_path = folder.path_join(stem + ".txt")
+		var copy: int = 2
+		while FileAccess.file_exists(file_path):
+			file_path = folder.path_join("%s_%d.txt" % [stem, copy])
+			copy += 1
+	var file: FileAccess = FileAccess.open(file_path, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_string(text)
+	file.close()
+	var files: PackedStringArray = list(folder)
+	for i: int in maxi(0, files.size() - KEEP):
+		DirAccess.remove_absolute(folder.path_join(files[i]))
+	return OK
+
+
+## The saved reports, oldest first.
+static func list(folder: String = FOLDER) -> PackedStringArray:
+	var files: PackedStringArray = []
+	if DirAccess.dir_exists_absolute(folder):
+		for file: String in DirAccess.get_files_at(folder):
+			if file.begins_with("perf_") and file.ends_with(".txt"):
+				files.append(file)
+	files.sort()
+	return files
+
+
+# --- Judgement ----------------------------------------------------------------------------------
+
+func _mean(channel: String) -> float:
+	return data.channels[channel].mean
+
+
+func _wait_ms() -> float:
+	return maxf(0.0, _mean("draw") - _mean("draw_setup") - _mean("draw_cpu"))
+
+
+## What the frame rate hangs on, and the most expensive part of that.
+func _judge() -> void:
+	var frame: float = maxf(0.001, _mean("frame"))
+	var gpu: float = _mean("gpu")
+	var busy: float = frame - _wait_ms() - _mean("outside")
+	var interval: float = 1000.0 / data.refresh_rate if data.refresh_rate > 0.0 else 0.0
+	var synced: bool = data.settings.get("vsync", "off") not in ["off", MISSING]
+	if interval == 0.0: # Browsers do not tell. A screen gives itself away: frames take just as long as one of its pictures.
+		for rate: float in USUAL_REFRESH_RATES:
+			if absf(data.main.median * rate / 1000.0 - 1.0) < 0.04:
+				interval = 1000.0 / rate
+	if not data.drawn:
+		limit = "nothing was drawn, so only the processor's share is real"
+	elif data.max_fps > 0 and data.main.median <= 1050.0 / data.max_fps:
+		limit = "the frame limit of %d: the processor needs %.1f ms of each %.1f ms" % [data.max_fps, busy, frame]
+	elif synced and interval > 0.0 and data.main.median <= interval * 1.05:
+		limit = "the screen: the game keeps up with it (vsync), the processor needs %.1f ms of each %.1f ms" % [busy, frame]
+	elif data.channels.draw_cpu.worst <= 0.0 and _mean("draw") > frame * 0.2:
+		limit = "not known: drawing takes %.1f ms of each %.1f ms frame, and how much of that is waiting cannot be measured here" % [_mean("draw"), frame]
+	elif gpu >= frame * 0.8:
+		limit = "the graphics card: busy %.1f ms of each %.1f ms frame" % [gpu, frame]
+	elif busy >= frame * 0.8:
+		limit = "the processor: busy %.1f ms of each %.1f ms frame" % [busy, frame]
+	elif gpu <= 0.0:
+		limit = "probably the graphics card, which cannot be timed here: the processor waits %.1f ms of each %.1f ms frame" % [frame - busy, frame]
+	else:
+		limit = "no single one: processor %.1f ms, graphics card %.1f ms of each %.1f ms frame%s" % [busy, gpu, frame,
+				"; vsync rounds up to the next picture of the screen" if synced else ""]
+	var most: float = 0.0
+	var biggest: String = ""
+	for part: String in SINKS:
+		if (part != "gpu" or gpu >= busy) and _mean(part) > most:
+			most = _mean(part)
+			biggest = part
+	sink = "%s, %.1f ms a frame" % [SINKS.get(biggest, MISSING), most]
+	data["limit"] = limit
+	data["sink"] = sink
+
+
+# --- Text ---------------------------------------------------------------------------------------
+
+func _write(hardware: Array[Array], settings: Array[Array]) -> void:
+	_lines.append("NEON ARENA PERFORMANCE REPORT   %s" % data.made)
+	_section("SUMMARY")
+	_row("frame rate", get_rate_line())
+	_row("limited by", limit)
+	_row("biggest cost", sink)
+	_row("hitches", _get_hitch_line())
+	_row("game speed", "%.0f %% of real time%s" % [100.0 * data.speed, "" if data.speed > 0.97 else ": too slow to run every tick"])
+	_section("HARDWARE")
+	for row: Array in hardware:
+		_row(row[0], row[1])
+	_section("SETTINGS")
+	for row: Array in settings:
+		_row(row[0], row[1])
+	_write_match()
+	_write_frames()
+	_write_parts()
+	_write_ticks()
+	_write_drawing()
+	_write_memory()
+	_section("LONGEST FRAMES", "after the first 5 s; ms")
+	_write_moments(data.moments)
+	_section("THE FIRST 5 SECONDS", "kept apart: shaders compile when something is first seen")
+	_row("start of the game", "%s to the first menu" % _seconds(data.launch_ms))
+	_row("loading the match", "%s to the end of its first frame" % _seconds(data.load_ms))
+	_row("frames", "%d, %.1f fps, %d over 33.3 ms, %d over 50 ms" % [data.opening.frames, data.opening.fps, data.opening.above["33.3"], data.opening.above["50"]])
+	_write_moments(data.opening_moments)
+	_write_timeline()
+	_section("DATA")
+	_lines.append(JSON.stringify(_rounded(data)))
+
+
+func get_rate_line() -> String:
+	return "%.1f fps average, %.1f fps 1 %% low, %.1f fps 0.1 %% low" % [data.main.fps, data.main.low_1, data.main.low_01]
+
+
+## A game can keep up on average and still stutter.
+func _get_hitch_line() -> String:
+	var count: int = data.main.above["50"]
+	if count == 0:
+		return "none (frames over 50 ms after the first 5 s)"
+	var parts: Dictionary[String, float] = {"scripts": 0.0, "deferred": 0.0, "physics": 0.0, "draw": 0.0, "outside": 0.0}
+	for moment: Dictionary in data.moments:
+		if moment.frame > 50.0:
+			for part: String in parts:
+				parts[part] += moment[part]
+	var most: String = parts.keys().reduce(func(a: String, b: String) -> String: return a if parts[a] >= parts[b] else b)
+	var names: Dictionary[String, String] = {"scripts": "scripts", "deferred": "skeleton poses and HUD drawing", "physics": "ticks",
+			"draw": "drawing", "outside": "waiting, input or sound"}
+	return "%d frames over 50 ms after the first 5 s, up to %.0f ms, mostly in %s" % [count, data.main.worst, names[most]]
+
+
+func _write_match() -> void:
+	var info: Dictionary = data.match
+	_section("MATCH")
+	_row("map", "%s (%s, %s bots)" % [info.map, info.kind, str(info.difficulty).to_lower()])
+	_row("characters", "%d, %.1f alive on average, %d bots%s" % [info.characters, data.alive, info.bots,
+			", and a bot plays for the player" if info.played_by_bot else ""])
+	_row("measured", "%.0f s, %d frames while paused left out, %d frames without the focus" % [data.recorded_sec, data.paused_frames, data.unfocused_frames])
+	_row("view", "third person %.0f %% of the time" % (100.0 * info.third_person_share))
+	_row("network", info.net)
+
+
+func _write_frames() -> void:
+	var main: Dictionary = data.main
+	var share: float = 100.0 / maxi(1, main.frames)
+	_section("FRAME TIMES", "after the first 5 s" if data.main.frames != data.opening.frames else "of the first 5 s, there is no more")
+	_row("frames", "%d in %.0f s" % [main.frames, main.seconds])
+	_row("ms", "median %.1f   95%% %.1f   99%% %.1f   worst %.1f" % [main.median, main.p95, main.p99, main.worst])
+	_row("too long", "over 16.7 ms: %d (%.1f %%)   over 33.3 ms: %d (%.1f %%)   over 50 ms: %d (%.1f %%)" % [
+			main.above["16.7"], main.above["16.7"] * share, main.above["33.3"], main.above["33.3"] * share, main.above["50"], main.above["50"] * share])
+	var parts: PackedStringArray = []
+	var from: float = 0.0
+	for bar: Array in main.histogram:
+		if bar[1] > 0:
+			parts.append("%s: %.1f%%" % ["%.0f-%.0f" % [from, bar[0]] if bar[0] > 0.0 else "over %.0f" % from, bar[1] * share])
+		from = bar[0]
+	_row("spread, ms", "   ".join(parts))
+
+
+func _write_parts() -> void:
+	_section("WHERE THE TIME GOES", "ms per frame, processor")
+	_lines.append("  %-40s %8s %8s %8s %7s" % ["", "average", "95%", "worst", "share"])
+	var frame: float = maxf(0.001, _mean("frame"))
+	for part: Array in PARTS:
+		var in_drawing: bool = part[0] in ["draw", "draw_setup", "draw_cpu", "wait"]
+		if in_drawing and not data.drawn:
+			_lines.append("  %-40s %s" % [part[1], MISSING])
+		elif part[0] in ["draw_setup", "draw_cpu", "wait"] and data.channels.draw_cpu.worst <= 0.0:
+			_lines.append("  %-40s %s" % [part[1], MISSING])
+		elif part[0] == "wait":
+			_lines.append("  %-40s %8.2f %8s %8s %6.0f%%" % [part[1], _wait_ms(), "", "", 100.0 * _wait_ms() / frame])
+		else:
+			var row: Dictionary = data.channels[part[0]]
+			_lines.append("  %-40s %8.2f %8.2f %8.2f %6.0f%%" % [part[1], row.mean, row.p95, row.worst, 100.0 * row.mean / frame])
+	var whole: Dictionary = data.channels.frame
+	_lines.append("  %-40s %8.2f %8.2f %8.2f %6.0f%%" % ["whole frame", whole.mean, whole.p95, whole.worst, 100.0])
+	var gpu: Dictionary = data.channels.gpu
+	if gpu.worst > 0.0:
+		_lines.append("  %-40s %8.2f %8.2f %8.2f %6.0f%%" % ["graphics card, at the same time", gpu.mean, gpu.p95, gpu.worst, 100.0 * gpu.mean / frame])
+	else:
+		_lines.append("  %-40s %s" % ["graphics card, at the same time", MISSING])
+
+
+func _write_ticks() -> void:
+	var steps: Array = data.steps
+	var frames: int = maxi(1, data.main.frames + data.opening.frames if data.main.frames != data.opening.frames else data.main.frames)
+	var physics: Dictionary = data.channels.physics
+	var ticks_per_frame: float = float(data.ticks) / frames
+	_section("TICKS", "%d a second are due; a slow machine runs several per frame" % data.tick_rate)
+	_row("all ticks, ms/frame", "average %.2f   95%% %.2f   worst %.2f" % [physics.mean, physics.p95, physics.worst])
+	_row("one tick, ms", "%.2f on average, %.1f %% of all time" % [physics.mean / maxf(0.001, ticks_per_frame), 100.0 * physics.mean / maxf(0.001, _mean("frame"))])
+	var parts: PackedStringArray = []
+	var many: int = 0
+	for count: int in steps.size():
+		if count >= 4:
+			many += steps[count]
+		else:
+			parts.append("%d: %.1f%%" % [count, 100.0 * steps[count] / frames])
+	parts.append("4 or more: %.1f%%" % (100.0 * many / frames))
+	_row("ticks in a frame", "   ".join(parts))
+	_row("limit of %d reached" % data.max_steps, "%d times%s" % [data.max_step_hits, ": the game ran slower than it should then" if data.max_step_hits > 0 else ""])
+	_row("navigation, ms", "%.2f, worst of each second on average" % data.navigation_ms if data.navigation_ms > 0.0 else MISSING)
+
+
+func _write_drawing() -> void:
+	_section("DRAWING", "per frame")
+	if not data.drawn:
+		_row("everything", MISSING)
+		return
+	for row: Array in [["draw calls", "draw_calls"], ["triangles, lines, points", "primitives"], ["objects", "objects"]]:
+		_row(row[0], "%.0f average, %.0f peak" % [data[row[1]].mean, data[row[1]].peak])
+	_row("draw calls by kind", "3D view %.0f, shadows %.0f, HUD %.0f" % [data.calls_3d, data.calls_shadow, data.calls_2d])
+	_lines.append("  %-16s %8s %10s %18s %14s" % ["draw calls", "frames", "ms/frame", "processor drawing", "graphics card"])
+	for row: Dictionary in data.by_load:
+		_lines.append("  %-16s %8d %10.2f %18.2f %14s" % ["%d to %d" % [row.from, row.from + PerfRecorder.LOAD_STEP - 1], row.frames, row.ms,
+				row.draw_cpu_ms, "%.2f" % row.gpu_ms if row.gpu_ms > 0.0 else MISSING])
+
+
+func _write_memory() -> void:
+	_section("MEMORY")
+	var peak: float = PerfHardware.get_process_peak_mb()
+	_row("whole game, peak", "%.0f MB" % peak if peak > 0.0 else MISSING)
+	_row("video memory, peak", _megabytes(data.video_bytes))
+	_row("textures, peak", _megabytes(data.texture_bytes))
+	_row("engine's own count", _megabytes(data.static_bytes) + (" (only in debug builds)" if data.static_bytes <= 0.0 else ""))
+	_row("nodes, peak", "%.0f" % data.nodes)
+	_row("orphan nodes", "%.0f" % data.orphans if OS.is_debug_build() else MISSING + " (only in debug builds)")
+
+
+func _write_moments(moments: Array) -> void:
+	if moments.is_empty():
+		_lines.append("  none")
+		return
+	_lines.append("  %7s %7s %8s %6s %6s %6s %8s %6s %6s %6s %6s  %s" % ["at", "frame", "scripts", "poses", "ticks", "draw", "outside", "gpu", "ticks",
+			"calls", "alive", "just before, * = for the first time"])
+	_lines.append("  %7s %7s %8s %6s %6s %6s %8s %6s %6s" % ["s", "ms", "ms", "ms", "ms", "ms", "ms", "ms", "count"])
+	for m: Dictionary in moments:
+		var events: PackedStringArray = []
+		for i: int in EVENTS.size():
+			if int(m.events) & (1 << i):
+				events.append(EVENTS[i])
+		for what: String in m.firsts:
+			events.append("*" + what)
+		_lines.append("  %7.1f %7.1f %8.1f %6.1f %6.1f %6.1f %8.1f %6s %6d %6d %6d  %s" % [m.at, m.frame, m.scripts, m.deferred, m.physics, m.draw,
+				m.outside, "%.1f" % m.gpu if m.gpu > 0.0 else "-", m.steps, m.draw_calls, m.alive, ", ".join(events) if not events.is_empty() else "-"])
+
+
+## Down the page one line per measure, across one number for every 5 s, so that ten minutes still fit.
+func _write_timeline() -> void:
+	_section("OVER TIME", "one number for every %.0f s; ms are averages per frame" % PerfRecorder.SLICE_SEC)
+	var names: Dictionary[String, String] = {"fps": "fps", "low": "slowest frame, fps", "scripts_ms": "scripts, poses", "physics_ms": "ticks",
+			"draw_ms": "drawing and wait", "gpu_ms": "graphics card", "draw_calls": "draw calls"}
+	for key: String in names:
+		var values: PackedStringArray = []
+		var empty: bool = true
+		for slice: Array in data.timeline:
+			var value: float = 0.0
+			match key:
+				"fps": value = 1000.0 / slice[1] if slice[1] > 0.0 else 0.0
+				"low": value = 1000.0 / slice[2] if slice[2] > 0.0 else 0.0
+				_: value = slice[PerfRecorder.SLICE_FIELDS.find(StringName(key))]
+			empty = empty and value <= 0.0
+			values.append(("%.1f" if key.ends_with("_ms") else "%.0f") % value)
+		_row(names[key], " ".join(values) if not empty else MISSING)
+
+
+func _section(title: String, note: String = "") -> void:
+	_lines.append("")
+	_lines.append(title + ("  (%s)" % note if not note.is_empty() else ""))
+
+
+func _row(label: String, value: String) -> void:
+	_lines.append("  %-24s %s" % [label, value])
+
+
+static func _seconds(ms: float) -> String:
+	return "%.1f s" % (ms / 1000.0) if ms >= 0.0 else MISSING
+
+
+static func _megabytes(bytes: float) -> String:
+	return "%.0f MB" % (bytes / 1048576.0) if bytes > 0.0 else MISSING
+
+
+static func _to_dictionary(rows: Array[Array]) -> Dictionary:
+	var found: Dictionary = {}
+	for row: Array in rows:
+		found[row[0]] = row[1]
+	return found
+
+
+## Two decimals are plenty, and the line stays short enough to paste.
+static func _rounded(value: Variant) -> Variant:
+	if value is float:
+		return snappedf(value, 0.01) if absf(value) < 1000.0 else roundf(value)
+	if value is Array:
+		return (value as Array).map(_rounded)
+	if value is Dictionary:
+		var copy: Dictionary = {}
+		for key: Variant in value:
+			copy[key] = _rounded(value[key])
+		return copy
+	return value

@@ -25,4 +25,5 @@ func _build() -> void:
 	if _dev_tools:
 		add_button("DEVELOPER MENU", &"dev_menu")
 	add_button("RESTART MATCH", &"restart")
+	add_button("PERFORMANCE REPORT", &"perf")
 	add_button("QUIT TO MENU", &"menu", null, 300.0, &"back")
