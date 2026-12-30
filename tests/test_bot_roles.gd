@@ -370,7 +370,7 @@ func test_bots_use_the_map() -> void:
 	for map: String in MAPS:
 		await _open(map)
 		var sim: BotSim = BotSim.new()
-		sim.base_seed = 2
+		sim.base_seed = 1 + _seed
 		add_child(sim)
 		sim.start(8)
 		await _run(150.0)

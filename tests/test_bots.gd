@@ -307,7 +307,7 @@ func test_brain_can_be_removed_and_added_any_time() -> void:
 
 func test_greybox_match_4v4() -> void:
 	var sim: BotSim = BotSim.new()
-	sim.base_seed = 4
+	sim.base_seed = 3 + _seed
 	add_child(sim)
 	sim.start(4)
 	await _run(60.0)
@@ -331,7 +331,7 @@ func test_arena_match_8v8() -> void:
 	var sim: BotSim = BotSim.new()
 	# Any change to the map or the bots makes another match of a seed. With 5, two bots now shoot at each other for 7.5 s from the
 	# doorways they strafe in, which counts as standing still.
-	sim.base_seed = 1
+	sim.base_seed = _seed
 	add_child(sim)
 	sim.start(8)
 	await _run(60.0)

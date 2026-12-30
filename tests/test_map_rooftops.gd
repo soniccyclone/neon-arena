@@ -325,7 +325,7 @@ func test_light_is_put_back() -> void:
 
 func test_match_8v8() -> void:
 	var sim: BotSim = BotSim.new()
-	sim.base_seed = 1
+	sim.base_seed = _seed
 	add_child(sim)
 	_fast(true)
 	sim.start(8)
