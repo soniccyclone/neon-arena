@@ -463,7 +463,7 @@ func test_host_match_never_freezes() -> void:
 	var app: App = await _make_app()
 	var session: NetSession = await _host(app)
 	check(session != null and Net.is_host(), "hosting")
-	check(Game.characters.size() == 16 and Net.count_people() == 1 and WeaponPickup.all.is_empty(), "with 15 bots, without weapons on the map")
+	check(Game.characters.size() == 16 and Net.count_people() == 1 and WeaponPickup.all.size() > 5, "with 15 bots, and the weapons on the map")
 	check(Game.config.difficulty == MatchConfig.Difficulty.HARD and session._brains.all(func(b: BotBrain) -> bool:
 		return b.difficulty == MatchConfig.Difficulty.HARD), "of the skill chosen")
 	check(session.player.team == 1 and session.player.seat == 8 and session.player.avatar_id == &"female", "as chosen")
