@@ -212,3 +212,20 @@ slides, so "at least".
 | at a wall, in a corner, on a head | 2 to 3 tests | as before | 45 to 56, head 8 | 45 to 56, head 9 |
 
 In a match, per move: 1.00 sweep, 0.85 rays, 0.20 contacts on the arena, 0.97, 0.91 and 0.01 on the rooftops; 96 to 97 of 100 moves need no `move_and_slide`.
+
+# Stages 1 to 4 together
+
+As the game comes, and the same with `--perf-on=native_mover`; 6 pairs of runs of 30 s per map in turns, nothing else running. In brackets the range of the runs; "±" is the standard error of the difference.
+
+| ms per tick | arena, as it comes | arena, `native_mover` | rooftops, as it comes | rooftops, `native_mover` |
+|---|---|---|---|---|
+| whole tick, mean | 1.098 (1.046 to 1.128) | 0.752 (0.718 to 0.791), -0.346 ±0.013 | 0.964 (0.934 to 1.006) | 0.748 (0.725 to 0.762), -0.215 ±0.014 |
+| the dearest 5 % begin at | 1.434 | 1.058 | 1.277 | 1.073 |
+| the dearest 1 % begin at | 1.613 | 1.307 | 1.462 | 1.286 |
+| dearest tick of a run | 2.156 | 1.910, -0.25 ±0.26 | 1.925 | **2.327, +0.40 ±0.10** |
+| bot brains, mean | 0.315 | 0.325, +0.010 ±0.004 | 0.326 | 0.326, 0.000 ±0.005 |
+
+With `native_mover` the single dearest tick of a run is dearer on the rooftops, not cheaper. It comes from "characters, weapons, pickups"; why was not looked into.
+
+With the three bot switches off the merged version plays six seeded matches exactly as the game did before stage 3, with `native_motor` and with the scripts. As it comes it plays them exactly as stage 3 does without stage 4. With `native_mover` on there is
+nothing to compare with bit by bit: it moves bodies by fractions of a millimetre differently, and the matches part ways.
