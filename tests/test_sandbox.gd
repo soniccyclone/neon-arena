@@ -412,6 +412,49 @@ func test_hammer_blast_recipe_shows_the_edge() -> void:
 	await _close()
 
 
+func test_hammer_walk_in_recipe() -> void:
+	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("hammer_walk_in"))
+	app.session.controller.spectate = true
+	var runner: Character = tools.bots.find("Runner")
+	for i: int in 200:
+		await get_tree().physics_frame
+		if _flat(runner.global_position, tools.player.global_position) < 7.0:
+			break
+	tools.player.intent.fire_pressed = true
+	var thrown: Array[Character] = []
+	runner.knocked_back.connect(func(by: Character) -> void: thrown.append(by))
+	var from: float = 0.0
+	var farthest: float = 0.0
+	for i: int in 80:
+		await get_tree().physics_frame
+		if thrown.is_empty():
+			from = runner.global_position.z
+		farthest = maxf(farthest, from - runner.global_position.z)
+	check(thrown == [tools.player] and farthest > 2.0, "the runner flies back: %.1f m" % farthest)
+	# The other half: the player runs at a hammer.
+	var smasher: Character = tools.bots.find("Smasher")
+	tools.teleport([0, 0, -26])
+	var hits: Array[Character] = []
+	tools.player.knocked_back.connect(func(by: Character) -> void: hits.append(by))
+	for turn: int in 2: # More than once: its charges do not run out.
+		var before: int = hits.size()
+		for i: int in 200:
+			await get_tree().physics_frame
+			if hits.size() > before:
+				break
+		from = tools.player.global_position.z
+		farthest = 0.0
+		for i: int in 40:
+			tools.player.intent.yaw = 0.0
+			tools.player.intent.move = Vector2(0, 1)
+			await get_tree().physics_frame
+			farthest = maxf(farthest, tools.player.global_position.z - from)
+		tools.player.intent.move = Vector2.ZERO
+		check(hits.size() > before and hits[-1] == smasher and farthest > 1.5, "the player as well: %.1f m" % farthest)
+		tools.teleport([0, 0, -26])
+	await _close()
+
+
 ## On the arena: the dummy on the pier flies into the sea, then the player walks off and comes back.
 func test_sea_recipe() -> void:
 	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("sea_edges"))
