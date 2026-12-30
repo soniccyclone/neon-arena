@@ -10,6 +10,8 @@ extends Node
 ##   --probe-fight          write down every hit, death and shot too, and stop on the results. The host lets both teams start close together
 ##                          and return after a second
 ##   --probe-bots           with --probe-fight, on the host: its bots are part of it, and also start close to each other. Everybody writes down the 16
+##   --probe-grab           with --probe-fight and --autotest: Ann and Ben reach for every weapon on the map in the same moment, then she throws him with the
+##                          hammer, once into the sea, and takes the rifle that he leaves (`Grabber`). Everybody writes down what lies on the map at the end
 ##   --probe-cost=SEC       time the scripts of every tick of a match, with or without friends, print it and end after so many seconds
 ##   --probe-browse         open JOIN and join the match of the host called Host from the list (with --scripted)
 ##   --probe-watch          stay on JOIN, write down the list, and end once Host's match has been on it and is gone (with --scripted)
@@ -75,6 +77,7 @@ func _ready() -> void:
 				_friend_killed_bot = _friend_killed_bot or (killer.puppet != null and victim in bots))
 		Game.damage_claimed.connect(func(_v: Character, _a: float, _by: Character, _w: StringName, _h: bool) -> void:
 			_claimed_at = Time.get_ticks_usec() / 1000.0)
+	Game.match_ended.connect(func(_w: int) -> void: _write_down_items())
 	_app = (load("res://game/match/app.tscn") as PackedScene).instantiate() as App
 	add_child(_app)
 	Engine.max_fps = int(_arg("fps", 60))
@@ -129,6 +132,110 @@ class Gladiator extends Node:
 		c.intent.fire = fposmod(_age, 0.8) < 0.4
 
 
+## Plays by the clock of the match, which is the same on all machines but for some milliseconds.
+class Grabber extends Node:
+	const FIRST_SEC: float = 8.0
+	const EACH_SEC: float = 0.5
+	const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
+	const HAMMER: WeaponDef = preload("res://game/weapons/defs/hammer.tres")
+
+	var report: Dictionary
+	var session: NetSession
+	var _me: Character
+	var _pads: Array[WeaponPickup] = []
+	var _done: Dictionary = {}
+	var _asked_at: float = -1.0
+	var _home: Transform3D
+	var _thrown_from: Vector3 = Vector3.INF
+
+	func _init() -> void:
+		process_physics_priority = -10
+
+	func _ready() -> void:
+		_me = get_parent() as Character
+		for id: int in session.items.by_id:
+			if id < NetItems.FIRST_DROP:
+				_pads.append(session.items.by_id[id])
+		report.grabs = []
+		report.answer_ms = []
+		var places: Array[Node] = get_tree().get_nodes_in_group("spawn_team1")
+		_home = (places[0] as Node3D).global_transform
+		_me.knocked_back.connect(func(_by: Character) -> void: _thrown_from = _me.global_position)
+
+	## True once, when the clock gets there.
+	func _at(sec: float) -> bool:
+		if Game.time_elapsed < sec or Game.time_elapsed > sec + 0.3 or _done.has(sec):
+			return false
+		_done[sec] = true
+		return true
+
+	func _put(at: Vector3, look_at: Vector3) -> void:
+		_me.global_position = at
+		_me.velocity = Vector3.ZERO
+		_me.intent.look_at_point(at + Vector3.UP * _me.get_view_height(), look_at)
+
+	func _physics_process(_delta: float) -> void:
+		_me.intent.clear_one_shots()
+		if _asked_at >= 0.0 and not session.items.is_waiting():
+			report.answer_ms.append(Time.get_ticks_usec() / 1000.0 - _asked_at)
+			_asked_at = -1.0
+		if Game.state != Game.MatchState.PLAYING or _me.display_name not in ["Ann", "Ben"]:
+			return
+		var ann: bool = _me.display_name == "Ann"
+		for i: int in _pads.size():
+			var pad: WeaponPickup = _pads[i]
+			var now: float = FIRST_SEC + EACH_SEC * i
+			if _at(now):
+				_me.weapons.reset_loadout()
+				_put(pad.global_position + Vector3(0.4 if ann else -0.4, 0.1, 0), pad.get_centre())
+			if _at(now + (0.13 if ann and i % 2 == 0 else 0.15)): # Now the one is a tick ahead, now the other.
+				_me.intent.use = true
+				var before: bool = pad.available and _me.weapons.get_weapon(pad.def.id) == null
+				report.grabs.append([pad.net_id, before, false])
+				_asked_at = Time.get_ticks_usec() / 1000.0
+			if _at(now + 0.4):
+				report.grabs[-1][2] = _me.weapons.get_weapon(pad.def.id) != null
+		_fight(ann, FIRST_SEC + EACH_SEC * _pads.size() + 0.5)
+
+	func _fight(ann: bool, from: float) -> void:
+		var ahead: Vector3 = -_home.basis.z
+		_me.intent.fire = false
+		for turn: int in 2:
+			var start: float = from + 4.0 * turn
+			if _at(start):
+				_me.weapons.reset_loadout()
+				if ann:
+					_me.weapons.take(HAMMER, 5, 0)
+					_me.weapons.equip(&"hammer")
+				else:
+					_me.weapons.take(SNIPER, 3, 1)
+				var away: float = 0.0 if ann else 3.0 - 1.8 * turn
+				_put(_home.origin + ahead * away + Vector3.UP * 0.1, _home.origin + ahead * 6.0 + Vector3.UP * 1.5)
+			if ann:
+				_me.intent.fire = _me.intent.fire or (Game.time_elapsed > start + 0.8 and Game.time_elapsed < start + 0.9)
+		if not ann and _thrown_from.is_finite() and Game.time_elapsed > from + 1.4 and not report.has("thrown"):
+			report.thrown = _me.global_position.distance_to(_thrown_from)
+			_me.global_position = Vector3(300, KillZone.sea_level + 3.0, 0)
+		if ann and _at(from + 5.5):
+			for drop: WeaponPickup in WeaponPickup.get_drops():
+				if drop.def == SNIPER and drop.magazine == 3:
+					_put(drop.global_position + Vector3.UP * 0.1, drop.get_centre())
+		if ann and _at(from + 5.7):
+			_me.intent.use = true
+		if ann and _at(from + 6.2):
+			var rifle: WeaponInstance = _me.weapons.get_weapon(&"sniper")
+			report.rifle = [rifle.magazine, rifle.reserve] if rifle != null else []
+
+
+## What lies on the map, by number: weapon, there now, dropped, rounds. Taken in the moment when the match ends: whatever the host has said until then has come.
+func _write_down_items() -> void:
+	var all: Dictionary = {}
+	for id: int in (_app.session as NetSession).items.by_id:
+		var p: WeaponPickup = (_app.session as NetSession).items.by_id[id]
+		all[id] = [p.def.id, p.available, p.dropped, p.magazine, p.reserve, snapped(p.global_position, Vector3.ONE * 0.01)]
+	_report.items = all
+
+
 ## Both teams start within sight of each other, at places of the first one.
 func _prepare_fight() -> void:
 	Game.config.respawn_delay_sec = 1.0
@@ -151,11 +258,17 @@ func _prepare_fight() -> void:
 
 
 func _arm(c: Character) -> void:
+	var next: Node = Gladiator.new()
+	if CmdArgs.extra.has("probe-grab"):
+		var grabber: Grabber = Grabber.new()
+		grabber.report = _report
+		grabber.session = _app.session as NetSession
+		next = grabber
 	for child: Node in c.get_children():
 		if child is BotBrain:
 			(_app.session as NetSession)._brains.erase(child)
 			child.free()
-	c.add_child(Gladiator.new())
+	c.add_child(next)
 
 
 func _bots(session: NetSession) -> Array:
@@ -251,7 +364,9 @@ func _watch(session: NetSession, delta: float) -> void:
 	if session.get_instance_id() != _last_session: # The loading screen between two matches can be shorter than a tick.
 		_last_session = session.get_instance_id()
 		_note("new match")
-		if CmdArgs.extra.has("probe-fight") and Net.is_host():
+		if CmdArgs.extra.has("probe-grab"):
+			Game.config.respawn_delay_sec = 1.0
+		elif CmdArgs.extra.has("probe-fight") and Net.is_host():
 			_prepare_fight()
 		if CmdArgs.extra.has("probe-fight") and CmdArgs.autotest:
 			_arm(session.player)

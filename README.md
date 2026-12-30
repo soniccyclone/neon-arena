@@ -23,7 +23,7 @@ Defaults: first to 50 kills or 10 minutes, normal bots.
 ### With friends on one network (LAN)
 
 Desktop build only. The same 8 v 8 as alone, with your friends in it: bots play in every seat that nobody has taken, on both teams. Whoever joins takes the seat of a bot, and when they leave a bot takes it back. Shooting, health,
-kills, respawns, the clock, the score and the results are the same on every machine. Not there yet: weapons to pick up, so everybody fights with the machine gun, the pistol and the katana.
+kills, respawns, the clock, the score and the results are the same on every machine. So are the weapons on the map: a weapon goes to whoever is first, what the dead and the leaving drop lies there for all, and the hammer throws people on other machines too.
 
 - **Host**: main menu > HOST > choose map, limits, bots, bot skill and team > pick a character. With BOTS off the match has people only: seats that nobody has taken stay empty, so the teams can be uneven, and a friend who leaves is not replaced. The game remembers the choice. The address to type is in the top left corner until the first friend is there, and in the menu (Esc).
 - **Friends**: main menu > JOIN > pick the match from the list > pick a character. They drop into the running match, at a spawn point of their team, with a fresh account. Friends who want to play together pick the same team in JOIN; they get it unless 8 people are on it already, and then the other one. Up to 16 people, all with the same version of the game.
