@@ -564,6 +564,7 @@ Fix it in $wt, commit there, then: ticket.sh merge $N --continue"
 	say "tests: $(grep -E '^[0-9]+ passed' "$log")"
 	heavy playthrough "$wt" timeout 300 godot --headless --path . --fixed-fps 64 res://tests/e2e/e2e.tscn -- --scripted || die "the scripted playthrough failed, nothing was merged: $STATE/$N/log/playthrough.log"
 	say "playthrough: $(grep -E '[0-9]+ checks' "$STATE/$N/log/playthrough.log" | tail -n 1)"
+	[ ! -f "$wt/tools/net_test.py" ] || heavy net "$wt" timeout 120 python3 tools/net_test.py || die "the LAN test failed, nothing was merged: $STATE/$N/log/net.log"
 	put tested "$tree"
 }
 

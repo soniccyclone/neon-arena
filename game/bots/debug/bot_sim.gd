@@ -44,7 +44,7 @@ var tracks: Array[Track] = []
 var kills_by_weapon: Dictionary[StringName, int] = {}
 ## Weapons swapped for, times that rounds were taken and how many, and times that a map pickup gave either.
 var pickups: Dictionary[String, int] = {"swaps": 0, "restocks": 0, "rounds": 0, "map": 0}
-## Hammers taken, swings that came down, kills by the swing itself and by the shockwave, victims thrown, and deaths in the sea after that.
+## Hammers taken, swings that came down, kills by the swing itself and by the shockwave, victims thrown, and deaths in the sea or the street after that.
 var hammer: Dictionary[String, int] = {"taken": 0, "swings": 0, "wave": 0, "thrown": 0, "sea": 0}
 ## Dropped weapons lying around: summed over the ticks, and the most at once.
 var drops_sum: int = 0
@@ -227,14 +227,14 @@ func get_report() -> String:
 	for t: Track in tracks:
 		shots += t.shots
 		hits += t.hits
-	lines.append("SEA %d by themselves, %d thrown in" % [world_deaths, hammer["sea"]])
+	lines.append("FALLS %d by themselves, %d thrown over the edge" % [world_deaths, hammer["sea"]])
 	lines.append("RATE %.1f kills/min, first to %d at %.1f min, kills per lane %s, hit rate %.0f %%, world deaths in the first 10 s: %d" % [
 			kills / elapsed * 60.0, MATCH_KILLS, match_minutes if match_minutes > 0.0 else elapsed / 60.0 * MATCH_KILLS / maxf(1.0, Game.scores.max()),
 			lane_kills, 100.0 * hits / maxi(1, shots), early_world_deaths])
 	lines.append("PICKUPS %d swaps, %d restocks with %d rounds; %d of both from map pickups; drops alive: mean %.1f, peak %d, %.1f %% of the time at the limit" % [
 			pickups["swaps"], pickups["restocks"], pickups["rounds"], pickups["map"], float(drops_sum) / maxi(1, ticks), drops_peak, 100.0 * drops_full / maxi(1, ticks)])
 	var direct: int = kills_by_weapon.get(&"hammer", 0) - hammer["wave"] - hammer["sea"]
-	lines.append("HAMMER %d taken, %d swings, %d kills by the swing, %d thrown by the shockwave, %d of them killed by it, %d by the sea" % [
+	lines.append("HAMMER %d taken, %d swings, %d kills by the swing, %d thrown by the shockwave, %d of them killed by it, %d by the fall" % [
 			hammer["taken"], hammer["swings"], direct, hammer["thrown"], hammer["wave"], hammer["sea"]])
 	for id: StringName in by_weapon:
 		var used: Dictionary = by_weapon[id]
@@ -360,7 +360,7 @@ func _on_kill(killer: Character, victim: Character, weapon_id: StringName, heads
 	if not tracks.is_empty() and tracks[0].brain.world != null:
 		lane_kills[tracks[0].brain.world.get_lane_at(victim.global_position)] += 1
 	headshots += int(headshot)
-	hammer["sea"] += int(weapon_id == &"hammer" and victim.in_sea)
+	hammer["sea"] += int(weapon_id == &"hammer" and (victim.in_sea or victim.global_position.y < KillZone.drop_level))
 	kills_by_weapon[weapon_id] = kills_by_weapon.get(weapon_id, 0) + 1
 	kill_distances.append(killer.global_position.distance_to(victim.global_position))
 	(_get_use(weapon_id)["distances"] as Array).append(kill_distances[-1])

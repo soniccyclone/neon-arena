@@ -5,6 +5,7 @@ config_version=5
 
 config/name="Neon Arena"
 config/description="Single-player neon arena shooter against bots"
+config/version="dev"
 run/main_scene="res://game/match/app.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.png"
@@ -21,6 +22,7 @@ Fx="*res://game/fx/fx.gd"
 Audio="*res://game/audio/audio.gd"
 UserSettings="*res://game/match/user_settings.gd"
 InputDevice="*res://game/core/input_device.gd"
+Net="*res://game/net/net.gd"
 
 [debug]
 

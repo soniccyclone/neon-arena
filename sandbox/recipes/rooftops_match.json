@@ -3,7 +3,7 @@
 	"notes": [
 		"A match without an end or a score to reach. Do the three ways across all see fights? Do you have to go far, or do you die on arrival?",
 		"Is anybody hard to see against the night, and do the long views (helipad, building site) give snipers too much or too little?",
-		"Bots cross by the bridges and know no jumps over the gaps; now and then one falls by itself. Throw one off with the hammer from the hotel roof: that is your kill."
+		"Bots cross by the bridges, know no jumps over the gaps and keep away from the edges. Throw one off with the hammer from the hotel roof: that is your kill."
 	],
 	"map": "rooftops",
 	"player": {"at": "spawn_t0_01", "yaw": -90, "team": "cyan"},

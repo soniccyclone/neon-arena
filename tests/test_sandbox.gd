@@ -473,6 +473,39 @@ func test_sea_recipe() -> void:
 	await _close()
 
 
+## On the rooftops: bots fight beside the edge for a while and stay up there; the player walks off, once, and comes back.
+func test_rooftops_edges_recipe() -> void:
+	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("rooftops_edges"))
+	app.session.controller.spectate = true
+	var falls: Array[String] = []
+	var kills: Array[int] = [0]
+	var note: Callable = func(killer: Character, victim: Character, _id: StringName, _headshot: bool) -> void:
+		kills[0] += int(killer != null)
+		if killer == null:
+			falls.append(victim.display_name)
+	Game.kill_reported.connect(note)
+	_fast(true)
+	await _ticks(seconds(20.0))
+	check(falls.is_empty() and kills[0] > 0, "nobody falls, they fight: %s, %d kills" % [falls, kills[0]])
+	tools.teleport([-21, 4.05, 24])
+	var before: int = tools.player.deaths
+	for i: int in seconds(6.0):
+		tools.player.intent.yaw = PI
+		tools.player.intent.move = Vector2(0, 1) if tools.player.deaths == before else Vector2.ZERO
+		await get_tree().physics_frame
+	_fast(false)
+	Game.kill_reported.disconnect(note)
+	check(falls.count(tools.player.display_name) == 1 and tools.player.deaths == before + 1, "one death: %s" % [falls])
+	check(tools.player.alive and _flat(tools.player.global_position, Vector3(-21, 0, 24)) < 0.3, "back on the roof: %s" % tools.player.global_position)
+	await _close()
+
+
+func _fast(on: bool) -> void:
+	Engine.time_scale = 8.0 if on else 1.0
+	Engine.physics_ticks_per_second = 512 if on else 64
+	Engine.max_physics_steps_per_frame = 32 if on else 8
+
+
 func test_state_round_trip() -> void:
 	var source: Dictionary = {"title": "Round trip", "notes": ["one", "two"],
 		"player": {"at": "lane_25", "yaw": 90, "team": "amber", "avatar": "female", "health": 70,

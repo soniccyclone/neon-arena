@@ -65,7 +65,12 @@ func _physics_process(delta: float) -> void:
 		_respawns[c] -= delta
 		if _respawns[c] <= 0.0:
 			_respawns.erase(c)
-			c.respawn(_spawn_transform(c), Game.config.spawn_protection_sec)
+			_respawn(c, _spawn_transform(c), Game.config.spawn_protection_sec)
+
+
+## Brings a dead character back.
+func _respawn(c: Character, at: Transform3D, protection_sec: float) -> void:
+	c.respawn(at, protection_sec)
 
 
 func _spawn_transform(c: Character) -> Transform3D:
@@ -134,12 +139,16 @@ func _spawn_everyone() -> void:
 
 
 func _spawn_player() -> void:
-	player = _spawn(PLAYER_NAME, Game.config.player_team, Game.config.player_avatar)
+	player = _spawn(_get_player_name(), Game.config.player_team, Game.config.player_avatar)
 	controller = PLAYER_RIG.instantiate() as PlayerController
 	controller.spectate = CmdArgs.autotest
 	player.add_child(controller)
 	# This overlay names the weapon too; see DeathOverlay.
 	controller.hud.death_notice.visible = false
+
+
+func _get_player_name() -> String:
+	return PLAYER_NAME
 
 
 func _spawn(character_name: String, team: int, avatar: StringName) -> Character:
