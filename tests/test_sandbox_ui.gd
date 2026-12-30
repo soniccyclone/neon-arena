@@ -100,13 +100,17 @@ func test_off_there_is_nothing_and_the_keys_do_nothing() -> void:
 	app.start_match()
 	app.session.warmup_left = 0.001
 	await _ticks(4)
+	# Everybody stands still: a fight brings tracers, puffs, sounds and dropped weapons into the tree and takes them out again.
+	app.session._set_brains_enabled(false)
+	await _ticks(30)
 	var before: int = get_tree().get_node_count()
 	await _tap(KEY_QUOTELEFT, "`")
 	await _tap(KEY_G, "g")
 	check(app.dev_ui == null and app.console == null, "no screens")
 	for type: String in ["DevUi", "DevConsole", "DevMenu", "ConsoleScreen", "InputHold", "SandboxTools", "SandboxOverlays", "SandboxFreecam", "SandboxNotice"]:
 		check(app.find_children("*", type, true, false).is_empty(), "no " + type)
-	check(absi(get_tree().get_node_count() - before) < 12 and app.session.controller.input_enabled and MouseCapture.is_captured(), "the match goes on as it was")
+	check(get_tree().get_node_count() == before and app.session.controller.input_enabled and MouseCapture.is_captured(),
+			"the match goes on as it was, %d nodes and now %d" % [before, get_tree().get_node_count()])
 	app.pause()
 	check(_find_button(app, "DEVELOPER MENU") == null, "no entry in the pause menu")
 	await _close()

@@ -12,6 +12,30 @@ var failures: PackedStringArray = []
 var checks: int = 0
 var level: Node3D
 var _spawned: int = 0
+var _seed: int = 1
+var _brains_seeded: int = 0
+var _handlers_seeded: int = 0
+
+
+## Takes the chance out of a test: everything a match draws from gets a fixed seed, also in matches that the game itself sets up. The runner
+## calls this before `setup`. Pictures and sounds share Godot's global stream and draw from it whenever a frame is drawn, so nothing that
+## decides a match may be drawn from it late: it is seeded again for each brain, for the points that the first one scatters over the greybox.
+func seed_chance(value: int) -> void:
+	_seed = value
+	seed(value)
+	SpawnSelector.rng.seed = value
+	get_tree().node_added.connect(_seed_node)
+
+
+func _seed_node(node: Node) -> void:
+	if node is BotBrain:
+		_brains_seeded += 1
+		seed(_seed)
+		if (node as BotBrain).seed_value == 0:
+			(node as BotBrain).seed_value = _seed * 1000 + _brains_seeded
+	elif node is WeaponHandler:
+		_handlers_seeded += 1
+		(node as WeaponHandler).seed_spread(_seed * 1000 + _handlers_seeded)
 
 
 func setup() -> void:
@@ -59,6 +83,15 @@ func seconds(value: float) -> int:
 
 func aim(shooter: Character, at: Vector3) -> void:
 	shooter.intent.look_at_point(shooter.get_eye_position(), at)
+
+
+## A UDP port that nobody uses now, picked by the system: a number drawn at random may belong to another program, or to another run of the tests.
+static func find_free_port() -> int:
+	var socket: PacketPeerUDP = PacketPeerUDP.new()
+	socket.bind(0)
+	var port: int = socket.get_local_port()
+	socket.close()
+	return port
 
 
 ## Selects a weapon and waits out its draw time.

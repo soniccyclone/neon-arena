@@ -534,6 +534,7 @@ func test_only_one_bot_per_team_goes() -> void:
 	await get_tree().physics_frame
 	for brain: BotBrain in brains:
 		brain.set_physics_process(false)
+		brain._grab.exit() # One of them may have had its first thought already, and have set out.
 		brain._grab._verdicts[pad.get_instance_id()] = Vector2i(0, 1)
 	check(brains[0]._grab.score() > 0.0, "the first goes")
 	brains[0]._grab.think()
