@@ -205,7 +205,7 @@ func test_the_pads_in_the_yards() -> void:
 			check(found[0].def == HEAVY and found[0].respawn_sec == 30.0, "%s: the heavy pistol, back after 30 s" % spot)
 			for team: int in 2:
 				for point: Node in get_tree().get_nodes_in_group("spawn_team%d" % team):
-					check((point as Node3D).global_position.distance_to(found[0].global_position) > WeaponPickup.TUNING.reach + 0.5,
+					check((point as Node3D).global_position.distance_to(found[0].global_position) > 1.5,
 							"%s is not on %s" % [spot, point.name])
 		check(at[0].x < -38.0 and at[1].x > 38.0, "one behind each team's wall: %s" % [at])
 		check(absf(at[0].x + at[1].x) < 0.1 and absf(at[0].y - at[1].y) < 0.1 and absf(at[0].z - at[1].z) < 0.1, "mirrored: %s" % [at])
