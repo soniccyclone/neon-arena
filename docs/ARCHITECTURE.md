@@ -515,7 +515,7 @@ or the arena's sea `KillZone` sees them at the origin.
 `mode` setup option, and instantiate that class in `App.start_match`. Scoring other than team kills goes through
 `Game.report_kill`, which is core.
 
-**Scripted runs** (after `--`): `--autotest`, `--map=arena|rooftops`, `--kill-limit=N`, `--time-limit=SEC`, `--warmup=SEC`, `--scoreboard`,
+**Scripted runs** (after `--`): `--autotest`, `--map=arena|rooftops`, `--difficulty=easy|normal|hard`, `--kill-limit=N`, `--time-limit=SEC`, `--warmup=SEC`, `--scoreboard`,
 `--menu-shot=main|setup|settings|character|loading|pause|perf|results`. `--max-seconds=N` (default 90)
 kills an automated run that does not end. `--scripted` marks a run as driven by simulated input: no mouse capture, no saved settings.
 `--watch=fp@6,action@12,street@20` saves pictures of a running match (`game/debug/match_watch.gd`), `--perf-run=60` measures one, see Performance report.
@@ -570,8 +570,8 @@ card made no difference that could be told from noise at 550 fps.
 
 ## Networking
 
-LAN multiplayer over ENet (UDP 24680), desktop only. Done: 1 people join a running match and see each other move, 2 shooting, death, respawn and score between them. Planned: 3 bots in the
-empty seats, 4 pickups, drops, hammer and knockback, 5 polish.
+LAN multiplayer over ENet (UDP 24680), desktop only. Done: 1 people join a running match and see each other move, 2 shooting, death, respawn and score between them, 3 bots in the
+empty seats. Planned: 4 pickups, drops, hammer and knockback, 5 polish.
 
 **Who decides what.** Every machine loads the level and plays its own character with the usual code: no input delay, no prediction, no corrections. All others are *puppets* that show what their
 owner's machine reported a moment ago. Nothing is protected against cheating.
@@ -584,6 +584,7 @@ owner's machine reported a moment ago. Nothing is protected against cheating.
 | having fallen into the sea or a pit | the machine of that player reports it, the host makes it a death |
 | respawn: when, where, how long protected | host |
 | kills, score, clock, end of the match, another match | host |
+| the bots: brains, movement, whether their shots hit, who has which seat | host |
 
 `Game.authority` is false on a client. Then `take_damage` changes nothing and emits `Game.damage_claimed`, `kill_by_world` emits `Game.world_death_claimed`, `report_kill` counts for the scoreboard and feed only, and
 neither it nor the clock ends the match. On the host puppets are hurt and killed like anybody.
@@ -598,7 +599,7 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 | `character_puppet.gd` | puts a Character where the buffer says; stance, steps, jumps, landings, rolls, and its shots and reloads at their moment |
 | `net_messages.gd` (`NetMessages`) | the reliable messages about the fight, one class each |
 | `net_combat.gd` (`NetCombat`) | sends and acts on them: actions, claims, damage, deaths, respawns, end of the match |
-| `net_session.gd` (`NetSession extends MatchSession`) | the match: makes puppets, sends and takes in states, begins lives |
+| `net_session.gd` (`NetSession extends MatchSession`) | the match: makes puppets and the host's bots, sends and takes in states, begins lives |
 
 **Messages.** Reliable ones go through one RPC, the first byte is the `NetCodec.Kind`. The two frequent ones have an RPC and a channel each, unreliable and ordered.
 
@@ -606,9 +607,9 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 |---|---|---|---|
 | `HELLO` | client, host | connected | protocol number, name, team wish, avatar |
 | `REFUSED` | host, client | | reason: other protocol number, match full |
-| `WELCOME` | host, client | after HELLO, and again for every new match | seat, map and rules, roster |
+| `WELCOME` | host, client | after HELLO, and again for every new match | seat, map, rules and bot skill, roster without whoever is in that seat now |
 | `LOADED` | client, host | the map is up | |
-| `PLAYER`, `LEFT` | host, clients | somebody takes or leaves a seat | `PlayerInfo`; seat |
+| `PLAYER`, `LEFT` | host, clients | somebody, human or bot, takes a seat (another name than before: in place of the bot there); a human leaves one | `PlayerInfo`; seat |
 | `BATCH` | both ways | end of a tick with more than one of the following | those messages, each with its length |
 | `ACTION` | owner, host, other clients | a shot, swing, landed cut, dry click, reload begun or over, cell out or in | seat, tick of the owner, weapon, rounds left, reloading; for a shot its end, normal, victim |
 | `CLAIM` | client, host | own shot or cut hit somebody | victim, their life, damage, weapon, head, place |
@@ -644,13 +645,28 @@ life, and `KillZone`'s own guard (`placed_at_frame`) works on the machine where 
 **Puppets.** `Character.follow(puppet)`: no motor, no firing, no intent; `_physics_process` only asks the puppet. `apply_knockback` does nothing on one. Its body is **not solid**: being put
 somewhere without a move pushes others away (4.4 m in the test), and what is in the way would be in the past anyway. Hitboxes stay, so shots find it. In a net match people therefore run through enemies.
 
-**For stage 3, bots on the host**: an ordinary character with a seat, `NetSession._enlist(c)` (hits and deaths are told) and `combat.announce(c)` (shots are told); claims against it, its deaths and respawns then work. Missing are its state in the snapshot (now the host's own and
-`_latest`) and its place in the roster (`PlayerInfo.bot`). **For stage 4**: `apply_knockback` on a puppet has to go to its owner, `shockwave_released` and pickups have no message yet, `kill_by_world` on the host already credits `knocked_by` once
+**Bots and seats.** There are always 16 characters, 8 per team: `NetSession._add_bot(seat)` puts an ordinary character with the usual brain into every seat without a human, `_enlist(c)` has its hits and deaths told, `combat.announce(c)` its shots,
+`_send_snapshot` writes its state with that of the others, and the roster has it with `PlayerInfo.bot`. On a client it is a puppet like anybody; nothing thinks there. `--no-bots` (`MatchConfig.bot_count` 0) leaves the seats empty.
+
+- *Joining*: the seat is given out with HELLO (`Net.seat_rank`, set by the session): the team wished for, else the one with fewer people, and there the bot with the fewest kills, of those the most deaths, of those one that is dead. That bot plays on until
+  LOADED; then it is gone and the human starts with a fresh life at a spawn point and nothing on their account. What the bot scored stays with the team.
+- *Leaving* or timing out: LEFT, then PLAYER with a new bot of another name, respawned, with nothing on its account. Not on the results. Whoever goes while still loading changes nothing.
+- *Another match*: everybody but the host starts out of the roster, so bots hold their seats until each has loaded it.
+- *Lives count on in a seat* (`_last_lives`), whoever sits there, so that late packets about the one before do not touch the next. A client therefore takes the first order to its own character whatever its number (`called_in`).
+- *What bots notice of people*: the puppet on the host, 40 ms and the way through the network behind. Sight, hearing (its shots are played there), leading and who hit them work on it as on anybody.
+- *Bodies*: puppets are not solid, so `BotNav.keep_apart` stands in for that: no step into an enemy puppet nearer than 0.9 m, and a step away from one who has run into the bot. From inside each other neither could hit with a gun. The host's own player and
+  its bots are solid to each other, as in a match alone.
+- *Roles*: the living people of the team count in `BotSquad`, by the weapon they carry and the lane they are in. Without rifles on the map there is no LONG, those bots are MID; CLOSE stays, with the katana. Such a match is slower than one with
+  weapons on the map: 10 to 12 kills a minute among bots in place of 16 to 20 (`bot_sim -- --no-pads`).
+- *Cost*: a tick of the host's scripts takes as long as in a match alone, 1.8 ms on average with 0 to 3 friends (`net_probe.tscn -- --autotest --probe-cost=30`, with and without `--host`).
+
+**For stage 4**: `NetSession._has_pads()` is the switch that keeps weapons on the map; bots and roles follow by themselves from what lies there. `apply_knockback` on a puppet has to go to its owner, `shockwave_released` and pickups have no message yet, `kill_by_world` on the host already credits `knocked_by` once
 that is set there, `_on_died` throws the drops away, and `ACTION` carries the rounds of the weapon in use.
 
 **Flow.** `App.net_role` is `&"host"`, `&"join"` or empty. The host's `launch_match` opens the port and starts a `NetSession`; REMATCH and RESTART do the same with the connection kept, and `Net.open_match` sends everybody a WELCOME, which
-makes their `App` load the match. The client's character enters its own match at once; the host gives it a place with its first state (`_admit`), the other clients see it with theirs. `NetSession._on_seat_freed(seat)` is where a bot takes over in stage 3.
-A net match never pauses the tree: the menu holds the input (`InputHold`), and whoever has it open can be hurt and killed like anybody. Cheats are refused. A player counts as gone after 5 to 10 s without an answer, 40 s while loading a map.
+makes their `App` load the match. The client's character enters its own match at once; the host gives it a place as soon as it says LOADED (`_admit`), and the other clients see it with the `RESPAWN` that follows.
+A net match never pauses the tree: the menu holds the input (`InputHold`), and whoever has it open can be hurt and killed like anybody. Cheats are refused, orders to bots among them. A player counts as gone after 5 to 10 s without an answer, 40 s while loading a map. ENet's own throttle, which drops unreliable packets for
+seconds after a pause such as loading, is switched off (`_set_timeout`).
 
 **Frame rate.** Every machine draws at its own rate, with its own settings; a net match changes neither vsync nor the frame limit of a window that is played in. Everything on the wire goes by the 64 Hz physics tick:
 sending the own state and the snapshots, and moving the puppets. At 30 fps a machine still runs 64 ticks a second, two or three per picture, so it sends just as many states, in small bunches that the buffers
@@ -658,10 +674,10 @@ of the others even out; at 300 fps it sends no more than that, and the engine dr
 Only while the window has no focus (`UserSettings.run_in_background`) is the wait for vsync lifted, since a covered window can wait for ever and would stop its ticks. Meanwhile it is limited to
 the refresh rate of its screen (64 at least), or it would take the graphics card from the window in front. On focus the player's settings are back at once. With vsync off in the settings nothing is touched at all.
 
-**Test.** `test_net.gd` and `test_net_combat.gd` have the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (32 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
-bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. `--keep` keeps logs and reports. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
+**Test.** `test_net.gd`, `test_net_combat.gd` and `test_net_bots.gd` have the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (50 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
+bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. Last a host with 15 bots and two friends, one of whom leaves, on both maps at once: 16 characters all the time, and again one story everywhere. `--keep` keeps logs and reports. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
 
-User args: `--host`, `--join=ADDRESS[:PORT]`, `--port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--kill-limit`, `--time-limit`.
+User args: `--host`, `--join=ADDRESS[:PORT]`, `--port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--difficulty`, `--kill-limit`, `--time-limit`. For the host also `--no-bots`.
 
 ## Sandbox
 
@@ -844,7 +860,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   | CLOSE | `close_share` | goes for the hammer; round by an outer lane to the enemy's side and in from there, lies in wait at some points, passes by enemies beyond `flank_ignore_range`, holds its fire at close ones who look elsewhere (`stalk_chance`), draws the blade from farther off |
 
   The squad looks 0.3 s after a spawn and every `squad_review_sec`. Free places go to the bots that have just spawned, by `BotPersonality.get_fit`. Whoever picks up the weapon of a role takes the role, up to
-  one more than its share; without the weapon the extra one goes back to MID. A bot in a team of one or two is MID. Weapons on the own side of `hold_line` that a teammate needs for its role are left to it (`is_spoken_for`).
+  one more than its share; without the weapon the extra one goes back to MID. On a map without any rifle nobody is LONG. In a net match people count in shares and lanes (see Networking), a player alone against bots does not. A bot in a team of one or two is MID. Weapons on the own side of `hold_line` that a teammate needs for its role are left to it (`is_spoken_for`).
 - Lanes: a MID bot takes the lane with the fewest teammates, less what the enemies seen there call for; one at a time moves over when they are uneven. CLOSE bots alternate between the two outer lanes.
 - Pace: only one bot per role and team at a time goes past `hold_line` (round the flank, or for a weapon in the middle), and the next one `raid_interval_sec` later. Holders let go of enemies who are back behind that line.
 - **Vantage points** (`BotVantages`): the `vantage_point` markers, -Z = the view. One bot per team and point; after use or a death there the team stays away for `vantage_rest_sec`. A point that looks towards a team's own side is
