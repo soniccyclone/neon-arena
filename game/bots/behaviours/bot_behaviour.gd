@@ -28,6 +28,11 @@ func exit() -> void:
 	pass
 
 
+## Nothing in it is urgent, so it is enough to think half as often as in a fight.
+func is_calm() -> bool:
+	return false
+
+
 ## A few times per second, while active: decisions, searches, path requests.
 func think() -> void:
 	pass

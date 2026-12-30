@@ -11,8 +11,8 @@ const NOTHING: Vector2 = Vector2(-INF, INF)
 ## Parts of the mesh within this height of each other belong to one floor.
 const SAME_FLOOR: float = 0.3
 
-## How far around a place `get_level_around` looks, in squares: 5 m.
-const AROUND: int = 10
+## How far around a place `get_level_around` looks, in squares: 3.5 m.
+const AROUND: int = 7
 ## Parts of the map this far below the navmesh are not its floor.
 const BELOW: float = 0.9
 
@@ -78,7 +78,7 @@ func is_floor_below(place: Vector3, lowest: float) -> bool:
 	return level.x > lowest and level.y < place.y + 1.0
 
 
-## The lowest and highest floor within 5 m, if there is floor everywhere: there a ray down from above the highest meets something, and not below
+## The lowest and highest floor within 3.5 m, if there is floor everywhere: there a ray down from above the highest meets something, and not below
 ## the lowest. Else NOTHING.
 func get_level_around(place: Vector3) -> Vector2:
 	return _get_floor(_wide, place)

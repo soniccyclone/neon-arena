@@ -5,6 +5,8 @@ extends RefCounted
 
 const PERIPHERAL_GRACE: float = 0.26
 const TOUCH_RANGE: float = 1.6
+## How long two characters share it that one does not see the other: a tenth of a second.
+const SHARED_TICKS: int = 6
 
 var contacts: Dictionary[int, BotContact] = {}
 
@@ -148,9 +150,13 @@ func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye:
 	var angle: float = facing.angle_to(to)
 	var seen: bool = distance < sight_range and (angle < half or distance < TOUCH_RANGE)
 	var head_only: bool = false
-	if seen and is_blocked(eye, chest):
+	if seen and PerfSwitches.bots_share_sight and _brain.world.is_unseen(_brain.character, c, SHARED_TICKS):
+		seen = false
+	elif seen and is_blocked(eye, chest):
 		head_only = true
 		seen = not is_blocked(eye, c.get_head_position())
+		if not seen and PerfSwitches.bots_share_sight:
+			_brain.world.note_unseen(_brain.character, c)
 	var now: float = _brain.now
 	if not seen:
 		if was_visible:
@@ -173,6 +179,7 @@ func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye:
 	contact.head_only = head_only
 	if not contact.noticed and now >= contact.notice_at:
 		contact.noticed = true
+		_brain.think_soon()
 	contact.position = c.get_global_position()
 	contact.last_seen = now
 	contact.last_known = now
@@ -184,6 +191,8 @@ func _hear(c: Character, distance: float) -> void:
 	var contact: BotContact = _get_or_add(c)
 	if contact.visible or _brain.now - contact.last_seen < 0.5:
 		return
+	if _brain.now - contact.last_known > 1.0:
+		_brain.think_soon()
 	# Hearing gives a direction and a rough distance, not a position.
 	var blur: float = distance * 0.12
 	contact.position = c.get_global_position() + Vector3(

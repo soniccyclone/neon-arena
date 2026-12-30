@@ -15,6 +15,10 @@ func get_label() -> String:
 	return "grab"
 
 
+func is_calm() -> bool:
+	return true
+
+
 func reset() -> void:
 	_goal = null
 	_verdicts.clear()

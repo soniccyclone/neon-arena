@@ -9,6 +9,9 @@ extends Node
 const TUNING: BotTuning = preload("res://game/bots/bot_tuning.tres")
 const JUMP_HOLD_SEC: float = 0.05
 
+## Whether a dear search has to wait for its turn (`BotTurns`).
+enum Search { NONE, WAITING, GRANTED }
+
 ## Set by the user arg `--bot-debug`: state labels over heads, path lines, state changes printed.
 static var debug: bool = CmdArgs.extra.has("bot-debug")
 
@@ -50,6 +53,7 @@ var _cover: BotCover
 var _roam: BotRoam
 var _grab: BotGrab
 var _next_think: float = 0.0
+var _search: Search = Search.NONE
 var _jump_until: float = 0.0
 ## World direction of a roll to make this tick, or zero.
 var _roll: Vector3 = Vector3.ZERO
@@ -127,7 +131,7 @@ func _physics_process(delta: float) -> void:
 	if target != null and not (target.is_engageable() and senses.contacts.has(target.who.get_instance_id())):
 		target = null
 		_next_think = minf(_next_think, now)
-	if now >= _next_think:
+	if now >= _next_think and _has_turn():
 		var began: int = Time.get_ticks_usec() if TickCost.on else 0
 		_think()
 		if TickCost.on:
@@ -139,7 +143,7 @@ func _physics_process(delta: float) -> void:
 	intent.fire = false
 	intent.aim = false
 	behaviour.tick(delta)
-	if target == null:
+	if target == null and now >= gun.next_blade_check:
 		gun.pick_up_blade()
 	aim.tick(delta)
 	# What all of it comes to for the body.
@@ -211,6 +215,24 @@ func set_role(kind: BotRole.Kind) -> void:
 	_roam.forget_trip()
 	_grab.think_again()
 	_next_think = minf(_next_think, now)
+
+
+## Something has happened that calls for a decision: as soon as it would come if the bot decided all the time at `think_interval`.
+func think_soon() -> void:
+	if PerfSwitches.bots_think_when_due and _next_think > now + tuning.think_interval:
+		_next_think = now + rng.randf() * tuning.think_interval
+
+
+## Whether it may make one of the dear searches in this tick. If not, it decides again when it is its turn to search, a few ticks later at most.
+func may_search() -> bool:
+	if not PerfSwitches.bots_take_turns:
+		return true
+	if _search == Search.GRANTED or world.turns.may_search(id):
+		_search = Search.NONE
+		return true
+	_search = Search.WAITING
+	_next_think = now
+	return false
 
 
 func was_hurt_recently(seconds: float) -> bool:
@@ -288,6 +310,7 @@ func _activate() -> void:
 	_active = true
 	target = null
 	_roll = Vector3.ZERO
+	_search = Search.NONE
 	senses.reset()
 	aim.reset()
 	gun.reset()
@@ -313,8 +336,9 @@ func _deactivate() -> void:
 
 
 func _think() -> void:
-	_next_think = now + tuning.think_interval * rng.randf_range(0.9, 1.1)
-	world.squads[character.team].review_when_due(tuning)
+	var wobble: float = rng.randf_range(0.9, 1.1)
+	_next_think = INF
+	world.squads[character.team].review_when_due(tuning, world.turns)
 	target = senses.pick_target(target)
 	var best: BotBehaviour = _roam
 	var best_score: float = 0.0
@@ -326,6 +350,23 @@ func _think() -> void:
 	if best != behaviour:
 		_switch(best)
 	behaviour.think()
+	if _search == Search.GRANTED: # It has thought better of it.
+		_search = Search.NONE
+	if _next_think == INF: # Else it could not finish, and goes on in the next tick.
+		var calm: bool = PerfSwitches.bots_think_when_due and target == null and behaviour.is_calm()
+		_next_think = now + (tuning.calm_think_interval if calm else tuning.think_interval) * wobble
+
+
+## `PerfSwitches.bots_take_turns`: whether it is this bot's turn to decide.
+func _has_turn() -> bool:
+	if not PerfSwitches.bots_take_turns:
+		return true
+	if _search != Search.WAITING:
+		return world.turns.may_think(id)
+	if not world.turns.may_search(id):
+		return false
+	_search = Search.GRANTED
+	return true
 
 
 func _switch(next: BotBehaviour) -> void:
@@ -343,6 +384,7 @@ func _on_damaged(_amount: float, attacker: Character, from: Vector3, _headshot: 
 	_last_hurt = now
 	if not _active:
 		return
+	think_soon()
 	senses.on_damaged(attacker, from)
 	var contact: BotContact = senses.contacts.get(attacker.get_instance_id()) if attacker != null else null
 	if contact != null and not contact.visible:

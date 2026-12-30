@@ -25,6 +25,10 @@ const TOO_LATE: float = 0.85
 const SLACK: float = 0.6
 ## Never lands farther below its take-off than this.
 const MAX_DROP: float = 1.0
+## While a line is measured over several ticks the bot walks on: no jump if that took it farther than this off the line.
+const MAX_STRAY: float = 0.6
+
+enum Verdict { NO, YES, NOT_YET }
 
 ## On the way to a jump or in the middle of one.
 var active: bool = false
@@ -56,6 +60,17 @@ var _end: float = 0.0
 var _base: float = 0.0
 var _peak: float = 0.0
 
+# --- Measuring it, over several ticks if the tries of one do not do ---
+var _measuring: bool = false
+var _landing: Vector3
+var _length: float = 0.0
+## Measured up to here, the ground there, and that of every step so far.
+var _at: float = 0.0
+var _floor: float = 0.0
+var _floors: PackedFloat32Array = []
+var _limit: float = 0.0
+var _arrives_at: float = -INF
+
 
 func _init(brain: BotBrain) -> void:
 	_brain = brain
@@ -71,11 +86,13 @@ func _init(brain: BotBrain) -> void:
 func reset() -> void:
 	active = false
 	jumped = false
+	_measuring = false
 	_next_look = 0.0
 
 
 ## Gives up a jump. In the air there is nothing to give up.
 func cancel() -> void:
+	_measuring = false
 	if not jumped:
 		active = false
 
@@ -87,6 +104,7 @@ func give_up() -> void:
 
 
 func abort() -> void:
+	_measuring = false
 	active = false
 	jumped = false
 
@@ -138,6 +156,13 @@ func look(corners: PackedVector3Array) -> bool:
 		if surveys == MAX_SURVEYS:
 			break
 		surveys += 1
+		if PerfSwitches.bots_take_turns:
+			if surveys <= tried:
+				continue
+			_tried = surveys # Where to go on if it comes to nothing.
+			_begin(landing)
+			_measuring = true
+			return go_on()
 		if PerfSwitches.one_dear_thought:
 			if surveys <= tried:
 				continue
@@ -146,16 +171,53 @@ func look(corners: PackedVector3Array) -> bool:
 				_next_look = _brain.now
 				return false
 			_measured_in = Engine.get_physics_frames()
-		if not _survey(landing):
-			continue
-		if _brain.rng.randf() >= _brain.skill.vault_use:
-			_next_look = _brain.now + REST_SEC
-			return false
-		active = true
-		jumped = false
-		_started = _brain.now
-		return true
+		_begin(landing)
+		if _survey(1 << 30) == Verdict.YES:
+			return _decide()
 	return false
+
+
+## A line has been measured in part: `go_on` is what is due, not `look`.
+func is_measuring() -> bool:
+	return _measuring
+
+
+## The next tries on a line, when it is this bot's turn. True if there is a jump to take now.
+func go_on() -> bool:
+	_next_look = _brain.now # Until there is an answer.
+	if not _brain.world.turns.may_search(_brain.id):
+		return false
+	var found: Verdict = _survey(BotTurns.TRIES)
+	if found == Verdict.NOT_YET:
+		return false
+	_measuring = false
+	if found == Verdict.NO:
+		if _tried >= MAX_SURVEYS:
+			_tried = 0
+			_next_look = _brain.now + LOOK_SEC
+		return false
+	_tried = 0
+	_next_look = _brain.now + LOOK_SEC
+	var me: Character = _brain.character
+	if not me.is_on_floor() or me.dodging or me.sliding or me.crouching:
+		return false
+	var walked: Vector3 = me.get_global_position() - _from
+	var along: float = walked.dot(_direction)
+	walked.y = 0.0
+	if (walked - _direction * along).length() > MAX_STRAY or _near - _get_rise_sec() * me.tuning.run_speed < along + 0.3:
+		return false
+	return _decide()
+
+
+## There is a jump. Whether the bot is one to take it.
+func _decide() -> bool:
+	if _brain.rng.randf() >= _brain.skill.vault_use:
+		_next_look = _brain.now + REST_SEC
+		return false
+	active = true
+	jumped = false
+	_started = _brain.now
+	return true
 
 
 ## The direction to move in, while `active`. Jumps when it is time and notices when it is over.
@@ -221,71 +283,85 @@ func _is_low(point: Vector3) -> bool:
 	return _is_blocked(feet + knee, point + knee) and not _is_blocked(feet + over, point + over)
 
 
-## Measures the ground under the whole line with the hull: walkable up to one obstacle that a jump clears, with
-## headroom, and ground that belongs to the navmesh behind it, also as far as the jump may carry.
-func _survey(point: Vector3) -> bool:
+func _begin(point: Vector3) -> void:
 	var me: Character = _brain.character
-	var step: float = me.tuning.step_height
-	var length: float = _flat(me.get_global_position(), point)
+	_landing = point
 	_from = me.get_global_position()
+	_length = _flat(_from, point)
 	_direction = _brain.flat_direction_to(point)
 	_near = -1.0
 	_end = -1.0
-	var ground: float = _from.y
-	var grounds: PackedFloat32Array = [ground]
-	var arrives_at: float = -INF
-	var limit: float = length
-	var at: float = 0.0
-	while at < limit:
-		at = length if at < length and at + STEP > length else at + STEP # `point` itself is always measured.
+	_floor = _from.y
+	_floors = [_floor]
+	_arrives_at = -INF
+	_limit = _length
+	_at = 0.0
+
+
+## Measures the ground under the whole line with the hull: walkable up to one obstacle that a jump clears, with
+## headroom, and ground that belongs to the navmesh behind it, also as far as the jump may carry. Goes on where it stopped, for about `tries` tries.
+func _survey(tries: int) -> Verdict:
+	var me: Character = _brain.character
+	var step: float = me.tuning.step_height
+	if _at == 0.0 and PerfSwitches.bots_take_turns: # Most lines end at something too high for a jump. One try finds that out.
+		tries -= 1
+		if _cast(_from + Vector3.UP * get_height(), _landing - _from) < 1.0:
+			return Verdict.NO
+	while _at < _limit:
+		if tries <= 0:
+			return Verdict.NOT_YET
+		tries -= 2
+		var at: float = _length if _at < _length and _at + STEP > _length else _at + STEP # The landing itself is always measured.
+		_at = at
 		var place: Vector3 = _from + _direction * at
-		var y: float = _measure(place, (_base if _near >= 0.0 else ground) + get_height())
+		var y: float = _measure(place, (_base if _near >= 0.0 else _floor) + get_height())
 		if is_nan(y):
-			if _end >= 0.0 and at > length:
+			if _end >= 0.0 and at > _length:
 				break # Something high behind the landing only stops the flight.
-			return false
+			return Verdict.NO
 		if _near < 0.0:
-			if y == -INF or ground - y > step:
-				return false
-			if y - ground > step:
-				_near = _find_face(at, ground)
+			if y == -INF or _floor - y > step:
+				return Verdict.NO
+			if y - _floor > step:
+				_near = _find_face(at, _floor)
 				_peak = y
 				# Up a slope the take-off is lower than the foot of the obstacle.
-				_base = ground
-				for i: int in mini(grounds.size(), ceili(me.tuning.run_speed * _get_rise_sec() / STEP) + 1):
-					_base = minf(_base, grounds[-1 - i])
+				_base = _floor
+				for i: int in mini(_floors.size(), ceili(me.tuning.run_speed * _get_rise_sec() / STEP) + 1):
+					_base = minf(_base, _floors[-1 - i])
 				if _peak - _base > get_height():
-					return false
+					return Verdict.NO
 				var reach: float = _near - _get_rise_sec() * me.tuning.run_speed
 				if reach < 0.3:
-					return false # No room for a run-up.
-				limit = maxf(length, _near + _get_flight(me.tuning.sprint_speed))
+					return Verdict.NO # No room for a run-up.
+				_limit = maxf(_length, _near + _get_flight(me.tuning.sprint_speed))
 		elif y < _base - MAX_DROP:
-			return false
+			return Verdict.NO
 		elif _end < 0.0:
 			_peak = maxf(_peak, y)
 			if _peak - _base > get_height():
-				return false
+				return Verdict.NO
 			if y - _base <= step:
 				_end = at
 				if not _is_on_mesh(Vector3(place.x, y, place.z)):
-					return false
-		elif at <= length and y - ground > step:
-			return false # A second obstacle.
-		ground = y
-		grounds.append(y)
-		if at <= length:
-			arrives_at = y
+					return Verdict.NO
+		elif at <= _length and y - _floor > step:
+			return Verdict.NO # A second obstacle.
+		_floor = y
+		_floors.append(y)
+		if at <= _length:
+			_arrives_at = y
 	if _near < 0.0:
-		return false
+		return Verdict.NO
 	if _end < 0.0: # It ends on top.
-		if not _is_on_mesh(Vector3(point.x, arrives_at, point.z)):
-			return false
+		if not _is_on_mesh(Vector3(_landing.x, _arrives_at, _landing.z)):
+			return Verdict.NO
 		_end = _near + me.tuning.hull_radius
-	if absf(arrives_at - point.y) > 0.6:
-		return false
+	if absf(_arrives_at - _landing.y) > 0.6:
+		return Verdict.NO
 	# Large blocks are hollow to the measurements above, but not to a hull that flies into them.
-	return _cast(Vector3(_from.x, _base + get_height(), _from.z) + _direction * maxf(0.0, _near - 0.3), _direction * (_end - _near + 0.3)) >= 1.0
+	var free: float = _cast(Vector3(_from.x, _base + get_height(), _from.z) + _direction * maxf(0.0, _near - 0.3), _direction * (_end - _near + 0.3))
+	return Verdict.YES if free >= 1.0 else Verdict.NO
 
 
 ## Height of the ground under the hull at `place`, coming down from `top`. NAN: no room there. -INF: no ground.

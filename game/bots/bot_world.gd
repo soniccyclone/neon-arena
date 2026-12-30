@@ -31,6 +31,8 @@ var across_of: PackedFloat32Array = []
 var vantages: BotVantages = BotVantages.new()
 ## Where the floor goes on in every direction.
 var ground: BotGround = BotGround.new()
+## Whose turn it is to think.
+var turns: BotTurns = BotTurns.new()
 var squads: Array[BotSquad] = [BotSquad.new(0), BotSquad.new(1)]
 ## Point index -> instance id of the bot using it.
 var claims: Dictionary[int, int] = {}
@@ -40,6 +42,8 @@ var bad_points: Dictionary[int, bool] = {}
 ## Which bot is on its way to a pickup, one per team: see `_pickup_key`.
 var _pickup_claims: Dictionary[int, int] = {}
 var _noise: Dictionary[int, Ear] = {}
+## Two characters -> the tick in which one of them looked and saw nothing of the other (`PerfSwitches.bots_share_sight`).
+var _unseen: Dictionary[Vector2i, int] = {}
 var _sightings: Array[Array] = [[], []]
 var _across: Vector3 = Vector3.FORWARD
 var _axis: Vector3 = Vector3.RIGHT
@@ -98,10 +102,30 @@ func prepare(tree: SceneTree, map: RID) -> bool:
 
 
 func noise_of(c: Character) -> Ear:
-	var id: int = c.get_instance_id()
-	if not _noise.has(id):
+	var ear: Ear = _noise.get(c.get_instance_id())
+	if ear == null:
 		_listen(c)
-	return _noise[id]
+		ear = _noise[c.get_instance_id()]
+	return ear
+
+
+# --- Sight that two share ------------------------------------------------------------------------
+
+## `a` has looked for `b` along clear and covered lines and seen nothing.
+func note_unseen(a: Character, b: Character) -> void:
+	_unseen[_pair_key(a, b)] = Engine.get_physics_frames()
+
+
+## One of the two has looked for the other within the last `ticks` and seen nothing, and neither has been put somewhere else since.
+func is_unseen(a: Character, b: Character, ticks: int) -> bool:
+	var at: int = _unseen.get(_pair_key(a, b), -1000)
+	return Engine.get_physics_frames() - at <= ticks and a.placed_at_frame < at and b.placed_at_frame < at
+
+
+func _pair_key(a: Character, b: Character) -> Vector2i:
+	var i: int = Game.characters.find(a)
+	var k: int = Game.characters.find(b)
+	return Vector2i(mini(i, k), maxi(i, k))
 
 
 # --- Points -------------------------------------------------------------------------------------
@@ -158,6 +182,7 @@ func _pickup_key(pickup: WeaponPickup, team: int) -> int:
 func leave(bot: int) -> void:
 	release(bot)
 	release_pickups(bot)
+	turns.leave(bot)
 	for team: int in Game.TEAM_COUNT:
 		vantages.release(team, bot, BotBrain.TUNING.vantage_rest_sec)
 		squads[team].leave(bot)

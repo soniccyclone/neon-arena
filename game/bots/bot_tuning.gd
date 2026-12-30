@@ -9,6 +9,9 @@ extends Resource
 @export_group("Timing (seconds)")
 @export var sense_interval: float = 0.11
 @export var think_interval: float = 0.2
+## The same for a bot that roams, watches or fetches something. What happens to it (an enemy seen or heard, a hit, its goal reached) still makes it
+## decide within `think_interval` (`PerfSwitches.bots_think_when_due`).
+@export var calm_think_interval: float = 0.4
 
 @export_group("Movement")
 @export var sprint_min_distance: float = 7.0

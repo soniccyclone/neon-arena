@@ -7,9 +7,13 @@ const SIDESTEP_SEC: float = 0.45
 ## Walking bots look this far ahead of themselves for the edge of the map: seconds at their speed, plus metres in the wished direction.
 const EDGE_SEC: float = 0.22
 const EDGE_METRES: float = 0.35
-## In the middle of the map, slower than this, it need not look for edges again for so long: `BotGround.AROUND` is as far as it gets, looking ahead included.
-const CALM_SPEED: float = 10.0
-const CALM_SEC: float = 0.15
+## Farther than this from the next corner of its path, a bot heads for it for so long before it asks for the corner again.
+const CORNER_NEAR: float = 1.2
+const CORNER_SEC: float = 0.1
+## In the middle of the map, slower than this, it need not look for edges again for so long: even in a sprint what it looks at stays within
+## `BotGround.AROUND`, 0.1 s x 9.5 m/s + EDGE_SEC x 9.5 m/s + EDGE_METRES.
+const CALM_SPEED: float = 9.6
+const CALM_SEC: float = 0.1
 ## Farther than this from the navmesh, with a deadly drop in the way, a bot has to jump to get back: it was thrown onto a boat, say.
 const MAROONED_METRES: float = 1.0
 const LEAP_SPEED: float = 4.5
@@ -31,6 +35,11 @@ var stuck_count: int = 0
 var _brain: BotBrain
 var _me: Character
 var _tolerance: float = 0.8
+## The brain knows that the goal has been reached.
+var _told: bool = false
+## The corner it is heading for, and when to ask for it again (`PerfSwitches.bots_think_when_due`).
+var _corner: Vector3
+var _corner_until: float = 0.0
 var _check_at: float = 0.0
 var _check_from: Vector3
 var _strikes: int = 0
@@ -49,7 +58,7 @@ var _thrown_at: float = -1.0
 var _leaping: bool = false
 ## Height of the ground it last stood on.
 var _ground: float = 0.0
-## Until then it cannot get near an edge, as long as it stands on ground between these heights.
+## Until then it cannot get near an edge as long as it stands on ground between these heights, if there are any.
 var _ashore_until: float = 0.0
 var _ashore_low: float = 0.0
 var _ashore_high: float = 0.0
@@ -104,9 +113,16 @@ func go_to(point: Vector3, tolerance: float = 0.8) -> void:
 		vault.cancel() # An enemy on the move is still behind the same cover; this is somewhere else.
 	goal = point
 	has_goal = true
+	_told = false
 	failed = false
 	_strikes = 0
-	agent.target_position = point
+	_plan()
+
+
+## Has the agent look for a way from here to the goal.
+func _plan() -> void:
+	agent.target_position = goal
+	_corner_until = 0.0
 
 
 func stop() -> void:
@@ -134,18 +150,32 @@ func follow() -> Vector3:
 		return Vector3.ZERO
 	var me: Vector3 = _me.get_global_position()
 	if me.distance_to(goal) < _tolerance + 0.3: # Has arrived.
+		if not _told:
+			_told = true
+			_brain.think_soon()
 		return Vector3.ZERO
 	_followed_at = _brain.now
 	if vault.active:
 		return vault.steer_ahead()
+	var now: float = _brain.now
+	var looks: bool = vault.is_due()
+	if now < _corner_until and not looks:
+		var on: Vector3 = _corner - me
+		on.y = 0.0
+		if on.length_squared() > CORNER_NEAR * CORNER_NEAR:
+			return on.normalized()
 	var next: Vector3 = agent.get_next_path_position()
 	if agent.is_navigation_finished():
 		# The path ended somewhere else: the goal is off the mesh or cut off.
 		if not has_arrived():
 			failed = true
+			_brain.think_soon()
 		return Vector3.ZERO
-	if _thrown_at < 0.0 and vault.is_due() and _brain.now >= _sidestep_until \
-			and vault.look(agent.get_current_navigation_path().slice(agent.get_current_navigation_path_index())):
+	if PerfSwitches.bots_think_when_due:
+		_corner = next
+		_corner_until = now + CORNER_SEC
+	if looks and _thrown_at < 0.0 and now >= _sidestep_until and (vault.go_on() if vault.is_measuring() \
+			else vault.look(agent.get_current_navigation_path().slice(agent.get_current_navigation_path_index()))):
 		return vault.steer_ahead()
 	var to: Vector3 = next - me
 	to.y = 0.0
@@ -164,7 +194,7 @@ func adjust(wish: Vector3) -> Vector3:
 			_sidestep_until = 0.0
 			failed = false
 			if has_goal:
-				agent.target_position = goal # A fresh path from here.
+				_plan() # A fresh path from here.
 	if vault.active and not vault.jumped and _followed_at != now:
 		vault.cancel() # The behaviour wants something else.
 	if vault.active:
@@ -172,7 +202,7 @@ func adjust(wish: Vector3) -> Vector3:
 		_check_from = _me.get_global_position()
 		var ahead: Vector3 = vault.steer()
 		if not vault.active and has_goal:
-			agent.target_position = goal # A fresh path from here.
+			_plan() # A fresh path from here.
 		return ahead
 	if wish == Vector3.ZERO:
 		_check_at = now + _brain.tuning.stuck_sec
@@ -239,10 +269,11 @@ func keep_ashore(direction: Vector3) -> Vector3:
 		var up: float = velocity.y
 		var above: float = maxf(0.0, here.y - _ground)
 		ahead = way * (up + sqrt(maxf(0.0, up * up + 2.0 * me.tuning.gravity * above))) / me.tuning.gravity
-	elif way.length_squared() < CALM_SPEED * CALM_SPEED:
+	elif _brain.now >= _ashore_until and way.length_squared() < CALM_SPEED * CALM_SPEED:
+		_ashore_until = _brain.now + CALM_SEC # Till then it is not in the middle, or it is.
+		_ashore_low = INF
 		var calm: Vector2 = _brain.world.ground.get_level_around(here)
 		if calm.x > maxf(_ground - 1.0, KillZone.drop_level) and calm.y < _ground + 1.0:
-			_ashore_until = _brain.now + CALM_SEC
 			_ashore_low = calm.y - 1.0
 			_ashore_high = calm.x + 1.0
 	if not _is_drop(here + ahead, ahead):
@@ -308,10 +339,11 @@ func _check_stuck(wish: Vector3) -> void:
 		_sidestep = (side - wish * 0.4).normalized()
 		_sidestep_until = now + SIDESTEP_SEC
 		if has_goal:
-			agent.target_position = goal # Forces a fresh path.
+			_plan() # Forces a fresh path.
 	if _strikes >= 4:
 		failed = true
 		_strikes = 0
+		_brain.think_soon()
 
 
 ## Ten times a second: how teammates nearby push it.
