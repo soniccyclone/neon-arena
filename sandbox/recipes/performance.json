@@ -3,7 +3,7 @@
 	"notes": [
 		"Open the console (backquote key) and type perf_switch: a list of what was changed for speed and might show. perf_switch pose_only_seen 0 turns one off, 1 on again, at once.",
 		"Turn round fast, step into third person (P), kill somebody and look away and back: every body must have a proper pose from the first moment you see it.",
-		"hull_margin, fewer_pushouts, no_edge_removal are off: they make moving bodies cheaper but not exactly the same. Turn one on, then run up steps, along walls, jump onto ledges, hop.",
+		"hull_margin, fewer_pushouts, no_edge_removal are off: they make moving bodies cheaper but not exactly the same. Try fewer_pushouts 1: steps, walls, ledges, hops. hull_margin 1 is known to snag on some stairs.",
 		"perf 1 shows the live numbers."
 	],
 	"map": "rooftops",

@@ -51,7 +51,7 @@ These make moving a body cheaper but not exactly the same. The bar for "on" was:
 
 | switch | what is different inside | saves per tick, arena / rooftops | one body's move, arena / rooftops (31 / 32 µs as it is) | commit |
 |---|---|---|---|---|
-| `hull_margin` | The rim of the hull is rounded by 4 cm, which the engine tries against the map faster. Size and shape stay. | **0.090 ±0.006 / 0.064 ±0.015 ms** | 26 / 27 µs | aa061f6 |
+| `hull_margin` | The rim of the hull is rounded by 4 cm, which the engine tries against the map faster. The size stays. **Snags on stairs, see below.** | **0.090 ±0.006 / 0.064 ±0.015 ms** | 26 / 27 µs | aa061f6 |
 | `fewer_pushouts` | The engine pushes a body out of walls in up to 2 rounds, not 4. | 0.047 ±0.004 / 0.040 ±0.015 ms | 28.5 / 29 µs | 55df3c9 |
 | `no_edge_removal` | The engine does not smooth over the seams between the triangles of the map. | not measurable (0.002 ±0.014 / 0.015 ±0.018 ms) | 30 / 32 µs | 187e7a2 |
 
@@ -67,15 +67,19 @@ The mean speed stays within 0.05 % for each alone.
 
 One by one (`tools/ledge_compare.gd`, 417 tries at steps of 5 to 50 cm, stairs, ledges, edges, gaps, low roofs, ramps and seams, at three speeds and several angles):
 
-- **Nobody missed a step, got caught on a seam, fell off an edge or got stuck in a gap** where they did not before, with any of the three.
-- One try of 90 at jumping onto a ledge ends otherwise with each of the three, in the player's favour: a ledge of 1.5 m from 0.6 m away, sprinting, is now reached. With 1 round of pushing out instead of 2, five such jumps were lost, so the
-  switch uses 2.
-- With `hull_margin` a body on a step or slope is up to half a metre ahead of or behind the recording after a second and a half, on stairs 48 cm, on ramps 2 cm.
+- **`hull_margin` snags on stairs.** There are 8 snags in 27 runs up stairs, down to a dead stop for a moment, and none as it is (single steps: 16 instead of 13 in 168 tries). The test
+  "climbs stairs without losing the floor" fails with it as well. A snag is a tick that takes more than half of the speed.
+- With `fewer_pushouts` there are no new snags anywhere. With `no_edge_removal` there is one more, at a single step.
+- With all three everybody gets up, through and across wherever they did before, and nobody falls off an edge.
+- One try of 90 at jumping onto a ledge ends otherwise with each of the three, in the player's favour: a ledge of 1.5 m from 0.6 m away, sprinting, is now reached. With 1 round of pushing out instead of 2, five
+  such jumps were lost, so the switch uses 2.
+- `test_movement`, `test_dodge` and `test_slide` with a switch on: besides the stairs with `hull_margin` only the recording of all moves on the test level fails, with `hull_margin` and `fewer_pushouts`; with `no_edge_removal` all pass.
 
 Ten matches per map: `hull_margin` 16.6 ±1.0 kills and 17 times stuck (arena), 17.3 ±0.7 and 36 (rooftops); `fewer_pushouts` 15.7 ±0.8 and 18, 16.8 ±0.7 and 41, one fall in the ten rooftop matches; `no_edge_removal` 15.6 ±1.0 and 22, 16.7 ±1.0 and 38. As it comes: 18.1 ±0.8 and 23, 14.9 ±0.5 and 34.
 No clear difference.
 
-**Advice.** Try `hull_margin` first: it saves the most. `no_edge_removal` is not worth having: it saves nothing that can be measured and strays the most.
+**Advice.** Leave `hull_margin` off: it saves the most, but not at the price of snagging on stairs. It is worth another look once the mover is written in C++ and its step-up can be made to fit.
+`fewer_pushouts` is the one to try. `no_edge_removal` is not worth having: it saves nothing that can be measured and strays the most.
 
 ## Looked at and left alone
 

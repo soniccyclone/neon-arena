@@ -1,7 +1,7 @@
 extends SceneTree
 ## Steps, edges, ledges, seams and narrow gaps, one by one, with the engine settings for moving bodies as they come and with each switch for them
 ## (game/perf/perf_switches.gd):   godot --headless --path . -s tools/ledge_compare.gd
-## Per kind of place: in how many of the tries somebody ended up elsewhere (up or not, through or not, fallen or not), and the largest distance.
+## Per kind of place: how many snags there were (more than half the speed gone from one tick to the next), in how many of the tries somebody ended up elsewhere (up or not, through or not, fallen or not), and the largest distance.
 
 const SWITCHES: Array[String] = ["", "hull_margin", "fewer_pushouts", "no_edge_removal"]
 const DT: float = 1.0 / 64.0
@@ -11,7 +11,7 @@ const APART: float = 60.0
 var _character: PackedScene
 var _switches: GDScript
 var _level: Node3D
-## What is tried: [kind, name, way of the character as [position ...], up or through, speed lost].
+## Kind of place -> name of the try -> [position after each tick, made it, snags].
 var _results: Dictionary = {}
 
 
@@ -47,7 +47,14 @@ func _run() -> void:
 func _count(results: Dictionary) -> void:
 	for kind: String in results:
 		var tries: Dictionary = results[kind]
-		print("  %-26s %3d tries, %3d made it" % [kind, tries.size(), tries.values().filter(func(t: Array) -> bool: return t[1]).size()])
+		print("  %-26s %3d tries, %3d made it, %d snags" % [kind, tries.size(), tries.values().filter(func(t: Array) -> bool: return t[1]).size(), _count_snags(tries)])
+
+
+func _count_snags(tries: Dictionary) -> int:
+	var sum: int = 0
+	for one: Array in tries.values():
+		sum += one[2]
+	return sum
 
 
 func _compare(before: Dictionary, after: Dictionary) -> void:
@@ -65,7 +72,7 @@ func _compare(before: Dictionary, after: Dictionary) -> void:
 			over += int(off > 0.001)
 			if a[1] != b[1]:
 				other.append("%s: %s" % [name, "no longer" if a[1] else "now"])
-		print("  %-26s %3d tries: %3d over 1 mm, largest %.4f m, %d end otherwise%s" % [kind, before[kind].size(), over, worst, other.size(),
+		print("  %-26s %3d tries: snags %d -> %d, %3d over 1 mm, largest %.4f m, %d end otherwise%s" % [kind, before[kind].size(), _count_snags(before[kind]), _count_snags(after[kind]), over, worst, other.size(),
 				"" if other.is_empty() else " (" + ", ".join(other.slice(0, 8)) + ")"])
 
 
@@ -183,6 +190,7 @@ func _play(c: Node, plan: Array) -> void:
 	c.stamina.refill() if c.stamina.has_method("refill") else null
 	var way: PackedVector3Array = []
 	var jumped: bool = false
+	var snags: int = 0
 	c.intent.move = Vector2.ZERO if speed == "still" else Vector2(0, 0.45 if speed == "walk" else 1.0)
 	c.intent.sprint = speed in ["sprint", "hop"]
 	for i: int in int(plan[7] * 64.0):
@@ -192,9 +200,11 @@ func _play(c: Node, plan: Array) -> void:
 			c.intent.jump = true
 		elif speed == "hop" and i % 2 == 0:
 			c.intent.jump = true
+		var speed_before: float = c.get_horizontal_speed()
 		c._physics_process(DT)
+		snags += int(speed_before > 1.5 and c.get_horizontal_speed() < speed_before * 0.5)
 		way.append(c.global_position - at)
 	c.intent.clear()
 	if not _results.has(plan[0]):
 		_results[plan[0]] = {}
-	_results[plan[0]][plan[1]] = [way, plan[8].call(way[-1])]
+	_results[plan[0]][plan[1]] = [way, plan[8].call(way[-1]), snags]
