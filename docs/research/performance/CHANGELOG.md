@@ -1,0 +1,84 @@
+# What was changed for speed (ticket #71, stages 1 and 2)
+
+Item by item: what the game does differently inside, what a player could notice, and what it saves.
+
+**Two kinds.** *No-loss* items change nothing at all: a recording of 90 s of every move a player has comes out the same to the last bit on the test level and on both maps, and six
+matches of bots with fixed seeds (3 on each map, 60 s) go exactly the same way: every place, speed, view, shot, hit, sound and pose in every tick. Everything else is a *switch* that can be
+turned off on its own, in the console (`perf_switch NAME 0|1`, backquote key; `perf_switch` alone lists them) or on the command line (`-- --perf-off=NAME,NAME --perf-on=NAME`, or `all`).
+All work at once, none needs a restart. The performance report has a line "speed switches" that names those that are not as they come.
+
+**How it was measured.** Bots-only match, 8 against 8, no window, on a desktop processor; milliseconds per tick; the old and the new version in turns, 6 or 9 pairs of runs of 30 s per map.
+"±" is the standard error of the difference. A small laptop on battery takes about four and a half times as long.
+
+## All together
+
+| | arena, before | arena, now | rooftops, before | rooftops, now |
+|---|---|---|---|---|
+| whole tick, mean | 1.381 | 1.217 (-0.164 ±0.009, -12 %) | 1.230 | 1.103 (-0.128 ±0.006, -10 %) |
+| range of the 9 runs | 1.355 to 1.446 | 1.173 to 1.258 | 1.192 to 1.265 | 1.044 to 1.159 |
+| the dearest 5 % of the ticks begin at | 1.780 | 1.596 | 1.655 | 1.460 |
+| bot brains | 0.422 | 0.360 | 0.432 | 0.369 |
+| characters, weapons, pickups | 0.889 | 0.791 | 0.729 | 0.666 |
+| only the no-loss items (6 pairs) | 1.373 | 1.270 (-0.102 ±0.007) | 1.218 | 1.125 (-0.092 ±0.004) |
+| per drawn frame, besides ticks and drawing (2 runs) | 0.56 | 0.30 | 0.54 | 0.28 |
+
+The last row comes once per picture, not 64 times a second: at 150 pictures a second it weighs more than all the rest here.
+
+## No-loss items (always on)
+
+| what is different inside | a player could notice | saves per tick, arena / rooftops | commit |
+|---|---|---|---|
+| **Numbers of the engine are read the short way.** Places, speeds and directions of bodies are fetched through the direct functions instead of by name, and once per function instead of again and again. | nothing | 0.056 ±0.003 / 0.065 ±0.006 ms | 3f5bb33 |
+| **Whoever stands perfectly still is not pushed against the map again.** After two ticks that changed nothing, with no enemy within 1.6 m. A key, a hit, a push, a new place or another posture ends it in the same tick, and every half second it is tried anyway. | nothing | not measured apart; it is part of "only the no-loss items" above. A body at rest costs 9 instead of 19 to 23 µs | f10941e |
+| **Bots know the ground.** A chart of the walkable ground in half-metre squares, made once per map beside the game (0.2 to 0.3 s on another core), answers "is there ground ahead?" and "can I walk there?" away from edges. Near edges, walls and stairs they look as before. | nothing | not measured apart; with the next item and "standing still" (its switch included) 0.09 / 0.03 ms | 87b5ddf |
+| **Fewer and reused questions to the physics engine.** Shots and lines of sight reuse their query. A respawn asks who can see a spawn place only for places that can still win. Sound players no longer look for echo zones, of which there are none. | nothing | see above | 6427f92 |
+| **Picking the next place to go** reads its settings once, not once for each of a hundred places. Rare, but one of the dearest single decisions. | nothing | not measurable in the mean | e9820fc |
+| **Bodies that have come to rest after dying**, and shadows of whoever stands still, are not worked out again per picture. | nothing | not measured apart | 8f4c062 |
+
+## Switches that are on
+
+| switch | what is different inside | a player could notice | saves | commit |
+|---|---|---|---|---|
+| `pose_only_seen` | Characters outside the picture, and the own body in first person, are not animated, and no shadow on the ground is looked for. When one comes into the picture, everything it missed is made up in that same picture. Hits do not depend on it: shots test the hit shapes, never the drawn body. | At most: which leg of a runner is in front when it comes into view. The tracer and sound of a shot from outside the picture start at the eye line instead of the muzzle, a few decimetres apart. Tested against a twin that is always seen: standing, looking up, changing guns, firing, reloading, crouching, respawning are within 1 to 3 cm in the first picture (a fall in progress is two frames ahead); third person shows the right pose at once. | nothing per tick; per drawn frame 0.26 ms of 0.56 (arena), 0.26 of 0.54 (rooftops) | 8f4c062 |
+| `rest_while_turning` | "Standing still" also counts while a body turns on the spot. | Nothing found: 441 places on both maps, standing and turning, moved by exactly 0 m with and without it. But the engine's idea of the slope underfoot differs in the last bits, so matches of bots do not repeat exactly, and it cannot be called no-loss. | 0.047 ±0.006 / 0.041 ±0.007 ms | f10941e |
+| `one_dear_thought` | Measuring a jump over cover is the dearest thing a bot does (up to 1.4 ms). Now one bot does it per tick, one line at a time; others wait for the next tick. | A bot may begin a jump over cover 1/64 s later. | The mean hardly changes (0.017 ±0.008 / 0.027 ±0.013 ms). The dearest single call falls from 1.4 to 1.0 ms and two can no longer meet in one tick | edb7550 |
+
+Ten matches per map with all three off and all three on: kills 18.1 ±0.9 and 18.1 ±0.8 (arena), 16.3 ±0.9 and 14.9 ±0.5 (rooftops); falls none; stuck 22 and 23, 39 and 34 times. No difference beyond chance.
+
+## Switches that are off
+
+These make moving a body cheaper but not exactly the same. The bar for "on" was: never more than 1 mm from the recording of all moves. None passes, so all are off until somebody has felt them.
+
+| switch | what is different inside | saves per tick, arena / rooftops | one body's move, arena / rooftops (31 / 32 µs as it is) | commit |
+|---|---|---|---|---|
+| `hull_margin` | The rim of the hull is rounded by 4 cm, which the engine tries against the map faster. Size and shape stay. | **0.090 ±0.006 / 0.064 ±0.015 ms** | 26 / 27 µs | aa061f6 |
+| `fewer_pushouts` | The engine pushes a body out of walls in up to 2 rounds, not 4. | 0.047 ±0.004 / 0.040 ±0.015 ms | 28.5 / 29 µs | 55df3c9 |
+| `no_edge_removal` | The engine does not smooth over the seams between the triangles of the map. | not measurable (0.002 ±0.014 / 0.015 ±0.018 ms) | 30 / 32 µs | 187e7a2 |
+
+How far a player ends up from the recording (15 stretches of 6 s with the same inputs; a stretch is long and an early millimetre grows):
+
+| | test level | arena | rooftops |
+|---|---|---|---|
+| `hull_margin` | 6.5 cm, 2 of 15 over 1 mm | 38 cm, 13 of 15 | 1.4 cm, 4 of 15 |
+| `fewer_pushouts` | 12 cm, 7 of 15 | 38 cm, 11 of 15 | 0.6 cm, 6 of 15 |
+| `no_edge_removal` | the same | 12 cm, 11 of 15 | 1.9 m, 4 of 15 |
+
+The mean speed stays within 0.05 % for each alone.
+
+One by one (`tools/ledge_compare.gd`, 417 tries at steps of 5 to 50 cm, stairs, ledges, edges, gaps, low roofs, ramps and seams, at three speeds and several angles):
+
+- **Nobody missed a step, got caught on a seam, fell off an edge or got stuck in a gap** where they did not before, with any of the three.
+- One try of 90 at jumping onto a ledge ends otherwise with each of the three, in the player's favour: a ledge of 1.5 m from 0.6 m away, sprinting, is now reached. With 1 round of pushing out instead of 2, five such jumps were lost, so the
+  switch uses 2.
+- With `hull_margin` a body on a step or slope is up to half a metre ahead of or behind the recording after a second and a half, on stairs 48 cm, on ramps 2 cm.
+
+Ten matches per map: `hull_margin` 16.6 ±1.0 kills and 17 times stuck (arena), 17.3 ±0.7 and 36 (rooftops); `fewer_pushouts` 15.7 ±0.8 and 18, 16.8 ±0.7 and 41, one fall in the ten rooftop matches; `no_edge_removal` 15.6 ±1.0 and 22, 16.7 ±1.0 and 38. As it comes: 18.1 ±0.8 and 23, 14.9 ±0.5 and 34.
+No clear difference.
+
+**Advice.** Try `hull_margin` first: it saves the most. `no_edge_removal` is not worth having: it saves nothing that can be measured and strays the most.
+
+## Looked at and left alone
+
+- Changing weapons, dropping them and respawning cost 0.05 to 0.2 ms when it is not the first time. Keeping models in store would save less than 0.02 ms of that.
+- Sound: a voice that plays costs 0.6 µs per tick, a silent one nothing. In a real match few play at once.
+- A bot that measures a jump tries the hull some 20 times along the line. All of these are needed for the answer; only spreading them helped.

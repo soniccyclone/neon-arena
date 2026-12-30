@@ -580,12 +580,14 @@ card made no difference that could be told from noise at 550 fps.
 64 times a second everything of a match is worked out: 16 bodies, 15 bots, weapons, pickups. On a slow processor that is what the frame rate hangs on, so it is
 kept cheap. Bots-only match of 16, milliseconds per tick, headless on a desktop processor, mean of three seeds (dearest 5 % of the ticks behind the stroke):
 
-| | arena, before #64 | arena, now | rooftops, before #64 | rooftops, now |
+| | arena, before #64 | arena, before #71 | rooftops, before #64 | rooftops, before #71 |
 |---|---|---|---|---|
 | bot brains | 0.50 / 0.93 | 0.41 / 0.69 | 0.53 / 1.09 | 0.42 / 0.77 |
 | characters, weapons, pickups | 1.11 / 1.46 | 0.88 / 1.13 | 0.94 / 1.26 | 0.72 / 0.96 |
 | physics engine, navigation | 0.19 / 0.23 | 0.07 / 0.08 | 0.20 / 0.23 | 0.07 / 0.08 |
 | whole tick | 1.80 / 2.35 | 1.35 / 1.75 | 1.66 / 2.31 | 1.21 / 1.63 |
+
+Since the first two stages of #71 the whole tick is 1.22 / 1.60 on the arena and 1.10 / 1.46 on the rooftops (measured against 1.38 / 1.78 and 1.23 / 1.66 on the same day).
 
 A small laptop on battery takes about four and a half times as long.
 
