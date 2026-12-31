@@ -62,7 +62,7 @@ Read docs/BRIEF.md, docs/ARCHITECTURE.md and `gh issue view N` first. Never touc
 - Tests check that named things are there, never how many there are in total.
 - Ship a sandbox recipe that drops the owner into the situation to judge. Its id goes into <game worktree>/.ticket/recipe (one line).
 - Commit on your branch, in both folders, in sensible steps. Never commit to master or main, never push, never merge or rebase, never deploy,
-  never touch docs/LEDGER.md or docs/ledger_sessions.json. The only command that leaves this machine, and only when your brief says so:
+  never touch docs/LEDGER.md, docs/ledger/ or docs/ledger_sessions.json. The only command that leaves this machine, and only when your brief says so:
   tools/ticket.sh pr N.
 - Other games' source code is for learning how something is done, never for copying. This repo is MIT; most published engine source is
   GPL or under a publisher's own licence. Read it for the technique, describe the technique in your own words, and write our code from that

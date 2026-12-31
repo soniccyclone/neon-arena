@@ -32,26 +32,35 @@ the full working rules. If that repo is checked out (on the original machine it 
 
 ## The build ledger
 
-`docs/LEDGER.md` is the published history of every conversation that built this game. It must stay
+The ledger is the published history of every conversation that built this game. It must stay
 complete.
 
-- The ledger is additive: it only grows. The script keeps sessions whose transcripts are gone or
-  have become shorter, refuses to write a ledger with fewer prompts than before, and treats a
-  conversation continued under a new session id as the same session. Per-session token figures
-  live in `docs/ledger_sessions.json`; commit it with the ledger.
+- **Layout.** `docs/LEDGER.md` is the front page (token usage per session, the list of parts).
+  `docs/ledger/session-*.md` are the conversations in parts a browser can show, `docs/ledger/TICKETS.md`
+  is the index by issue, `docs/ledger/USAGE.md` has tokens, cost and time per subagent. All of these are
+  generated, together with `docs/ledger_sessions.json`, which the script needs for the next run.
+- **Update it** with one line, run in this folder, passing each Claude Code project folder that has been
+  used: the one for the companion workspace and, if sessions were run from this folder, this one too:
+  `python3 tools/make_ledger.py --refresh-titles ~/.claude/projects/<workspace project folder> [~/.claude/projects/<this folder's project folder>]`
+  (`--refresh-titles` fetches the issues' titles with `gh`; leave it out when offline.)
+- **Commit after it:** `git add docs/LEDGER.md docs/ledger docs/ledger_sessions.json docs/ledger_titles.json docs/ledger_notes.json`
 - Whenever you push this repo, first update the ledger and include it in that push. Also
   update it whenever asked.
-- Update it from every session, passing each Claude Code project folder that has been used: the
-  one for the companion workspace and, if sessions were run from this folder, this one too:
-  `python3 tools/make_ledger.py ~/.claude/projects/<workspace project folder> [~/.claude/projects/<this folder's project folder>]`
-- Words to scrub beyond the defaults are listed in `.ledger-scrub` here, which is not committed.
-- Check `git diff --stat docs/LEDGER.md` afterwards: earlier sessions should be unchanged and new
-  material appended. Scan the new part for personal details before committing.
+- The ledger is additive: it only grows. The script keeps sessions whose transcripts are gone or
+  have become shorter, refuses to write a ledger with fewer prompts than before, and treats a
+  conversation continued under a new session id as the same session. A prompt keeps its number and its
+  part, and a part keeps its name, so links into the ledger stay good.
+- Never hand-edit the generated files, and never leave a conversation out because it went badly. What is
+  written by hand is `docs/ledger_notes.json`: one or two plain sentences per ticket on how it went, what
+  went wrong included. Add the line when a ticket is merged or dropped; leave it empty rather than guess.
+- Words to scrub beyond the defaults are listed in `.ledger-scrub` here, which is not committed. The
+  script scans everything before writing and stops, naming file and line, if something private is left.
+- Check `git diff --stat docs/` afterwards: of the parts, only the last one of a session that went on
+  should have changed, or a new one been added. Scan the new part for personal details before committing.
 - The ledger also tracks token usage, so the cost of the whole project can be read off at the
-  end. `tools/make_ledger.py` writes a "Token usage" table at the top of the ledger: tokens per
-  model for every session, main conversation and subagents, counted from the transcripts, plus
-  the `ccusage` tool's cost estimate when it is installed. Keep that table in every update,
-  and never type usage figures in by hand. When reporting usage or cost to the user, take the
-  numbers from that table or from `ccusage`, and say that the cost is an estimate at API list
-  prices, not a bill.
-- Never hand-edit the ledger, and never leave a conversation out because it went badly.
+  end: per session with the `ccusage` tool's cost estimate when it is installed, and per subagent, ticket,
+  model and kind of work with the price list in `tools/make_ledger.py` (update it, and the date beside it,
+  when prices change or a new model is used). Never type usage figures in by hand. When reporting usage or
+  cost to the user, take the numbers from those tables or from `ccusage`, and say that the cost is an
+  estimate at API list prices, not a bill.
+- The script's tests: `python3 -m unittest discover -s tests/py`
