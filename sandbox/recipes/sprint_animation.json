@@ -12,7 +12,7 @@
 		{"name": "Jogger", "at": [-6, 0, -11], "god": true, "directives": {"move": "walk", "walk_to": [6, 0, -11], "never_shoot": true}},
 		{"name": "Katana", "at": [6, 0, -13], "avatar": "female", "weapon": "katana", "god": true, "directives": {"move": "walk", "walk_to": [-6, 0, -13], "sprint": true, "vault": true, "never_shoot": true, "only_weapon": "katana"}},
 		{"name": "Hammer", "at": [6, 0, -16], "avatar": "female", "weapon": "hammer", "god": true, "directives": {"move": "walk", "walk_to": [-6, 0, -16], "sprint": true, "vault": true, "never_shoot": true, "only_weapon": "hammer"}},
-		{"name": "Towards you", "at": [-3, 0, -45], "team": "amber", "god": true, "directives": {"move": "walk", "walk_to": [-3, 0, -5], "sprint": true, "vault": true, "fire_every": 2}}
+		{"name": "Towards you", "at": [-8.5, 0, -45], "team": "amber", "god": true, "directives": {"move": "walk", "walk_to": [-8.5, 0, -18], "sprint": true, "vault": true, "fire_every": 2}}
 	],
 	"overlays": {"show_speed": true}
 }
