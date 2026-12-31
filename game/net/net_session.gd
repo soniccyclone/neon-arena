@@ -13,6 +13,8 @@ const CLIENT_DELAY: float = 0.08
 const HOST_DELAY: float = 0.04
 const SNAPSHOT_TICKS: int = 2
 const STATS_SEC: float = 2.0
+## Client: nothing from the host for so long, and the player is told. Else everybody else would just stand still.
+const SILENCE_SEC: float = 1.5
 ## Where the host reads what to type, but under the FPS counter when that shows.
 const ADDRESS_PLACE: Vector2 = Vector2(16, 12)
 
@@ -39,6 +41,8 @@ var _snapshot: PackedByteArray = []
 var _last_tick: int = -1
 var _stats_left: float = STATS_SEC
 var _address_line: Label
+## Client: says that nothing comes from the host any more.
+var _silence_line: Label
 
 
 func _init() -> void:
@@ -70,6 +74,7 @@ func _ready() -> void:
 		Net.open_match(Game.config)
 	else:
 		Net.snapshot_received.connect(_on_snapshot)
+		_silence_line = _add_line("", 22, HudStyle.DANGER)
 		Net.report_loaded()
 
 
@@ -93,6 +98,7 @@ func _physics_process(delta: float) -> void:
 	if not Net.is_host():
 		NetCodec.write_state(_own_bytes, 0, _own)
 		Net.send_own_state(_own_bytes)
+		_show_silence()
 	elif Engine.get_physics_frames() % SNAPSHOT_TICKS == 0:
 		_send_snapshot()
 	if CmdArgs.extra.has("net-stats"):
@@ -197,12 +203,16 @@ func _on_player_joined(info: PlayerInfo) -> void:
 		player.display_name = info.name # The host may have changed it.
 	elif not info.bot and _address_line != null:
 		_address_line.visible = false # From now on it is in the menu.
+	if info.seat != Net.seat and not info.bot:
+		_say("%s has joined" % info.name, info)
 	if Net.is_host() and info.seat != Net.seat:
 		_remove_character(info.seat) # The bot that has kept the seat.
 		_admit(info.seat)
 
 
 func _on_player_left(info: PlayerInfo) -> void:
+	if not info.bot:
+		_say("%s has left" % info.name, info)
 	if by_seat.has(info.seat):
 		if Net.is_host() and not _over:
 			items.drop_held(by_seat[info.seat])
@@ -387,14 +397,32 @@ func count_unseen(d: NetMessages.Death) -> void:
 
 ## Until the first friend is here the host sees what to type.
 func _add_address_line() -> void:
+	_address_line = _add_line("FRIENDS JOIN AT  %s" % get_address_text(), 18, HudStyle.TEXT)
+
+
+func _add_line(text: String, size: int, color: Color) -> Label:
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.layer = 6
 	add_child(layer)
-	_address_line = MenuStyle.label("FRIENDS JOIN AT  %s" % get_address_text(), 18, HudStyle.TEXT)
-	_address_line.add_theme_font_override("font", HudStyle.FONT)
-	_address_line.position = ADDRESS_PLACE
-	_address_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_address_line)
+	var line: Label = MenuStyle.label(text, size, color)
+	line.add_theme_font_override("font", HudStyle.FONT)
+	line.position = ADDRESS_PLACE
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(line)
+	return line
+
+
+## Between the kills, for everybody who is in the match.
+func _say(text: String, about: PlayerInfo) -> void:
+	controller.hud.kill_feed.add_note(text, Game.team_color(about.get_team()))
+
+
+func _show_silence() -> void:
+	var silent: float = Net.get_silence_sec()
+	_silence_line.visible = silent > SILENCE_SEC and not _over
+	if _silence_line.visible:
+		_silence_line.position.y = maxf(ADDRESS_PLACE.y, HudStyle.corner_taken + 4.0)
+		_silence_line.text = "NOTHING HEARD FROM THE HOST FOR %d s" % floori(silent)
 
 
 static func get_address_text() -> String:
@@ -405,6 +433,8 @@ static func get_address_text() -> String:
 ## Ping, and per puppet how often the next state had not arrived when it was needed (`missed`, share of all ticks) and how many came too late.
 func get_stats() -> String:
 	var lines: PackedStringArray = []
+	var traffic: Vector2 = Net.get_traffic()
+	lines.append("sending %.1f kB/s, getting %.1f kB/s" % [traffic.x, traffic.y])
 	if not Net.is_host():
 		lines.append("ping to the host %d ms" % Net.get_ping_ms())
 	for seat: int in by_seat:
@@ -417,4 +447,4 @@ func get_stats() -> String:
 		if Net.is_host():
 			line = "%s, ping %d ms" % [line, Net.get_ping_ms(seat)]
 		lines.append(line)
-	return "\n".join(lines) if not lines.is_empty() else "nobody else is here"
+	return "\n".join(lines) if by_seat.size() > 1 else "nobody else is here"

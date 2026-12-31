@@ -463,7 +463,7 @@ func test_client_sees_others_die_once() -> void:
 		var dead: NetState = _state(BEN, base, life, Vector3(3, 30, 0))
 		dead.flags = 0
 		if early:
-			for i: int in 20:
+			for i: int in 60: # It waits a moment for the word of the host.
 				dead.stamp = base + i
 				_show(dead)
 				step([ben], 1)

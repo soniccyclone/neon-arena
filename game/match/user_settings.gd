@@ -8,7 +8,7 @@ const SECTION: String = "settings"
 const KEYS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"fov", &"master_volume",
 		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height", &"aim_toggle",
 		&"developer_tools", &"perf_overlay", &"fps_counter", &"pad_look_x", &"pad_look_y", &"pad_invert_y", &"pad_dead_zone", &"pad_curve",
-		&"pad_aim_assist", &"pad_sprint_toggle", &"pad_vibration", &"join_address",
+		&"pad_aim_assist", &"pad_sprint_toggle", &"pad_vibration", &"join_address", &"player_name",
 		&"host_bots", &"key_bindings", &"pad_bindings", &"pad_southpaw"]
 ## Buses a volume slider drives.
 const BUSES: Dictionary[StringName, Array] = {
@@ -57,6 +57,8 @@ var key_bindings: Dictionary = {}
 var pad_bindings: Dictionary = {}
 ## The host joined last.
 var join_address: String = ""
+## What others see in a net match, empty: a number.
+var player_name: String = ""
 ## Whether bots fill the free seats of a match we host.
 var host_bots: bool = true
 ## Not an option and not saved: `Net` sets it while a net match runs. It changes nothing for a window that is being played in. Only while

@@ -1,6 +1,6 @@
 class_name KillFeed
 extends Control
-## Top-right list of recent kills, fed by `Game.kill_reported`.
+## Top-right list of recent kills, fed by `Game.kill_reported`, and in a net match of who came and went (`add_note`).
 
 const LIFE_SEC: float = 6.0
 const FADE_SEC: float = 0.6
@@ -10,7 +10,7 @@ const FONT_SIZE: int = 17
 const ICON_WIDTH: float = 44.0
 
 var _hud: Hud
-## Entries: {killer, killer_team, victim, victim_team, def, sea, headshot, mine, left}
+## Entries: {note, color, left} or {killer, killer_team, victim, victim_team, def, sea, headshot, mine, left}
 var _rows: Array[Dictionary] = []
 
 
@@ -42,6 +42,11 @@ func _draw() -> void:
 
 
 func _draw_row(row: Dictionary, y: float, alpha: float) -> void:
+	if row.has("note"):
+		var note: Rect2 = Rect2(size.x - 52.0 - HudStyle.text_width(row.note, FONT_SIZE), y, HudStyle.text_width(row.note, FONT_SIZE) + 24.0, ROW_HEIGHT)
+		draw_rect(note, Color(HudStyle.PANEL, HudStyle.PANEL.a * alpha))
+		HudStyle.text(self, note.position + Vector2(12.0, 21.0), row.note, FONT_SIZE, Color(row.color, alpha))
+		return
 	var killer_width: float = HudStyle.text_width(row.killer, FONT_SIZE)
 	var victim_width: float = HudStyle.text_width(row.victim, FONT_SIZE)
 	var middle: float = ICON_WIDTH + 24.0 + (20.0 if row.headshot else 0.0)
@@ -94,6 +99,16 @@ func _on_kill_reported(killer: Character, victim: Character, weapon_id: StringNa
 		"mine": _hud != null and (killer == _hud.character or victim == _hud.character),
 		"left": LIFE_SEC,
 	})
+	_trim()
+
+
+## A line of its own that is no kill.
+func add_note(text: String, color: Color) -> void:
+	_rows.append({"note": text, "color": color, "left": LIFE_SEC})
+	_trim()
+
+
+func _trim() -> void:
 	while _rows.size() > MAX_ROWS:
 		_rows.pop_front()
 	queue_redraw()

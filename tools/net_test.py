@@ -292,8 +292,8 @@ if len(reports) == 4:
         check(events(name).count("new match") == 2, f"{name} was taken along into the second match")
     check(reports["Ann"]["ended"] == "main", "Ann is back in the main menu")
     check("left Ann" in events("Host") and "left Ann" in events("Bob"), "the host and Bob saw Ann leave")
-    check("closed Host left" in events("Bob") and reports["Bob"]["ended"] == "main", "the host quit: Bob is told and back in the main menu")
-    check(any(e.startswith("closed Different game versions") for e in events("Old")), "another build is refused, with the reason")
+    check(any(e.startswith("closed The host has left") for e in events("Bob")) and reports["Bob"]["ended"] == "disconnected", "the host quit: Bob is told, on a screen of its own")
+    check(any(e.startswith("closed Your game is newer") for e in events("Old")), "another build is refused, with the reason")
 
 print("\nThe fight")
 reports = run(fight, LIMIT_SEC)

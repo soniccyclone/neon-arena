@@ -19,22 +19,56 @@ After a fresh clone, or after deleting `.godot/`, run `godot --headless --path .
 Play > choose kill limit, time limit, bot skill and team > pick a character > Deploy.
 Defaults: first to 50 kills or 10 minutes, normal bots.
 
-### With friends on one network (LAN)
+### With friends
 
 The same 8 v 8 as alone, with your friends in it: bots play in every seat that nobody has taken, on both teams. Whoever joins takes the seat of a bot, and when they leave a bot takes it back. Shooting, health,
 kills, respawns, the clock, the score and the results are the same on every machine. So are the weapons on the map: a weapon goes to whoever is first, what the dead and the leaving drop lies there for all, and the hammer throws people on other machines too.
 
-- **Host**: main menu > HOST > choose map, limits, bots, bot skill and team > pick a character. With BOTS off the match has people only: seats that nobody has taken stay empty, so the teams can be uneven, and a friend who leaves is not replaced. The game remembers the choice. The address to type is in the top left corner until the first friend is there, and in the menu (Esc).
+- **Host**: main menu > HOST > choose map, limits, bots, bot skill and team > pick a character. With BOTS off the match has people only: seats that nobody has taken stay empty, so the teams can be uneven, and a friend who leaves is not replaced. The game remembers the choice. YOUR NAME is what the others see, here and in JOIN; it is remembered too. The address to type is in the top left corner until the first friend is there, and in the menu (Esc).
 - **Friends**: main menu > JOIN > pick the match from the list > pick a character. They drop into the running match, at a spawn point of their team, with a fresh account. Friends who want to play together pick the same team in JOIN; they get it unless 8 people are on it already, and then the other one. Up to 16 people, all with the same version of the game.
   The list shows every match on your network: the host's player name, map, how many people are in it (bots do not count: their seats are free), and whether their version is yours. It refreshes by itself (also REFRESH).
-  Not listed? Type the address the host sees into the field under the list.
-- Or from the command line: `godot --path . -- --host` and `godot --path . -- --join` (the first match found on the network) or `--join=192.168.1.20`. `--no-announce` keeps a host off the list. Also `--port=N` (default 24680), `--name=Ann`, `--team=cyan`
+  Not listed, or not in the same house? Type the host's address into the field under the list: `192.168.1.20`, `play.example.org`, `[2001:db8::5]`, with `:PORT` behind it if it is not the usual one. It is remembered.
+- Or from the command line: `godot --path . -- --host` and `godot --path . -- --join` (the first match found on the network) or `--join=192.168.1.20`. `--no-announce` keeps a host off the list. Also `--port=N` (default 24680), `--name=Ann` (instead of the remembered name), `--team=cyan`
   or `amber`, `--map=rooftops`, `--difficulty=easy|normal|hard`, `--no-bots` or `--bots` (host; instead of the remembered choice), `--net-stats` (prints ping and smoothness every 2 s).
-- **It does not connect, or the list stays empty?** The host has to be reachable on **UDP port 24680** (the game) and **UDP port 24681** (the list). Windows asks on the first start: allow it on
+- **It does not connect, or the list stays empty?** The host has to be reachable on **UDP port 24680** (the game) and **UDP port 24681** (the list, only on one network). Windows asks on the first start: allow it on
   private networks. On Linux open the ports if a firewall runs, e.g. `sudo firewall-cmd --add-port=24680-24681/udp`; a strict firewall on a friend's computer can also swallow the answers to the
   list. Guest Wi-Fi often keeps devices from talking to each other: use the normal network or a cable. Some routers only block the search (broadcast): then type the address.
 - The bots run on the host's machine, so let the strongest one host. Cheats and the developer tools' orders to bots are refused in a net match, for everybody.
 - The menu never stops a net match: whoever has it open stands there and can be shot. Only the host can restart the match, and it takes everybody along. When the host leaves, it is over for all.
+- Who comes and goes is told at the top right, between the kills. If the line to the host goes dead, a red line at the top left says so, and after 15 to 20 seconds the match ends with the reason and JOIN AGAIN.
+
+### Friends far away
+
+The game connects your computers directly. There is no server of ours, no account and no list of matches on the internet, and the game contacts nobody but the address you type. So the
+host has to be reachable from outside, in one of two ways. **Neither has been tried by the makers yet**: the game itself was tested with delay and loss added on one computer.
+
+**Play this only with people you trust.** Every player's own computer says where they are and whom they hit, and the host believes it: somebody with a changed game can cheat at will. Friends see the host's address and the
+host sees theirs. What is sent is not encrypted by the game.
+
+*A port forward*, once, by the host:
+
+1. Find the host's address at home, such as `192.168.1.20`: it is on the screen when you HOST. Best tell the router to always give this computer the same one.
+2. Open your router's settings in a browser and look for "port forwarding", "port sharing" or "virtual server". Add a rule: **UDP**, port **24680**, to that address, same port. (24681 is only for the list on your own network; do not forward it.)
+3. Allow the game through the firewall of the host's computer (below).
+4. Look up your public address: the router shows it as "WAN" or "internet" address. Send it to your friends, only them.
+5. HOST. Your friends type that address in JOIN. It can change from day to day.
+6. When you are done for good, remove the rule.
+
+It cannot work if your internet provider shares one public address among several customers (the WAN address in the router then begins with 100.64 to 100.127, 10, or 192.168, or is not the one others see). Then take the other way.
+
+*An overlay network*, which makes far computers look as if they were on one network, and needs nothing changed on the router. Tailscale and ZeroTier are two of several; we have nothing to do with either.
+
+1. The host and every friend install the same one and join the same network. (Tailscale can also share only the host's computer with a friend; ZeroTier wants the host to authorise each new member.)
+2. The host looks up their own address in that network, in the program's window. With Tailscale it begins with 100.
+3. HOST. The friends type that address, or the name the program gives that computer, in JOIN. The list usually stays empty.
+
+If two computers cannot reach each other directly, such a network sends everything through a relay: it works, but slower.
+
+A button that opens the port on the router by itself is planned (issue #86).
+
+What the connection needs: the host's computer sends about 0.17 Mbit/s to each friend, so 1.2 Mbit/s with seven of them (measured; have 2 to spare), and a friend sends 0.05. Your own movement and aim are never delayed, however bad the line. Others are shown
+about 0.1 s and the way through the network ago, up to 0.1 s more when the line keeps hanging; hits count as the shooter saw them, so with a slow connection you can be hit just after you got behind a wall.
+Try a bad one on your own computer: host, run `python3 tools/bad_net.py --ping 100 --loss 2`, and join `127.0.0.1:24690`.
 
 ## Controls
 

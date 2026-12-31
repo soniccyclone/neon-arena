@@ -35,16 +35,17 @@ func _build() -> void:
 		body.add_child(MenuStyle.label(_notice, 20, MenuStyle.AMBER))
 	if LanBeacon.is_available():
 		_add_list()
-	body.add_child(MenuStyle.label("Or type the address the host sees on the screen and in the pause menu", 18, HudStyle.DIM))
+	body.add_child(MenuStyle.label("Or type the host's address, on this network or on the internet", 18, HudStyle.DIM))
 	address = LineEdit.new()
 	address.text = UserSettings.join_address
-	address.placeholder_text = "192.168.1.20"
+	address.placeholder_text = "192.168.1.20  or  play.example.org"
 	address.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	address.max_length = 80
-	address.custom_minimum_size = Vector2(360, 46)
+	address.max_length = NetAddress.LONGEST
+	address.custom_minimum_size = Vector2(510, 46)
 	address.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	address.text_submitted.connect(func(_text: String) -> void: _go_on())
 	body.add_child(address)
+	body.add_child(_name_row())
 	body.add_child(_option_row(ROWS[ROWS.find_custom(func(row: Dictionary) -> bool: return row.key == &"team")]))
 	add_gap(8)
 	var actions: HBoxContainer = MenuStyle.row(16)

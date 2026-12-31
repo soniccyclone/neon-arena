@@ -20,7 +20,7 @@ game/player/              player_rig.tscn = player_controller.gd + camera + view
 game/ui/hud/              hud.tscn and one script per widget, hud_style.gd (colours, panel, text)
 game/fx/                  fx.gd (autoload Fx: pooled tracers, sparks, flashes, sounds), character_fx.gd
 game/levels/              greybox.* (code-built test level), test_range.* (weapon range, open by path), dummy_brain.gd
-game/net/                 net.gd (autoload Net) and the rest of LAN multiplayer. See Networking
+game/net/                 net.gd (autoload Net) and the rest of multiplayer. See Networking
 game/bots, match, maps, visuals, ui, audio, debug    see the sections below
 game/sandbox/             developer tools: test map, bot directives, recipes, console, menu, overlays. See Sandbox
 game/native/              native.gd, the way to the C++ part; bin/ holds its libraries (built, not committed)
@@ -766,8 +766,8 @@ its own, and puts all three into `game/native/bin` before the import. It stops i
 
 ## Networking
 
-LAN multiplayer over ENet (UDP 24680), desktop only. Done: 1 people join a running match and see each other move, 2 shooting, death, respawn and score between them, 3 bots in the
-empty seats, 4 weapons on the map, drops and the hammer. Planned: 5 polish.
+Multiplayer over ENet (UDP 24680), on one network or over the internet, desktop only. Done: 1 people join a running match and see each other move, 2 shooting, death, respawn and score between them, 3 bots in the
+empty seats, 4 weapons on the map, drops and the hammer, 5 playing over the internet: names, addresses, bad connections, and whatever strangers may send. Not there: opening the port on the router (issue #86).
 
 **Who decides what.** Every machine loads the level and plays its own character with the usual code: no input delay, no prediction, no corrections. All others are *puppets* that show what their
 owner's machine reported a moment ago. Nothing is protected against cheating.
@@ -793,6 +793,8 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 |---|---|
 | `net.gd` (autoload `Net`) | connection, joining, seats, roster (`PlayerInfo` by seat), time-outs, ping. Knows nothing of characters. `_create_peer` is the only place that names ENet |
 | `net_codec.gd` (`NetCodec`) | every message as bytes, `PROTOCOL` |
+| `net_address.gd` (`NetAddress`) | an address as a player types it: IPv4, IPv6, host name, port |
+| `net_gate.gd` (`NetGate`) | host: how much one connection may send, and how long it may take for each step |
 | `net_state.gd` (`NetState`) | one character at one moment |
 | `net_seats.gd` (`NetSeats`) | 16 seats, 0..7 cyan, 8..15 amber |
 | `snapshot_buffer.gd` | the last states of one puppet, read `delay` seconds back |
@@ -839,7 +841,7 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
   not show on a third machine.
 - `Net.post(bytes)` queues a message about the match (client: to the host, host: to all who play), `Net.flush()` sends one packet per machine at the end of the tick. Everything that must keep its order is on this one channel.
 - `Character.life` / `NetState.life` counts the lives, by the host's orders only. States, claims and falls from another life are dropped: a late packet neither drags anybody back to their grave nor hurts them after the respawn.
-- Delay: `NetSession.CLIENT_DELAY` 80 ms, `HOST_DELAY` 40 ms. Too low shows in `net_stats` (console) or `--net-stats` as `missed`: ticks in which the next state had not come. Then a puppet moves on for
+- Delay: `NetSession.CLIENT_DELAY` 80 ms, `HOST_DELAY` 40 ms, and on a bad connection more, see The internet. Too low shows in `net_stats` (console) or `--net-stats` as `missed`: ticks in which the next state had not come. Then a puppet moves on for
   `EXTRAPOLATE_SEC` and waits.
 
 **A hit.** `WeaponHandler` calls `take_damage` on whom it hit, as always. On the host that is all. On a client the claim goes to the host in the packet of that tick, `NetCombat._on_claim` calls `take_damage` there with the shooter's
@@ -888,6 +890,26 @@ used to flood somebody; it answers only private and VPN-style IPv4 addresses (`i
 answer and includes a frame or so of each side. A host reachable over two networks at once is listed twice. A friend whose firewall drops answers to broadcasts sees an empty list: the address
 field remains.
 
+**The internet.** The same connection, only slower and with holes in it. Nothing about the own character changes: no delay, no buffer, no correction.
+
+- *Others* are shown between two states that have both arrived, `delay` back (as in Quake 3, 50 ms, and Source, 100 ms). `SnapshotBuffer._learn` follows the delay that would have been enough for 97 % of the states, by how late each came and how
+  many before it were lost, and `delay` goes there, 5 % of real time, so nobody jumps. On a LAN it stays at 80 and 40 ms, and with 5 % loss too, which those and moving on for 60 ms cover; it grows on lines that hang for 0.1 s and more again and again. **`SnapshotBuffer.MOST_EXTRA` (0.1 s) is the tunable: how much may be added at most. 0 switches it off.** More delay
+  means less stutter, and hits after the victim has reached cover come a bit later still. The machines do not agree on anything for this: each puppet has its own delay.
+- *States* are never sent twice: the next one is better than an old one. All that must arrive is reliable, and ENet repeats it after about a round trip and a half. States can overtake it: somebody who is dead by the states, while the
+  `DEATH` is still under way, stands still for up to `CharacterPuppet.DEATH_WAIT_SEC` (0.6 s), so that they die of the shot that killed them, instead of just lying there.
+- *Connecting*: `Net.join` takes an IP address or a name (`NetAddress`). A name is looked up in the background, then its IPv4 address is tried, then the IPv6 one, `CONNECT_SEC` (6 s) each. The server listens on both kinds. After that
+  the host has `WELCOME_SEC` to call us in, since it may be loading.
+- *The end*: `Net.closed(reason)`. Nothing heard for `SILENCE_SEC` before it: the line was cut, otherwise the host has left. While connecting it leads back to JOIN, in a match to `DisconnectedScreen` (JOIN AGAIN, MAIN MENU). Before that, after 1.5 s of silence,
+  `NetSession` shows a red line, as everybody else stands still.
+- *Names*: `UserSettings.player_name`, asked for in HOST and JOIN, `--name` for one run. The host makes them unique. `NetCodec.clean_name` cuts them to 24 characters without control characters, on both ends. Who comes and goes is a line in the kill feed (`KillFeed.add_note`).
+
+**What strangers may send.** Movement and hits are taken on trust by design, so this is for friends; nothing here is against cheating. But nobody who finds the port may stop the match:
+
+- `NetGate`: a message of more than 4096 bytes, more than 2000 messages at once or 400 a second on average, no HELLO within 10 s, no LOADED within 120 s: the connection is closed (`Net._kick`). Four more connections than seats are taken in, so that the 17th hears that the match is full.
+- Every `unpack` gives null for what is cut off or makes no sense: places more than 10 km away or no numbers, unknown weapons, text that is not UTF-8, more than 16 dropped weapons. Throws are cut to 60 m/s. Ids that end up in the name of a file are letters, digits and `_` only (`NetCodec.get_id`).
+  A new message needs the same care, and a sample in `test_net_internet.gd`, which feeds all of them to a host and to a client cut off, spoiled and as noise.
+- What stays open: the engine reads the packets before we do, and puts long ones together in memory (ENet, 32 MB a connection at most). A flood of plain UDP fills the line of the host whatever the game does.
+
 **Weapons on the map.** `WeaponPickup` is the same class as alone. `WeaponPickup.net` (`NetItems`, null outside net matches) is told of every change on the host and sends it; on a client (`is_shown_only()`) a pickup does nothing by itself:
 its clock brings nothing back and removes nothing, and only the host's `ITEM` and `ITEM_GONE` do. Pads have the numbers 0.. in the order of their marker names, the same on every machine since all have the same map; dropped weapons count from 256.
 Snapshots do not carry any of it. Joining costs one message per pickup, about 150 bytes on the arena.
@@ -921,10 +943,10 @@ of the others even out; at 300 fps it sends no more than that, and the engine dr
 Only while the window has no focus (`UserSettings.run_in_background`) is the wait for vsync lifted, since a covered window can wait for ever and would stop its ticks. Meanwhile it is limited to
 the refresh rate of its screen (64 at least), or it would take the graphics card from the window in front. On focus the player's settings are back at once. With vsync off in the settings nothing is touched at all.
 
-**Test.** `test_net.gd`, `test_net_combat.gd`, `test_net_items.gd` and `test_net_bots.gd` have the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (about 90 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
-bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. Then two reach for every weapon on the map in the same moment, one throws the other with the hammer, and one comes late; all must agree on what lies where. Last a host with 15 bots and two friends, one of whom leaves, on both maps at once: 16 characters all the time, and again one story everywhere. `--keep` keeps logs and reports. At its end it runs `tools/lan_test.py`: two hosts and three who look for them, over the list. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
+**Test.** `test_net.gd`, `test_net_combat.gd`, `test_net_items.gd` and `test_net_bots.gd` have the parts without a network, `test_net_internet.gd` addresses, names, the delay and hostile messages. `tools/heavy.sh python3 tools/net_test.py` (about 90 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
+bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. Then two reach for every weapon on the map in the same moment, one throws the other with the hammer, and one comes late; all must agree on what lies where. Last a host with 15 bots and two friends, one of whom leaves, on both maps at once: 16 characters all the time, and again one story everywhere. `--keep` keeps logs and reports. At its end it runs `tools/lan_test.py`: two hosts and three who look for them, over the list. `tools/heavy.sh python3 tools/net_link_test.py` (not part of a merge) does it over a bad connection, made by the UDP proxy `tools/bad_net.py`, and prints how well others are seen, how long answers take and what each machine sends: `--all` for a table from 40 ms to 200 ms, `--friends` for the traffic with 1 and 7 friends, `--cut` for a line that goes dead. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
 
-User args: `--host`, `--no-announce`, `--join` (first match found) or `--join=ADDRESS[:PORT]`, `--port=N`, `--discovery-port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--difficulty`, `--kill-limit`, `--time-limit`. For the host also `--no-bots` and `--bots`.
+User args: `--host`, `--no-announce`, `--join` (first match found) or `--join=ADDRESS[:PORT]` (IP or host name; IPv6 with a port as `[::1]:24680`), `--port=N`, `--discovery-port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--difficulty`, `--kill-limit`, `--time-limit`. For the host also `--no-bots` and `--bots`.
 
 ## Sandbox
 

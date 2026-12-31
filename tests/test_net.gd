@@ -404,13 +404,13 @@ func test_puppet_dies_and_returns_as_told() -> void:
 	var seen: Array[String] = []
 	puppet.died.connect(func(_k: Character, _w: StringName, _h: bool) -> void: seen.append("died"))
 	puppet.respawned.connect(func() -> void: seen.append("respawned"))
-	for tick: int in range(1, 60):
+	for tick: int in range(1, 120):
 		var s: NetState = _state(tick, Vector3(100, TOP, 40))
-		s.weapon = &"pistol" if tick < 40 else &"sniper"
+		s.weapon = &"pistol" if tick < 80 else &"sniper"
 		if tick >= 20:
 			s.health = 0.0
 			s.flags = 0
-		if tick >= 40:
+		if tick >= 80:
 			s = _state(tick, Vector3(110, TOP, -40))
 			s.life = 1
 			s.weapon = &"sniper"
@@ -419,6 +419,8 @@ func test_puppet_dies_and_returns_as_told() -> void:
 		if tick == 15:
 			check(puppet.alive and puppet.weapons.current.def.id == &"pistol", "alive, with the weapon it holds")
 		elif tick == 35:
+			check(puppet.alive, "the host has not said how yet")
+		elif tick == 75:
 			check(not puppet.alive and seen == ["died"], "dead: %s" % [seen])
 	check(puppet.alive and seen == ["died", "respawned"] and puppet.health == 100.0, "back: %s" % [seen])
 	check(puppet.global_position.is_equal_approx(Vector3(110, TOP, -40)), "elsewhere, at once")
