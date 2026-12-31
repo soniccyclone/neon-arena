@@ -171,6 +171,12 @@ def compare_grabs(found):
     print(f"      at the end {sum(i[1] for i in hal['items'].values())} of {len(hal['items'])} are there, {len(lying)} of them dropped")
     for name in ("Ann", "Ben", "Cid"):
         check(found[name]["items"] == hal["items"], f"{name} sees the same weapons on the map" + (", though he came late" if name == "Cid" else ""))
+    healed = hal.get("healed", [])
+    check(ann.get("health_seen") == 2 and ben.get("health_seen") == 2, "both saw the health on the ground")
+    check(len(healed) == 1 and sorted([ann.get("health_now"), ben.get("health_now")]) == [40, 80], f"one of them has it, 40 more: Ann {ann.get('health_now')}, Ben {ben.get('health_now')}")
+    print(f"      by the host {healed}, taken back {ann.get('refused', 0) + ben.get('refused', 0)} times")
+    for name in ("Ann", "Ben", "Cid"):
+        check(found[name].get("health") == hal["health"] and len(hal["health"]) == 1, f"{name} sees the same health on the map" + (", though he came late" if name == "Cid" else ""))
     check(ben.get("thrown", 0) > 2, f"her hammer threw Ben {ben.get('thrown', 0):.1f} m in half a second")
     check([k[:3] for k in hal["kills"]] == [["Ann", "Ben", "hammer"]] * 2, f"his fall into the sea is her kill, and so is the blow: {hal['kills']}")
     check(ann["kills"] == hal["kills"] and ann["table"] == hal["table"], "the same on her machine")
@@ -211,6 +217,10 @@ def compare_with_bots(map_name, found):
     check(is_end_of(ann["hits"], hal["hits"]), f"the same hits ({len(ann['hits'])})")
     check(ann["table"] == hal["table"], "the same score, table and winner")
     check(ann.get("items") == hal.get("items") and len(hal.get("items", {})) > 5, f"the same {len(hal.get('items', {}))} weapons on the map")
+    # What she took herself is written down when she showed it, before the host's word on it.
+    healed = {n: [h for h in r.get("healed", []) if h[0] != names[1]] for n, r in found.items()}
+    check(healed[names[0]] and is_end_of(healed[names[1]], healed[names[0]]), f"health picked up: the same of all others ({len(healed[names[1]])}), Ann herself {len(ann.get('healed', [])) - len(healed[names[1]])} times")
+    check(ann.get("health") == hal.get("health"), f"the same {len(hal.get('health', {}))} health drops on the map")
     missed = [float(x) for x in re.findall(r"missed ([0-9.]+) %", ann["stats"])]
     check(len(missed) == 15 and sum(missed) / 15 < 5, f"news of all 15 others in time ({sum(missed) / max(1, len(missed)):.1f} % of the ticks without)")
     people = set(names)

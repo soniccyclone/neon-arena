@@ -95,6 +95,8 @@ func _listen(c: Character) -> void:
 		if Game.state == Game.MatchState.ENDED:
 			return
 		_report.hits.append([c.display_name, by.display_name if by != null else "", snappedf(amount, 0.01), snappedf(c.health, 0.01), headshot]))
+	c.healed.connect(func(_amount: float) -> void: _healed(c))
+	c.heal_refused.connect(func() -> void: _report.refused = _report.get("refused", 0) + 1)
 	c.fired.connect(func(_w: WeaponInstance, _s: ShotResult) -> void:
 		_report.shots[c.display_name] = _report.shots.get(c.display_name, 0) + 1)
 	c.died.connect(func(_k: Character, _w: StringName, _h: bool) -> void:
@@ -104,6 +106,12 @@ func _listen(c: Character) -> void:
 		if c.puppet == null and _claimed_at >= 0.0:
 			_report.confirmed_ms.append(Time.get_ticks_usec() / 1000.0 - _claimed_at)
 			_claimed_at = -1.0)
+
+
+func _healed(c: Character) -> void:
+	if Game.state == Game.MatchState.ENDED:
+		return
+	_report.get_or_add("healed", []).append([c.display_name, snappedf(c.health, 0.01)])
 
 
 ## Shoots at the nearest enemy it sees, always. The real bots would first have to find each other.
@@ -136,6 +144,8 @@ class Gladiator extends Node:
 class Grabber extends Node:
 	const FIRST_SEC: float = 8.0
 	const EACH_SEC: float = 0.5
+	## Before the weapons: the host hurts Ann and Ben and lays health down between them.
+	const HEALTH_SEC: float = 6.0
 	const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
 	const HAMMER: WeaponDef = preload("res://game/weapons/defs/hammer.tres")
 
@@ -179,7 +189,10 @@ class Grabber extends Node:
 		if _asked_at >= 0.0 and not session.items.is_waiting():
 			report.answer_ms.append(Time.get_ticks_usec() / 1000.0 - _asked_at)
 			_asked_at = -1.0
-		if Game.state != Game.MatchState.PLAYING or _me.display_name not in ["Ann", "Ben"]:
+		if Game.state != Game.MatchState.PLAYING:
+			return
+		_share_health()
+		if _me.display_name not in ["Ann", "Ben"]:
 			return
 		var ann: bool = _me.display_name == "Ann"
 		for i: int in _pads.size():
@@ -196,6 +209,27 @@ class Grabber extends Node:
 			if _at(now + 0.4):
 				report.grabs[-1][2] = _me.weapons.get_weapon(pad.def.id) != null
 		_fight(ann, FIRST_SEC + EACH_SEC * _pads.size() + 0.5)
+
+	## Both step onto the same health in the same moment.
+	func _share_health() -> void:
+		var spot: Vector3 = _pads[0].global_position + Vector3.UP * 0.1
+		if Net.is_host():
+			if _at(HEALTH_SEC):
+				for c: Character in session.by_seat.values():
+					c.end_spawn_protection()
+					if c != _me:
+						c.take_damage(60.0, null, &"world")
+				HealthDrop.lay(session, HealthDrop.Tier.MEDIUM, spot, HealthDrop.tuning.life_sec)
+				HealthDrop.lay(session, HealthDrop.Tier.LARGE, spot + Vector3.UP * 30.0, 60.0) # Stays, for whoever comes late.
+			return
+		if _me.display_name not in ["Ann", "Ben"]:
+			return
+		var side: float = 0.4 if _me.display_name == "Ann" else -0.4
+		if _at(HEALTH_SEC + 0.6):
+			report.health_seen = HealthDrop.all.size()
+			_put(spot + Vector3(side, 0, 0), spot)
+		if _at(HEALTH_SEC + 1.3):
+			report.health_now = snappedf(_me.health, 0.01)
 
 	func _fight(ann: bool, from: float) -> void:
 		var ahead: Vector3 = -_home.basis.z
@@ -234,6 +268,11 @@ func _write_down_items() -> void:
 		var p: WeaponPickup = (_app.session as NetSession).items.by_id[id]
 		all[id] = [p.def.id, p.available, p.dropped, p.magazine, p.reserve, snapped(p.global_position, Vector3.ONE * 0.01)]
 	_report.items = all
+	var health: Dictionary = {}
+	for id: int in (_app.session as NetSession).health.by_id:
+		var drop: HealthDrop = (_app.session as NetSession).health.by_id[id]
+		health[id] = [drop.tier, drop.available, snapped(drop.global_position, Vector3.ONE * 0.01)]
+	_report.health = health
 
 
 ## Both teams start within sight of each other, at places of the first one.
@@ -364,6 +403,8 @@ func _watch(session: NetSession, delta: float) -> void:
 	if session.get_instance_id() != _last_session: # The loading screen between two matches can be shorter than a tick.
 		_last_session = session.get_instance_id()
 		_note("new match")
+		if Net.is_host(): # With --probe-grab only what it lays down itself, so that it is known who should have it.
+			HealthDrop.mode = HealthDrop.Mode.OFF if CmdArgs.extra.has("probe-grab") else HealthDrop.Mode.ALWAYS
 		if CmdArgs.extra.has("probe-grab"):
 			Game.config.respawn_delay_sec = 1.0
 		elif CmdArgs.extra.has("probe-fight") and Net.is_host():
