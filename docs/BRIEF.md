@@ -27,8 +27,8 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
     (hitscan, one shot to the head, two to the body, 4x scope, inaccurate from the hip, few rounds), or the volt rifle from the map (one shot per click, iron sights, one shot to the head up
     to about 56 m or four to the body, exact in the sights on the ground, ten rounds in five cells loaded one by one)
   - slot 2, secondary: pistol (semi-auto, accurate), or the heavy pistol from the map (as accurate, much more damage, slower, few rounds)
-  - slot 3, melee: katana (fast swing, high damage, short range), or the shock hammer from the map (slow overhead smash, kills
-    whoever it hits, shockwave of 7.5 m that takes a third of full health and throws enemies away, 5 charges; spent it stays in its slot like an empty gun)
+  - slot 3, melee: katana (fast swing, high damage, short range), or the shock hammer from the map (the power weapon: an overhead smash that kills
+    whoever it hits, wider and longer than the katana's cut and with a lunge of up to 3 m at an enemy under the crosshair, shockwave of 7.5 m that takes a third of full health and throws enemies away, 5 charges; spent it stays in its slot like an empty gun)
 - The dead drop their guns with the rounds left (and a hammer with its charges; the katana only about one time in three). Walking over a gun you carry takes its rounds;
   swapping takes a press of E. Dropped weapons vanish after a while. No weapon ever leaves the inventory by itself, spent ones included.
 - A kill may leave health where the victim died, in three sizes (20, 40, 75), the better the rarer. Victims with many kills for their deaths leave the larger ones more often. Whoever is hurt takes it by walking over it.
