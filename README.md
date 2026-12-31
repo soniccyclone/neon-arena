@@ -38,6 +38,8 @@ kills, respawns, the clock, the score and the results are the same on every mach
 
 ## Controls
 
+These are the defaults. Every key, mouse button and pad button can be changed under Settings > CONTROLS; prompts and notes in the game then name yours.
+
 | | |
 |---|---|
 | W A S D, mouse | move, look |
@@ -81,7 +83,11 @@ Buttons are named as on an Xbox pad; on others it is the button in the same plac
 | In menus | D-pad or left stick, A to accept, B to go back |
 
 Settings > CONTROLLER has the turn speeds, dead zone, stick curve, inverted Y, aim assist (the view turns a little slower over an enemy; 0 is off), sprint as toggle or hold, and vibration.
-Settings > CONTROLS lists the controls for the device in use. The developer console and menu need a keyboard and a mouse.
+SWAP STICKS there makes the left stick look and the right one move.
+
+Settings > CONTROLS lists what every key and button does, for both devices. Press a binding, then the new key, mouse button (the wheel and side buttons too), pad button or trigger. If something else has it already, you choose
+between swap, replace and cancel. RESET puts one row back, RESET EVERYTHING all of them. Fixed are Esc and Start (pause), F11 and what works the menus. Reload and taking a weapon share a button on the pad; move them together, or give
+each its own. Third-person view, crouch while held and the previous weapon have no pad button until you choose one. Keys are remembered by their place on the keyboard and shown with your layout's label. The developer console and menu need a keyboard and a mouse.
 
 The game also pauses when its window loses focus (a net match goes on, with the menu open). Sensitivity, field of view, volumes and more are under Settings.
 
