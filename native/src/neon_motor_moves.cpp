@@ -14,6 +14,8 @@ const double ROOF_SLACK = 0.005;
 const int32_t ROOF_CONTACTS = 4;
 // The engine's own default.
 const double SAFE_MARGIN = 0.001;
+// Speed that something in the way has taken, m/s: more than rounding makes.
+const double LOST = 0.001;
 const int64_t REST_AFTER = 2;
 const double REST_ALONE = 1.6;
 const int64_t REST_TICKS = 32;
@@ -90,6 +92,43 @@ void NeonMotor::step(bool grounded, double delta) {
 		velocity.y = double(velocity.y) - tuning.gravity * delta * 0.5;
 		body->set_velocity(velocity);
 	}
+}
+
+// The move of a tick with a lunge in it: CharacterMotor._move_lunging.
+void NeonMotor::step_lunging(bool grounded, double delta) {
+	surge_left -= 1;
+	Vector3 own = body->get_velocity();
+	Vector3 extra = surge;
+	if (grounded) {
+		extra.y = 0.0;
+	}
+	body->set_velocity(own + extra);
+	step(grounded, delta);
+	const Vector3 now = body->get_velocity();
+	Vector3 free = own + extra;
+	if (!grounded && !body->is_on_floor()) {
+		const double fall = tuning.gravity * delta * 0.5;
+		own.y = double(own.y) - fall;
+		free.y = double(free.y) - fall;
+	}
+	const Vector2 lost = Vector2(now.x - free.x, now.z - free.z);
+	if (double(lost.length()) > LOST) {
+		const Vector2 wall = lost.normalized();
+		const double into = Vector2(own.x, own.z).dot(wall);
+		if (into < 0.0) {
+			own.x = double(own.x) - double(wall.x) * into;
+			own.z = double(own.z) - double(wall.y) * into;
+		}
+	}
+	if (body->is_on_floor()) {
+		own.y = now.y;
+	} else {
+		const double lift = double(now.y) - double(free.y);
+		if (Math::abs(lift) > LOST && lift * double(own.y) < 0.0) {
+			own.y = Math::move_toward(double(own.y), 0.0, Math::abs(lift));
+		}
+	}
+	body->set_velocity(own);
 }
 
 bool NeonMotor::is_at_rest() {

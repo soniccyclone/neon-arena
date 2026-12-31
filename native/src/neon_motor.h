@@ -47,6 +47,8 @@ public:
 	// Character._physics_process of somebody alive who is moved here, all of it. `timed`: returns the microseconds of the move << 32 | of the weapon.
 	void run(double delta);
 	void knock_back(const godot::Vector3 &impulse);
+	// For so many moves the body goes this much faster than it would (CharacterMotor.lunge). 0 ends it.
+	void lunge(const godot::Vector3 &p_surge, int64_t p_ticks);
 	void reset();
 	void wake() { still_moves = 0; }
 	void set_refill_wait(double value) { refill_wait = value; }
@@ -112,6 +114,8 @@ private:
 	godot::Vector3 throw_dir;
 	double throw_speed = 0.0;
 	double throw_left = 0.0;
+	godot::Vector3 surge;
+	int64_t surge_left = 0;
 	int64_t still_moves = 0;
 	int64_t rested = 0;
 	godot::Transform3D still_at;
@@ -164,6 +168,7 @@ private:
 
 	// neon_motor_moves.cpp: moving the body, steps, rest.
 	void step(bool grounded, double delta);
+	void step_lunging(bool grounded, double delta);
 	bool move_body(bool grounded, double delta);
 	bool is_at_rest();
 	void note_rest(const godot::Transform3D &before, const godot::Vector3 &velocity);

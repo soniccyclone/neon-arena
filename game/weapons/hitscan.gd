@@ -77,6 +77,26 @@ static func swing(attacker: Character, reach: float, arc_deg: float) -> Array[Ch
 	return hits
 
 
+## The living enemy whose body is nearest beside a line, within `tolerance` metres of it and `distance` along it, in sight. Null if there is none.
+static func find_beside(shooter: Character, from: Vector3, direction: Vector3, distance: float, tolerance: float) -> Character:
+	var best: Character = null
+	var nearest: float = tolerance
+	var flat: Vector2 = Vector2(direction.x, direction.z)
+	for enemy: Character in Game.get_living_enemies(shooter.team):
+		var feet: Vector3 = enemy.get_global_position()
+		var to: Vector2 = Vector2(feet.x - from.x, feet.z - from.z)
+		var along: float = to.dot(flat) / maxf(flat.length_squared(), 0.0001) # To where the line passes them.
+		if along < 0.0 or along - enemy.tuning.hull_radius > distance:
+			continue
+		var height: float = from.y + direction.y * along
+		var level: float = clampf(height, feet.y, feet.y + enemy.get_hull_height())
+		var beside: float = Vector2(maxf(0.0, (to - flat * along).length() - enemy.tuning.hull_radius), height - level).length()
+		if beside <= nearest and is_open(shooter, from, Vector3(feet.x, clampf(level, feet.y + 0.2, feet.y + enemy.get_hull_height() - 0.1), feet.z)):
+			nearest = beside
+			best = enemy
+	return best
+
+
 ## Every living enemy whose body is within `radius` of `centre`, with no level geometry between it and their chest or knees.
 static func blast(attacker: Character, centre: Vector3, radius: float) -> Array[Character]:
 	var hits: Array[Character] = []
