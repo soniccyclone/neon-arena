@@ -7,16 +7,16 @@ What delegating cost. Tokens are counted from each subagent's own transcript. To
 
 **Cost is an estimate at API list prices, not a bill.** It is worked out request by request from the
 [price list](https://platform.claude.com/docs/en/about-claude/pricing) as read on 2026-12-30.
-As a check, the same sum over all sessions, main conversations included, gives $561.81; the `ccusage` tool gives $561.81, a difference of 0.0 %.
+As a check, the same sum over all sessions, main conversations included, gives $593.45; the `ccusage` tool gives $593.45, a difference of 0.0 %.
 
 ## By model
 
 | Model | Subagents | Input | Cache write | Cache read | Output | Est. cost | Tool calls | Time |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| opus-5-6 | 61 | 5,294 | 40,193,006 | 489,880,207 | 5,068,218 | $400.33 | 4,760 | 43 h 32 min |
+| opus-5-6 | 61 | 5,714 | 42,163,186 | 536,944,009 | 5,438,320 | $426.99 | 5,033 | 47 h 40 min |
 | sonnet-5-6 | 14 | 578 | 2,163,627 | 33,040,445 | 461,362 | $13.33 | 419 | 3 h 31 min |
 | haiku-5-5 | 9 | 40 | 157,333 | 87,485 | 39,131 | $0.04 | 19 | 3 min |
-| **All** | **84** | **5,912** | **42,513,966** | **523,008,137** | **5,568,711** | **$413.69** | **5,198** | **47 h 07 min** |
+| **All** | **84** | **6,332** | **44,484,146** | **570,071,939** | **5,938,813** | **$440.36** | **5,471** | **51 h 14 min** |
 
 ## By kind of work
 
@@ -24,7 +24,7 @@ The kind is guessed from the subagent's type and words in its short description 
 
 | Kind of work | Subagents | Input | Cache write | Cache read | Output | Est. cost | Tool calls | Time |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Gameplay, controls and menus | 28 | 2,368 | 20,284,128 | 209,644,131 | 2,225,304 | $182.42 | 2,135 | 19 h 29 min |
+| Gameplay, controls and menus | 28 | 2,788 | 22,254,308 | 256,707,933 | 2,595,406 | $209.09 | 2,408 | 23 h 37 min |
 | Performance | 9 | 1,390 | 7,961,748 | 137,336,680 | 1,068,828 | $88.66 | 1,051 | 12 h 18 min |
 | Models, animation and maps | 15 | 764 | 3,702,834 | 57,340,494 | 743,225 | $41.68 | 738 | 4 h 07 min |
 | Tools, tests and docs | 6 | 394 | 3,804,775 | 36,254,256 | 501,357 | $35.55 | 350 | 4 h 03 min |
@@ -33,7 +33,7 @@ The kind is guessed from the subagent's type and words in its short description 
 | Research and planning | 5 | 226 | 1,868,712 | 16,767,154 | 185,399 | $16.41 | 328 | 1 h 01 min |
 | Sound | 2 | 74 | 276,836 | 3,535,853 | 84,836 | $1.89 | 45 | 23 min |
 | Reading web pages | 9 | 40 | 157,333 | 87,485 | 39,131 | $0.04 | 19 | 3 min |
-| **All** | **84** | **5,912** | **42,513,966** | **523,008,137** | **5,568,711** | **$413.69** | **5,198** | **47 h 07 min** |
+| **All** | **84** | **6,332** | **44,484,146** | **570,071,939** | **5,938,813** | **$440.36** | **5,471** | **51 h 14 min** |
 
 ## By ticket
 
@@ -42,13 +42,13 @@ A subagent belongs to the ticket named in its description, or else to the first 
 | Ticket | Subagents | Input | Cache write | Cache read | Output | Est. cost | Tool calls | Time |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | [71](TICKETS.md#ticket-71) Performance, round 2: research prior art first, then make 16 characters cheap | 10 | 1,252 | 7,743,666 | 117,365,132 | 933,630 | $80.87 | 1,083 | 10 h 53 min |
+| [96](TICKETS.md#ticket-96) Observability: instrument the game so performance hot spots are measured, not guessed | 2 | 554 | 3,343,954 | 59,369,277 | 580,110 | $40.20 | 455 | 4 h 18 min |
 | [19](TICKETS.md#ticket-19) Bolt-action rifle: an iron-sighted precision primary pickup | 1 | 352 | 4,207,130 | 33,391,264 | 272,733 | $33.17 | 315 | 2 h 13 min |
 | no ticket | 21 | 604 | 2,610,383 | 40,296,430 | 760,473 | $29.63 | 480 | 3 h 06 min |
 | [73](TICKETS.md#ticket-73) Running animation | 1 | 194 | 2,463,307 | 16,944,639 | 106,781 | $17.84 | 159 | 2 h 29 min |
 | [64](TICKETS.md#ticket-64) Performance: cut the cost of a game tick (the laptop's limit is the processor) | 1 | 224 | 1,185,996 | 25,778,576 | 160,688 | $14.30 | 164 | 1 h 48 min |
 | [16](TICKETS.md#ticket-16) Players should drop health on kills | 1 | 116 | 1,961,100 | 11,208,119 | 93,424 | $13.92 | 125 | 1 h 52 min |
 | [9](TICKETS.md#ticket-9) Online multiplayer (peer-to-peer) | 2 | 148 | 1,699,341 | 14,515,845 | 123,423 | $13.87 | 151 | 1 h 42 min |
-| [96](TICKETS.md#ticket-96) Observability: instrument the game so performance hot spots are measured, not guessed | 2 | 134 | 1,373,774 | 12,305,475 | 210,008 | $13.53 | 182 | 10 min |
 | [63](TICKETS.md#ticket-63) Make the chance-dependent bot tests robust | 1 | 104 | 2,032,530 | 7,825,403 | 39,462 | $12.52 | 98 | 1 h 23 min |
 | [10](TICKETS.md#ticket-10) Performance: run on very low-end hardware, with a deliberate GameCube-era look | 4 | 206 | 849,917 | 14,353,423 | 201,676 | $11.15 | 224 | 45 min |
 | [6](TICKETS.md#ticket-6) Dodge roll | 1 | 114 | 1,132,554 | 11,437,825 | 154,473 | $11.04 | 89 | 55 min |
@@ -88,7 +88,7 @@ A subagent belongs to the ticket named in its description, or else to the first 
 | [76](TICKETS.md#ticket-76) Drop the browser build and GitHub Pages for now | 1 | 34 | 144,083 | 1,909,944 | 20,368 | $0.75 | 26 | 15 min |
 | [35](TICKETS.md#ticket-35) Make breaker sound stronger | 1 | 42 | 106,421 | 1,727,231 | 19,258 | $0.63 | 25 | 15 min |
 | [36](TICKETS.md#ticket-36) Put two breakers on lighthouse map near volt rifle spawners | 1 | 26 | 98,499 | 929,445 | 13,264 | $0.47 | 18 | 8 min |
-| **All** | **84** | **5,912** | **42,513,966** | **523,008,137** | **5,568,711** | **$413.69** | **5,198** | **47 h 07 min** |
+| **All** | **84** | **6,332** | **44,484,146** | **570,071,939** | **5,938,813** | **$440.36** | **5,471** | **51 h 14 min** |
 
 ## Every subagent
 
@@ -174,7 +174,7 @@ with a note.
 | [234](session-1-2026-12-31.md#prompt-234) | Ticket 9 internet play | general-purpose | opus-5-6 | [9](TICKETS.md#ticket-9) | 136 | 1,523,488 | 14,095,084 | 104,121 | $12.52 | 129 | 1 h 39 min |
 | [246](session-1-2026-12-31.md#prompt-246) | Ticket 79 research phase (resumed once) | general-purpose | opus-5-6 | [79](TICKETS.md#ticket-79) | 114 | 927,868 | 9,580,888 | 103,946 | $8.63 | 106 | 43 min |
 | [248](session-1-2026-12-31.md#prompt-248) | Ticket 96 prior art research | general-purpose | opus-5-6 | [96](TICKETS.md#ticket-96) | 40 | 412,265 | 3,311,093 | 46,725 | $3.66 | 71 | 10 min |
-| [252](session-1-2026-12-31-2.md#prompt-252) | Ticket 96 build observability | general-purpose | opus-5-6 | [96](TICKETS.md#ticket-96) | 94 | 961,509 | 8,994,382 | 163,283 | $9.87 | 111 | – |
+| [252](session-1-2026-12-31-2.md#prompt-252) | Ticket 96 build observability | general-purpose | opus-5-6 | [96](TICKETS.md#ticket-96) | 514 | 2,931,689 | 56,058,184 | 533,385 | $36.54 | 384 | 4 h 08 min |
 | [215](session-2-2026-12-27.md#prompt-215) | Fetch GameCraft-Bench site | web-fetch | haiku-5-5 | – | 4 | 17,546 | 4,408 | 6,408 | $0.01 | 2 | under 1 min |
 | [215](session-2-2026-12-27.md#prompt-215) | Fetch AA 3D article | web-fetch | haiku-5-5 | – | 4 | 16,683 | 4,343 | 3,204 | $0.00 | 2 | under 1 min |
 | [215](session-2-2026-12-27.md#prompt-215) | Fetch wccftech article | web-fetch | haiku-5-5 | – | 4 | 16,023 | 4,499 | 6,096 | $0.01 | 2 | under 1 min |
@@ -182,4 +182,4 @@ with a note.
 | [216](session-2-2026-12-27.md#prompt-216) | Fetch GameDevBench arXiv | web-fetch | haiku-5-5 | – | 4 | 21,429 | 7,172 | 4,982 | $0.01 | 2 | 1 min |
 | [216](session-2-2026-12-27.md#prompt-216) | Fetch AAAWorld listing | web-fetch | haiku-5-5 | – | 4 | 5,269 | 7,129 | 534 | $0.00 | 2 | under 1 min |
 | [216](session-2-2026-12-27.md#prompt-216) | Fetch AA-3D live leaderboard | web-fetch | haiku-5-5 | – | 4 | 21,636 | 7,171 | 4,050 | $0.00 | 2 | under 1 min |
-| **All** |  |  |  |  | **5,912** | **42,513,966** | **523,008,137** | **5,568,711** | **$413.69** | **5,198** | **47 h 07 min** |
+| **All** |  |  |  |  | **6,332** | **44,484,146** | **570,071,939** | **5,938,813** | **$440.36** | **5,471** | **51 h 14 min** |

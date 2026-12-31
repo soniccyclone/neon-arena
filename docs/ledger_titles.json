@@ -60,6 +60,9 @@
  "89": {"title": "Empty weapon burnout sounds", "state": "open"},
  "91": {"title": "Practice range", "state": "open"},
  "95": {"title": "Third person reticule spasms all over the place on shot", "state": "open"},
- "96": {"title": "Observability: instrument the game so performance hot spots are measured, not guessed", "state": "open"},
- "97": {"title": "LAN test: checks that fail by timing when the machine is busy", "state": "open"}
+ "96": {"title": "Observability: instrument the game so performance hot spots are measured, not guessed", "state": "closed"},
+ "97": {"title": "LAN test: checks that fail by timing when the machine is busy", "state": "open"},
+ "99": {"title": "SMG: less damage at long range, and spraying while aimed no longer stays tight", "state": "open"},
+ "100": {"title": "Shock Hammer: a real power weapon: faster swing, faster recovery, wider arc, and a lunge", "state": "open"},
+ "101": {"title": "Ragdoll physics", "state": "open"}
 }

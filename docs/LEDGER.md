@@ -4,7 +4,7 @@ Every conversation that produced this game, exported from the Claude Code sessio
 with setting up the Blender MCP server and modelling the lighthouse and avatars (kept in a separate repo),
 then covers building the game itself.
 
-**253 prompts** in 3 sessions, 84 subagents, 60 tickets. Three ways in:
+**270 prompts** in 3 sessions, 84 subagents, 62 tickets. Three ways in:
 
 - **[By ticket](ledger/TICKETS.md):** every GitHub issue with the prompts that started, corrected and approved it, the subagents that built it and what they cost.
 - **[By subagent](ledger/USAGE.md):** tokens, cost and time of every subagent, and totals per ticket, model and kind of work.
@@ -29,14 +29,14 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
-| 1 | claude-opus-5-6 | subagents | 5,294 | 40,193,006 | 489,880,207 | 5,068,218 | $400.33 |
-| 1 | claude-fable-5-2 | main | 3,218 | 3,133,531 | 253,226,306 | 1,048,310 | $142.74 |
+| 1 | claude-opus-5-6 | subagents | 5,714 | 42,163,186 | 536,944,009 | 5,438,320 | $426.99 |
+| 1 | claude-fable-5-2 | main | 3,350 | 3,183,230 | 266,890,026 | 1,084,401 | $147.71 |
 | 1 | claude-sonnet-5-6 | subagents | 578 | 2,163,627 | 33,040,445 | 461,362 | $13.33 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 54 | 127,572 | 1,477,255 | 19,899 | $3.13 |
 | 3 | claude-fable-5-2 | main | 8 | 135,884 | 218,052 | 539 | $2.24 |
-| **All** |  |  | **9,192** | **45,910,953** | **777,929,750** | **6,637,459** | **$561.81** |
+| **All** |  |  | **9,744** | **47,930,832** | **838,657,272** | **7,043,652** | **$593.45** |
 
 ## The parts
 
@@ -44,7 +44,7 @@ Days are in UTC. The tickets listed are the ones the prompts of a part name, or 
 
 ### Session 1
 
-Began on 2026-12-26, 245 prompts.
+Began on 2026-12-26, 262 prompts.
 
 | Part | Prompts | Tickets | One of its first prompts |
 |---|---|---|---|
@@ -58,7 +58,7 @@ Began on 2026-12-26, 245 prompts.
 | [2026-12-30, part 2](ledger/session-1-2026-12-30-2.md) | 195–208 | [10](ledger/TICKETS.md#ticket-10), [63](ledger/TICKETS.md#ticket-63), [64](ledger/TICKETS.md#ticket-64), [70](ledger/TICKETS.md#ticket-70), [71](ledger/TICKETS.md#ticket-71), [76](ledger/TICKETS.md#ticket-76) | “Mannnn address this flakey test that continually wastes our time!” |
 | [2026-12-30, part 3](ledger/session-1-2026-12-30-3.md) | 209 | [71](ledger/TICKETS.md#ticket-71) | “I missed a bunch of your convo turns since you started the current optimization …” |
 | [2026-12-31](ledger/session-1-2026-12-31.md) | 210–214, 223–248 | [9](ledger/TICKETS.md#ticket-9), [10](ledger/TICKETS.md#ticket-10), [16](ledger/TICKETS.md#ticket-16), [26](ledger/TICKETS.md#ticket-26), [29](ledger/TICKETS.md#ticket-29), [68](ledger/TICKETS.md#ticket-68), [71](ledger/TICKETS.md#ticket-71), [73](ledger/TICKETS.md#ticket-73), [79](ledger/TICKETS.md#ticket-79), [80](ledger/TICKETS.md#ticket-80), [81](ledger/TICKETS.md#ticket-81), [82](ledger/TICKETS.md#ticket-82), [86](ledger/TICKETS.md#ticket-86), [96](ledger/TICKETS.md#ticket-96) | “I ran \> cd \~/code-stuff/godot/neon-arena-wt/71 && godot --path . -- …” |
-| [2026-12-31, part 2](ledger/session-1-2026-12-31-2.md) | 249–253 | [79](ledger/TICKETS.md#ticket-79), [96](ledger/TICKETS.md#ticket-96), [97](ledger/TICKETS.md#ticket-97) | “I mean wait your "over-built" part may still be useful? So long as it doesn't tank …” |
+| [2026-12-31, part 2](ledger/session-1-2026-12-31-2.md) | 249–270 | [79](ledger/TICKETS.md#ticket-79), [83](ledger/TICKETS.md#ticket-83), [96](ledger/TICKETS.md#ticket-96), [97](ledger/TICKETS.md#ticket-97), [99](ledger/TICKETS.md#ticket-99), [100](ledger/TICKETS.md#ticket-100) | “I mean wait your "over-built" part may still be useful? So long as it doesn't tank …” |
 
 ### Session 2
 

@@ -750,7 +750,7 @@ The owner's prompts:
 
 Steps, by prompt: written up [185](session-1-2026-12-30.md#prompt-185).
 
-Also mentioned: [231](session-1-2026-12-31.md#prompt-231).
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [253](session-1-2026-12-31-2.md#prompt-253).
 
 ## Ticket 59
 
@@ -929,7 +929,7 @@ Also mentioned: [203](session-1-2026-12-30-2.md#prompt-203), [204](session-1-202
 
 **Add Grenades** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/72)
 
-Also mentioned: [231](session-1-2026-12-31.md#prompt-231).
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [253](session-1-2026-12-31-2.md#prompt-253).
 
 ## Ticket 73
 
@@ -956,7 +956,7 @@ Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-
 
 **Vehicles** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/75)
 
-Also mentioned: [231](session-1-2026-12-31.md#prompt-231).
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [253](session-1-2026-12-31-2.md#prompt-253).
 
 ## Ticket 76
 
@@ -992,7 +992,7 @@ The owner's prompts:
 
 Steps, by prompt: written up [214](session-1-2026-12-31.md#prompt-214) · work started [246](session-1-2026-12-31.md#prompt-246) · pull request [252](session-1-2026-12-31-2.md#prompt-252) · merge run [252](session-1-2026-12-31-2.md#prompt-252) · closed by hand [247](session-1-2026-12-31.md#prompt-247).
 
-Also mentioned: [227](session-1-2026-12-31.md#prompt-227), [231](session-1-2026-12-31.md#prompt-231), [248](session-1-2026-12-31.md#prompt-248), [249](session-1-2026-12-31-2.md#prompt-249), [251](session-1-2026-12-31-2.md#prompt-251).
+Also mentioned: [227](session-1-2026-12-31.md#prompt-227), [231](session-1-2026-12-31.md#prompt-231), [248](session-1-2026-12-31.md#prompt-248), [249](session-1-2026-12-31-2.md#prompt-249), [251](session-1-2026-12-31-2.md#prompt-251), [253](session-1-2026-12-31-2.md#prompt-253).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -1008,7 +1008,7 @@ The owner's prompts:
 
 Steps, by prompt: written up [214](session-1-2026-12-31.md#prompt-214).
 
-Also mentioned: [231](session-1-2026-12-31.md#prompt-231).
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [253](session-1-2026-12-31-2.md#prompt-253).
 
 ## Ticket 81
 
@@ -1050,7 +1050,13 @@ Also mentioned: [227](session-1-2026-12-31.md#prompt-227), [228](session-1-2026-
 
 **Shotgun** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/83)
 
-Also mentioned: [231](session-1-2026-12-31.md#prompt-231).
+The owner's prompts:
+
+- [Prompt 256](session-1-2026-12-31-2.md#prompt-256) · had it written up: “Write up the ticket for doing your A and B suggestions for the SMG. And then I agree on your design for the …”
+
+Steps, by prompt: written up [256](session-1-2026-12-31-2.md#prompt-256).
+
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [253](session-1-2026-12-31-2.md#prompt-253), [257](session-1-2026-12-31-2.md#prompt-257), [259](session-1-2026-12-31-2.md#prompt-259), [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265).
 
 ## Ticket 86
 
@@ -1062,27 +1068,34 @@ The owner's prompts:
 
 Steps, by prompt: written up [234](session-1-2026-12-31.md#prompt-234).
 
-Also mentioned: [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241), [243](session-1-2026-12-31.md#prompt-243), [246](session-1-2026-12-31.md#prompt-246).
+Also mentioned: [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241), [243](session-1-2026-12-31.md#prompt-243), [246](session-1-2026-12-31.md#prompt-246), [253](session-1-2026-12-31-2.md#prompt-253).
 
 ## Ticket 96
 
-**Observability: instrument the game so performance hot spots are measured, not guessed** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/96)
+**Observability: instrument the game so performance hot spots are measured, not guessed** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/96)
+
+*Started as a prior-art check of what the shooters of around 2000 did, which corrected the assistant's first list (coarse zones first, a line for unnamed time, the same match every time, switch a thing off and look). The first build made every match about 1.5 to 3 % slower by default, so the assistant sent it back. The owner then set the design: recording fired off to a helper thread, zones as macros, and two builds, a normal one with nothing in it and a dev one that measures. Coarse measuring still costs 0.9 % and the detailed levels about 8 %, both over the targets, in the dev build only. An early test run by the agent touched the owner's real game user folder for a few seconds. Drawing and graphics-card timing could not be checked before the merge because the desktop was locked.*
 
 The owner's prompts:
 
 - [Prompt 247](session-1-2026-12-31.md#prompt-247) · had it written up: “Ok it sounds like #79 we should actually close since it won't gain us anything. Then we should have a new gh …”
 - [Prompt 248](session-1-2026-12-31.md#prompt-248) · work on it began: “I want you to actually start #96 as a prior art check what 2000s shooters did for performance metrics before …”
 - [Prompt 252](session-1-2026-12-31-2.md#prompt-252) · started it: “#79: yes make it so. LAN timing: yes. #96: go all the way from the start actually and then we'll start …”
+- [Prompt 264](session-1-2026-12-31-2.md#prompt-264) · approved, merged or closed it: “Queue up those three to begin once you finish 96. I approve you, Fable, to review and merge and release 96 on …”
+- [Prompt 265](session-1-2026-12-31-2.md#prompt-265) · passed on to its subagent: “Weapon tickets should all be in parallel. Why would they be one at a time??”
+- [Prompt 266](session-1-2026-12-31-2.md#prompt-266) · passed on to its subagent: “Can't literally ALL of the performance metrics code be async fired off to other cores so we don't take a …”
+- [Prompt 267](session-1-2026-12-31-2.md#prompt-267) · passed on to its subagent: “Also for true off can't you use C++ macro system for this? I know it ain't lisp but that would let you …”
+- [Prompt 268](session-1-2026-12-31-2.md#prompt-268) · passed on to its subagent: “We can literally just choose to release debug builds with this on. It's fine for us to do it python style …”
 
-Steps, by prompt: written up [247](session-1-2026-12-31.md#prompt-247) · work started [248](session-1-2026-12-31.md#prompt-248).
+Steps, by prompt: written up [247](session-1-2026-12-31.md#prompt-247) · work started [248](session-1-2026-12-31.md#prompt-248) · pull request [270](session-1-2026-12-31-2.md#prompt-270) · merge run [270](session-1-2026-12-31-2.md#prompt-270).
 
-Also mentioned: [249](session-1-2026-12-31-2.md#prompt-249), [250](session-1-2026-12-31-2.md#prompt-250), [251](session-1-2026-12-31-2.md#prompt-251), [253](session-1-2026-12-31-2.md#prompt-253).
+Also mentioned: [249](session-1-2026-12-31-2.md#prompt-249), [250](session-1-2026-12-31-2.md#prompt-250), [251](session-1-2026-12-31-2.md#prompt-251), [253](session-1-2026-12-31-2.md#prompt-253), [256](session-1-2026-12-31-2.md#prompt-256), [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [270](session-1-2026-12-31-2.md#prompt-270).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
 | Ticket 96 prior art research | opus-5-6 | 46,725 | 3,770,123 | $3.66 | 10 min |
-| Ticket 96 build observability | opus-5-6 | 163,283 | 10,119,268 | $9.87 | – |
-| **Together** |  | **210,008** | **13,889,391** | **$13.53** | **10 min** |
+| Ticket 96 build observability | opus-5-6 | 533,385 | 59,523,772 | $36.54 | 4 h 08 min |
+| **Together** |  | **580,110** | **63,293,895** | **$40.20** | **4 h 18 min** |
 
 ## Ticket 97
 
@@ -1094,6 +1107,32 @@ The owner's prompts:
 
 Steps, by prompt: written up [252](session-1-2026-12-31-2.md#prompt-252).
 
+Also mentioned: [253](session-1-2026-12-31-2.md#prompt-253).
+
+## Ticket 99
+
+**SMG: less damage at long range, and spraying while aimed no longer stays tight** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/99)
+
+The owner's prompts:
+
+- [Prompt 256](session-1-2026-12-31-2.md#prompt-256) · had it written up: “Write up the ticket for doing your A and B suggestions for the SMG. And then I agree on your design for the …”
+
+Steps, by prompt: written up [256](session-1-2026-12-31-2.md#prompt-256).
+
+Also mentioned: [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265).
+
+## Ticket 100
+
+**Shock Hammer: a real power weapon: faster swing, faster recovery, wider arc, and a lunge** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/100)
+
+The owner's prompts:
+
+- [Prompt 260](session-1-2026-12-31-2.md#prompt-260) · had it written up: “Hammer is supposed to be a POWER WEAPON. It's there to wipe out crowds and be strictly superior to the …”
+
+Steps, by prompt: written up [260](session-1-2026-12-31-2.md#prompt-260).
+
+Also mentioned: [261](session-1-2026-12-31-2.md#prompt-261), [262](session-1-2026-12-31-2.md#prompt-262), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265).
+
 ## By cost
 
 Subagents only, dearest first.
@@ -1101,12 +1140,12 @@ Subagents only, dearest first.
 | Ticket | Title | Subagents | All tokens | Est. cost |
 |---|---|---:|---:|---:|
 | [71](#ticket-71) | Performance, round 2: research prior art first, then make 16 characters cheap | 10 | 126,043,680 | $80.87 |
+| [96](#ticket-96) | Observability: instrument the game so performance hot spots are measured, not guessed | 2 | 63,293,895 | $40.20 |
 | [19](#ticket-19) | Bolt-action rifle: an iron-sighted precision primary pickup | 1 | 37,871,479 | $33.17 |
 | [73](#ticket-73) | Running animation | 1 | 19,514,921 | $17.84 |
 | [64](#ticket-64) | Performance: cut the cost of a game tick (the laptop's limit is the processor) | 1 | 27,125,484 | $14.30 |
 | [16](#ticket-16) | Players should drop health on kills | 1 | 13,262,759 | $13.92 |
 | [9](#ticket-9) | Online multiplayer (peer-to-peer) | 2 | 16,338,757 | $13.87 |
-| [96](#ticket-96) | Observability: instrument the game so performance hot spots are measured, not guessed | 2 | 13,889,391 | $13.53 |
 | [63](#ticket-63) | Make the chance-dependent bot tests robust | 1 | 9,897,499 | $12.52 |
 | [10](#ticket-10) | Performance: run on very low-end hardware, with a deliberate GameCube-era look | 4 | 15,405,222 | $11.15 |
 | [6](#ticket-6) | Dodge roll | 1 | 12,724,966 | $11.04 |
