@@ -1,5 +1,5 @@
 #include "neon_stride.h"
-#include "neon_perf.h"
+#include "neon_metrics.h"
 
 #include <godot_cpp/core/class_db.hpp>
 
@@ -46,7 +46,7 @@ void NeonStride::_bind_methods() {
 
 void NeonStride::stretch(Skeleton3D *skeleton, const PackedInt32Array &bones, const PackedVector3Array &rests, const Vector3 &direction, double stride) {
 	ERR_FAIL_COND(skeleton == nullptr || bones.size() < 6 || rests.size() < 2);
-	NeonZone zone(ZONE_LEGS);
+	NEON_ZONE(ZONE_LEGS);
 	for (int i = 0; i < 2; i++) {
 		stretch_leg(skeleton, bones[i * 3], bones[i * 3 + 1], bones[i * 3 + 2], rests[i], direction, stride);
 	}

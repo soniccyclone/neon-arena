@@ -1,5 +1,7 @@
 # A first report from the new instruments (ticket #96)
 
+Made with the first version of them. Reports since then also say which build it is (normal or dev) and what the helper thread took; without a dev build only the frame times and the settings are in them.
+
 `-- --perf-run=60 --perf-label=desktop-headless` on the development desktop, without a window, debug build. Shortened: settings, memory, the longest frames and the course over time are left out.
 
 What it shows:

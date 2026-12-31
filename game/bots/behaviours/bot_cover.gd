@@ -6,6 +6,10 @@ extends BotBehaviour
 const CANDIDATES: int = 5
 const MAX_TRAVEL_SEC: float = 4.5
 
+## Set by `Perf`, see there.
+static var perf_deep: bool = false
+static var perf_core: RefCounted
+
 var _threat: BotContact = null
 var _point: int = -1
 var _low: bool = false
@@ -103,13 +107,13 @@ func _find_threat() -> BotContact:
 
 ## The best few points by distance are checked with rays; the first that hides the bot wins.
 func _find_point(threat_eye: Vector3) -> int:
-	if Perf.deep: Perf.core.enter(PerfZones.Id.COVER)
-	var found: int = _search_point(threat_eye)
-	if Perf.deep: Perf.core.leave()
-	return found
-
-
-func _search_point(threat_eye: Vector3) -> int:
+	if perf_deep: # Once more, as a zone.
+		perf_deep = false
+		perf_core.enter(PerfZones.Id.COVER)
+		var told: int = _find_point(threat_eye)
+		perf_core.leave()
+		perf_deep = true
+		return told
 	var world: BotWorld = brain.world
 	var me: Vector3 = brain.character.get_global_position()
 	var to_threat: Vector3 = brain.flat_direction_to(threat_eye)

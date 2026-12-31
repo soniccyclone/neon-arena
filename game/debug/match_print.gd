@@ -15,8 +15,12 @@ var _hash: int = 0
 ## Once per tick while the match is being played.
 func add() -> void:
 	ticks += 1
-	if ticks % EVERY != 0:
-		return
+	if ticks % EVERY == 0:
+		look()
+
+
+## Once every EVERY ticks.
+func look() -> void:
 	for c: Character in Game.characters:
 		var held: WeaponInstance = c.weapons.current
 		_hash = hash([_hash, c.global_position, c.velocity, c.yaw, c.pitch, c.health, c.alive, c.kills, c.deaths, c.stamina.value,

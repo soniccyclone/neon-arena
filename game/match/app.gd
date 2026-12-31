@@ -28,7 +28,7 @@ var session: MatchSession
 var console: DevConsole
 ## Its screen and the developer menu. Comes and goes with `console`.
 var dev_ui: DevUi
-## Measures every match; `PerfReport` makes the report.
+## Measures a match when something asks for it (`wants_perf`); `PerfReport` makes the report.
 var perf: PerfRecorder = PerfRecorder.new()
 ## Endings of what was saved beside the last report (`PerfReport.COMPANIONS`).
 var perf_files: PackedStringArray = []
@@ -42,6 +42,12 @@ var _team: int = 0
 var _in_sandbox: bool = false
 ## Where the performance report was opened from.
 var _perf_from: StringName = &""
+## Looking at the report during a match has it measured to its end.
+var _measure_this_match: bool = false
+## A match is being played: not over yet, nor its results on the screen.
+var _in_match: bool = false
+var _match_began: int = 0
+var _overlay: PerfOverlay
 ## Client: the match that the host has called us into.
 var _welcome: NetCodec.Welcome
 ## The address used last to join.
@@ -56,6 +62,7 @@ func _ready() -> void:
 	_read_args()
 	_add_perf()
 	UserSettings.changed.connect(_update_console)
+	UserSettings.changed.connect(update_perf)
 	InputDevice.pad_lost.connect(on_focus_lost)
 	Net.welcomed.connect(_on_welcomed)
 	Net.closed.connect(_on_net_closed)
@@ -217,7 +224,12 @@ func show_settings(from_pause: bool = false) -> void:
 func show_perf() -> void:
 	var over_game: bool = session != null
 	_perf_from = screen
-	_show(&"perf", PerfScreen.new(save_perf_report() if perf.has_data() else null, over_game))
+	var report: PerfReport = save_perf_report() if perf.has_data() else null
+	var idle: bool = not perf.recording
+	if _in_match:
+		_measure_this_match = true
+		update_perf()
+	_show(&"perf", PerfScreen.new(report, over_game, idle and perf.recording))
 
 
 ## Loading screen, then a fresh match with the current options. Also used for rematch and restart. To join one we have to ask first;
@@ -241,7 +253,8 @@ func _launch(start: Callable) -> void:
 	if screen == &"loading":
 		return
 	end_session()
-	perf.mark_loading()
+	if wants_perf():
+		perf.mark_loading()
 	_show(&"loading", LoadingScreen.new())
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -299,7 +312,7 @@ func start_sandbox(recipe: SandboxRecipe) -> void:
 func end_session() -> void:
 	if session == null:
 		return
-	_end_perf()
+	_leave_perf()
 	Net.shut_match()
 	get_tree().paused = false
 	_release_mouse()
@@ -388,7 +401,7 @@ func _on_match_finished(winning_team: int) -> void:
 func _show_results(winning_team: int, of: MatchSession) -> void:
 	if session == null or session != of:
 		return
-	_end_perf()
+	_leave_perf()
 	get_tree().paused = false
 	_release_mouse()
 	_show(&"results", ResultsScreen.new(session, winning_team))
@@ -403,19 +416,51 @@ func _release_mouse() -> void:
 
 func _add_perf() -> void:
 	add_child(perf)
-	add_child(PerfOverlay.new(perf))
+	_overlay = PerfOverlay.new(perf)
+	add_child(_overlay)
 	perf.run_ended.connect(_on_perf_run_ended)
 	get_tree().create_timer(0.0).timeout.connect(perf.mark_launched)
 
 
+## Whether this match is to be measured. Nothing of that runs otherwise.
+func wants_perf() -> bool:
+	if CmdArgs.is_perf_run() or perf_tour != null:
+		return true
+	var needed: bool = Perf.is_available() and (Perf.switches != 0 or PerfOverlay.get_level() > 0)
+	return not Perf.disabled and (needed or Perf.asked or _measure_this_match or UserSettings.measure_matches)
+
+
+## Begins or ends measuring in the middle of a match, after something has changed what `wants_perf` says.
+func update_perf() -> void:
+	perf.apply_switches()
+	if not _in_match or wants_perf() == perf.recording:
+		return
+	if perf.recording:
+		_end_perf()
+	else:
+		perf.start(session)
+		perf.began_sec = float(Engine.get_physics_frames() - _match_began) / Engine.physics_ticks_per_second
+
+
 func _start_perf() -> void:
-	if Perf.disabled and not CmdArgs.is_perf_run() and perf_tour == null:
+	_in_match = true
+	_overlay.in_match = true
+	_match_began = Engine.get_physics_frames()
+	if not wants_perf():
+		perf.forget()
 		return
 	if CmdArgs.is_perf_run():
 		# The same work on every machine. One that is too slow for real time gets as much time again, twice.
 		perf.run_ticks = int(CmdArgs.get_perf_run_sec() * Engine.physics_ticks_per_second)
 		perf.run_sec = CmdArgs.get_perf_run_sec() * 3.0
 	perf.start(session)
+
+
+func _leave_perf() -> void:
+	_end_perf()
+	_in_match = false
+	_overlay.in_match = false
+	_measure_this_match = false
 
 
 ## Files belong to matches somebody played: not to tests, scripted runs and the sandbox.

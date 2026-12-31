@@ -12,6 +12,14 @@ const JUMP_HOLD_SEC: float = 0.05
 ## Whether a dear search has to wait for its turn (`BotTurns`).
 enum Search { NONE, WAITING, GRANTED }
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_deep: bool = false
+static var perf_counting: bool = false
+static var perf_asks: bool = false
+static var perf_core: RefCounted
+static var _in_zone: bool = false
+
 ## Set by the user arg `--bot-debug`: state labels over heads, path lines, state changes printed.
 static var debug: bool = OS.get_cmdline_user_args().has("--bot-debug") # Not from `CmdArgs`, which may be loading this very script.
 
@@ -121,15 +129,13 @@ func _notification(what: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not Perf.on: # The usual way: one question and no more.
-		_run(delta)
+	if perf_on and not _in_zone: # Once more, as a zone.
+		_in_zone = true
+		perf_core.enter_for(PerfZones.Id.BOT, character.number)
+		_physics_process(delta)
+		perf_core.leave()
+		_in_zone = false
 		return
-	Perf.core.enter_for(PerfZones.Id.BOT, character.number)
-	_run(delta)
-	Perf.core.leave()
-
-
-func _run(delta: float) -> void:
 	now += delta
 	if Game.state != Game.MatchState.PLAYING or not character.alive:
 		if _active:
@@ -144,39 +150,40 @@ func _run(delta: float) -> void:
 	if fast != null:
 		fast.tick(now, delta, Net.is_active())
 		return
+	var timed: bool = perf_on
 	if now >= senses.due:
-		if Perf.on: Perf.core.enter(PerfZones.Id.SENSE)
+		if timed: perf_core.enter(PerfZones.Id.SENSE)
 		_sense()
-		if Perf.on: Perf.core.leave()
+		if timed: perf_core.leave()
 	if target != null:
 		_check_target()
 	if now >= _next_think:
-		if Perf.on: Perf.core.enter(PerfZones.Id.DECIDE)
+		if timed: perf_core.enter(PerfZones.Id.DECIDE)
 		_decide()
-		if Perf.on: Perf.core.leave()
+		if timed: perf_core.leave()
 	move = Vector3.ZERO
 	sprint = false
 	crouch = false
 	var intent: CharacterIntent = character.intent
 	intent.fire = false
 	intent.aim = false
-	if Perf.on: Perf.core.enter(PerfZones.Id.ACT)
+	if timed: perf_core.enter(PerfZones.Id.ACT)
 	behaviour.tick(delta)
-	if Perf.on: Perf.core.leave()
+	if timed: perf_core.leave()
 	if target == null and now >= gun.next_blade_check:
-		if Perf.on: Perf.core.enter(PerfZones.Id.BLADE)
+		if timed: perf_core.enter(PerfZones.Id.BLADE)
 		gun.pick_up_blade()
-		if Perf.on: Perf.core.leave()
-	if Perf.on: Perf.core.enter(PerfZones.Id.AIM)
+		if timed: perf_core.leave()
+	if timed: perf_core.enter(PerfZones.Id.AIM)
 	aim.tick(delta)
-	if Perf.on: Perf.core.leave()
+	if timed: perf_core.leave()
 	# What all of it comes to for the body.
-	if Perf.on: Perf.core.enter(PerfZones.Id.STEER)
+	if timed: perf_core.enter(PerfZones.Id.STEER)
 	var direction: Vector3 = nav.adjust(move)
 	if Net.is_active():
 		direction = nav.keep_apart(direction)
 	direction = nav.keep_ashore(direction)
-	if Perf.on: Perf.core.leave()
+	if timed: perf_core.leave()
 	if _roll != Vector3.ZERO:
 		intent.dodge = true
 		direction = _roll
@@ -194,7 +201,7 @@ func _run(delta: float) -> void:
 
 
 func _sense() -> void:
-	if Perf.recording: Perf.core.count(PerfZones.Count.LOOKS, 1)
+	if perf_on: perf_core.count(PerfZones.Count.LOOKS, 1)
 	senses.tick()
 
 
@@ -210,7 +217,7 @@ func _check_target() -> void:
 func _decide() -> void:
 	if not _has_turn():
 		return
-	if Perf.recording: Perf.core.count(PerfZones.Count.THOUGHTS, 1)
+	if perf_on: perf_core.count(PerfZones.Count.THOUGHTS, 1)
 	_think()
 
 
@@ -230,9 +237,9 @@ func roll(direction: Vector3) -> bool:
 		if not nav.is_walkable(direction, distance * share):
 			return false
 	var raised: Transform3D = character.get_global_transform().translated(Vector3.UP * character.tuning.step_height)
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_ROLL)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_ROLL)
 	var blocked: bool = character.test_move(raised, direction * distance)
-	if Perf.asks: Perf.core.leave()
+	if perf_asks: perf_core.leave()
 	if blocked:
 		return false
 	_roll = direction
@@ -415,24 +422,24 @@ func _think() -> void:
 	var wobble: float = rng.randf_range(0.9, 1.1)
 	_next_think = INF
 	_urgent = false
-	if Perf.deep: Perf.core.enter(PerfZones.Id.SQUAD)
+	if perf_deep: perf_core.enter(PerfZones.Id.SQUAD)
 	world.squads[character.team].review_when_due(tuning, world.turns)
-	if Perf.deep: Perf.core.leave()
+	if perf_deep: perf_core.leave()
 	target = senses.pick_target(target)
 	var best: BotBehaviour = _roam
 	var best_score: float = 0.0
-	if Perf.deep: Perf.core.enter(PerfZones.Id.SCORES)
+	if perf_deep: perf_core.enter(PerfZones.Id.SCORES)
 	for b: BotBehaviour in _behaviours:
 		var value: float = b.score()
 		if value > best_score:
 			best_score = value
 			best = b
-	if Perf.deep: Perf.core.leave()
+	if perf_deep: perf_core.leave()
 	if best != behaviour:
 		_switch(best)
-	if Perf.deep: Perf.core.enter(PerfZones.Id.THINK)
+	if perf_deep: perf_core.enter(PerfZones.Id.THINK)
 	behaviour.think()
-	if Perf.deep: Perf.core.leave()
+	if perf_deep: perf_core.leave()
 	if _search == Search.GRANTED: # It has thought better of it.
 		_search = Search.NONE
 	if _next_think == INF: # Else it could not finish, and goes on in the next tick.

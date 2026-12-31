@@ -7,6 +7,10 @@ const PANEL_HEIGHT: float = 62.0
 const HEALTH_WIDTH: float = 190.0
 const AMMO_WIDTH: float = 230.0
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var _hud: Hud
 var _pulse: float = 0.0
 ## Everything the picture depends on, as it was drawn last.
@@ -34,9 +38,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	if perf_on: perf_core.enter(PerfZones.Id.DRAW_HUD)
 	_paint()
-	if Perf.on: Perf.core.leave()
+	if perf_on: perf_core.leave()
 
 
 func _paint() -> void:

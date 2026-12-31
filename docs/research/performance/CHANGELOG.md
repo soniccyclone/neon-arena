@@ -341,6 +341,8 @@ Nothing here makes the game faster, and nothing changes how it plays: seeded mat
 - **Reports name no hardware.** No processor or graphics card model, only cores, clock while playing, power source and governor, system, renderer, and the label typed with `--perf-label`.
 - **`--perf-run` is the same match every time** (seed 1 on the arena), and as many ticks long on every machine. `--perf-seed=0` is the old way.
 - **TIMING ON SCREEN** on the report's screen in place of LIVE NUMBERS ON/OFF: off, numbers, bars, bars and graph. Who had live numbers on has to switch them on again. `perf` in the console takes 0 to 3.
+- **A match is measured only when asked**, and in full only by the dev build (`-dev-` in the download's name, `.dev` at the end of the version). Before, every match was. MEASURE EVERY MATCH on the report's screen brings that back.
+- **The normal build has no instrumentation.** Its reports have frame rate, frame times, drawing and memory; the FPS counter is the same in both.
 - **A `.json` beside every report** in place of the long line at its end.
 
 ## What is new for finding things
@@ -351,10 +353,11 @@ Nothing here makes the game faster, and nothing changes how it plays: seeded mat
 
 ## What it costs
 
-- The questions "is anything measured" all over the scripts: about 20 µs a tick (1.5 %) on the desktop with everything off.
-- The coarse level, always on: 39 µs a tick instead of 17. It first took 70; since then questions to the engine are counted in every 17th tick only, zones are timed in every 17th and not every 7th, and the marks are in C++.
-- A closer level: about 120 µs a tick, 10 %. All of them: 132.
+Exported release builds on the desktop, of 1.1 ms for a tick and the scripts of a frame; the table is in [OBSERVABILITY.md](OBSERVABILITY.md).
+
+- The normal build, and the dev build until something is asked of it: within 3 µs of the game before, which is the noise.
+- The dev build while it measures: 10 µs (0.9 %) for the coarse level, 82 to 89 (7.5 to 8 %) for any closer one or all. The rest of the work is done by a thread of its own, 2 to 3 ms for every second of a match.
 
 ## Gone
 
-`TickCost`, `tools/tick_profile.gd` and `tools/tick_probe.gd`: `--perf-run --perf-levels=detail,queries` says the same and more, in an exported game too. The old one could time every single function; this one times what has a zone.
+`TickCost`, `tools/tick_profile.gd` and `tools/tick_probe.gd`: `--perf-run --perf-levels=detail,queries` says the same and more, in an exported dev build too. The old one could time every single function; this one times what has a zone.

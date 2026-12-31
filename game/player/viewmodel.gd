@@ -57,6 +57,10 @@ const SMASH_KEYS: Array[Array] = [
 ## trail runs into the centre from the side and not up along the target.
 const SCOPED_MUZZLE: Vector3 = Vector3(0.12, -0.13, -0.8)
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var _controller: PlayerController
 var _character: Character
 var _tuning: ViewTuning
@@ -164,9 +168,9 @@ func prepare_model(root: Node) -> void:
 
 
 func _process(delta: float) -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.VIEW_MODEL)
+	if perf_on: perf_core.enter(PerfZones.Id.VIEW_MODEL)
 	_move(delta)
-	if Perf.on: Perf.core.leave()
+	if perf_on: perf_core.leave()
 
 
 func _move(delta: float) -> void:

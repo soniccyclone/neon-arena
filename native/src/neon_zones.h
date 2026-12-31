@@ -3,6 +3,16 @@
 // The zones that C++ opens, by the numbers they have in game/perf/perf_zones.gd (`PerfZones.Id`). tests/test_perf_zones.gd compares the two lists.
 // name in C++, number, name in the script
 #define NEON_ZONES(X) \
+	X(ZONE_RECORDER, 2, RECORDER) \
+	X(ZONE_EFFECTS, 3, EFFECTS) \
+	X(ZONE_SETTLE, 10, SETTLE) \
+	X(ZONE_DRAW, 11, DRAW) \
+	X(ZONE_OUTSIDE, 12, OUTSIDE) \
+	X(ZONE_T_NET, 13, T_NET) \
+	X(ZONE_T_PHYSICS, 18, T_PHYSICS) \
+	X(ZONE_SETUP, 19, SETUP) \
+	X(ZONE_DRIVER, 20, DRIVER) \
+	X(ZONE_WAITING, 21, WAITING) \
 	X(ZONE_MOVE, 30, MOVE) \
 	X(ZONE_WEAPON, 31, WEAPON) \
 	X(ZONE_WATER_EYE, 32, WATER_EYE) \

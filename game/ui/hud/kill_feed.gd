@@ -9,6 +9,10 @@ const ROW_HEIGHT: float = 30.0
 const FONT_SIZE: int = 17
 const ICON_WIDTH: float = 44.0
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var _hud: Hud
 ## Entries: {note, color, left} or {killer, killer_team, victim, victim_team, def, sea, headshot, mine, left}
 var _rows: Array[Dictionary] = []
@@ -35,9 +39,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	if perf_on: perf_core.enter(PerfZones.Id.DRAW_HUD)
 	_paint()
-	if Perf.on: Perf.core.leave()
+	if perf_on: perf_core.leave()
 
 
 func _paint() -> void:

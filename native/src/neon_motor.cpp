@@ -200,7 +200,7 @@ double NeonMotor::get_horizontal_speed() const {
 }
 
 bool NeonMotor::can_stand() const {
-	NeonAsk ask(ASK_STAND);
+	NEON_ASK(ASK_STAND);
 	return !body->test_move(body->get_global_transform(), UP * (tuning.stand_height - tuning.crouch_height));
 }
 

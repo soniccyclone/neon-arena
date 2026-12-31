@@ -1,5 +1,5 @@
 extends ControllerTestBase
-## The closer levels in a match: slow frames and what they keep, the trace, the table of all frames. They are in C++ only.
+## The closer levels in a match: slow frames and what they keep, the trace, the table of all frames. Only the dev build has them.
 
 const FOLDER: String = "user://test_perf_closer"
 
@@ -61,12 +61,11 @@ func _read_trace(report: PerfReport, ending: String) -> Array:
 
 
 func test_a_slow_frame_is_kept() -> void:
+	if not Perf.is_available():
+		check(true, "this build can not")
+		return
 	await _play(Perf.Switch.SLOW)
 	var report: PerfReport = _save()
-	if not Perf.has_ring():
-		check(report.data.slow.is_empty(), "not without the C++ part")
-		await _finish()
-		return
 	var ours: Array = report.data.slow.filter(func(one: Dictionary) -> bool: return one.firsts.has("test thing"))
 	check(ours.size() >= 1, "kept, with what was new: %s" % [report.data.slow.map(func(one: Dictionary) -> String: return "%.1f %s" % [one.ms, one.firsts])])
 	if not ours.is_empty():
@@ -84,10 +83,8 @@ func test_a_slow_frame_is_kept() -> void:
 
 
 func test_trace_and_table() -> void:
-	if not Perf.has_ring():
-		Perf.prepare()
-	if not Perf.has_ring():
-		check(true, "both need the C++ part")
+	if not Perf.is_available():
+		check(true, "this build can not")
 		return
 	Perf.trace_sec = 0.4
 	await _play(Perf.Switch.TRACE | Perf.Switch.TABLE | Perf.Switch.DETAIL | Perf.Switch.QUERIES, false)
@@ -115,11 +112,13 @@ func test_trace_and_table() -> void:
 
 ## By the console in the middle of a match: from then on.
 func test_trace_by_the_console() -> void:
-	if not Perf.has_ring():
-		Perf.prepare()
+	if not Perf.is_available():
+		check(true, "this build can not")
+		return
 	await _play(0, false)
-	check(not Perf.has_ring() or Perf.core.get_trace_size() == 0, "none yet")
+	check(not app.perf.recording, "nothing is measured before somebody asks")
 	Perf.turn(Perf.Switch.TRACE, true)
+	app.update_perf()
 	await _wait(0.3)
-	check(not Perf.has_ring() or Perf.core.get_trace_size() > 100, "and then there is one")
+	check(Perf.core.get_trace_size() > 100, "and then there is one")
 	await _finish()

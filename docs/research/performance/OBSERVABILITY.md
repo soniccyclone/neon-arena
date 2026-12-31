@@ -9,25 +9,58 @@ experiment on the development desktop for this document. **[estimate]** = our ar
 
 | stage | built | differs from section 5 |
 |---|---|---|
-| 1 | `Perf` and `NeonPerf`: about 20 marks without gaps, zones inside them, `no name` lines, counters, JSON beside the text, `tools/perf_compare.py`, the seeded `--perf-run` | zones in one tick and frame of 17, not 7: seen from outside even the coarse level cost more than its own sums said. The counts of questions to the engine are taken in the same ones. JSON is a file of its own, not a line in the text. Objects made per second can be told in a release build after all, from the engine's own numbering |
+| 1 | `Perf` and `NeonPerf`: about 20 marks without gaps, zones inside them, `no name` lines, counters, JSON beside the text, `tools/perf_compare.py`, the seeded `--perf-run` | zones in one tick and frame of 31, not 7: seen from outside even the coarse level cost more than its own sums said. The counts of questions to the engine are taken in the same ones. JSON is a file of its own, not a line in the text. Objects made per second can be told in a release build after all, from the engine's own numbering |
 | 2 | `--perf-tour`, `perf_tour` | the match does not stand still: the same seeded stretch is played again for each thing, with everything on in between, which gives the noise. So it takes about 5 minutes, not 25 s, and tells about ticks too |
 | 3 | `perf 1`, `2`, `3` | about eleven bars in two groups, for the tick and for the frame; the strip has 288 frames |
 | 4 | `--perf-levels=detail,queries,slow,frames,trace` | the parts called over-built below are in: all zones of every frame, who asked for every question, a trace of any stretch. Each is a switch. Files are plain `.json`, not compressed |
 | all | proof that measuring changes nothing: `tests/test_perf_match.gd` | |
 
-**What it costs**, seen from outside (`tools/perf_overhead.gd`: the same match with and without, tick by tick; desktop, no window, debug build; the noise is about 3 µs). A turn of the main loop there is 1.21 ms: a tick and the scripts of a frame.
+### Two builds, and a thread for the work (the owner's decisions after the first version)
 
-| on | with the C++ part | without |
-|---|---|---|
-| nothing (`--no-perf`), against the game before this ticket | about 20 µs, 1.5 % | not measured |
-| coarse, as always | 39 µs, 3.2 % (0.2 % of a frame at 60 a second); the recorder before this ticket took about 17 | 96 µs, 5 % |
-| `detail` | 121 µs, 10 % | 804 µs, 43 % |
-| `queries` | 126 µs, 10 % | 829 µs, 45 % |
-| `slow`, `frames`, `trace` | 121, 115, 124 µs, 10 % | not there |
-| all | 132 µs, 11 % | |
+The first version measured every match with the coarse level, in one build, on the game's thread. That cost 39 µs a turn for coarse, about 125 for a closer level, and some 20 with everything off. Now:
 
-An empty zone takes 0.24 µs in a script and 0.04 µs in C++ (1.4 µs without the library). **The aim of 1 % of a tick for the coarse level is missed**: a third of it is the marks, the rest the recorder's own script and the
-zones of every 17th tick. An exported release build could not be measured here: there is no export template on this machine.
+- **A normal and a dev build.** In the normal one the zones in C++ are macros that expand to nothing, and those in scripts look at a flag that nothing sets. The dev build has them, off until something asks. Decision 3 of section 6 is therefore answered b): off unless asked for.
+- **Fire and forget.** The game's thread writes 16 bytes per begin or end into a ring and goes on; a helper thread works out everything. Nothing ever waits for it: a full ring drops records, counts them and says so.
+- **No instruments without the C++ part.** The second set of sums in GDScript is gone. Without the library, or in the normal build, there is the frame rate, frame times, drawing and memory, and a line that says why there is no more.
+- Zones of the coarse level are timed in one tick and frame of 31, not 17.
+
+**What it costs**, seen from outside: exported release builds, desktop, no window, 16 bots, the same match in all of them (equal to the last bit), ten processes of each in turns. A turn of the main loop is a tick and the scripts of a frame: 1098.5 µs in the game
+before this ticket. The range holds 90 % of what other draws of the same runs would have given; differences of about 3 µs either way are also what another layout of the same program in memory makes.
+
+| build | against the game before | range | against the dev build that does not measure |
+|---|---|---|---|
+| normal | -3.2 µs, -0.3 % | -5.3 to -0.6 | |
+| normal, without the C++ part (`--no-native`; 1708 µs a turn) | +3.3 µs, +0.2 % | -0.9 to 7.3 | |
+| dev, nothing asked for | +3.0 µs, +0.3 % | 0.5 to 5.6 | |
+| dev, coarse | +12.9 µs, +1.2 % | 9.4 to 17.3 | +9.9 µs, 0.9 % |
+| dev, `slow` | +85.0 µs, +7.7 % | 82.9 to 87.8 | +82.0 µs, 7.4 % |
+| dev, `detail` | +87.1 µs, +7.9 % | 84.7 to 90.5 | +84.1 µs, 7.6 % |
+| dev, `queries` | +88.7 µs, +8.1 % | 85.3 to 91.6 | +85.7 µs, 7.8 % |
+| dev, `frames` | +87.0 µs, +7.9 % | 84.6 to 90.1 | +84.0 µs, 7.6 % |
+| dev, `trace` | +85.7 µs, +7.8 % | 83.7 to 88.2 | +82.7 µs, 7.5 % |
+| dev, all | +92.0 µs, +8.4 % | 89.5 to 94.9 | +89.0 µs, 8.1 % |
+
+- **Off is inside the noise**, in the normal build and in the dev build. Nothing of it can be told from another build of the same game.
+- **The aim of 0.5 % for the coarse level is missed**: 0.9 %. The report's own sums (zones times an empty zone) find about 4 µs of the 10; the rest is only seen from outside.
+- **The closer levels cost 7.5 to 8 %, not a few percent.** They cost nearly the same because each has the zones of every tick, 321 in a tick instead of 16, and that is most of it; what the thread does with them no longer matters, so all together is hardly dearer than one. The time is the scripts' own calls: an empty zone
+  takes 0.17 to 0.18 µs in a script and 0.04 µs in C++.
+- **The helper thread** takes 2.3 ms of another core for every second of a match with the coarse level, 3.2 ms with all of them (3800 and 62600 records a second). The ring holds two seconds of all levels; nothing was dropped.
+- Not measured: the laptop, Windows, macOS, and anything with a picture.
+
+### The other half: a sampling profiler from outside (Linux)
+
+`perf` is a program of the Linux kernel's tools that stops nothing and changes nothing in the game: 999 times a second it notes where each thread is. It works on a released build of either kind. Only described here: it is not installed on the development desktop any more, so these two lines were not tried.
+
+```
+perf record -F 999 -o neon.perf.data ./neon-arena.x86_64 -- --perf-run=30
+perf report -i neon.perf.data --no-children --sort comm,dso,symbol
+```
+
+- **What it shows and zones cannot:** what is inside the engine, the graphics driver and the system's libraries, and what the *other* threads do (audio, workers, `neon-perf` itself). A zone around `move_and_slide` says 30 µs; this says which part of the collision search they went to.
+- **What it does not show:** our own systems. All scripts together are one function of the engine, so "bot senses" or "HUD" does not exist there, nor does a tick, a frame, a slow frame, or time spent waiting (add `--off-cpu` where the version has it).
+- **Names:** the official engine of an export and our library are stripped. Without symbols the list says how much went to the engine, the driver, our library and the kernel per thread, but not to which function. [our_code.md](our_code.md) was made with an engine that has its symbols.
+- Where the system refuses, `/proc/sys/kernel/perf_event_paranoid` is above 2. At 2 one's own programs can be looked at, without the kernel's part.
+- Two samples a millisecond at most say nothing about a single frame; run it for half a minute and read shares, not times.
 
 **Shader compilation:** a slow frame says whether the time was in `draw` (and there in `driver`) or in the ticks, and names what was shot, held or seen for the first time just before. That makes the case but does not prove it: the
 renderer keeps no count of compiled shaders. The proof is the same run twice, once with the folder `shader_cache` in the game's user folder renamed: frames that are long only without the cache were compiling. (The driver may have a cache of its own.)

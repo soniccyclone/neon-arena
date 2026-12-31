@@ -1,5 +1,5 @@
 #include "neon_mover.h"
-#include "neon_perf.h"
+#include "neon_metrics.h"
 
 #include <godot_cpp/classes/physics_server3d.hpp>
 #include <godot_cpp/classes/world3d.hpp>
@@ -54,7 +54,7 @@ bool NeonMover::is_free(const Vector3 &at, const Vector3 &motion) {
 	motion_query->set_from(Transform3D(Basis(), at));
 	motion_query->set_motion(motion);
 	sweeps++;
-	NeonAsk ask(ASK_SWEEP);
+	NEON_ASK(ASK_SWEEP);
 	// Pushed out of something it was in, it travels another way than asked.
 	return !PhysicsServer3D::get_singleton()->body_test_motion(body->get_rid(), motion_query, motion_result) && motion_result->get_travel() == motion;
 }
@@ -70,7 +70,7 @@ bool NeonMover::find_floor(PhysicsDirectSpaceState3D *space, const Vector3 &at, 
 	floor_query->set_transform(Transform3D(Basis(), at + Vector3(0, height * 0.5, 0)));
 	floor_query->set_margin(reach);
 	contacts++;
-	NeonAsk ask(ASK_FLOOR);
+	NEON_ASK(ASK_FLOOR);
 	const Dictionary contact = space->get_rest_info(floor_query);
 	if (contact.is_empty()) {
 		return false;
@@ -157,7 +157,7 @@ bool NeonMover::land(PhysicsDirectSpaceState3D *space, const Vector3 &over, doub
 		rays++;
 		Dictionary hit;
 		{
-			NeonAsk ask(ASK_FLOOR_RAY);
+			NEON_ASK(ASK_FLOOR_RAY);
 			hit = space->intersect_ray(ray_query);
 		}
 		if (!hit.is_empty()) {

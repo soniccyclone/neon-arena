@@ -22,6 +22,10 @@ const IDLE: Color = Color(1.0, 1.0, 1.0, 0.18)
 const GOOD: Color = Color(0.35, 0.9, 0.55, 0.9)
 const TICKS: Color = Color(0.25, 0.55, 1.0, 1.0)
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var live: PerfLive
 ## 2: bars, 3: and the strip.
 var level: int = 0
@@ -73,9 +77,9 @@ func add_frame(ms: float, ticks_ms: float) -> void:
 
 
 func _draw() -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.DISPLAY)
+	if perf_on: perf_core.enter(PerfZones.Id.DISPLAY)
 	_paint()
-	if Perf.on: Perf.core.leave()
+	if perf_on: perf_core.leave()
 
 
 func _paint() -> void:

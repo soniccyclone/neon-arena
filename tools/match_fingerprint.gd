@@ -88,7 +88,7 @@ func _match(map: String, seed_value: int, args: Dictionary) -> void:
 					c.stamina.value, String(held.def.id), held.magazine, held.reserve, c.weapons.recoil])
 	if recorder != null:
 		var told: Dictionary = recorder.snapshot()
-		print("    measured %d ticks, %d places, levels %s, %d zones and marks a tick" % [told.ticks, told.zones.size(), told.run.levels, roundi(told.overhead.tick_zones)])
+		print("    measured %d ticks, %d places, levels %s, %d zones and marks a tick" % [told.ticks, told.zones.size(), told.run.levels, roundi(told.overhead.tick_zones) if told.has("overhead") else 0])
 		recorder.stop()
 		recorder.free()
 	var deaths: int = 0

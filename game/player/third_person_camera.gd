@@ -16,6 +16,11 @@ const FEELER_SHARE: float = 0.35
 const WINDOW_SIDE: float = 1.1
 const WINDOW_BELOW: float = 1.0
 
+## Set by `Perf`, see there.
+static var perf_counting: bool = false
+static var perf_asks: bool = false
+static var perf_core: RefCounted
+
 ## The camera is so close to the head that the body should not be drawn.
 var too_near: bool = false
 
@@ -71,9 +76,9 @@ func _sweep(from: Vector3, motion: Vector3) -> float:
 	query.transform = Transform3D(Basis.IDENTITY, from)
 	query.motion = motion
 	query.collision_mask = Layers.WORLD
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_CAMERA)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_CAMERA)
 	var share: float = _character.get_world_3d().direct_space_state.cast_motion(query)[0]
-	if Perf.asks: Perf.core.leave()
+	if perf_asks: perf_core.leave()
 	return share * motion.length()
 
 

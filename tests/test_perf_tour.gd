@@ -3,6 +3,9 @@ extends ControllerTestBase
 
 
 func test_plan_and_words() -> void:
+	if not Perf.is_available():
+		check(true, "this build can not")
+		return
 	var tour: PerfTour = PerfTour.new(app, "long,6s,hud,sky,audio,bots")
 	check(tour.rounds == PerfTour.LONG_ROUNDS and tour.stretch_sec == 6.0, "long, and as long as said")
 	check(tour.get_plan() == PackedStringArray(["everything", "hud", "sky", "audio", "everything", "bots", "everything"]), "everything in between: %s" % [tour.get_plan()])
@@ -33,6 +36,9 @@ func test_sums_and_noise() -> void:
 
 
 func test_a_short_tour() -> void:
+	if not Perf.is_available():
+		check(true, "this build can not")
+		return
 	await _open_app()
 	var tour: PerfTour = PerfTour.new(app, "1s,hud")
 	tour.rounds = 1
@@ -54,6 +60,9 @@ func test_a_short_tour() -> void:
 
 
 func test_everything_comes_back() -> void:
+	if not Perf.is_available():
+		check(true, "this build can not")
+		return
 	await _open_app()
 	app.start_match()
 	app.session.warmup_left = 0.001
@@ -78,6 +87,9 @@ func test_everything_comes_back() -> void:
 
 
 func test_ends_early_and_by_the_console() -> void:
+	if not Perf.is_available():
+		check(true, "this build can not")
+		return
 	UserSettings.developer_tools = true
 	await _open_app()
 	_bad("perf_tour hat", "knows no hat")
@@ -94,6 +106,9 @@ func test_ends_early_and_by_the_console() -> void:
 
 
 func test_not_in_a_net_match() -> void:
+	if not Perf.is_available():
+		check(true, "this build can not")
+		return
 	await _open_app()
 	app.net_role = &"host"
 	CmdArgs.extra["port"] = "47391"

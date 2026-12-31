@@ -2,6 +2,10 @@ class_name DeathOverlay
 extends Control
 ## Who eliminated the player, with what, and when they return. Replaces the HUD's plain notice.
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var message: String = ""
 var detail: String = ""
 var _color: Color = HudStyle.DANGER
@@ -21,9 +25,9 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	if perf_on: perf_core.enter(PerfZones.Id.DRAW_HUD)
 	_paint()
-	if Perf.on: Perf.core.leave()
+	if perf_on: perf_core.leave()
 
 
 func _paint() -> void:

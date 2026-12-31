@@ -16,6 +16,10 @@ const WARMUP_SEC: float = 3.0
 const AMBIENCE_PATH: String = "res://game/audio/arena_ambience.tscn"
 const PLAYER_NAME: String = "You"
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 ## Set before adding to the tree.
 var warmup_sec: float = WARMUP_SEC
 var warmup_left: float = 0.0
@@ -63,9 +67,9 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.RULES)
+	if perf_on: perf_core.enter(PerfZones.Id.RULES)
 	_run_rules(delta)
-	if Perf.on: Perf.core.leave()
+	if perf_on: perf_core.leave()
 
 
 func _run_rules(delta: float) -> void:

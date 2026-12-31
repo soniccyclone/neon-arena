@@ -31,7 +31,7 @@ func _run() -> void:
 	var plan: Array[String] = [OFF[0]]
 	plan.append_array(levels)
 	plan.append(OFF[1])
-	print("%s, seed %s, %d ticks, %d rounds of %d, C++ part %s, %s build" % [map, args.get("seed", "1"), ticks, rounds, plan.size(), "on" if perf.has_ring() else "off",
+	print("%s, seed %s, %d ticks, %d rounds of %d, C++ part %s, %s build" % [map, args.get("seed", "1"), ticks, rounds, plan.size(), "on" if perf.is_available() else "off",
 			"debug" if OS.is_debug_build() else "release"])
 	var taken: Dictionary[String, Array] = {}
 	var plays: Dictionary[String, PackedStringArray] = {}

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "neon_mover.h"
-#include "neon_perf.h"
+#include "neon_metrics.h"
 #include "neon_tuning.h"
 
 #include <godot_cpp/classes/character_body3d.hpp>
@@ -172,7 +172,7 @@ private:
 	// A question to the engine about a step.
 	template <typename... Args>
 	bool test_step(const Args &...args) const {
-		NeonAsk ask(ASK_STEP);
+		NEON_ASK(ASK_STEP);
 		return body->test_move(args...);
 	}
 	void try_step_up(const godot::Vector3 &start, const godot::Vector3 &velocity_before, double delta);

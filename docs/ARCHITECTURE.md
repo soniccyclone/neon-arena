@@ -590,13 +590,36 @@ The weapon selector row moved down (`SelectorView.TOP` = 62) to clear the score 
 
 ## Performance report
 
-Every match is measured, in release builds too, so that a player can send numbers from their own machine.
+There are two builds of the game, and only one of them can measure:
+
+| | normal build | dev build |
+|---|---|---|
+| for | playing | finding out where the time goes, on any machine |
+| version | `v1.2` | `v1.2.dev`, in the main menu and in every report |
+| download | `neon-arena-v1.2-linux.zip` | `neon-arena-v1.2-dev-linux.zip` |
+| C++ part | without a single recording call: `NEON_ZONE` and the like (`native/src/neon_metrics.h`) are nothing there | with them, and with the classes that work the records out |
+| scripts | the same; each zone is one look at a flag that nothing can set | the same; the flag is off until something asks for measuring |
+| what it can tell | frame rate and frame times, the driver's and the graphics card's time, draw calls, ticks a frame, memory, settings. To everything else it says "this build has no instrumentation, use the dev build" | everything below |
+
+Both are optimised release builds. They play the same match to the last bit and can play together: what has to be the same in a net match is `NetCodec.PROTOCOL`, which both have; the version is never compared.
+From this folder it is the dev build, unless `tools/native_build.sh linux both normal` was run (`tools/native_build.sh list dev|normal` goes from one to the other without building).
+
+**When it measures.** Not in a match that is simply played. `App.wants_perf` says yes for `--perf-run`, `--perf-tour`, `--perf-levels`, `--perf-trace`, timing on the screen, `--perf`, `perf_record 1` in the console, MEASURE EVERY MATCH
+on the report's screen (`UserSettings.measure_matches`, off), and from the moment the report's screen is opened in a match to the end of that match. Otherwise the dev build reads no clock, counts nothing, and has no node and no thread for it (`tests/test_perf_off.gd`).
+
+**Fire and forget.** While it measures, the game's thread only writes 16 bytes for whatever begins or ends into a ring that was reserved beforehand (`NeonPerfFeed`, 131072 records, 2 MB), and never waits. A thread of its own, `neon-perf`, takes
+them out and does all the rest: the tree, histograms, slow frames, the table, the trace, the text of the display, reading the clock speed and the power supply (`NeonPerfTally`, `NeonPerf`). If it does not get its turn and the ring is full, records are dropped to the end of a frame, counted, and
+said in the report and on the screen; the match goes on the same. The report also says what the thread took of its core.
 
 | file | role |
 |---|---|
 | `game/perf/perf.gd` (`Perf`) | the one place that times things: what is on, the switches, how to write a zone |
 | `game/perf/perf_zones.gd` (`PerfZones`), `native/src/neon_zones.h` | every zone and counter by number, name and level; `test_perf_zones.gd` compares the two lists |
-| `native/src/neon_perf.cpp` (`NeonPerf`), `game/perf/perf_core.gd` (`PerfCore`) | the sums. The script is the same without the ring, slow frames, table and trace, for a game without the C++ part |
+| `game/perf/perf_sites.gd` (`PerfSites`) | the classes with zones in them, which get their flags from here |
+| `native/src/neon_metrics.h` | the macros for zones in C++, and the only place that decides whether they are there |
+| `native/src/neon_perf_feed.h` | the game's side: the flags, the ring, writing a record |
+| `native/src/neon_perf_tally.cpp`, `neon_perf.cpp` (`NeonPerf`), `neon_perf_nodes.cpp` | the helper's side: what the records add up to; the thread and what scripts can ask; the nodes that mark the parts of a tick and a frame |
+| `game/debug/perf_basic.gd` (`PerfBasic`) | the little a build without instrumentation can tell |
 | `game/perf/perf_tree.gd`, `perf_costs.gd`, `perf_report_zones.gd`, `perf_live.gd` | the sums as a tree with its `no name` lines; counters and what measuring took; their text; the same for the screen |
 | `game/debug/perf_recorder.gd` (`PerfRecorder`, `App.perf`) | runs all that during a match and takes the times of every frame; `snapshot()` gives them as a dictionary |
 | `game/debug/perf_events.gd`, `first_seen.gd`, `match_print.gd` | what had just happened before a long frame; what of the map is seen for the first time; the fingerprint of a match |
@@ -615,8 +638,8 @@ first part and quits; `--render-height=480` tries another resolution.
 **The benchmark match** is seeded (`MatchSession.seed_value`, `MatchDice`): everybody who throws dice has their own, and the match begins only when the bots know the ground, because a thread finds that out. It is always the
 same number of ticks. The report prints a fingerprint; equal ones played the same match, whatever the frame rate. With and without the C++ part it is another match. `--perf-seed=0` leaves it to chance.
 
-**Levels.** Coarse is always on: about 20 marks cut every tick and frame, and zones inside them are timed in one tick and frame of `Perf.EVERY`. Closer ones are switches (`--perf-levels=NAME,...|all`, `perf_level NAME 1`
-in the console). Each of them times the zones of every tick: about 10 % of a tick. `--no-perf` measures nothing.
+**Levels.** Coarse is what every measured match has: about 20 marks cut every tick and frame, and zones inside them are timed and questions counted in one tick and frame of `Perf.EVERY` (31). Closer ones are switches (`--perf-levels=NAME,...|all`, `perf_level NAME 1`
+in the console). Each of them times the zones of every tick. `--no-perf` measures nothing, whatever the settings say. `slow` can stay on while playing: what it costs is in the table of [OBSERVABILITY.md](research/performance/OBSERVABILITY.md).
 
 | switch | adds |
 |---|---|
@@ -634,14 +657,20 @@ four times the speed with ticks as long as ever. Vsync and the frame limit are o
 
 **Net matches.** Everything but the tour works there: it only reads, on this machine, and sends nothing.
 
-**A new zone:** a line in `PerfZones` (and in `neon_zones.h` for C++), then
+**A new zone:** a line in `PerfZones` and in `neon_zones.h`, then in a script
 ```
-if Perf.on: Perf.core.enter(PerfZones.Id.SENSE)     # Perf.deep for Level.DEEP
+static var perf_on: bool = false      # perf_deep for Level.DEEP. The class has to be named in PerfSites, which sets them
+static var perf_core: RefCounted
 ...
-if Perf.on: Perf.core.leave()                       # on every way out
+if perf_on: perf_core.enter(PerfZones.Id.SENSE)
+...
+if perf_on: perf_core.leave()         # on every way out
 ```
-A question to the engine: `if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SIGHT)` before and `if Perf.asks: Perf.core.leave()` after. In C++ `NeonZone`, `NeonParts` and `NeonAsk` close by themselves. One check costs 0.05 µs, a zone
-0.24 µs in a script and 0.04 µs in C++. **Nothing in the game may ask `Perf` for anything**: `test_perf_match.gd` plays the same match with all levels and with none and compares every tick.
+A question to the engine: `if perf_counting: perf_core.ask(PerfZones.Id.ASK_SIGHT)` before and `if perf_asks: perf_core.leave()` after. In C++ `NEON_ZONE(ZONE_X);`, `NEON_PARTS`/`NEON_NEXT` and `NEON_ASK`, which close by themselves; never `NeonPerfFeed` directly.
+The flags belong to each class because a script reads its own variable in 9 ns and one of `Perf` in 50. That is what a zone costs in a normal build and in a dev build that does not measure; in C++ it is nothing and one branch. While it is timed a zone
+costs 0.17 to 0.18 µs in a script and 0.04 µs in C++. **Nothing in the game may ask `Perf` for anything**: `test_perf_match.gd` plays the same match with all levels and with none and compares every tick.
+
+The test suite runs with whatever library is there: `tools/native_build.sh list dev` or `list normal` before it, or `-- --no-native` behind it. What only the dev build can do is not tested in the other two.
 
 **FPS counter.** `UserSettings.fps_counter` (off; FPS COUNTER on the first settings page), `fps 1` in the console, or `--fps` for one run. One line in the
 top left corner, `144 fps   1% low 97`, in matches, the sandbox and net matches, not in menus. The first number is frames over time for the last half
@@ -658,7 +687,7 @@ are not used: they are the worst value of the last second, and the first include
 The first 5 s are kept apart, because shaders are compiled when something is first seen. The longest frames say what happened within 6 ticks before them
 (spawn, death, shockwave; `*` = the first shot or swing of a weapon, the first death). Paused frames are left out.
 
-**Cost.** Everything is reserved beforehand, nothing is allocated per frame and nothing written during a match. The coarse level takes about 40 µs per tick and frame on a desktop, a closer one about 120 (`tools/perf_overhead.gd`); the report prints an empty
+**Cost.** Everything is reserved beforehand, nothing is allocated per frame and nothing written during a match. On a desktop the coarse level takes about 10 µs of a tick with its frame (0.9 %), any closer one or all of them together 82 to 89 (7.5 to 8 %), a dev build that does not measure about 3 more than the game without all this. The report prints an empty
 zone and how many there were, which is less than the whole. The table is in [research/performance/OBSERVABILITY.md](research/performance/OBSERVABILITY.md).
 
 **What cannot be measured** says "not available":
@@ -671,7 +700,7 @@ zone and how many there were, which is less than the whole. The table is in [res
 | power supply, processor speed (what it could do, and once a second what it really does on the core of the game) and governor, cores, all graphics cards, process memory | everywhere but Linux, where they are read from `/proc` and `/sys` |
 | loading of sounds and other files during a match | not tagged |
 
-**Version.** `application/config/version` is `dev` in the repository; the Release workflow writes the tag and the commit into it before it exports.
+**Version.** `application/config/version` is `source` in the repository; the Release workflow writes the tag and the commit into it before it exports, `v1.2 (abc1234)` or `v1.2.dev (abc1234)`.
 
 ## Where the time of a tick goes
 
@@ -744,8 +773,10 @@ all for as long as asked and looks for whoever is in or through the map, `tools/
 The engine is the official one and is not rebuilt.
 
 ```
-tools/native_build.sh                    # linux, debug and release: to play and test here
-tools/native_build.sh windows release    # or all, macos (only on a Mac), clean (back to the scripts alone)
+tools/native_build.sh                         # linux, debug and release, dev: to play, measure and test here
+tools/native_build.sh linux both normal       # the same as players have it, without the instrumentation (see Performance report)
+tools/native_build.sh windows release both    # or all, macos (only on a Mac), clean (back to the scripts alone)
+tools/native_build.sh list normal             # builds nothing: the game loads the other flavour from now on
 godot --headless --path . -s tools/native_bench.gd
 ```
 
@@ -762,7 +793,8 @@ godot --headless --path . -s tools/native_bench.gd
 **The game runs without it.** The library is missing in a fresh clone, or where nobody built it. So no script names a C++ class, which would not
 compile then; it calls `Native.make(&"NeonThing")` once, keeps the object, and does the work itself when that is null. `--no-native` turns the library off,
 to compare. The build writes `neon_native.gdextension` with only the libraries that are there, because Godot logs an error for one that is listed and missing;
-without a build there is no such file and no error. The first line of the game's log and the performance report say what runs: `C++ part: linux release, works`.
+without a build there is no such file and no error. The first line of the game's log and the performance report say what runs: `C++ part: linux release, normal, works`.
+The build looks into each library: one of the normal flavour with the name of a recording class in it, or a dev one without, is an error.
 
 **Libraries are built, not committed.** Every change would add some 1.5 MB to the history, two tickets with C++ would conflict in files that cannot be merged, and the
 one for macOS cannot be made here. `ticket.sh start`, `play` and `merge` build (nothing changed: 0.05 s); in the main folder run the script after a pull. A library left over from
@@ -776,7 +808,7 @@ before a pull is not used if `INTERFACE` has gone up.
 4. In script `Native.make(&"NeonThing")` and the same thing in script for null.
 5. A test that compares both (`tests/test_native.gd`, `tests/test_native_motor.gd`, `tests/test_native_match.gd`). A script's `float` is a `double`, the parts of a `Vector3` are single: keep that in C++ and the results are the
    same to the last bit, as the profile's fingerprint wants them. `-ffp-contract=off` is set for that reason.
-6. `tools/native_build.sh`, then the tests, also after `tools/native_build.sh clean`.
+6. `tools/native_build.sh`, then the tests, also after `tools/native_build.sh linux both normal` and after `clean`.
 
 **What it gains** (desktop, release build; the same to the last bit; `tools/native_bench.gd`)
 

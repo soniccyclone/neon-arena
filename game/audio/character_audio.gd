@@ -12,6 +12,10 @@ const WHIZ_INTERVAL_MS: int = 130
 const ZAP_INTERVAL_MS: int = 120
 const LOW_HEALTH: float = 25.0
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 static var _last_whiz_ms: int = -1000
 
 var _character: Character
@@ -57,15 +61,13 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not Perf.on: # The usual way: one question and no more.
-		_tick(delta)
+	if perf_on: # Once more, as a zone.
+		perf_on = false
+		perf_core.enter(PerfZones.Id.SOUNDS)
+		_physics_process(delta)
+		perf_core.leave()
+		perf_on = true
 		return
-	Perf.core.enter(PerfZones.Id.SOUNDS)
-	_tick(delta)
-	Perf.core.leave()
-
-
-func _tick(delta: float) -> void:
 	if _character == null or not _character.alive:
 		return
 	if not _mid_played:

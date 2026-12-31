@@ -51,6 +51,13 @@ signal splashed(at: Vector3)
 
 const MAX_HEALTH: float = 100.0
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_counting: bool = false
+static var perf_asks: bool = false
+static var perf_core: RefCounted
+static var _in_zone: bool = false
+
 @export var tuning: MovementTuning = preload("res://game/tuning/movement.tres")
 @export var visual_scene: PackedScene
 @export var team: int = 0: set = set_team
@@ -152,38 +159,40 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if Perf.on: Perf.core.enter_for(PerfZones.Id.CHARACTER, number)
+	if perf_on and not _in_zone: # Once more, as a zone.
+		_in_zone = true
+		perf_core.enter_for(PerfZones.Id.CHARACTER, number)
+		_physics_process(delta)
+		perf_core.leave()
+		_in_zone = false
+		return
 	if fast != null and alive and puppet == null:
 		fast.run(delta)
-	else:
-		_run(delta)
-	if Perf.on: Perf.core.leave()
-
-
-## The same as `NeonMotor::run`: change one, change the other.
-func _run(delta: float) -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.STATE)
+		return
+	# The same as `NeonMotor::run`: change one, change the other.
+	var timed: bool = perf_on
+	if timed: perf_core.enter(PerfZones.Id.STATE)
 	_previous_view_height = eye_height + view_step_offset
 	_previous_recoil = weapons.recoil
 	_previous_aim = weapons.aim.progress
 	_previous_dodge = _motor.dodge.progress
 	if puppet != null:
 		_protection_left = maxf(0.0, _protection_left - delta)
-		if Perf.on: Perf.core.leave()
+		if timed: perf_core.leave()
 		puppet.tick(delta)
 		_update_sea()
 		_update_eye(delta)
 		return
 	if _protection_left > 0.0:
 		_protection_left = maxf(0.0, _protection_left - delta)
-	if Perf.on: Perf.core.leave()
+	if timed: perf_core.leave()
 	if alive:
 		yaw = wrapf(intent.yaw, -PI, PI)
 		pitch = clampf(intent.pitch, -PI * 0.494, PI * 0.494)
 		rotation.y = yaw
-		if Perf.on: Perf.core.enter(PerfZones.Id.MOVE)
+		if timed: perf_core.enter(PerfZones.Id.MOVE)
 		_motor.tick(intent, delta)
-		if Perf.on: Perf.core.leave()
+		if timed: perf_core.leave()
 		if _knock_left > 0.0:
 			_tick_knock_credit(delta)
 		if _motor.dodge.progress < _previous_dodge:
@@ -192,19 +201,19 @@ func _run(delta: float) -> void:
 			_previous_dodge = 1.0 # The rest is skipped, not hurried through.
 		if intent.use:
 			_take_from_ground()
-		if Perf.on: Perf.core.enter(PerfZones.Id.WEAPON)
+		if timed: perf_core.enter(PerfZones.Id.WEAPON)
 		weapons.tick(intent, delta)
-		if Perf.on: Perf.core.leave()
+		if timed: perf_core.leave()
 	elif in_sea:
 		_motor.tick_afloat(KillZone.sea_level, delta)
 		weapons.lower_sights(delta)
 	else:
 		_motor.tick_dead(delta)
 		weapons.lower_sights(delta)
-	if Perf.on: Perf.core.enter(PerfZones.Id.WATER_EYE)
+	if timed: perf_core.enter(PerfZones.Id.WATER_EYE)
 	_update_sea()
 	_update_eye(delta)
-	if Perf.on: Perf.core.leave()
+	if timed: perf_core.leave()
 	intent.clear_one_shots()
 
 
@@ -396,10 +405,14 @@ func get_hull_height() -> float:
 
 ## Whether a crouching character has the headroom to stand up on the spot.
 func can_stand() -> bool:
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_STAND)
-	var blocked: bool = test_move(global_transform, Vector3.UP * (tuning.stand_height - tuning.crouch_height))
-	if Perf.asks: Perf.core.leave()
-	return not blocked
+	if perf_counting: # Once more, as a zone.
+		perf_counting = false
+		perf_core.ask(PerfZones.Id.ASK_STAND)
+		var told: bool = can_stand()
+		if perf_asks: perf_core.leave()
+		perf_counting = true
+		return told
+	return not test_move(global_transform, Vector3.UP * (tuning.stand_height - tuning.crouch_height))
 
 
 func get_horizontal_speed() -> float:

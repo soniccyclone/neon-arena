@@ -39,7 +39,7 @@ bool NeonMotor::move_body(bool grounded, double delta) {
 		}
 	}
 	{
-		NeonAsk ask(ASK_SLIDE);
+		NEON_ASK(ASK_SLIDE);
 		body->move_and_slide();
 	}
 	if (own_mover && body->is_on_floor()) {
@@ -153,7 +153,7 @@ bool NeonMotor::is_over_somebody() const {
 }
 
 void NeonMotor::try_step_up(const Vector3 &start, const Vector3 &velocity_before, double delta) {
-	NeonZone zone(ZONE_STEP, NeonPerf::deep);
+	NEON_ZONE_DEEP(ZONE_STEP);
 	Vector3 motion = Vector3(velocity_before.x, 0.0, velocity_before.z) * delta;
 	if (double(motion.length()) < 0.0005) {
 		return;
@@ -232,7 +232,7 @@ bool NeonMotor::step_up_by(const Vector3 &up, const Vector3 &start, const Vector
 }
 
 void NeonMotor::try_step_down() {
-	NeonZone zone(ZONE_STEP, NeonPerf::deep);
+	NEON_ZONE_DEEP(ZONE_STEP);
 	const Vector3 ahead = Vector3(body->get_velocity().x, 0.0, body->get_velocity().z).normalized() * STEP_NUDGE;
 	const Transform3D xf = body->get_global_transform().translated(ahead);
 	if (!test_step(xf, DOWN * tuning.step_height, hit)) {

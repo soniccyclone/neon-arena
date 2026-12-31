@@ -18,6 +18,9 @@ const EXCEPT: Array[String] = ["/debug/", "/sandbox/", "/perf/", "bot_world.gd",
 
 
 func test_a_tick_asks_the_engine_little() -> void:
+	if not ClassDB.class_exists(&"NeonPerf"):
+		check(not Perf.is_available(), "only the dev build counts")
+		return
 	# In the scripts, which ask for everything one by one; C++ goes the same way with less.
 	var output: Array = []
 	check(OS.execute(OS.get_executable_path(), ["--headless", "--fixed-fps", "64", "--path", ProjectSettings.globalize_path("res://"), "--", "--perf-run=15",
@@ -50,9 +53,22 @@ func test_every_question_to_the_engine_is_counted() -> void:
 			if lines[i].strip_edges().begins_with("#") or asks.search(lines[i]) == null:
 				continue
 			seen += 1
-			check(i > 0 and lines[i - 1].contains("Perf.core.ask("), "%s:%d asks without telling `Perf`" % [path, i + 1])
-			check(i + 1 < lines.size() and lines[i + 1].contains("if Perf.asks: Perf.core.leave()"), "%s:%d does not end its question" % [path, i + 1])
+			if _is_wrapped(lines, i):
+				continue
+			check(i > 0 and lines[i - 1].contains("if perf_counting: perf_core.ask("), "%s:%d asks without telling `Perf`" % [path, i + 1])
+			check(i + 1 < lines.size() and lines[i + 1].contains("if perf_asks: perf_core.leave()"), "%s:%d does not end its question" % [path, i + 1])
 	check(seen > 12, "and they are found: %d" % seen)
+
+
+## The question is the last line of a function that, when it is counted, first calls itself between `ask` and `leave`, so that nobody pays for a variable otherwise.
+func _is_wrapped(lines: PackedStringArray, at: int) -> bool:
+	var first: int = at
+	while first > 0 and not lines[first].begins_with("func "):
+		first -= 1
+	var body: String = "\n".join(lines.slice(first, at))
+	var own_name: String = lines[first].get_slice("(", 0).trim_prefix("func ")
+	return lines[at].begins_with("\treturn ") and body.contains("\tif perf_counting:") and body.contains("\t\tperf_core.ask(") and body.contains(" = %s(" % own_name)\
+			and body.contains("if perf_asks: perf_core.leave()")
 
 
 func _find_scripts(folder: String) -> PackedStringArray:

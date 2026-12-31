@@ -34,11 +34,12 @@ static func get_count_lines(data: Dictionary) -> PackedStringArray:
 static func get_overhead_lines(data: Dictionary) -> PackedStringArray:
 	var cost: Dictionary = data.overhead
 	return ["  %-24s %s" % ["levels on", data.run.levels],
-			"  %-24s %.0f ns in a script, %s" % ["an empty zone takes", cost.script_zone_ns, "%.0f ns in C++" % cost.native_zone_ns if cost.native_zone_ns > 0.0 else "no C++ here"],
+			"  %-24s %.0f ns in a script, %s" % ["an empty zone takes", cost.script_zone_ns, "%.0f ns in C++" % cost.native_zone_ns],
 			"  %-24s %.1f zones and marks, %.1f us, %.2f %% of a tick" % ["in a tick", cost.tick_zones, cost.tick_usec, 100.0 * cost.tick_share],
 			"  %-24s %.1f zones and marks, %.1f us" % ["in the rest of a frame", cost.frame_zones, cost.frame_usec],
-			"  %-24s %.1f us a frame, the zone `measuring`" % ["adding it all up", cost.get("recorder_usec", 0.0)],
-			"  %-24s about 40 us a tick on the desktop it was made on, 120 with any closer level: more than these lines add up to" % "seen from outside"]
+			"  %-24s %.1f us a frame, the zone `measuring`" % ["ending a frame", cost.get("recorder_usec", 0.0)],
+			"  %-24s %.1f ms of another core for every second of the match; %.0f records a second" % ["the helper thread", cost.helper_ms_per_sec, cost.records_per_sec],
+			"  %-24s %s" % ["records dropped", "none" if cost.dropped == 0 else "%d, AND WITH THEM THE REST OF %d FRAMES: the helper did not get its turn" % [cost.dropped, cost.cut_frames]]]
 
 
 static func get_slow_lines(data: Dictionary) -> PackedStringArray:

@@ -26,6 +26,7 @@ static func get_rows() -> Array[Array]:
 		["game", "Neon Arena %s" % get_version()],
 		["engine", "Godot %d.%d.%d %s" % [version.major, version.minor, version.patch, version.status]],
 		["C++ part", Native.describe()],
+		["flavour", Perf.get_flavour()],
 	]
 	return rows
 
@@ -55,7 +56,7 @@ static func get_refresh_rate() -> float:
 
 
 static func get_version() -> String:
-	return str(ProjectSettings.get_setting("application/config/version", "dev"))
+	return str(ProjectSettings.get_setting("application/config/version", "source"))
 
 
 static func _get_cores() -> String:

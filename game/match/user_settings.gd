@@ -7,7 +7,7 @@ signal changed()
 const SECTION: String = "settings"
 const KEYS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"fov", &"master_volume",
 		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height", &"aim_toggle",
-		&"developer_tools", &"perf_overlay", &"fps_counter", &"pad_look_x", &"pad_look_y", &"pad_invert_y", &"pad_dead_zone", &"pad_curve",
+		&"developer_tools", &"perf_overlay", &"measure_matches", &"fps_counter", &"pad_look_x", &"pad_look_y", &"pad_invert_y", &"pad_dead_zone", &"pad_curve",
 		&"pad_aim_assist", &"pad_sprint_toggle", &"pad_vibration", &"join_address", &"player_name",
 		&"host_bots", &"key_bindings", &"pad_bindings", &"pad_southpaw"]
 ## Buses a volume slider drives.
@@ -35,6 +35,8 @@ var render_height: int = 0
 var developer_tools: bool = false
 ## How much is shown during a match about where the time goes, 0..3. See `PerfOverlay`.
 var perf_overlay: int = 0
+## Every match is measured and leaves a report, instead of only when something asks for it. See `App.wants_perf`.
+var measure_matches: bool = false
 ## The frame rate in the top left corner. See `PerfOverlay`.
 var fps_counter: bool = false
 ## Gamepad. Degrees per second with the right stick fully tilted.

@@ -14,6 +14,12 @@ const MAX_DISTANCE: float = 60.0
 const RAY_LIFT: float = 0.5
 const SAME_GROUND_FRAMES: int = 30
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_counting: bool = false
+static var perf_asks: bool = false
+static var perf_core: RefCounted
+
 static var _quad: PlaneMesh
 
 var _character: Character
@@ -41,15 +47,13 @@ func _init(character: Character) -> void:
 
 
 func _process(_delta: float) -> void:
-	if not Perf.on: # The usual way: one question and no more.
-		_place()
+	if perf_on: # Once more, as a zone.
+		perf_on = false
+		perf_core.enter(PerfZones.Id.SHADOW)
+		_process(_delta)
+		perf_core.leave()
+		perf_on = true
 		return
-	Perf.core.enter(PerfZones.Id.SHADOW)
-	_place()
-	Perf.core.leave()
-
-
-func _place() -> void:
 	var feet: Vector3 = _character.get_global_transform_interpolated().origin
 	var viewport: Viewport = get_viewport()
 	if PerfSwitches.pose_only_seen and not InView.has_ball(viewport, feet + Vector3.DOWN * (FADE_HEIGHT * 0.5), FADE_HEIGHT * 0.5 + SIZE):
@@ -69,9 +73,9 @@ func _place() -> void:
 	visible = false
 	_query.from = feet + Vector3.UP * RAY_LIFT
 	_query.to = feet + Vector3.DOWN * FADE_HEIGHT
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SHADOW)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_SHADOW)
 	var hit: Dictionary = get_world_3d().get_direct_space_state().intersect_ray(_query)
-	if Perf.asks: Perf.core.leave()
+	if perf_asks: perf_core.leave()
 	if hit.is_empty():
 		return
 	var ground: Vector3 = hit.position

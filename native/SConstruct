@@ -3,11 +3,13 @@
 #   godot_cpp=<folder>   the checkout named in godot-cpp.version
 #   out=<folder>         where the library goes
 #   build=<folder>       where object files go
+#   metrics=yes|no       whether the places in the code that are timed record anything (src/neon_metrics.h). no: nothing of that is in the library
 # The rest (platform, target, threads, arch, lto ...) are godot-cpp's own options.
 import os
 
 ours = {key: ARGUMENTS.pop(key) for key in ("godot_cpp", "out", "build")}
 api_version = ARGUMENTS.pop("api_version")
+metrics = ARGUMENTS.pop("metrics", "yes") == "yes"
 ARGUMENTS.setdefault("build_profile", File("build_profile.json").srcnode().abspath)
 SConsignFile(os.path.join(ours["build"], "sconsign"))
 
@@ -22,9 +24,15 @@ if env["platform"] == "macos":
     # Room for the signature. Without it Godot's export cannot sign the library, and a Mac refuses to start the game.
     env.Append(LINKFLAGS=["-Wl,-headerpad,0x1000"])
 
-build = os.path.join(ours["build"], "obj")
+if metrics:
+    env.Append(CPPDEFINES=["NEON_METRICS"])
+
+# Object files of the two flavours must not meet.
+build = os.path.join(ours["build"], "obj_dev" if metrics else "obj_normal")
 env.VariantDir(build, "src", duplicate=False)
-name = "libneon_native{}{}".format(env["suffix"], env["SHLIBSUFFIX"])
-library = env.SharedLibrary(os.path.join(ours["out"], name), env.Glob(build + "/*.cpp"))
+suffix = env["suffix"].replace(env["target"], env["target"] + ".dev") if metrics else env["suffix"]
+name = "libneon_native{}{}".format(suffix, env["SHLIBSUFFIX"])
+sources = [source for source in env.Glob(build + "/*.cpp") if metrics or not source.name.startswith("neon_perf")]
+library = env.SharedLibrary(os.path.join(ours["out"], name), sources)
 env.NoCache(library)
 Default(library)

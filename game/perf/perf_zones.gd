@@ -117,7 +117,7 @@ enum Count {
 const COUNTERS: Array[Array] = [
 	["body moves (move_and_slide)", true, false], ["shape tests", true, false], ["rays", true, false], ["navigation questions", true, false],
 	["body moves outside ticks", false, false], ["shape tests outside ticks", false, false], ["rays outside ticks", false, false], ["navigation questions outside ticks", false, false],
-	["bots that decided", true, true], ["bots that looked round", true, true], ["shots", true, true], ["sounds started", true, true],
+	["bots that decided", true, false], ["bots that looked round", true, false], ["shots", true, true], ["sounds started", true, true],
 	["net messages in", true, true], ["net bytes in", true, true], ["net messages out", true, true], ["net bytes out", true, true],
 	["characters posed", false, false], ["draw calls", false, true], ["objects drawn", false, true], ["triangles, lines, points", false, true],
 ]
@@ -145,7 +145,7 @@ const TABLE: Array[Array] = [
 	[Id.T_PHYSICS, "physics", Level.MARK, Kind.NONE, 8, "the physics engine's step"],
 	[Id.SETUP, "prepare", Level.MARK, Kind.NONE, -1, "skeletons, particles and changed objects, as the engine says"],
 	[Id.DRIVER, "driver", Level.MARK, Kind.NONE, -1, "culling and handing it to the graphics driver, as the engine says"],
-	[Id.WAITING, "waiting", Level.MARK, Kind.NONE, -1, "this thread did not work"],
+	[Id.WAITING, "waiting", Level.ZONE, Kind.NONE, -1, "this thread did not work"],
 	[Id.T_POOLS, "sound, sparks", Level.MARK, Kind.NONE, 7, "the engine's sound players and particles, waiting or not"],
 	[Id.INPUT, "input", Level.ZONE, Kind.NONE, -1, "the player's keys"],
 	[Id.BOT, "bot", Level.ZONE, Kind.NONE, -1, "one bot"],

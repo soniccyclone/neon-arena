@@ -5,6 +5,11 @@ extends RefCounted
 ## A shockwave spreads from this far above its centre, so that kerbs and bumps do not stop it.
 const BLAST_LIFT: float = 0.4
 
+## Set by `Perf`, see there.
+static var perf_counting: bool = false
+static var perf_asks: bool = false
+static var perf_core: RefCounted
+
 ## Used again and again; whoever asks fills them in just before.
 static var _shot: PhysicsRayQueryParameters3D = _make_ray(Layers.WORLD | Layers.HITBOXES, true)
 static var _line: PhysicsRayQueryParameters3D = _make_ray(Layers.WORLD, false)
@@ -32,9 +37,9 @@ static func shoot(shooter: Character, from: Vector3, direction: Vector3, distanc
 	_shot.from = from
 	_shot.to = result.end
 	_shot.exclude = exclude
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SHOT)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_SHOT)
 	var hit: Dictionary = shooter.get_world_3d().get_direct_space_state().intersect_ray(_shot)
-	if Perf.asks: Perf.core.leave()
+	if perf_asks: perf_core.leave()
 	if hit.is_empty():
 		return result
 	result.end = hit.position
@@ -94,7 +99,7 @@ static func is_open(anyone: Character, from: Vector3, to: Vector3) -> bool:
 static func cast_world(anyone: Character, from: Vector3, to: Vector3) -> Dictionary:
 	_line.from = from
 	_line.to = to
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_LINE)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_LINE)
 	var hit: Dictionary = anyone.get_world_3d().get_direct_space_state().intersect_ray(_line)
-	if Perf.asks: Perf.core.leave()
+	if perf_asks: perf_core.leave()
 	return hit

@@ -23,6 +23,12 @@ const BODY_GAP: float = 0.9
 ## Those nearer than this are watched, looking for them ten times a second.
 const BODY_WATCH: float = 4.0
 
+## Set by `Perf`, see there.
+static var perf_deep: bool = false
+static var perf_counting: bool = false
+static var perf_asks: bool = false
+static var perf_core: RefCounted
+
 var agent: NavigationAgent3D
 var vault: BotVault
 var goal: Vector3
@@ -146,12 +152,12 @@ func distance_left() -> float:
 
 ## Flat direction towards the next path corner, or zero. Takes the jump over low cover where that is shorter.
 func follow() -> Vector3:
-	if _brain.fast != null:
-		return _brain.fast.follow()
-	if Perf.deep: Perf.core.enter(PerfZones.Id.FOLLOW)
-	var way: Vector3 = _follow()
-	if Perf.deep: Perf.core.leave()
-	return way
+	if perf_deep and _brain.fast == null:
+		perf_core.enter(PerfZones.Id.FOLLOW)
+		var way: Vector3 = _follow()
+		perf_core.leave()
+		return way
+	return _brain.fast.follow() if _brain.fast != null else _follow()
 
 
 func _follow() -> Vector3:
@@ -173,9 +179,9 @@ func _follow() -> Vector3:
 		on.y = 0.0
 		if on.length_squared() > CORNER_NEAR * CORNER_NEAR:
 			return on.normalized()
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_PATH)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_PATH)
 	var next: Vector3 = agent.get_next_path_position()
-	if Perf.asks: Perf.core.leave()
+	if perf_asks: perf_core.leave()
 	if agent.is_navigation_finished():
 		# The path ended somewhere else: the goal is off the mesh or cut off.
 		if not has_arrived():
@@ -219,18 +225,18 @@ func adjust(wish: Vector3) -> Vector3:
 		_check_at = now + _brain.tuning.stuck_sec
 		_check_from = _me.get_global_position()
 		if now >= _next_separation:
-			if Perf.deep: Perf.core.enter(PerfZones.Id.SEPARATE)
+			if perf_deep: perf_core.enter(PerfZones.Id.SEPARATE)
 			_separate()
-			if Perf.deep: Perf.core.leave()
+			if perf_deep: perf_core.leave()
 		return _separation
 	if now >= _check_at:
 		_check_stuck(wish)
 	if now < _sidestep_until:
 		return _sidestep
 	if now >= _next_separation:
-		if Perf.deep: Perf.core.enter(PerfZones.Id.SEPARATE)
+		if perf_deep: perf_core.enter(PerfZones.Id.SEPARATE)
 		_separate()
-		if Perf.deep: Perf.core.leave()
+		if perf_deep: perf_core.leave()
 	if _separation == Vector3.ZERO:
 		return wish.normalized()
 	var push: Vector3 = _separation
@@ -267,13 +273,13 @@ func keep_apart(direction: Vector3) -> Vector3:
 ## Last word on the direction: a bot that would walk, slide or jump into the sea or off a roof brakes and turns back, at every
 ## edge of the map (`KillZone.drop_level`). Somebody else's throw is not its doing and stays as it is.
 func keep_ashore(direction: Vector3) -> Vector3:
-	if Perf.deep: Perf.core.enter(PerfZones.Id.ASHORE)
-	var kept: Vector3 = _keep_ashore(direction)
-	if Perf.deep: Perf.core.leave()
-	return kept
-
-
-func _keep_ashore(direction: Vector3) -> Vector3:
+	if perf_deep: # Once more, as a zone.
+		perf_deep = false
+		perf_core.enter(PerfZones.Id.ASHORE)
+		var told: Vector3 = keep_ashore(direction)
+		perf_core.leave()
+		perf_deep = true
+		return told
 	var me: Character = _me
 	var grounded: bool = me.is_on_floor()
 	var here: Vector3 = me.get_global_position()
@@ -307,9 +313,9 @@ func _keep_ashore(direction: Vector3) -> Vector3:
 func _turn_back(direction: Vector3, way: Vector3, ahead: Vector3, grounded: bool) -> Vector3:
 	var me: Character = _me
 	vault.give_up() # The line it measured is safe, but the bot has strayed from it.
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SHORE)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_SHORE)
 	var land: Vector3 = NavigationServer3D.map_get_closest_point(agent.get_navigation_map(), me.get_global_position())
-	if Perf.asks: Perf.core.leave()
+	if perf_asks: perf_core.leave()
 	var back: Vector3 = land - me.get_global_position()
 	back.y = 0.0
 	if grounded and back.length() > MAROONED_METRES:
@@ -335,9 +341,9 @@ func _is_drop(place: Vector3, way: Vector3) -> bool:
 		var from: Vector3 = place if i == 0 else place + way.normalized() * 0.6
 		_down.from = from + Vector3.UP
 		_down.to = from + Vector3.DOWN * 40.0
-		if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_EDGE)
+		if perf_counting: perf_core.ask(PerfZones.Id.ASK_EDGE)
 		var hit: Dictionary = space.intersect_ray(_down)
-		if Perf.asks: Perf.core.leave()
+		if perf_asks: perf_core.leave()
 		if hit.is_empty() or hit.position.y < KillZone.drop_level:
 			return true
 		if hit.position.y > _ground - 1.0 or hit.normal.y > 0.7:
@@ -350,9 +356,9 @@ func is_walkable(direction: Vector3, distance: float) -> bool:
 	var to: Vector3 = _me.get_global_position() + direction * distance
 	if _brain.world.ground.is_on_mesh(to, 0.29):
 		return true
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_ON_MESH)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_ON_MESH)
 	var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(agent.get_navigation_map(), to)
-	if Perf.asks: Perf.core.leave()
+	if perf_asks: perf_core.leave()
 	return absf(on_mesh.y - to.y) < 0.9 and Vector2(on_mesh.x - to.x, on_mesh.z - to.z).length_squared() < 0.09
 
 

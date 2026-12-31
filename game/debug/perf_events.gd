@@ -6,7 +6,7 @@ extends RefCounted
 enum Event { SPAWN, DEATH, SHOCKWAVE, JOINED }
 
 const NAMES: Array[String] = ["spawn", "death", "hammer shockwave", "somebody joined"]
-## An event counts for a frame this many ticks later.
+## An event counts for a frame this many ticks later. For those of `Event` the helper thread sees to it, `NeonPerfTally::EVENT_TICKS`.
 const TICKS: int = 6
 const MOST_MARKS: int = 4000
 
@@ -17,15 +17,12 @@ var marks: PackedStringArray = []
 var marks_at: PackedFloat64Array = []
 var marking: bool = false
 
-var _ticks: PackedInt64Array = []
 var _fired: Dictionary[StringName, bool] = {}
 var _swung: Dictionary[StringName, bool] = {}
 var _held: Dictionary[StringName, bool] = {}
 
 
 func clear() -> void:
-	_ticks.resize(NAMES.size())
-	_ticks.fill(-1000)
 	firsts.clear()
 	marks.clear()
 	marks_at.clear()
@@ -43,6 +40,7 @@ func watch(c: Character) -> void:
 	c.fired.connect(_on_fired)
 	c.melee_swung.connect(_on_swung)
 	c.weapon_changed.connect(_on_weapon_changed)
+	_tell_alive()
 
 
 func unwatch(c: Character) -> void:
@@ -57,7 +55,7 @@ func unwatch(c: Character) -> void:
 
 
 func note(event: Event) -> void:
-	_ticks[event] = Engine.get_physics_frames()
+	Perf.core.note(event)
 	if marking:
 		_mark(NAMES[event])
 
@@ -76,13 +74,15 @@ func _mark(what: String) -> void:
 		marks_at.append(Perf.core.get_now())
 
 
-## Bits by Event: what happened up to `steps` ticks and a little before now.
-func get_bits(steps: int) -> int:
-	var bits: int = 0
-	for event: int in _ticks.size():
-		if Engine.get_physics_frames() - _ticks[event] <= TICKS + steps:
-			bits |= 1 << event
-	return bits
+static func count_alive() -> int:
+	var alive: int = 0
+	for c: Character in Game.characters:
+		alive += int(c.alive)
+	return alive
+
+
+func _tell_alive() -> void:
+	Perf.core.tell(PerfRecorder.Told.ALIVE, count_alive())
 
 
 ## What was new just before tick `tick`.
@@ -104,10 +104,12 @@ static func describe(bits: int, new: Array) -> String:
 
 func _on_spawn() -> void:
 	note(Event.SPAWN)
+	_tell_alive()
 
 
 func _on_death(_killer: Character, _weapon_id: StringName, _headshot: bool) -> void:
 	note(Event.DEATH)
+	_tell_alive()
 	note_first(&"death")
 
 

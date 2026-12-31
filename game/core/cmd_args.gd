@@ -5,6 +5,8 @@ extends Node
 ##                         ignore the saved settings and window focus
 ##   --frames=N            quit after N rendered frames
 ##   --screenshot=PATH     save the viewport as PNG just before quitting (needs --frames)
+## Where the time goes only the dev build can tell (version ending in .dev). The normal one answers these with a line that says so; --perf-run and --perf give a
+## report of the frame times there, --perf-overlay the time of a frame.
 ##   --perf-run[=SEC]      measure a match for SEC seconds (default 60) with a bot playing for the human and the saved settings, write
 ##                         the performance report, print it, quit. Always the same match, the same number of ticks long:
 ##     --perf-seed=N       another one (default 1), 0 = left to chance; --map=NAME, --difficulty=NAME as ever
@@ -14,7 +16,8 @@ extends Node
 ##   --perf-levels=NAMES   measure more closely: detail,queries,slow,frames,trace or all (`Perf.Switch`)
 ##   --perf-slow-ms=N, --perf-slow-tick-ms=N    from where on a frame or tick is slow
 ##   --perf-trace[=SEC[@FROM]]    write a trace of so many seconds (default 10)
-##   --no-perf             measure nothing at all, not even the little that is always measured
+##   --perf                measure matches that are simply played (else nothing is measured unless something of the above needs it)
+##   --no-perf             measure nothing, whatever the settings say
 ##   --max-seconds=N       hard limit for any of the above (default 90); the process is killed after it
 ##   --perf-on=NAMES, --perf-off=NAMES     switch single changes made for speed (`PerfSwitches`)
 ## Unknown `--key=value` / `--key` args are available through `extra`.
@@ -47,6 +50,8 @@ func _init() -> void:
 	PerfSwitches.read(extra)
 	for name: String in Perf.read(extra):
 		printerr("--perf-levels: there is no %s, only %s, all" % [name, ", ".join(Perf.SWITCH_NAMES.keys())])
+	if not Perf.is_available() and extra.keys().any(func(key: String) -> bool: return key in ["perf", "perf-run", "perf-tour", "perf-levels", "perf-trace", "perf-overlay"]):
+		print("PERFORMANCE: %s" % Perf.why_not())
 	if is_measuring():
 		autotest = true
 	if not screenshot_path.is_empty() and frames <= 0:

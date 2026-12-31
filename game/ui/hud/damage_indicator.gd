@@ -5,6 +5,10 @@ extends Control
 const LIFE_SEC: float = 1.1
 const RADIUS: float = 150.0
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var _hud: Hud
 ## Entries: {from: Vector3, left: float, strength: float}
 var _hits: Array[Dictionary] = []
@@ -28,9 +32,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	if perf_on: perf_core.enter(PerfZones.Id.DRAW_HUD)
 	_paint()
-	if Perf.on: Perf.core.leave()
+	if perf_on: perf_core.leave()
 
 
 func _paint() -> void:

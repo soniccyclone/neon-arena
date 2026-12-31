@@ -26,7 +26,7 @@ func test_all_levels_play_the_same_match() -> void:
 	var said: String = _run(play)
 	var measured: String = _find(said, PRINT)
 	check(not bare.is_empty() and bare == measured, "tick for tick the same: %s and %s" % [bare, measured])
-	check(said.contains("measured 7") and said.contains("levels coarse, detail, queries"), "and it was measured: %s" % _find(said, "(measured .*)"))
+	check(Perf.is_available() == (said.contains("measured 7") and said.contains("levels coarse, detail, queries")), "and it was measured: %s" % _find(said, "(measured .*)"))
 	check(not said.contains("SCRIPT ERROR"), "without errors")
 
 

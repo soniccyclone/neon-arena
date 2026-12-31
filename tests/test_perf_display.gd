@@ -33,6 +33,9 @@ func _sum(bars: Array[PerfLive.Bar]) -> float:
 
 
 func test_levels() -> void:
+	if not Perf.is_available():
+		check(true, "this build can not")
+		return
 	await _play(1, 1.5)
 	var overlay: PerfOverlay = _overlay()
 	var text: String = (overlay.get_node("LiveNumbers") as Label).text
@@ -50,6 +53,9 @@ func test_levels() -> void:
 
 ## Bars add up to the whole, with one for what has no name.
 func test_bars_add_up() -> void:
+	if not Perf.is_available():
+		check(true, "this build can not")
+		return
 	await _play(2, 2.5)
 	var live: PerfLive = _overlay()._live
 	check(live.tick_ms > 0.0 and live.frame_ms > 0.0, "a tick and a frame: %.2f, %.2f" % [live.tick_ms, live.frame_ms])
@@ -64,6 +70,9 @@ func test_bars_add_up() -> void:
 
 ## Everything at once at the smallest layout there is: clear of the aim point, the score, the health panel, and readable.
 func test_place() -> void:
+	if not Perf.is_available():
+		check(true, "this build can not")
+		return
 	await _play(3, 1.5)
 	await _frames(3)
 	var overlay: PerfOverlay = _overlay()

@@ -30,7 +30,8 @@ var frame_ms: float = 0.0
 ## What this display itself takes in a frame.
 var own_ms: float = 0.0
 
-var _nodes: Array = []
+## [zone, parent, whether it is of a tick] by place.
+var _nodes: Array[Array] = []
 var _means: PackedFloat64Array = []
 var _peaks: Array[PackedFloat64Array] = []
 var _looks: int = 0
@@ -46,13 +47,18 @@ func clear() -> void:
 	_looks = 0
 
 
-## A few times a second.
+## A few times a second. The helper thread has laid it out; nothing new yet, nothing changes.
 func look(core: RefCounted) -> void:
-	var told: PackedFloat64Array = core.take_live()
+	var laid_out: Array = core.take_live()
+	if laid_out.is_empty():
+		return
+	var told: PackedFloat64Array = laid_out[0]
 	@warning_ignore("integer_division")
-	var places: int = (told.size() - 8) / 2
+	var places: int = laid_out[1].size() / 3
 	if places != _nodes.size(): # Seldom: only when a zone is met at a new place.
-		_nodes = core.get_nodes()
+		_nodes.clear()
+		for i: int in places:
+			_nodes.append([laid_out[1][i * 3], laid_out[1][i * 3 + 1], laid_out[1][i * 3 + 2] != 0])
 		_means.resize(places)
 		while _peaks.size() < places:
 			var peaks: PackedFloat64Array = []

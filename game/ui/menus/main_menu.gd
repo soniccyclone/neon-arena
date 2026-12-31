@@ -18,6 +18,7 @@ func _build() -> void:
 	title.add_theme_constant_override("shadow_offset_y", 0)
 	body.add_child(title)
 	body.add_child(MenuStyle.label("8 v 8  TEAM DEATHMATCH", 20, MenuStyle.AMBER))
+	body.add_child(MenuStyle.label(PerfHardware.get_version(), 15, HudStyle.DIM)) # The dev build ends in `.dev`.
 	add_gap(34)
 	if not _notice.is_empty():
 		body.add_child(MenuStyle.label(_notice, 22, MenuStyle.AMBER))

@@ -8,6 +8,8 @@ const KEEP: int = 10
 const MISSING: String = PerfHardware.NOT_AVAILABLE
 const SECTIONS: Array[String] = ["SUMMARY", "MACHINE", "SETTINGS", "MATCH", "FRAME TIMES", "WHERE THE TIME GOES", "TICKS", "ZONES", "COUNTS",
 		"MEASURING", "DRAWING", "MEMORY", "LONGEST FRAMES", "SLOW FRAMES", "THE FIRST 5 SECONDS", "OVER TIME"]
+## All there is of them in a build without the instrumentation.
+const BASIC_SECTIONS: Array[String] = ["SUMMARY", "MACHINE", "SETTINGS", "MATCH", "FRAME TIMES", "DRAWING", "MEMORY"]
 ## What may lie beside a report: the same as data, the slow frames and the trace for a trace viewer, and the table of all frames.
 const COMPANIONS: Array[String] = [".json", "_slow.json", "_trace.json", "_frames.tsv"]
 ## [channel, label]. An indented one is part of the one before it that is not.
@@ -126,6 +128,12 @@ func _wait_ms() -> float:
 
 ## What the frame rate hangs on, and the most expensive part of that.
 func _judge() -> void:
+	if data.basic:
+		limit = Perf.why_not()
+		sink = limit
+		data["limit"] = limit
+		data["sink"] = sink
+		return
 	var frame: float = maxf(0.001, _mean("frame"))
 	var gpu: float = _mean("gpu")
 	var busy: float = frame - _wait_ms() - _mean("outside")
@@ -186,6 +194,11 @@ func _write(hardware: Array[Array], settings: Array[Array]) -> void:
 		_row(row[0], row[1])
 	_write_match()
 	_write_frames()
+	if data.basic:
+		_write_drawing()
+		_write_memory()
+		_section("NOT IN THIS REPORT", "where the time goes, ticks, zones, slow frames, traces: " + Perf.why_not())
+		return
 	_write_parts()
 	_write_ticks()
 	_section("ZONES", "after the first 5 s; the dearest first, each with what is inside it")
@@ -265,6 +278,8 @@ func _write_match() -> void:
 	_row("map", "%s (%s, %s)" % [info.map, info.kind, str(info.difficulty).to_lower() + " bots" if info.bots > 0 else "no bots"])
 	_row("characters", "%d, %.1f alive on average, %d bots%s" % [info.characters, data.alive, info.bots,
 			", and a bot plays for the player" if info.played_by_bot else ""])
+	if data.began_sec > 0.0:
+		_row("began", "%.0f s into the match, when measuring was switched on" % data.began_sec)
 	_row("measured", "%.0f s, %d frames while paused left out, %d frames without the focus" % [data.recorded_sec, data.paused_frames, data.unfocused_frames])
 	if data.unwatched_frames > 0:
 		_row("in the background", "%d of these frames without vsync, because a net match has to go on" % data.unwatched_frames)
@@ -343,6 +358,9 @@ func _write_drawing() -> void:
 	for row: Array in [["draw calls", "draw_calls"], ["triangles, lines, points", "primitives"], ["objects", "objects"]]:
 		_row(row[0], "%.0f average, %.0f peak" % [data[row[1]].mean, data[row[1]].peak])
 	_row("draw calls by kind", "3D view %.0f, shadows %.0f, HUD %.0f" % [data.calls_3d, data.calls_shadow, data.calls_2d])
+	if data.basic:
+		_row("graphics card, ms", "%.2f average" % _mean("gpu") if _mean("gpu") > 0.0 else MISSING)
+		return
 	_lines.append("  %-16s %8s %10s %18s %14s" % ["draw calls", "frames", "ms/frame", "processor drawing", "graphics card"])
 	for row: Dictionary in data.by_load:
 		_lines.append("  %-16s %8d %10.2f %18.2f %14s" % ["%d to %d" % [row.from, row.from + PerfRecorder.LOAD_STEP - 1], row.frames, row.ms,

@@ -8,10 +8,13 @@ var report: PerfReport
 var text: String = ""
 var _path: String = ""
 var _over_game: bool
+## Measuring has begun with opening this.
+var _begun: bool
 var _said: Label
 
 
-func _init(of: PerfReport, over_game: bool) -> void:
+func _init(of: PerfReport, over_game: bool, begun: bool = false) -> void:
+	_begun = begun
 	report = of
 	_over_game = over_game
 	if report != null:
@@ -31,10 +34,13 @@ func _add_background() -> void:
 
 func _build() -> void:
 	add_heading("PERFORMANCE REPORT", 40)
+	if not Perf.is_available():
+		_line("ONLY FRAME TIMES HERE", Perf.why_not())
 	if report == null:
 		_open_last()
 	if text.is_empty():
-		_line("NOTHING MEASURED YET", "Play a match. Every match is measured, and its report is saved when it ends.")
+		if not _begun:
+			_line("NOTHING MEASURED YET", "Switch MEASURE EVERY MATCH on, or open this during a match, and play.")
 	else:
 		_line("FRAME RATE", _find("frame rate"))
 		_line("LIMITED BY", _find("limited by"))
@@ -42,6 +48,8 @@ func _build() -> void:
 		_line("MACHINE", "%s\n%s, clock %s" % [_find("label"), _find("processor"), _find("clock while playing").get_slice(" (", 0)])
 		if not _path.is_empty():
 			_line("SAVED AS", ProjectSettings.globalize_path(_path))
+	if _begun:
+		_line("MEASURING THIS MATCH FROM NOW ON", "Play for a minute, then open this again. What is above, if anything, is from before.")
 	_said = MenuStyle.label("Nothing in it names you or your computer.", 18, HudStyle.DIM)
 	body.add_child(_said)
 	if not text.is_empty():
@@ -53,7 +61,8 @@ func _build() -> void:
 	var last: HBoxContainer = MenuStyle.row(16)
 	body.add_child(last)
 	last.add_child(make_overlay_button(420.0))
-	add_button("BACK", &"back", last, 240.0, &"back")
+	last.add_child(_make_measure_button(400.0))
+	add_button("BACK", &"back", last, 200.0, &"back")
 
 
 func _add(line: HBoxContainer, title: String, on_press: Callable) -> Button:
@@ -70,6 +79,19 @@ static func make_overlay_button(width: float) -> Button:
 		UserSettings.save_settings()
 		node.text = _get_overlay_text())
 	return node
+
+
+static func _make_measure_button(width: float) -> Button:
+	var node: Button = MenuStyle.button(_get_measure_text(), func() -> void: pass, width)
+	node.pressed.connect(func() -> void:
+		UserSettings.set_value(&"measure_matches", not UserSettings.measure_matches)
+		UserSettings.save_settings()
+		node.text = _get_measure_text())
+	return node
+
+
+static func _get_measure_text() -> String:
+	return "MEASURE EVERY MATCH: %s" % ("ON" if UserSettings.measure_matches else "OFF")
 
 
 static func _get_overlay_text() -> String:

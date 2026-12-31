@@ -11,6 +11,10 @@ const GAP: float = 8.0
 const TOP: float = 62.0
 const FADE_RATE: float = 14.0
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var _hud: Hud
 var _alpha: float = 0.0
 ## Last highlight, kept so the row can fade out after closing.
@@ -37,9 +41,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	if perf_on: perf_core.enter(PerfZones.Id.DRAW_HUD)
 	_paint()
-	if Perf.on: Perf.core.leave()
+	if perf_on: perf_core.leave()
 
 
 func _paint() -> void:

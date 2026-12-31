@@ -38,9 +38,8 @@ var _app: App
 var _parts: PerfTourItems
 var _session: MatchSession
 var _out: String = ""
-var _recorded: int = 0
-var _sums: PackedFloat64Array = []
-var _frames: int = 0
+## What the recorder had added up when the stretch began.
+var _sums_before: PackedFloat64Array = []
 var _first_tick: int = 0
 var _phase: int = 0
 var _done_at: int = 0
@@ -71,6 +70,8 @@ func _init(app: App, spec: String = "") -> void:
 
 ## Why there can be no such tour now, or "".
 static func get_error(spec: String) -> String:
+	if not Perf.is_available():
+		return Perf.why_not()
 	if Net.is_active():
 		return "not in a net match: the tour changes the match and lifts vsync"
 	for word: String in spec.split(",", false):
@@ -129,10 +130,6 @@ func _play(number: int, item: String) -> void:
 	_session = _app.session
 	_out = item
 	_phase = 0
-	_recorded = 0
-	_frames = 0
-	_sums.resize(0)
-	_sums.resize(MEASURES.size())
 	_set_speed(SPEED)
 	while _phase < 3 and not cancelled:
 		await get_tree().process_frame
@@ -142,9 +139,7 @@ func _play(number: int, item: String) -> void:
 	_parts.put_back()
 	if cancelled:
 		return
-	var values: Array[float] = []
-	for i: int in MEASURES.size():
-		values.append(_sums[i] / maxf(1.0, _done_at - _first_tick if MEASURES[i] == "tick" else _frames))
+	var values: Array[float] = _get_values(_app.perf.get_sums())
 	_stretches.append([number, item, values, _app.perf.fingerprint.steps.slice(0, floori(get_end_tick() / float(MatchPrint.EVERY)))])
 	print("  %2d of %d  %-12s %6.2f ms a frame, %.2f ms a tick" % [_stretches.size(), get_plan().size() * rounds, item, values[0], values[2]])
 
@@ -160,7 +155,7 @@ func _step() -> void:
 		cancelled = true
 		return
 	var perf: PerfRecorder = _app.perf
-	var ticks: int = perf.fingerprint.ticks
+	var ticks: int = perf.get_played_ticks()
 	if ticks == 0:
 		return
 	if _phase == 0:
@@ -170,26 +165,23 @@ func _step() -> void:
 	_parts.keep_out()
 	if ticks >= RUSH_TICKS and Engine.physics_ticks_per_second != 64:
 		_set_speed(1)
-	var recorded: int = perf.recorded_frames
 	if _phase == 1 and ticks >= RUSH_TICKS + SETTLE_TICKS:
 		_phase = 2
 		_first_tick = ticks
-	elif _phase == 2 and recorded != _recorded:
-		_add(perf.values, perf)
-		if ticks >= get_end_tick():
-			_done_at = ticks
-			_phase = 3
-	_recorded = recorded
+		_sums_before = perf.get_sums()
+	elif _phase == 2 and ticks >= get_end_tick():
+		_done_at = ticks
+		_phase = 3
 
 
-func _add(values: PackedFloat64Array, perf: PerfRecorder) -> void:
-	var waiting: float = values[PerfRecorder.Channel.OUTSIDE] + maxf(0.0, values[PerfRecorder.Channel.DRAW] - values[PerfRecorder.Channel.DRAW_SETUP] - values[PerfRecorder.Channel.DRAW_CPU])
-	_sums[0] += values[PerfRecorder.Channel.FRAME]
-	_sums[1] += values[PerfRecorder.Channel.FRAME] - waiting
-	_sums[2] += values[PerfRecorder.Channel.PHYSICS]
-	_sums[3] += values[PerfRecorder.Channel.GPU]
-	_sums[4] += perf.get_draw_calls()
-	_frames += 1
+## By MEASURES, of the frames and ticks since the stretch began.
+func _get_values(sums: PackedFloat64Array) -> Array[float]:
+	for i: int in sums.size():
+		sums[i] -= _sums_before[i]
+	var frames: float = maxf(1.0, sums[-1])
+	var waiting: float = sums[PerfRecorder.Channel.OUTSIDE] + maxf(0.0, sums[PerfRecorder.Channel.DRAW] - sums[PerfRecorder.Channel.DRAW_SETUP] - sums[PerfRecorder.Channel.DRAW_CPU])
+	return [sums[PerfRecorder.Channel.FRAME] / frames, (sums[PerfRecorder.Channel.FRAME] - waiting) / frames,
+			sums[PerfRecorder.Channel.PHYSICS] / maxf(1.0, _done_at - _first_tick), sums[PerfRecorder.Channel.GPU] / frames, sums[-2] / frames]
 
 
 ## Ticks as long as ever, only more of them in a second: the match stays the same.

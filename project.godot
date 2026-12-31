@@ -5,7 +5,7 @@ config_version=5
 
 config/name="Neon Arena"
 config/description="Single-player neon arena shooter against bots"
-config/version="dev"
+config/version="source"
 run/main_scene="res://game/match/app.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.png"

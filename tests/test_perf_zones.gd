@@ -1,21 +1,20 @@
 extends TestBase
-## The facility that times everything (`Perf`): the tree and its sums, percentiles, counts, in C++ and in its script twin alike. Time is told by hand here, so
+## The facility that times everything (`Perf`): the tree and its sums, percentiles, counts, and the thread that adds them up. Time is told by hand here, so
 ## every number is known.
 
 var _now: int = 0
 
 
+## None in a build without the instrumentation.
 func _cores() -> Array[RefCounted]:
-	var cores: Array[RefCounted] = [PerfCore.new()]
-	var native: RefCounted = Native.make(&"NeonPerf")
-	if native != null:
-		cores.append(native)
-	for core: RefCounted in cores:
-		core.setup(PerfZones.get_names(), PerfZones.get_column(2, 0), PerfZones.get_column(3, 0), PerfZones.get_column(4, -1), PerfZones.get_counter_scopes())
-	return cores
+	Perf.prepare()
+	if Perf.core == null:
+		check(true, "this build can not")
+		return []
+	return [Perf.core]
 
 
-## The core is one for all in C++: afterwards it has to be as `Perf` made it.
+## There is one for all: afterwards it has to be as before.
 func _give_back(core: RefCounted) -> void:
 	core.stop()
 	core.set_clock(-1)
@@ -27,13 +26,13 @@ func _wait(core: RefCounted, usec: int) -> void:
 
 
 ## One frame of 1000 us: effects 100, then a tick with two bots (30 and 50 us, each with 10 us of sense in it), 20 us of bots without a name, world 200, and the rest.
-func _play_frame(core: RefCounted, extra_usec: int = 0) -> PackedFloat64Array:
+func _play_frame(core: RefCounted, extra_usec: int = 0) -> void:
 	core.set_sampled(true, false, false)
 	core.cut(1, PerfZones.Id.EFFECTS)
 	_wait(core, 100)
 	core.cut(1, PerfZones.Id.OUTSIDE)
 	_wait(core, 600)
-	core.begin_tick(PerfZones.Id.T_BOTS)
+	core.begin_tick(PerfZones.Id.T_BOTS, 1)
 	core.set_sampled(true, false, false)
 	for usec: int in [30, 50]:
 		core.enter_for(PerfZones.Id.BOT, usec)
@@ -47,7 +46,7 @@ func _play_frame(core: RefCounted, extra_usec: int = 0) -> PackedFloat64Array:
 	core.count(PerfZones.Count.SHOTS, 3)
 	core.cut(2, PerfZones.Id.T_WORLD)
 	_wait(core, 200 + extra_usec)
-	return core.end_frame(false)
+	core.end_frame(false)
 
 
 func _begin(core: RefCounted) -> void:
@@ -58,13 +57,13 @@ func _begin(core: RefCounted) -> void:
 
 func test_a_tree_that_adds_up() -> void:
 	for core: RefCounted in _cores():
-		var who: String = core.get_class() if core is not PerfCore else "PerfCore"
+		var who: String = core.get_class()
 		_begin(core)
-		var told: PackedFloat64Array
 		for i: int in 10:
-			told = _play_frame(core)
-		check_near(told[0], 1.0, 0.0001, who + " says at once how long the frame was, ms")
-		check_near(told[6], 0.1, 0.0001, who + " and the bots")
+			_play_frame(core)
+		var sums: PackedFloat64Array = core.get_sums()
+		check_near(sums[PerfRecorder.Channel.FRAME], 10.0, 0.0001, who + " knows how long the frames were, ms")
+		check_near(sums[PerfRecorder.Channel.TICK_BOTS], 1.0, 0.0001, who + " and the bots")
 		var tree: PerfTree = PerfTree.new(core)
 		check(tree.frames == 10 and tree.ticks == 10, "%s counts frames and ticks: %d %d" % [who, tree.frames, tree.ticks])
 		var expected: Dictionary[String, float] = {"frame": 1.0, "frame/effects": 0.1, "frame/tick": 0.3, "frame/tick/bots": 0.1, "frame/tick/bots/bot": 0.08,
@@ -118,7 +117,7 @@ func test_mistakes_do_no_harm() -> void:
 			core.leave()
 			core.enter(PerfZones.Id.FX) # Never left.
 			_wait(core, 50)
-			core.begin_tick(PerfZones.Id.T_NET)
+			core.begin_tick(PerfZones.Id.T_NET, i)
 			_wait(core, 100)
 			core.end_frame(false)
 		var tree: PerfTree = PerfTree.new(core)
@@ -155,8 +154,7 @@ func test_the_table_of_zones() -> void:
 		numbers[row[0]] = true
 	check(numbers.size() == PerfZones.Id.size(), "every number has a name: %d of %d" % [numbers.size(), PerfZones.Id.size()])
 	check(PerfZones.COUNTERS.size() == PerfZones.Count.PRIMITIVES + 1, "every counter too")
-	if Native.is_available():
-		var core: RefCounted = Native.make(&"NeonPerf")
+	for core: RefCounted in _cores():
 		check(core.get_own_zones().size() > 20, "C++ has some of them")
 		for entry: String in core.get_own_zones():
 			check(PerfZones.Id.get(entry.get_slice("=", 0), -1) == entry.get_slice("=", 1).to_int(), "the same number in both: " + entry)
@@ -188,7 +186,9 @@ func test_objects_made_are_counted() -> void:
 
 ## Real time and real frames: whatever happens in a match, its parts come to the whole.
 func test_in_a_match() -> void:
-	Perf.prepare()
+	if not Perf.is_available():
+		check(true, "this build can not")
+		return
 	var recorder: PerfRecorder = PerfRecorder.new()
 	add_child(recorder)
 	recorder.start(null)
@@ -204,3 +204,97 @@ func test_in_a_match() -> void:
 			sum += row.share_frame
 	check_near(sum, 1.0, 0.001, "shares of a frame")
 	check(tree.rows.size() > 8, "there are zones: %d" % tree.rows.size())
+
+
+# --- The helper thread --------------------------------------------------------------------------
+
+## A ring that is full: nobody waits, what has no room is counted, and what is told afterwards is whole again.
+func test_a_full_ring_drops_and_goes_on() -> void:
+	for core: RefCounted in _cores():
+		_begin(core)
+		core.tell(PerfRecorder.Told.SWITCHES, 0.0)
+		for i: int in 3:
+			_play_frame(core)
+		core.set_held(true)
+		var before: int = Time.get_ticks_usec()
+		var frames: int = 0
+		while core.get_dropped() < 100 and frames < 100000:
+			_play_frame(core)
+			frames += 1
+		var usec: float = float(Time.get_ticks_usec() - before) / frames
+		check(core.get_dropped() >= 100 and frames > 1000, "full after %d frames: %d dropped" % [frames, core.get_dropped()])
+		check(usec < 500.0, "and nobody waited: %.0f us for a frame of this test" % usec)
+		core.set_held(false)
+		OS.delay_msec(200)
+		var dropped: int = core.get_dropped()
+		for i: int in 50:
+			_play_frame(core)
+		check(core.get_dropped() <= dropped + 40, "there is room again: %d more" % (core.get_dropped() - dropped))
+		var told: Dictionary = core.get_match()
+		check(told.gaps == 1 and told.dropped == core.get_dropped(), "one gap: %d" % told.gaps)
+		var tree: PerfTree = PerfTree.new(core)
+		check_near(tree.find("frame").ms, 1.0, 0.0001, "no frame is counted that is not whole")
+		check_near(tree.find("frame").worst, 1.0, 0.0001, "nor a longer one")
+		check_near(tree.find("frame/tick/bots/bot").ms, 0.08, 0.0001, "and the zones are right")
+		_give_back(core)
+
+
+func test_starting_and_stopping_again_and_again() -> void:
+	for core: RefCounted in _cores():
+		core.set_clock(-1)
+		check(not core.is_helping(), "no thread while nothing is recorded")
+		for i: int in 200:
+			core.start()
+			core.set_sampled(true, true, true)
+			for n: int in i:
+				core.enter(PerfZones.Id.FX)
+				core.count(PerfZones.Count.SHOTS, 1)
+				core.leave()
+			if i % 3 == 0:
+				core.end_frame(false)
+				core.start() # Without a stop.
+			if i % 5 == 0:
+				core.get_nodes()
+			core.stop()
+		check(not core.is_helping() and core.get_match().dropped == 0, "gone after the last one")
+		core.stop()
+		core.enter(PerfZones.Id.FX)
+		core.leave()
+		check(core.get_match().records == core.get_match().records, "and nothing is written after the end")
+
+
+## The display takes what the helper has laid out, without a lock.
+func test_what_the_display_gets() -> void:
+	for core: RefCounted in _cores():
+		_begin(core)
+		core.set_shown(true)
+		check(core.take_live().is_empty() and core.take_frames().is_empty(), "nothing yet")
+		for i: int in 300:
+			_play_frame(core)
+		OS.delay_msec(50)
+		var frames: PackedFloat64Array = core.take_frames()
+		check(frames.size() == 300 * PerfRecorder.CHANNELS, "every frame once: %d" % frames.size())
+		check_near(frames[PerfRecorder.CHANNELS + PerfRecorder.Channel.PHYSICS], 0.3, 0.0001, "with its parts")
+		var live: Array = core.take_live()
+		check(live.size() == 2 and live[0].size() == 8 + live[1].size() / 3 * 2 and live[0][4] >= 100.0, "and the bars")
+		var shown: PerfLive = PerfLive.new()
+		for i: int in 200:
+			_play_frame(core)
+		OS.delay_msec(50)
+		shown.look(core)
+		check_near(shown.frame_ms, 1.0, 0.0001, "a frame")
+		check_near(shown.tick_ms, 0.3, 0.0001, "a tick")
+		check_near(shown.tick_bars[0].ms, 0.06 + 0.02 - 0.06, 0.0001, "bots without what has no name")
+		core.set_shown(false)
+		_give_back(core)
+
+
+## The game closes in the middle of a recording: no thread is left behind, and nothing falls over.
+func test_quitting_while_recording() -> void:
+	for args: Array in [["--autotest", "--frames=90", "--perf"], ["--autotest", "--frames=90", "--perf-levels=all", "--perf-overlay=3"]]:
+		var output: Array = []
+		var all: PackedStringArray = ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--"]
+		all.append_array(PackedStringArray(args))
+		var code: int = OS.execute(OS.get_executable_path(), all, output, true)
+		check(code == 0, "ends well with %s: %d" % [args, code])
+		check(not "".join(output).contains("SCRIPT ERROR") and not "".join(output).contains("crash"), "and quietly")

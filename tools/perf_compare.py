@@ -19,7 +19,7 @@ from pathlib import Path
 # What has to be the same on both sides for the times to be comparable: [label, path into the report].
 SAME = [
     ("fingerprint of the match", ("run", "fingerprint")), ("map", ("match", "map")), ("seed", ("run", "seed")), ("bots", ("match", "bots")),
-    ("build", ("hardware", "build")), ("power", ("hardware", "power source")), ("governor and profile", ("hardware", "processor speed")),
+    ("build", ("hardware", "build")), ("flavour", ("hardware", "flavour")), ("power", ("hardware", "power source")), ("governor and profile", ("hardware", "processor speed")),
     ("renderer", ("hardware", "renderer")), ("window", ("settings", "window")), ("3D view", ("settings", "3D view drawn at")), ("vsync", ("settings", "vsync")),
     ("frame limit", ("settings", "frame limit")), ("observability levels", ("run", "levels")), ("label", ("run", "label")),
 ]

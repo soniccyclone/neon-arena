@@ -23,6 +23,21 @@ func _init(channels: int) -> void:
 	_worst.resize(channels)
 
 
+## What `NeonPerfTally` has counted, in the same buckets: [frames, counts, sums, worst].
+static func from_table(channels: int, table: Array) -> PerfStats:
+	var stats: PerfStats = PerfStats.new(0)
+	stats._channels = channels
+	stats.frames = table[0]
+	stats._counts = table[1]
+	stats._sums = table[2]
+	stats._worst = table[3]
+	return stats
+
+
+func to_table() -> Array:
+	return [frames, _counts, _sums, _worst]
+
+
 func clear() -> void:
 	frames = 0
 	_counts.fill(0)

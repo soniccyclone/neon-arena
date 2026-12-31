@@ -21,6 +21,10 @@ const MIN_TUMBLE: float = 0.6
 const SEEN_RADIUS: float = 2.2
 
 @export_group("Authored ground speeds (male), m/s")
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 @export var run_anim_speed: float = 2.9
 @export var sprint_anim_speed: float = 6.33
 @export var back_anim_speed: float = 2.0
@@ -118,15 +122,15 @@ func get_muzzle_position() -> Vector3:
 
 
 func _process(delta: float) -> void:
-	if not Perf.on: # The usual way: one question and no more.
-		_show_state(delta)
+	if perf_on: # Once more, as a zone.
+		perf_on = false
+		perf_core.enter(PerfZones.Id.AVATAR)
+		_process(delta)
+		if not _asleep:
+			perf_core.count(PerfZones.Count.POSED, 1)
+		perf_core.leave()
+		perf_on = true
 		return
-	Perf.core.enter(PerfZones.Id.AVATAR)
-	_show_state(delta)
-	Perf.core.leave()
-
-
-func _show_state(delta: float) -> void:
 	if model == null:
 		return
 	if PerfSwitches.pose_only_seen and not _is_seen():
@@ -139,7 +143,6 @@ func _show_state(delta: float) -> void:
 		_catch_up(delta)
 	else:
 		_update_state(delta)
-	if Perf.counting: Perf.core.count(PerfZones.Count.POSED, 1)
 	if not character.alive and _dead_time >= death_settle_sec and animation_tree.active:
 		animation_tree.active = false
 		skeleton.process_mode = Node.PROCESS_MODE_DISABLED # Nothing moves it any more.

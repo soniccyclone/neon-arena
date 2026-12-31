@@ -1,10 +1,10 @@
 {
 	"title": "Timing on screen: numbers, budget bars, the last frames",
 	"notes": [
-		"Open the console ({dev_console}) and type perf 1: frame time and the dearest zones, top left. perf 2 adds a bar for each group against what a tick (15.6 ms) and a frame may take, with one for what has no name. perf 3 adds the last 288 frames as a strip; blue is the ticks' share, amber and red frames were late. perf 0 takes it away.",
+		"This needs the dev build (its version ends in .dev; from the source folder it is the usual one). Nothing is measured until you ask: open the console ({dev_console}) and type perf 1: frame time and the dearest zones, top left. perf 2 adds a bar for each group against what a tick (15.6 ms) and a frame may take, with one for what has no name. perf 3 adds the last 288 frames as a strip; blue is the ticks' share, amber and red frames were late. perf 0 takes it away.",
 		"It must not cover the aim point, the score or the health panel, and must be readable while you fight. The last line of the numbers is what the display itself takes.",
 		"fps 1 puts the FPS counter above it. The same levels are in the menus under PERFORMANCE REPORT, TIMING ON SCREEN.",
-		"perf_level slow 1, then play on: frames over 33 ms are kept with all their zones. Fire a weapon nobody has fired yet, die, turn to a part of the map you have not seen. In a normal match the report (pause, PERFORMANCE REPORT) then has them under SLOW FRAMES.",
+		"perf_level slow 1, then play on: frames over 33 ms are kept with all their zones. Fire a weapon nobody has fired yet, die, turn to a part of the map you have not seen. In a real match the report (pause, PERFORMANCE REPORT) then has them under SLOW FRAMES.",
 		"perf_tour hud shadows takes about a minute and ends this match: what does the HUD cost, what do the shadows? perf_tour alone does everything in about 5 minutes. Esc ends it."
 	],
 	"map": "arena",

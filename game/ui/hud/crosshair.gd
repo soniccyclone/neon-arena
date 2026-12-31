@@ -8,6 +8,10 @@ const HIT_SOUND: AudioStream = preload("res://assets/audio/hit_marker.wav")
 const HEADSHOT_SOUND: AudioStream = preload("res://assets/audio/hit_headshot.wav")
 const KILL_SOUND: AudioStream = preload("res://assets/audio/kill.wav")
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var _hud: Hud
 var _gap: float = 6.0
 var _marker_left: float = 0.0
@@ -32,9 +36,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	if perf_on: perf_core.enter(PerfZones.Id.DRAW_HUD)
 	_paint()
-	if Perf.on: Perf.core.leave()
+	if perf_on: perf_core.leave()
 
 
 func _paint() -> void:

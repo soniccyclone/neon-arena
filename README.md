@@ -193,9 +193,12 @@ frame rate and the 1 % low, the rate of the slowest 1 % of the frames of the las
 
 ## Performance report
 
-Is the game too slow on your computer? Every match is measured. **Esc > PERFORMANCE REPORT** (also on the results screen and under Settings) shows the frame rate, what limits it
-and what costs the most. COPY puts the whole report on the clipboard to paste into a message or an issue; OPEN FOLDER shows the saved files, one for each of the last 10 matches. It has
+Is the game too slow on your computer? Take the **dev build**: the download with `-dev-` in its name, whose version ends in `.dev`. It is the same game, just as fast, plays with everybody else, and can measure where the time goes.
+It measures when asked: with one of the options below, with **Esc > PERFORMANCE REPORT > TIMING ON SCREEN** or **MEASURE EVERY MATCH**, or from the moment you open that screen. It shows the frame rate, what limits it
+and what costs the most. COPY puts the whole report on the clipboard to paste into a message or an issue; OPEN FOLDER shows the saved files, one for each of the last 10 measured matches. It has
 neutral facts only: number of cores, clock while playing, power source, system, settings. It names neither you nor your computer nor the models of its parts. Nothing is sent anywhere.
+
+The normal build has no instrumentation. Its report has frame rate, frame times, drawing and memory, and says for the rest that you need the dev build. The FPS counter works in both.
 
 For a run that can be repeated, start the download from a terminal in its folder. A bot plays for you for 60 seconds with your own settings, always the same match, then the game prints a
 summary and the place of the full report, and closes:
@@ -297,7 +300,7 @@ clients without windows on this machine and compares what they saw of each other
 Downloads for Windows, Linux and macOS are attached to the GitHub releases. They are made by the
 `Release` workflow (`.github/workflows/release.yml`), which only runs when started by hand: the
 "Run workflow" button on the Actions page, or `gh workflow run release.yml`. It runs the tests and
-creates a release with the three downloads; its options switch each part off (`-f tests=false`,
+creates a release with a normal and a dev build for each of the three systems; its options switch each part off (`-f tests=false`,
 `-f downloads=false`) or name the release (`-f tag=v0.2`). The macOS build is not signed with an
 Apple developer account.
 

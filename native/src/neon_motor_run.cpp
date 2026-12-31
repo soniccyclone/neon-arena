@@ -24,7 +24,7 @@ void NeonMotor::setup_run(Object *p_intent, Object *p_sights, Object *p_kill_zon
 void NeonMotor::run(double delta) {
 	ERR_FAIL_NULL(intent);
 	const NeonNames &n = *NeonNames::all;
-	NeonParts part(ZONE_STATE);
+	NEON_PARTS(ZONE_STATE);
 	body->set(n._previous_view_height, number(body, n.eye_height) + number(body, n.view_step_offset));
 	body->set(n._previous_recoil, weapons->get(n.recoil));
 	const Variant sights_up = sights->get(n.progress);
@@ -43,10 +43,10 @@ void NeonMotor::run(double delta) {
 	body->set_rotation(turned);
 
 	const bool wants_dodge = is(intent, n.dodge);
-	part.next(ZONE_MOVE);
+	NEON_NEXT(ZONE_MOVE);
 	const double left = tick(intent->get(n.move), number(intent, n.yaw), is(intent, n.jump), is(intent, n.crouch), is(intent, n.sprint), wants_dodge, sights_up,
 			delta, number(stamina_script, n.value), is(stamina_script, n.exhausted), is(body, n.crouching), is(body, n.sprinting));
-	part.next(ZONE_STATE);
+	NEON_NEXT(ZONE_STATE);
 	stamina_script->set(n.value, left);
 
 	if (number(body, n._knock_left) > 0.0) {
@@ -60,7 +60,7 @@ void NeonMotor::run(double delta) {
 	body->set(n._previous_dodge, previous_dodge);
 
 	bool acted = wants_dodge;
-	part.next(ZONE_WEAPON);
+	NEON_NEXT(ZONE_WEAPON);
 	if (is(intent, n.use)) {
 		body->call(n._take_from_ground);
 		acted = true;
@@ -70,7 +70,7 @@ void NeonMotor::run(double delta) {
 		acted = true;
 	}
 
-	part.next(ZONE_WATER_EYE);
+	NEON_NEXT(ZONE_WATER_EYE);
 	const bool was_in_sea = is(body, n.in_sea);
 	if ((was_in_sea || !(body->get_velocity().y > 0.0f)) &&
 			(was_in_sea || double(body->get_global_position().y) < number(kill_zone, n.sea_level) + SPLASH_HEIGHT)) {

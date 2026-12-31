@@ -26,6 +26,12 @@ const REST_AFTER: int = 2
 const REST_ALONE: float = 1.6
 const REST_TICKS: int = 32
 
+## Set by `Perf`, see there.
+static var perf_deep: bool = false
+static var perf_counting: bool = false
+static var perf_asks: bool = false
+static var perf_core: RefCounted
+
 var dodge: CharacterDodge
 
 var _body: Character
@@ -287,9 +293,9 @@ func tick_dead(delta: float) -> void:
 	if _is_at_rest():
 		return
 	var before: Transform3D = _body.get_global_transform()
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SLIDE)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_SLIDE)
 	_body.move_and_slide()
-	if Perf.asks: Perf.core.leave()
+	if perf_asks: perf_core.leave()
 	_note_rest(before, velocity)
 
 
@@ -300,9 +306,9 @@ func tick_afloat(surface: float, delta: float) -> void:
 	_body.velocity.y += (surface + FLOAT_HEIGHT - height) * FLOAT_LIFT * delta
 	# Never so deep that the camera of the dead gets under the water: there is nothing drawn below it.
 	_body.velocity.y = maxf(_body.velocity.y, minf(0.0, (surface - MAX_DIVE - height) / delta))
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SLIDE)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_SLIDE)
 	_body.move_and_slide()
-	if Perf.asks: Perf.core.leave()
+	if perf_asks: perf_core.leave()
 
 
 ## Sprint only while moving mostly forward, and not when out of breath.
@@ -372,19 +378,19 @@ func _move(grounded: bool, delta: float) -> void:
 		return
 	var before: Transform3D = body.get_global_transform()
 	var start: Vector3 = before.origin
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SLIDE)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_SLIDE)
 	body.move_and_slide()
-	if Perf.asks: Perf.core.leave()
+	if perf_asks: perf_core.leave()
 	_note_rest(before, velocity_before)
 	if grounded:
 		if body.is_on_wall():
-			if Perf.deep: Perf.core.enter(PerfZones.Id.STEP)
+			if perf_deep: perf_core.enter(PerfZones.Id.STEP)
 			_try_step_up(start, velocity_before, delta)
-			if Perf.deep: Perf.core.leave()
+			if perf_deep: perf_core.leave()
 		if not body.is_on_floor():
-			if Perf.deep: Perf.core.enter(PerfZones.Id.STEP)
+			if perf_deep: perf_core.enter(PerfZones.Id.STEP)
 			_try_step_down()
-			if Perf.deep: Perf.core.leave()
+			if perf_deep: perf_core.leave()
 		if body.is_on_floor():
 			var at: Vector3 = body.get_global_position()
 			if absf((at - start).y) > 0.04:
@@ -475,9 +481,9 @@ func _try_step_up(start: Vector3, velocity_before: Vector3, delta: float) -> voi
 
 
 func _test_step(from: Transform3D, motion: Vector3, hit: KinematicCollision3D) -> bool:
-	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_STEP)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_STEP)
 	var blocked: bool = _body.test_move(from, motion, hit)
-	if Perf.asks: Perf.core.leave()
+	if perf_asks: perf_core.leave()
 	return blocked
 
 
