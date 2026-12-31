@@ -16,6 +16,8 @@ var last: MeshInstance3D = SandboxOverlays.make_instance(null, SandboxOverlays.m
 
 var _tools: SandboxTools
 var _def: WeaponDef
+## Of the meshes: the console can change it (`hammer arc`).
+var _arc: float = 0.0
 var _last_left: float = 0.0
 
 
@@ -36,8 +38,9 @@ func _process(delta: float) -> void:
 	wave.visible = melee and weapon.def.shockwave_radius > 0.0
 	if not melee:
 		return
-	if weapon.def != _def:
+	if weapon.def != _def or weapon.def.melee_arc_deg != _arc:
 		_def = weapon.def
+		_arc = _def.melee_arc_deg
 		_make_meshes()
 	var feet: Vector3 = player.get_global_transform_interpolated().origin
 	reach.global_transform = Transform3D(Basis(Vector3.UP, _tools.session.controller.get_view().x), feet + Vector3.UP * LIFT)

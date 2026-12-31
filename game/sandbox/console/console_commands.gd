@@ -7,7 +7,7 @@ const CHEAT: Array[String] = ["cheat"]
 const NONE: Array[String] = []
 const OVERLAY_WORDS: Dictionary[String, StringName] = {
 	"hitboxes": &"show_hitboxes", "reach": &"show_reach", "damage": &"show_damage_numbers", "speed": &"show_speed",
-	"distance": &"show_distance", "roles": &"show_roles",
+	"distance": &"show_distance", "roles": &"show_roles", "swings": &"show_swings",
 }
 
 ## The words of a place start here in `bot_add`, `pickup` and so on.
@@ -172,6 +172,9 @@ func _add_player() -> void:
 	for cheat: String in ["infinite_ammo", "infinite_stamina"]:
 		_console.add_variable(cheat, "bool", "your %s never runs out" % cheat.trim_prefix("infinite_"), CHEAT,
 				func() -> bool: return _tools().cheats.get(cheat), func(on: bool) -> void: _tools().cheats.set(cheat, on))
+	_console.add("hammer", [_arg("[what]", func() -> PackedStringArray: return PackedStringArray(["all"] + SandboxHammer.FIELDS.keys())), _arg("[value:rest]",
+			func() -> PackedStringArray: return PackedStringArray(["old", "new"]))],
+			"the shock hammer, for everybody: lists its numbers, or sets one: `old` as it was before it got faster, `new`, or any number", CHEAT, _hammer)
 	_console.add("tp", [_arg("place:rest", _places)], "teleports you to a marker, x y z, or the crosshair", CHEAT,
 			func(args: Array) -> Variant:
 				var place: Variant = _read_place(args)
@@ -179,6 +182,27 @@ func _add_player() -> void:
 	_console.add("reset", [], "takes you back to the start", CHEAT, func(_args: Array) -> String:
 		_tools().reset_position()
 		return "back at the start")
+
+
+func _hammer(args: Array) -> Variant:
+	_tools() # They put the numbers back when the match or the cheats end.
+	var chosen: Array = SandboxHammer.FIELDS.keys() if args.is_empty() or args[0] == "all" else [args[0]]
+	if args.size() > 1:
+		var value: String = args[1]
+		if value not in ["old", "new"] and (args[0] == "all" or not value.is_valid_float() or value.to_float() < 0.0):
+			return DevConsole.fail("<value> is old or new" if args[0] == "all" else "<value> is old, new or a number")
+		for what: String in chosen:
+			if value == "new" or value == "old":
+				SandboxHammer.set_value(what, SandboxHammer.get_shipped(what) if value == "new" else SandboxHammer.OLD.get(what, SandboxHammer.get_shipped(what)))
+			elif what == "hit" and value.to_float() <= 0.0:
+				return DevConsole.fail("must be above 0")
+			else:
+				SandboxHammer.set_value(what, value.to_float())
+	var lines: PackedStringArray = []
+	for what: String in chosen:
+		lines.append("hammer %-10s %-6s new %s, old %s  (%s)" % [what, SandboxHammer.get_value(what), SandboxHammer.get_shipped(what),
+				SandboxHammer.OLD.get(what, "-"), SandboxHammer.HELP[what]])
+	return "\n".join(lines)
 
 
 ## Without an argument it switches over, like in the Source games.

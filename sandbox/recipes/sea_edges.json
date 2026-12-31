@@ -1,13 +1,13 @@
 {
 	"title": "Into the sea",
 	"notes": [
-		"You stand on the pier with the shock hammer. Smash from where you are: the dummy flies off the pier, splashes, and the kill is yours, with the hammer in the feed. Too close and the hammer itself kills it.",
+		"You stand on the pier with the shock hammer. Smash from where you are: the dummy flies off the pier, splashes, and the kill is yours, with the hammer in the feed. From less than 4 m, with the crosshair on it, you lunge and the hammer itself kills it.",
 		"Two more stand at the edge of the quay, one to each side of the pier, and one up on the cliff path in the north. The console line `tp -7 2.9 -32` takes you there.",
 		"Then walk off yourself: a splash, YOU FELL INTO THE SEA, waves before your name in the feed, one death more on the scoreboard ({scoreboard}) and no kill for anybody. You return to the pier.",
 		"The two boats beside the pier are solid now: a jump gets you on deck and back."
 	],
 	"map": "arena",
-	"player": {"at": [1.3, 1.05, 37], "yaw": 90, "weapons": ["smg", "pistol", "hammer"], "hold": "hammer"},
+	"player": {"at": [2.3, 1.05, 37], "yaw": 90, "weapons": ["smg", "pistol", "hammer"], "hold": "hammer"},
 	"cheats": {"infinite_ammo": true},
 	"bots": [
 		{"name": "Pier", "at": [-2.2, 1.05, 37], "directives": {"dummy": true}},
@@ -15,6 +15,6 @@
 		{"name": "Quay left", "at": [16, 1.05, 35], "directives": {"dummy": true}},
 		{"name": "Cliff", "at": [-7, 2.85, -36.6], "avatar": "female", "directives": {"dummy": true}}
 	],
-	"world": {"respawn": [1.3, 1.05, 37], "respawn_delay_sec": 2},
+	"world": {"respawn": [2.3, 1.05, 37], "respawn_delay_sec": 2},
 	"overlays": {"show_reach": true}
 }
