@@ -7,6 +7,9 @@ extends Node3D
 const HOLSTER_SEC: float = 0.07
 ## Where the weapon shifts to while sliding, metres in view space.
 const SLIDE_OFFSET: Vector3 = Vector3(-0.015, -0.012, 0.02)
+## And while sprinting: lower and tipped forward, further away from the aim point.
+const SPRINT_OFFSET: Vector3 = Vector3(-0.01, -0.035, 0.025)
+const SPRINT_TURN_DEG: Vector3 = Vector3(-9.0, 7.0, 7.0)
 ## And while dodging.
 const DODGE_OFFSET: Vector3 = Vector3(0.1, -0.13, 0.04)
 const DODGE_PITCH_DEG: float = -14.0
@@ -68,6 +71,8 @@ var _bob_weight: float = 0.0
 var _kick: float = 0.0
 var _land_dip: float = 0.0
 var _slide_weight: float = 0.0
+## The same rules as on the body that others see. Only its `arms` count here.
+var _sprint: SprintPose = SprintPose.new()
 ## How far the weapon is down for a dodge roll, 0..1, how far it was at the last start or early end of
 ## one, and how long ago that was.
 var _lowered: float = 0.0
@@ -122,7 +127,9 @@ func bind(controller: PlayerController) -> void:
 	_character.dodge_changed.connect(_on_dodge_changed)
 	_character.landed.connect(func(speed: float) -> void: _land_dip = clampf(speed * 0.004, 0.0, 0.05))
 	_character.died.connect(func(_k: Character, _w: StringName, _h: bool) -> void: visible = false)
-	_character.respawned.connect(func() -> void: visible = true)
+	_character.respawned.connect(func() -> void:
+		visible = true
+		_sprint.reset())
 	_pending = _character.weapons.current.def
 	_show_pending()
 
@@ -204,6 +211,11 @@ func _apply_pose(delta: float) -> void:
 	var flip: float = _kick * _shown.viewmodel_kick_deg * lerpf(1.0, _tuning.aim_kick_scale, aim)
 	turn += Vector3(flip - rad_to_deg(sway.y), rad_to_deg(sway.x), 0.0)
 	turn.x -= _get_switch_dip() * 30.0
+	if _character.weapons.is_reloading() or _pending != null:
+		_sprint.keep_weapon_up(delta * 2.0) # Beyond this frame.
+	_sprint.update(_character, Vector2.ZERO, delta)
+	at += SPRINT_OFFSET * _sprint.arms * (1.0 - aim)
+	turn += SPRINT_TURN_DEG * _sprint.arms * (1.0 - aim)
 	at += SLIDE_OFFSET * _slide_weight * (1.0 - aim)
 	turn.z += _character.tuning.slide_weapon_roll_deg * _slide_weight * (1.0 - aim)
 	# Down in the first part of a roll, and back up by its end.
@@ -393,6 +405,8 @@ func _on_weapon_changed(weapon: WeaponInstance, _previous: WeaponInstance) -> vo
 func _on_fired(weapon: WeaponInstance, _shot: ShotResult) -> void:
 	_cycle = 0.0
 	_kick = minf(1.6, _kick + 1.0)
+	_sprint.keep_weapon_up(SprintPose.SHOT_SEC)
+	_sprint.arms = 0.0 # At once: the tracer of this very shot starts at the muzzle.
 	_flash_time = 0.035
 	_flash.rotation.z = randf() * TAU
 	_flash_size = randf_range(0.7, 1.15) * weapon.def.flash_scale
@@ -400,4 +414,5 @@ func _on_fired(weapon: WeaponInstance, _shot: ShotResult) -> void:
 
 func _on_melee_swung(_weapon: WeaponInstance) -> void:
 	_swing_mirror = not _swing_mirror
+	_sprint.keep_weapon_up(_shown.swing_sec)
 	_swing_time = 0.0
