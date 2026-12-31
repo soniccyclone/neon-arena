@@ -57,6 +57,13 @@ public:
 	// Moves by way (NeonMover::Way), then sweeps, contacts and rays, since the last call.
 	static godot::PackedInt64Array take_counts();
 
+	// For NeonPickupWatch: how far the fastest of all has gone since the last call (somebody new: a kilometre), and how far the nearest was then.
+	static double measure_everybody();
+	static double get_nearest(const godot::Vector3 &here);
+	// Now, not then.
+	static bool is_anybody_at(const godot::Vector3 &here, double reach, double height);
+	static int64_t get_count() { return int64_t(everybody.size()); }
+
 private:
 	static std::vector<NeonMotor *> everybody;
 
@@ -79,6 +86,7 @@ private:
 	bool own_mover = false;
 	bool turning = true;
 	bool listed = false;
+	godot::Vector3 measured_place = godot::Vector3(INFINITY, 0, 0);
 
 	// What the controller wants in this tick.
 	godot::Vector2 want_move;

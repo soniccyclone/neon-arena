@@ -52,6 +52,8 @@ var _rack: CellRack
 var _age: float = 0.0
 ## Nobody is underfoot before `_travelled` gets here.
 var _alone_until: float = 0.0
+## `NeonPickupWatch`, which does `_physics_process` in C++ and calls the clocks and `_look_underfoot` when they are due. Null: the script does it.
+var _watch: Node = null
 
 
 ## A map pickup at `marker`, full, that comes back after `back_after` seconds.
@@ -181,6 +183,26 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	_build_look()
+	_choose_watch()
+
+
+## C++ or script, by the switches (`PerfSwitches`).
+static func update_watches() -> void:
+	for pickup: WeaponPickup in all:
+		pickup._choose_watch()
+
+
+func _choose_watch() -> void:
+	var wanted: bool = PerfSwitches.native_pickups and PerfSwitches.native_motor and Native.is_available()
+	if wanted and _watch == null:
+		_watch = Native.make_node(&"NeonPickupWatch")
+		add_child(_watch)
+		_watch.setup(TUNING.walk_over_reach, TUNING.walk_over_height)
+	elif not wanted and _watch != null:
+		_watch.free()
+		_watch = null
+		_alone_until = 0.0
+	set_physics_process(_watch == null)
 
 
 func _physics_process(delta: float) -> void:

@@ -26,6 +26,11 @@ static func make(type: StringName) -> RefCounted:
 	return ClassDB.instantiate(type) as RefCounted if is_available() and ClassDB.class_exists(type) else null
 
 
+## The same for a C++ class that is a node.
+static func make_node(type: StringName) -> Node:
+	return ClassDB.instantiate(type) as Node if is_available() and ClassDB.class_exists(type) else null
+
+
 static func sum(points: PackedVector3Array) -> Vector3:
 	var probe: RefCounted = make(PROBE)
 	return probe.call(&"sum", points) if probe != null else sum_in_script(points)

@@ -82,6 +82,39 @@ void NeonMotor::refresh() {
 	refresh_in = REFRESH_TICKS;
 }
 
+double NeonMotor::measure_everybody() {
+	double most = 0.0;
+	double added = 0.0;
+	for (NeonMotor *one : everybody) {
+		const Vector3 at = one->body->get_global_position();
+		if (one->measured_place.x == INFINITY) {
+			added = 1000.0;
+		} else {
+			most = MAX(most, double(at.distance_squared_to(one->measured_place)));
+		}
+		one->measured_place = at;
+	}
+	return Math::sqrt(most) + added;
+}
+
+double NeonMotor::get_nearest(const Vector3 &here) {
+	double nearest = INFINITY;
+	for (const NeonMotor *one : everybody) {
+		nearest = MIN(nearest, double(Vector2(one->measured_place.x - here.x, one->measured_place.z - here.z).length_squared()));
+	}
+	return Math::sqrt(nearest);
+}
+
+bool NeonMotor::is_anybody_at(const Vector3 &here, double reach, double height) {
+	for (const NeonMotor *one : everybody) {
+		const Vector3 to = one->body->get_global_position() - here;
+		if (Math::abs(double(to.y)) < height && Vector2(to.x, to.z).length() < reach) {
+			return true;
+		}
+	}
+	return false;
+}
+
 PackedInt64Array NeonMotor::take_counts() {
 	PackedInt64Array counts;
 	for (int64_t &way : NeonMover::ways) {
