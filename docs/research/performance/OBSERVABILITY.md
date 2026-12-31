@@ -1,9 +1,36 @@
 # Seeing where the time goes: prior art and a design (ticket #96)
 
-Status: research and a proposal. No game code has been changed and nothing has been instrumented.
+Status: **built, all four stages at once, by the owner's decision.** What follows was written before that and is kept as it was; what was built and where it differs is in the next section.
 
 Labels: **[read]** = seen in the source itself. **[summary]** = only a search engine's summary of the page was seen. **[measured]** = a small headless
 experiment on the development desktop for this document. **[estimate]** = our arithmetic, to be replaced by a measurement.
+
+## What was built, and where it differs
+
+| stage | built | differs from section 5 |
+|---|---|---|
+| 1 | `Perf` and `NeonPerf`: about 20 marks without gaps, zones inside them, `no name` lines, counters, JSON beside the text, `tools/perf_compare.py`, the seeded `--perf-run` | zones in one tick and frame of 17, not 7: seen from outside even the coarse level cost more than its own sums said. The counts of questions to the engine are taken in the same ones. JSON is a file of its own, not a line in the text. Objects made per second can be told in a release build after all, from the engine's own numbering |
+| 2 | `--perf-tour`, `perf_tour` | the match does not stand still: the same seeded stretch is played again for each thing, with everything on in between, which gives the noise. So it takes about 5 minutes, not 25 s, and tells about ticks too |
+| 3 | `perf 1`, `2`, `3` | about eleven bars in two groups, for the tick and for the frame; the strip has 288 frames |
+| 4 | `--perf-levels=detail,queries,slow,frames,trace` | the parts called over-built below are in: all zones of every frame, who asked for every question, a trace of any stretch. Each is a switch. Files are plain `.json`, not compressed |
+| all | proof that measuring changes nothing: `tests/test_perf_match.gd` | |
+
+**What it costs**, seen from outside (`tools/perf_overhead.gd`: the same match with and without, tick by tick; desktop, no window, debug build; the noise is about 3 µs). A turn of the main loop there is 1.21 ms: a tick and the scripts of a frame.
+
+| on | with the C++ part | without |
+|---|---|---|
+| nothing (`--no-perf`), against the game before this ticket | about 20 µs, 1.5 % | not measured |
+| coarse, as always | 39 µs, 3.2 % (0.2 % of a frame at 60 a second); the recorder before this ticket took about 17 | 96 µs, 5 % |
+| `detail` | 121 µs, 10 % | 804 µs, 43 % |
+| `queries` | 126 µs, 10 % | 829 µs, 45 % |
+| `slow`, `frames`, `trace` | 121, 115, 124 µs, 10 % | not there |
+| all | 132 µs, 11 % | |
+
+An empty zone takes 0.24 µs in a script and 0.04 µs in C++ (1.4 µs without the library). **The aim of 1 % of a tick for the coarse level is missed**: a third of it is the marks, the rest the recorder's own script and the
+zones of every 17th tick. An exported release build could not be measured here: there is no export template on this machine.
+
+**Shader compilation:** a slow frame says whether the time was in `draw` (and there in `driver`) or in the ticks, and names what was shot, held or seen for the first time just before. That makes the case but does not prove it: the
+renderer keeps no count of compiled shaders. The proof is the same run twice, once with the folder `shader_cache` in the game's user folder renamed: frames that are long only without the cache were compiling. (The driver may have a cache of its own.)
 
 ## The answer in short
 

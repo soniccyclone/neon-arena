@@ -331,3 +331,30 @@ Of 58 figures one differs by more than 2 standard errors (weapons and rounds fet
 
 Of 0.62 ms about 0.31 are characters, weapons and pickups, 0.25 bots, 0.07 the physics engine. Most of the first is questions to the engine about the map (sweeps, contacts, `move_and_slide` at walls), which cost the same from any language.
 In script no function takes more than 0.03 ms any more. Another large step would need cheaper collision shapes or fewer questions, not another language. The body as a capsule was turned down for now.
+
+# Observability (ticket #96)
+
+Nothing here makes the game faster, and nothing changes how it plays: seeded matches go the same way to the last bit as before the ticket, and with every level of measuring on as with none.
+
+## What a player can notice
+
+- **Reports name no hardware.** No processor or graphics card model, only cores, clock while playing, power source and governor, system, renderer, and the label typed with `--perf-label`.
+- **`--perf-run` is the same match every time** (seed 1 on the arena), and as many ticks long on every machine. `--perf-seed=0` is the old way.
+- **TIMING ON SCREEN** on the report's screen in place of LIVE NUMBERS ON/OFF: off, numbers, bars, bars and graph. Who had live numbers on has to switch them on again. `perf` in the console takes 0 to 3.
+- **A `.json` beside every report** in place of the long line at its end.
+
+## What is new for finding things
+
+- One tree of named zones over scripts and C++, for every tick and frame, with a line for what has no name: 6.8 % of a tick and 3.7 % of a frame on the desktop without a window (49 % of a tick on the laptop before).
+- Counts: questions to the engine by kind and by who asks, bots that thought, characters posed, sounds, shots, net messages and bytes, objects made.
+- The tour, slow frames with what had just happened, a table of all frames, traces, the comparison of two sets of reports.
+
+## What it costs
+
+- The questions "is anything measured" all over the scripts: about 20 µs a tick (1.5 %) on the desktop with everything off.
+- The coarse level, always on: 39 µs a tick instead of 17. It first took 70; since then questions to the engine are counted in every 17th tick only, zones are timed in every 17th and not every 7th, and the marks are in C++.
+- A closer level: about 120 µs a tick, 10 %. All of them: 132.
+
+## Gone
+
+`TickCost`, `tools/tick_profile.gd` and `tools/tick_probe.gd`: `--perf-run --perf-levels=detail,queries` says the same and more, in an exported game too. The old one could time every single function; this one times what has a zone.

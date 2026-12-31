@@ -594,16 +594,54 @@ Every match is measured, in release builds too, so that a player can send number
 
 | file | role |
 |---|---|
-| `game/debug/perf_recorder.gd` (`PerfRecorder`, `App.perf`) | takes the times of every frame of a match; `snapshot()` gives them as a dictionary |
+| `game/perf/perf.gd` (`Perf`) | the one place that times things: what is on, the switches, how to write a zone |
+| `game/perf/perf_zones.gd` (`PerfZones`), `native/src/neon_zones.h` | every zone and counter by number, name and level; `test_perf_zones.gd` compares the two lists |
+| `native/src/neon_perf.cpp` (`NeonPerf`), `game/perf/perf_core.gd` (`PerfCore`) | the sums. The script is the same without the ring, slow frames, table and trace, for a game without the C++ part |
+| `game/perf/perf_tree.gd`, `perf_costs.gd`, `perf_report_zones.gd`, `perf_live.gd` | the sums as a tree with its `no name` lines; counters and what measuring took; their text; the same for the screen |
+| `game/debug/perf_recorder.gd` (`PerfRecorder`, `App.perf`) | runs all that during a match and takes the times of every frame; `snapshot()` gives them as a dictionary |
+| `game/debug/perf_events.gd`, `first_seen.gd`, `match_print.gd` | what had just happened before a long frame; what of the map is seen for the first time; the fingerprint of a match |
 | `game/debug/perf_stats.gd` (`PerfStats`) | sums and histograms: averages, percentiles, 1 % low |
-| `game/debug/perf_hardware.gd` (`PerfHardware`) | hardware, driver, screen, settings. **Nothing in it may name a person or a computer**; `test_perf.gd` looks for the user, host and home folder |
-| `game/debug/perf_report.gd` (`PerfReport`) | what limits the frame rate, the text with one line of JSON at its end, the files in `user://perf/` (the last 10) |
-| `game/ui/menus/perf_screen.gd`, `game/debug/perf_overlay.gd` | the screen behind PERFORMANCE REPORT (pause, results, settings); the FPS counter and the live numbers |
+| `game/debug/perf_hardware.gd` (`PerfHardware`) | neutral facts about the machine, settings. **Nothing in it may name a person, a computer or the model of a part**; `test_perf.gd` looks for them |
+| `game/debug/perf_report.gd` (`PerfReport`) | what limits the frame rate, the text, and the files in `user://perf/` (the last 10): `perf_*.txt`, `.json` with the same as data, and where switched on `_slow.json`, `_trace.json`, `_frames.tsv` |
+| `game/debug/perf_tour.gd`, `perf_tour_items.gd` | the tour: one thing off at a time, `tour_*.txt` and `.json` |
+| `game/ui/menus/perf_screen.gd`, `game/debug/perf_overlay.gd`, `perf_panel.gd` | the screen behind PERFORMANCE REPORT (pause, results, settings); the FPS counter, the timing on screen, its bars and strip |
 | `game/debug/fps_window.gd` (`FpsWindow`) | the frame times of the last 5 s, for the counter's 1 % low |
+| `tools/perf_compare.py`, `tools/perf_overhead.gd` | two sets of reports side by side; what measuring costs, seen from outside |
 
 **Ways in.** The report of a match longer than 5 s is written when it ends or is left (not for the sandbox, headless or scripted runs), and whenever the screen is opened.
-`-- --perf-run[=60] [--map=rooftops]` plays a normal match with a bot in the player's place and the player's saved settings, writes the report, prints its
-first part and quits; `--render-height=480` tries another resolution. Live numbers: the button on the screen, `perf 1` in the console, or `--perf-overlay`.
+`-- --perf-run[=60] [--map=rooftops] [--perf-seed=1] [--perf-label=NAME]` plays a match with a bot in the player's place and the player's saved settings, writes the report, prints its
+first part and quits; `--render-height=480` tries another resolution.
+
+**The benchmark match** is seeded (`MatchSession.seed_value`, `MatchDice`): everybody who throws dice has their own, and the match begins only when the bots know the ground, because a thread finds that out. It is always the
+same number of ticks. The report prints a fingerprint; equal ones played the same match, whatever the frame rate. With and without the C++ part it is another match. `--perf-seed=0` leaves it to chance.
+
+**Levels.** Coarse is always on: about 20 marks cut every tick and frame, and zones inside them are timed in one tick and frame of `Perf.EVERY`. Closer ones are switches (`--perf-levels=NAME,...|all`, `perf_level NAME 1`
+in the console). Each of them times the zones of every tick: about 10 % of a tick. `--no-perf` measures nothing.
+
+| switch | adds |
+|---|---|
+| `detail` | zones inside zones: squad, scores, path, vault, a step up |
+| `queries` | every question to the physics and navigation engine by itself, by place in the code. Which zone asks how often is in every report |
+| `slow` | the 8 longest frames over `--perf-slow-ms` (33.3) or with a tick over `--perf-slow-tick-ms` (8), each with the 3 before it, all their zones and what had just happened |
+| `frames` | every zone of every frame in `*_frames.tsv`, about 9 MB a minute, 12 with all levels, at most 4 million lines |
+| `trace` | `--perf-trace[=SEC[@FROM]]`, 10 s by default: Chrome trace event format for ui.perfetto.dev or speedscope.app. 2 MB a second with this alone, 3 with all; at most 600000 zones (57 MB) |
+
+**On screen.** `perf 0..3` in the console, `--perf-overlay=N`, or TIMING ON SCREEN on the report's screen (pause, results, settings): 1 frame time and the dearest zones; 2 also bars for each group of a tick (of 15.6 ms) and a
+frame (of one picture of the screen), a stroke for the worst of the last 2 s, `no name` in its own colour; 3 also the last 288 frames. The last line of the text is what the display itself takes (zone `display`).
+
+**The tour.** `--perf-tour[=long][,6s][,ITEM,...]` or `perf_tour` plays one seeded stretch for every item of `PerfTourItems` (and any name of `PerfSwitches`), with everything on before and after every three, twice over. The way there runs at
+four times the speed with ticks as long as ever. Vsync and the frame limit are off meanwhile and put back. Whether the match stayed the same without a thing is seen from its fingerprint and said. Refused in a net match.
+
+**Net matches.** Everything but the tour works there: it only reads, on this machine, and sends nothing.
+
+**A new zone:** a line in `PerfZones` (and in `neon_zones.h` for C++), then
+```
+if Perf.on: Perf.core.enter(PerfZones.Id.SENSE)     # Perf.deep for Level.DEEP
+...
+if Perf.on: Perf.core.leave()                       # on every way out
+```
+A question to the engine: `if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SIGHT)` before and `if Perf.asks: Perf.core.leave()` after. In C++ `NeonZone`, `NeonParts` and `NeonAsk` close by themselves. One check costs 0.05 µs, a zone
+0.24 µs in a script and 0.04 µs in C++. **Nothing in the game may ask `Perf` for anything**: `test_perf_match.gd` plays the same match with all levels and with none and compares every tick.
 
 **FPS counter.** `UserSettings.fps_counter` (off; FPS COUNTER on the first settings page), `fps 1` in the console, or `--fps` for one run. One line in the
 top left corner, `144 fps   1% low 97`, in matches, the sandbox and net matches, not in menus. The first number is frames over time for the last half
@@ -612,19 +650,16 @@ report. Frame times are the recorder's (paused frames do not count), and the tex
 live numbers on too they are the lines under it, without their own frame rate; alone they are where they always were. While the counter shows,
 `HudStyle.corner_taken` is the bottom of the two, and the host's address line (`NetSession`) moves below it.
 
-**How a frame is cut up.** The recorder runs first in every frame and tick (lowest priority number) and three small markers run after the bot brains, after the player's
-character and last of all. With `RenderingServer.frame_pre_draw` and `frame_post_draw` that gives parts that add up to the whole frame: scripts (player, others),
-deferred work (skeleton poses, HUD drawing), drawing, waiting, and the ticks (brains, characters, physics engine). A frame goes from one `_process` to the next. Brains have
-`process_physics_priority` below -1 and characters 0; keep it so, or the split between them is wrong. `Performance.TIME_PROCESS` and `TIME_PHYSICS_PROCESS`
-are not used: they are the worst value of the last second, and the first includes drawing.
-
-`TickCost` (`game/debug/tick_cost.gd`) times what is inside a tick, in one of seven: movement, weapons, the bots' senses and decisions.
+**How a frame is cut up.** The recorder runs first in every frame and tick (lowest priority number), and marks (`NeonPerfMark`) stand at known points after it: before the bot brains, the sound and particle pools of `Fx`, the session,
+what a net match sends; before the player, the HUD, the others, avatars, animation; last of all. With `RenderingServer.frame_pre_draw` and `frame_post_draw` and calls that are put off to the end of a tick that gives parts that add up to
+the whole. A frame goes from one `_process` to the next. Brains have `process_physics_priority` -5 and less, characters 0, a net match sends at 100; keep it so, or time lands in the wrong part. `Performance.TIME_PROCESS` and `TIME_PHYSICS_PROCESS`
+are not used: they are the worst value of the last second, and the first includes drawing. `waiting` is the time in which this thread did not work, by its own clock (Linux and macOS).
 
 The first 5 s are kept apart, because shaders are compiled when something is first seen. The longest frames say what happened within 6 ticks before them
 (spawn, death, shockwave; `*` = the first shot or swing of a weapon, the first death). Paused frames are left out.
 
-**Cost.** Everything is reserved beforehand, nothing is allocated per frame and nothing written during a match. About 4 µs per frame on a Ryzen 7 5800XT; the timers of the graphics
-card made no difference that could be told from noise at 550 fps.
+**Cost.** Everything is reserved beforehand, nothing is allocated per frame and nothing written during a match. The coarse level takes about 40 µs per tick and frame on a desktop, a closer one about 120 (`tools/perf_overhead.gd`); the report prints an empty
+zone and how many there were, which is less than the whole. The table is in [research/performance/OBSERVABILITY.md](research/performance/OBSERVABILITY.md).
 
 **What cannot be measured** says "not available":
 
@@ -689,15 +724,16 @@ bots run slower for everybody.
 **Measuring.**
 
 ```
-godot --headless --path . --fixed-fps 64 -s tools/tick_profile.gd -- --level=0|1|2 --map=arena|rooftops|both --seed=1
+godot --headless --path . -- --perf-run=30 --perf-levels=detail,queries --map=arena|rooftops --perf-seed=1
+godot --headless --path . --fixed-fps 64 -s tools/perf_overhead.gd -- --rounds=5
 godot --headless --path . -s tools/lag_trace.gd -- --slow=4.4 --frame-ms=11 --hitch-ms=100 --limit=3
 ```
 
 `tools/match_fingerprint.gd` plays seeded matches and prints hashes over everything that happens, sounds and looks in them; `tools/move_compare.gd` compares every move of a player and
-`tools/ledge_compare.gd` steps, ledges, gaps and seams, with other switches or another version. Use them to prove that a change changes nothing. `--view` gives the profile a camera in the head of a bot.
+`tools/ledge_compare.gd` steps, ledges, gaps and seams, with other switches or another version. Use them to prove that a change changes nothing.
 
-The first says what each part, script or function costs per tick (more with a higher level; level 2 also who asks the engine what, how often and how far) and prints a fingerprint of the match: a change that is to lose nothing must
-leave it as it is, for several seeds and on both maps. The second pretends to be a slow processor, holds up a frame now and then and shows the frames that follow.
+The first says what each zone costs per tick and per frame, and who asks the engine what. Three such runs before and three after a change, then `tools/perf_compare.py --before ... --after ...` says what is more than noise. The second says what the measuring costs. The third pretends
+to be a slow processor, holds up a frame now and then and shows the frames that follow. A change that is to lose nothing must leave the fingerprint of the match as it is, for several seeds and on both maps.
 For the mover in C++: `tools/mover_proof.gd` plays the same inputs with both movers and sets everything a player could notice side by side, `tools/mover_soak.gd` lets a crowd do anything at
 all for as long as asked and looks for whoever is in or through the map, `tools/move_bench.gd` gives time and questions to the engine per situation.
 `tests/test_tick_cost.gd` counts what the bots ask of the engine, `tests/test_movement_record.gd` compares every move of a player with a recording.
@@ -1091,7 +1127,9 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `score <me/name/all> [kills deaths]` | C; shows or sets them, and shows the odds of the health they leave |
 | *`timescale`* `x`, `pause [0/1]`, `step [ticks]` | C |
 | `net_stats` | in a net match: ping and how smoothly the others' states arrive; no cheat |
-| *`perf`* `0/1`, *`fps`* `0/1` | the live numbers; the FPS counter; no cheat |
+| *`perf`* `0..3`, *`fps`* `0/1` | timing on screen; the FPS counter; no cheat |
+| `perf_level [name] [0/1]` | measures more closely (`Perf.Switch`); alone it lists the levels; no cheat |
+| `perf_tour [list] [long] [6s] [name ...]` | what each thing costs, by leaving it out (`PerfTour`); ends the match; not in a net match; no cheat |
 | `perf_switch [name] [0/1]` | what was done for speed and might show, one by one (`PerfSwitches`); alone it lists them; no cheat |
 | `third_person [0/1]` | the view over the shoulder, like P; no cheat |
 | `freecam [0/1]` | C; the movement keys fly, Space up, Ctrl down, Shift faster |

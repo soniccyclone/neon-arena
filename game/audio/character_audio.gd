@@ -57,9 +57,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.SOUNDS)
+	if not Perf.on: # The usual way: one question and no more.
+		_tick(delta)
+		return
+	Perf.core.enter(PerfZones.Id.SOUNDS)
 	_tick(delta)
-	if Perf.on: Perf.core.leave()
+	Perf.core.leave()
 
 
 func _tick(delta: float) -> void:

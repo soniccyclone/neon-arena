@@ -30,6 +30,10 @@ var console: DevConsole
 var dev_ui: DevUi
 ## Measures every match; `PerfReport` makes the report.
 var perf: PerfRecorder = PerfRecorder.new()
+## Endings of what was saved beside the last report (`PerfReport.COMPANIONS`).
+var perf_files: PackedStringArray = []
+## While it runs, every match is one of its stretches.
+var perf_tour: PerfTour
 
 var _ui: CanvasLayer = CanvasLayer.new()
 var _menu: Control
@@ -61,6 +65,8 @@ func _ready() -> void:
 		_show_for_screenshot(StringName(shot))
 	elif recipe != null:
 		launch_sandbox(SandboxRecipe.load_id(recipe))
+	elif CmdArgs.extra.has("perf-tour"):
+		_tour_and_quit()
 	elif CmdArgs.extra.has("host") or CmdArgs.extra.has("join"):
 		net_role = &"host" if CmdArgs.extra.has("host") else &"join"
 		launch_match()
@@ -260,7 +266,7 @@ func start_match() -> void:
 		session.warmup_sec = 0.25
 	if CmdArgs.extra.has("warmup"):
 		session.warmup_sec = CmdArgs.extra["warmup"].to_float()
-	if CmdArgs.is_perf_run() and not Net.is_active():
+	if (CmdArgs.is_perf_run() or perf_tour != null) and not Net.is_active():
 		session.seed_value = CmdArgs.get_perf_seed()
 	session.finished.connect(_on_match_finished)
 	add_child(session)
@@ -403,7 +409,7 @@ func _add_perf() -> void:
 
 
 func _start_perf() -> void:
-	if Perf.disabled and not CmdArgs.is_perf_run():
+	if Perf.disabled and not CmdArgs.is_perf_run() and perf_tour == null:
 		return
 	if CmdArgs.is_perf_run():
 		# The same work on every machine. One that is too slow for real time gets as much time again, twice.
@@ -430,6 +436,8 @@ func save_perf_report() -> PerfReport:
 	if error != OK:
 		push_warning("App: cannot write the performance report: %s" % error_string(error))
 		report.file_path = ""
+	else:
+		perf_files = perf.store_beside(report)
 	perf.file_path = report.file_path
 	return report
 
@@ -439,6 +447,48 @@ func _on_perf_run_ended() -> void:
 	perf.stop()
 	var report: PerfReport = save_perf_report()
 	print("\n%s\n\nfull report: %s" % [report.text.get_slice("\nMATCH\n", 0).strip_edges(), ProjectSettings.globalize_path(report.file_path)])
+	print("fingerprint: %s" % perf.fingerprint.get_text())
+	for ending: String in perf_files:
+		print("beside it:   *%s (%.1f MB)" % [ending, FileAccess.get_size(report.file_path.trim_suffix(".txt") + ending) / 1048576.0])
+	get_tree().quit()
+
+
+## Why there can be no tour now, or "". It begins with the next frame, and ends in the main menu or, from the command line, the game.
+func start_perf_tour(spec: String) -> String:
+	var error: String = "a tour is running" if perf_tour != null else PerfTour.get_error(spec)
+	if error.is_empty():
+		_tour.call_deferred(spec)
+	return error
+
+
+func _tour(spec: String) -> PerfTour:
+	end_session()
+	net_role = &""
+	perf_tour = PerfTour.new(self, spec)
+	add_child(perf_tour)
+	print(perf_tour.get_announcement())
+	await perf_tour.run()
+	var tour: PerfTour = perf_tour
+	perf_tour = null
+	if tour.cancelled:
+		print("tour: ended early, nothing is saved")
+	else:
+		print("\n%s\nsaved as: %s" % [tour.text, ProjectSettings.globalize_path(tour.file_path)])
+	if not CmdArgs.extra.has("perf-tour"):
+		get_tree().paused = false
+		show_main("TOUR ENDED EARLY" if tour.cancelled else "TOUR SAVED: %s" % ProjectSettings.globalize_path(tour.file_path))
+	tour.queue_free()
+	return tour
+
+
+func _tour_and_quit() -> void:
+	var spec: String = CmdArgs.extra["perf-tour"]
+	var error: String = "not with --host or --join" if CmdArgs.extra.has("host") or CmdArgs.extra.has("join") else PerfTour.get_error(spec)
+	if not error.is_empty():
+		printerr("--perf-tour: " + error)
+		get_tree().quit.call_deferred(1)
+		return
+	await _tour(spec)
 	get_tree().quit()
 
 
@@ -526,7 +576,7 @@ func _apply_config() -> void:
 	config.difficulty = options[&"difficulty"]
 	if screen != &"loading" and screen != &"results" and options[&"team"] >= 0:
 		_team = options[&"team"]
-	if CmdArgs.is_perf_run(): # Goes on for as long as asked.
+	if CmdArgs.is_perf_run() or perf_tour != null: # Goes on for as long as asked.
 		config.kill_limit = 999
 		config.time_limit_sec = 0.0
 	config.player_team = _team

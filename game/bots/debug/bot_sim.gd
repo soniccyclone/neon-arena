@@ -132,6 +132,17 @@ static func wait_for_navigation(tree: SceneTree) -> void:
 			return
 
 
+## Waits for what the bots know about the ground, which a thread finds out: else the same match goes differently now and then, whenever it comes in at another
+## tick. Hold on to what this returns until `start`.
+static func wait_for_chart(tree: SceneTree) -> BotWorld:
+	var world: BotWorld = BotWorld.acquire()
+	for i: int in 1200:
+		if world.prepare(tree, tree.root.get_world_3d().navigation_map) and world.ground.is_ready(true):
+			break
+		await tree.physics_frame
+	return world
+
+
 func start(per_team: int, difficulty_0: int = 1, difficulty_1: int = 1) -> void:
 	if base_seed != 0:
 		MatchDice.throw(base_seed)

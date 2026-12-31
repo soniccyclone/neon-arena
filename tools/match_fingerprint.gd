@@ -5,6 +5,8 @@ extends SceneTree
 ##       [--look=0]          leaves out the third number, which takes a while
 ##       [--stats]           also what happened, for changes that do alter the match: kills, falls, stuck and still time, shots
 ##       [--perf-on=NAME,..] [--perf-off=NAME,..]    see game/perf/perf_switches.gd
+##       [--charted]         begins only when the bots know the ground: else about one match in 200 goes differently, by the pace of a thread
+##       [--measure]         with a `PerfRecorder` running, and with --perf-levels=all everything it can measure: the numbers must stay the same
 ##       [--flip=NAME,..]    these switches change over again and again during the match, each at its own pace
 ## play:  place, speed, view, health, stamina, weapon and rounds of everybody after every tick; every shot with its end; every kill and death.
 ## heard: every sound that is asked for, and where.
@@ -49,6 +51,7 @@ func _match(map: String, seed_value: int, args: Dictionary) -> void:
 	var sim: Node3D = (load("res://game/bots/debug/bot_sim.gd") as GDScript).new()
 	root.add_child(sim)
 	await sim.wait_for_navigation(self)
+	var world: RefCounted = await sim.wait_for_chart(self) if args.has("charted") else null
 	sim.base_seed = seed_value
 	_poses.clear()
 	_play = 0
@@ -57,12 +60,18 @@ func _match(map: String, seed_value: int, args: Dictionary) -> void:
 	_shots = 0
 	_hits = 0
 	sim.start(8)
+	world = null
 	var looking: bool = args.get("look", "1") != "0"
 	for c: Node in game.characters:
 		_watch(c, looking)
 	var killed: Callable = func(killer: Node, victim: Node, weapon: StringName, headshot: bool) -> void:
 		_play = hash([_play, killer.display_name if killer != null else "", victim.display_name, String(weapon), headshot])
 	game.kill_reported.connect(killed)
+	var recorder: Node = null
+	if args.has("measure"):
+		recorder = (load("res://game/debug/perf_recorder.gd") as GDScript).new()
+		root.add_child(recorder)
+		recorder.start(null)
 	var switches: GDScript = load("res://game/perf/perf_switches.gd")
 	var flipped: PackedStringArray = (args.get("flip", "") as String).split(",", false)
 	var ticks: int = int(args.get("seconds", "60").to_float() * 64.0)
@@ -77,6 +86,11 @@ func _match(map: String, seed_value: int, args: Dictionary) -> void:
 			var held: Object = c.weapons.current
 			_play = hash([_play, c.global_position, c.velocity, c.yaw, c.pitch, c.health, c.alive, c.crouching, c.sprinting, c.eye_height, c.view_step_offset,
 					c.stamina.value, String(held.def.id), held.magazine, held.reserve, c.weapons.recoil])
+	if recorder != null:
+		var told: Dictionary = recorder.snapshot()
+		print("    measured %d ticks, %d places, levels %s, %d zones and marks a tick" % [told.ticks, told.zones.size(), told.run.levels, roundi(told.overhead.tick_zones)])
+		recorder.stop()
+		recorder.free()
 	var deaths: int = 0
 	for c: Node in game.characters:
 		deaths += c.deaths

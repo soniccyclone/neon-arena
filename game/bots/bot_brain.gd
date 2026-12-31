@@ -121,9 +121,12 @@ func _notification(what: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if Perf.on: Perf.core.enter_for(PerfZones.Id.BOT, character.number)
+	if not Perf.on: # The usual way: one question and no more.
+		_run(delta)
+		return
+	Perf.core.enter_for(PerfZones.Id.BOT, character.number)
 	_run(delta)
-	if Perf.on: Perf.core.leave()
+	Perf.core.leave()
 
 
 func _run(delta: float) -> void:
@@ -191,7 +194,7 @@ func _run(delta: float) -> void:
 
 
 func _sense() -> void:
-	if Perf.counting: Perf.core.count(PerfZones.Count.LOOKS, 1)
+	if Perf.recording: Perf.core.count(PerfZones.Count.LOOKS, 1)
 	senses.tick()
 
 
@@ -207,7 +210,7 @@ func _check_target() -> void:
 func _decide() -> void:
 	if not _has_turn():
 		return
-	if Perf.counting: Perf.core.count(PerfZones.Count.THOUGHTS, 1)
+	if Perf.recording: Perf.core.count(PerfZones.Count.THOUGHTS, 1)
 	_think()
 
 

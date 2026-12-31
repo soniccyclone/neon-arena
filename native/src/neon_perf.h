@@ -2,6 +2,7 @@
 
 #include "neon_zones.h"
 
+#include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float64_array.hpp>
@@ -30,13 +31,15 @@ public:
 	enum Switch { DETAIL = 1, QUERIES = 2, SLOW = 4, TABLE = 8, TRACE = 16 };
 
 	// What the zones in C++ ask before anything else. Changed only between two ticks or frames.
-	static inline bool counting = false; // The coarse level is on.
+	static inline bool counting = false; // Questions to the engine are counted in this tick.
 	static inline bool on = false; // Zones are timed in this tick.
 	static inline bool deep = false; // And the ones inside them.
 	static inline bool asks = false; // And every question to the engine by itself.
 
 	static void enter(int zone, int who = 0);
 	static void leave();
+	static void mark(int depth, int zone); // Ends whatever is open below `depth` and begins `zone` there.
+	static bool is_in_tick(); // And its marks still count.
 	static void ask(int zone); // Counts it, and opens the zone if `asks`.
 
 	// For the scripts.
@@ -141,6 +144,24 @@ private:
 	static double get_percentile(int place, double share, int64_t scopes);
 	static int get_bucket(int64_t ns);
 	static double get_middle(int bucket);
+};
+
+// A node that begins a part of the frame or tick when its turn comes: `PerfRecorder.Mark` in C++. A match has ten of them.
+class NeonPerfMark : public godot::Node {
+	GDCLASS(NeonPerfMark, godot::Node)
+
+protected:
+	static void _bind_methods();
+
+public:
+	void set_up(int64_t p_zone, bool p_in_ticks);
+	void _ready() override;
+	void _process(double delta) override;
+	void _physics_process(double delta) override;
+
+private:
+	int zone = 0;
+	bool in_ticks = false;
 };
 
 // Times the rest of the block it stands in.

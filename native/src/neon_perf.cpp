@@ -179,13 +179,14 @@ void NeonPerf::start() {
 	s.frame_number = 0;
 	s.written = 0;
 	s.slow.clear();
+	s.trace.clear();
+	s.trace_full = false;
 	s.slow_new = -1;
 	s.table.clear();
 	if (s.switches & TABLE) {
 		s.table.reserve(MOST_CELLS / 8);
 	}
 	s.running = true;
-	counting = true;
 	open(ZONE_FRAME, 0, s.origin);
 	s.frame[0].began = s.origin;
 	s.frame[0].first = 0;
@@ -251,6 +252,7 @@ void NeonPerf::clear_stats() {
 
 void NeonPerf::set_sampled(bool p_on, bool p_deep, bool p_asks) {
 	on = p_on && s.running;
+	counting = on;
 	deep = p_deep && on;
 	asks = p_asks && on;
 	if (s.depth < 2 || s.stack[1] < 0 || s.place[s.stack[1]].zone != ZONE_TICK) {
@@ -388,6 +390,10 @@ void NeonPerf::count(int64_t counter, int64_t amount) {
 
 // One look at the clock ends whatever is open below `depth` and begins `zone` there: between two marks nothing is lost.
 void NeonPerf::cut(int64_t p_depth, int64_t zone) {
+	mark(int(p_depth), int(zone));
+}
+
+void NeonPerf::mark(int p_depth, int zone) {
 	if (!s.running || s.depth < p_depth) {
 		return;
 	}
@@ -396,7 +402,35 @@ void NeonPerf::cut(int64_t p_depth, int64_t zone) {
 	while (s.depth > p_depth) {
 		close(now);
 	}
-	open(int(zone), 0, now);
+	open(zone, 0, now);
+}
+
+bool NeonPerf::is_in_tick() {
+	return s.depth >= 2 && s.stack[1] >= 0 && s.place[s.stack[1]].zone == ZONE_TICK;
+}
+
+void NeonPerfMark::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_up", "zone", "in_ticks"), &NeonPerfMark::set_up);
+}
+
+void NeonPerfMark::set_up(int64_t p_zone, bool p_in_ticks) {
+	zone = int(p_zone);
+	in_ticks = p_in_ticks;
+}
+
+void NeonPerfMark::_ready() {
+	set_process(!in_ticks);
+	set_physics_process(in_ticks);
+}
+
+void NeonPerfMark::_process(double delta) {
+	NeonPerf::mark(1, zone);
+}
+
+void NeonPerfMark::_physics_process(double delta) {
+	if (NeonPerf::is_in_tick()) {
+		NeonPerf::mark(2, zone);
+	}
 }
 
 void NeonPerf::begin_tick(int64_t zone) {

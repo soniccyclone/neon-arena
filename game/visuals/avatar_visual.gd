@@ -118,9 +118,12 @@ func get_muzzle_position() -> Vector3:
 
 
 func _process(delta: float) -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.AVATAR)
+	if not Perf.on: # The usual way: one question and no more.
+		_show_state(delta)
+		return
+	Perf.core.enter(PerfZones.Id.AVATAR)
 	_show_state(delta)
-	if Perf.on: Perf.core.leave()
+	Perf.core.leave()
 
 
 func _show_state(delta: float) -> void:

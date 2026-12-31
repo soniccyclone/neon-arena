@@ -196,7 +196,7 @@ func test_in_a_match() -> void:
 		await get_tree().process_frame
 	var tree: PerfTree = PerfTree.new(Perf.core)
 	recorder.stop()
-	check(not Perf.on and not Perf.counting and not Perf.asks and not Perf.deep, "nothing is measured afterwards")
+	check(not Perf.on and not Perf.recording and not Perf.counting and not Perf.asks and not Perf.deep, "nothing is measured afterwards")
 	recorder.free()
 	var sum: float = 0.0
 	for row: Dictionary in tree.rows:

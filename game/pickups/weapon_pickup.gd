@@ -209,9 +209,12 @@ func _choose_watch() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.PICKUP)
+	if not Perf.on: # The usual way: one question and no more.
+		_look_out(delta)
+		return
+	Perf.core.enter(PerfZones.Id.PICKUP)
 	_look_out(delta)
-	if Perf.on: Perf.core.leave()
+	Perf.core.leave()
 
 
 func _look_out(delta: float) -> void:
@@ -316,9 +319,12 @@ func is_underfoot(c: Character) -> bool:
 
 
 func _process(delta: float) -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.SPIN)
+	if not Perf.on: # The usual way: one question and no more.
+		_spin(delta)
+		return
+	Perf.core.enter(PerfZones.Id.SPIN)
 	_spin(delta)
-	if Perf.on: Perf.core.leave()
+	Perf.core.leave()
 
 
 func _spin(delta: float) -> void:

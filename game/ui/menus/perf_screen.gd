@@ -52,14 +52,7 @@ func _build() -> void:
 			_add(actions, "OPEN FOLDER", _open_folder)
 	var last: HBoxContainer = MenuStyle.row(16)
 	body.add_child(last)
-	var overlay: Button = _add(last, "", Callable())
-	overlay.toggle_mode = true
-	overlay.button_pressed = UserSettings.perf_overlay
-	overlay.text = _get_overlay_text()
-	overlay.toggled.connect(func(on: bool) -> void:
-		UserSettings.set_value(&"perf_overlay", on)
-		UserSettings.save_settings()
-		overlay.text = _get_overlay_text())
+	last.add_child(make_overlay_button(420.0))
 	add_button("BACK", &"back", last, 240.0, &"back")
 
 
@@ -69,8 +62,18 @@ func _add(line: HBoxContainer, title: String, on_press: Callable) -> Button:
 	return node
 
 
+## Goes through what the screen shows during a match (`PerfOverlay`).
+static func make_overlay_button(width: float) -> Button:
+	var node: Button = MenuStyle.button(_get_overlay_text(), func() -> void: pass, width)
+	node.pressed.connect(func() -> void:
+		UserSettings.set_value(&"perf_overlay", (UserSettings.perf_overlay + 1) % (PerfOverlay.LEVELS + 1))
+		UserSettings.save_settings()
+		node.text = _get_overlay_text())
+	return node
+
+
 static func _get_overlay_text() -> String:
-	return "LIVE NUMBERS: %s" % ("ON" if UserSettings.perf_overlay else "OFF")
+	return "TIMING ON SCREEN: %s" % PerfOverlay.LEVEL_NAMES[clampi(UserSettings.perf_overlay, 0, PerfOverlay.LEVELS)]
 
 
 func _line(title: String, value: String) -> void:

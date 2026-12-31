@@ -11,6 +11,7 @@
 		"NavigationPathQueryParameters3D",
 		"NavigationPathQueryResult3D",
 		"NavigationServer3D",
+		"Node",
 		"OS",
 		"PackedScene",
 		"PhysicsDirectBodyState3D",

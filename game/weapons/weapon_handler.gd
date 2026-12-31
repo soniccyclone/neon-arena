@@ -436,7 +436,7 @@ func _shoot() -> void:
 	if Perf.deep: Perf.core.enter(PerfZones.Id.SHOT)
 	var shot: ShotResult = Hitscan.shoot(character, character.get_eye_position(), direction, def.max_range)
 	if Perf.deep: Perf.core.leave()
-	if Perf.counting: Perf.core.count(PerfZones.Count.SHOTS, 1)
+	if Perf.recording: Perf.core.count(PerfZones.Count.SHOTS, 1)
 	_shot_spread = minf(def.spread_max, _shot_spread + def.spread_per_shot)
 	recoil.y = minf(deg_to_rad(def.recoil_max), recoil.y + deg_to_rad(def.recoil_pitch))
 	recoil.x += deg_to_rad(_rng.randf_range(-def.recoil_yaw, def.recoil_yaw))

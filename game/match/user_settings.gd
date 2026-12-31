@@ -33,8 +33,8 @@ var vsync: bool = true
 var render_height: int = 0
 ## The switch for everything in `game/sandbox/`: the menu entry, the sandbox and the console. See `DevTools`.
 var developer_tools: bool = false
-## A few live numbers about the frame rate during a match. See `PerfOverlay`.
-var perf_overlay: bool = false
+## How much is shown during a match about where the time goes, 0..3. See `PerfOverlay`.
+var perf_overlay: int = 0
 ## The frame rate in the top left corner. See `PerfOverlay`.
 var fps_counter: bool = false
 ## Gamepad. Degrees per second with the right stick fully tilted.
@@ -201,7 +201,7 @@ func _apply_render_scale() -> void:
 
 
 func _apply_window() -> void:
-	if DisplayServer.get_name() == "headless" or (CmdArgs.is_automated() and not CmdArgs.is_perf_run()):
+	if DisplayServer.get_name() == "headless" or (CmdArgs.is_automated() and not CmdArgs.is_measuring()):
 		return
 	var is_full: bool = DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
 	if is_full != fullscreen:

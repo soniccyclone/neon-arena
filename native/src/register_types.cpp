@@ -27,6 +27,7 @@ static void initialize(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(NeonBot);
 	GDREGISTER_CLASS(NeonStride);
 	GDREGISTER_CLASS(NeonPerf);
+	GDREGISTER_CLASS(NeonPerfMark);
 }
 
 static void terminate(ModuleInitializationLevel level) {

@@ -41,9 +41,12 @@ func _init(character: Character) -> void:
 
 
 func _process(_delta: float) -> void:
-	if Perf.on: Perf.core.enter(PerfZones.Id.SHADOW)
+	if not Perf.on: # The usual way: one question and no more.
+		_place()
+		return
+	Perf.core.enter(PerfZones.Id.SHADOW)
 	_place()
-	if Perf.on: Perf.core.leave()
+	Perf.core.leave()
 
 
 func _place() -> void:

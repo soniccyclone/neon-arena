@@ -93,11 +93,11 @@ func test_parts_add_up_to_the_frame() -> void:
 	check(values[PerfRecorder.Channel.FRAME] > 0.0, "a frame takes time")
 	check_near(sum, values[PerfRecorder.Channel.FRAME], 0.01, "the parts make up the whole frame")
 	var paused_before: int = app.perf.paused_frames
-	var frames_before: int = app.perf.banks[0].frames + app.perf.banks[1].frames
+	var frames_before: int = app.perf.recorded_frames
 	app.pause()
 	await _frames(5)
 	check(app.perf.paused_frames > paused_before, "paused frames are noticed")
-	check(app.perf.banks[0].frames + app.perf.banks[1].frames <= frames_before + 1, "and left out")
+	check(app.perf.recorded_frames <= frames_before + 1, "and left out")
 	await _done()
 
 
@@ -261,8 +261,8 @@ func test_screen_from_pause_results_and_settings() -> void:
 	check(PerfReport.list().size() == 1, "and has saved it")
 	var shown: String = "\n".join(app._menu.find_children("*", "Label", true, false).map(func(node: Node) -> String: return (node as Label).text))
 	check(shown.contains("fps 1 % low") and shown.contains(ProjectSettings.globalize_path("user://perf")), "says how fast and where the file is")
-	await _press_button("LIVE NUMBERS: OFF")
-	check(UserSettings.perf_overlay and _button_of("LIVE NUMBERS: ON") != null, "switches the live numbers on")
+	await _press_button("TIMING ON SCREEN: OFF")
+	check(UserSettings.perf_overlay == 1 and _button_of("TIMING ON SCREEN: NUMBERS") != null, "goes to the next level")
 	app.do_action(&"back")
 	check(app.screen == &"pause" and get_tree().paused, "back to the pause menu")
 	app.resume()
@@ -324,7 +324,7 @@ func test_pacing_is_that_of_the_match() -> void:
 	Engine.max_fps = limit
 	UserSettings._unwatched = false
 	check(perf.snapshot().max_fps == 50, "a moment in the background does not count")
-	perf.unwatched_frames = perf.banks[0].frames
+	perf.unwatched_frames = perf.recorded_frames
 	check(perf.snapshot().max_fps == 64, "most of the match does")
 	check(PerfReport.from_recorder(perf).text.contains("without vsync, because a net match"), "and the report says so")
 	await _done()
@@ -333,10 +333,15 @@ func test_pacing_is_that_of_the_match() -> void:
 func test_overlay_text_and_console() -> void:
 	UserSettings.developer_tools = true
 	await _open_app()
-	_good("perf 1")
-	check(UserSettings.perf_overlay, "perf 1")
+	_good("perf 3")
+	check(UserSettings.perf_overlay == 3, "perf 3")
+	_bad("perf 4", "0 to 3")
 	_good("perf 0")
-	check(not UserSettings.perf_overlay, "perf 0")
+	check(UserSettings.perf_overlay == 0, "perf 0")
+	_good("perf_level detail 1")
+	check(Perf.has(Perf.Switch.DETAIL), "a closer level by the console")
+	_good("perf_level detail 0")
+	check(Perf.switches == 0, "and off again")
 	var sums: PackedFloat64Array = []
 	sums.resize(PerfRecorder.CHANNELS)
 	sums[PerfRecorder.Channel.FRAME] = 80.0

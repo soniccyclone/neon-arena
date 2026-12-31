@@ -112,13 +112,14 @@ enum Count {
 	PRIMITIVES,
 }
 
-## Name and whether it is counted per tick (else per frame), by index.
+## Name, whether it is counted per tick (else per frame), and whether always: what is asked or done for everybody is counted only in ticks and frames with timed zones
+## (`Perf.counting`), because even counting costs something. By index.
 const COUNTERS: Array[Array] = [
-	["body moves (move_and_slide)", true], ["shape tests", true], ["rays", true], ["navigation questions", true],
-	["body moves outside ticks", false], ["shape tests outside ticks", false], ["rays outside ticks", false], ["navigation questions outside ticks", false],
-	["bots that decided", true], ["bots that looked round", true], ["shots", true], ["sounds started", true],
-	["net messages in", true], ["net bytes in", true], ["net messages out", true], ["net bytes out", true],
-	["characters posed", false], ["draw calls", false], ["objects drawn", false], ["triangles, lines, points", false],
+	["body moves (move_and_slide)", true, false], ["shape tests", true, false], ["rays", true, false], ["navigation questions", true, false],
+	["body moves outside ticks", false, false], ["shape tests outside ticks", false, false], ["rays outside ticks", false, false], ["navigation questions outside ticks", false, false],
+	["bots that decided", true, true], ["bots that looked round", true, true], ["shots", true, true], ["sounds started", true, true],
+	["net messages in", true, true], ["net bytes in", true, true], ["net messages out", true, true], ["net bytes out", true, true],
+	["characters posed", false, false], ["draw calls", false, true], ["objects drawn", false, true], ["triangles, lines, points", false, true],
 ]
 
 ## [number, name, level, kind, channel of `PerfRecorder`, what it is]

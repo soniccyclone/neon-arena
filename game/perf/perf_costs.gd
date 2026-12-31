@@ -12,8 +12,10 @@ static func get_counters(tree: PerfTree, tick_rate: float) -> Array[Dictionary]:
 		if sums[i * 2 + 1] <= 0.0:
 			continue
 		var per_tick: bool = PerfZones.COUNTERS[i][1]
-		rows.append({"name": PerfZones.COUNTERS[i][0], "per_tick": per_tick, "mean": sums[i * 2] / maxi(1, tree.ticks if per_tick else tree.frames),
-				"worst": sums[i * 2 + 1], "per_sec": sums[i * 2] / seconds})
+		var all: int = tree.ticks if per_tick else tree.frames
+		var looked_at: int = all if PerfZones.COUNTERS[i][2] else (tree.sampled_ticks if per_tick else tree.sampled_frames)
+		var mean: float = sums[i * 2] / maxi(1, looked_at)
+		rows.append({"name": PerfZones.COUNTERS[i][0], "per_tick": per_tick, "mean": mean, "worst": sums[i * 2 + 1], "per_sec": mean * all / seconds})
 	return rows
 
 
@@ -35,4 +37,4 @@ static func get_overhead(tree: PerfTree) -> Dictionary:
 			ns[int(row.of_tick)] += calls * (Perf.native_zone_ns if native.has(row.id) else Perf.script_zone_ns)
 	var tick_ms: float = tree.find("frame/tick").get("ms", 0.0)
 	return {"script_zone_ns": Perf.script_zone_ns, "native_zone_ns": Perf.native_zone_ns, "tick_zones": zones[1], "frame_zones": zones[0], "tick_usec": ns[1] * 0.001,
-			"frame_usec": ns[0] * 0.001, "tick_share": ns[1] * 1e-6 / tick_ms if tick_ms > 0.0 else 0.0}
+			"frame_usec": ns[0] * 0.001, "recorder_usec": tree.find("frame/measuring").get("ms", 0.0) * 1000.0, "tick_share": ns[1] * 1e-6 / tick_ms if tick_ms > 0.0 else 0.0}

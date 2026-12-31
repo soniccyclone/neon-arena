@@ -10,7 +10,7 @@ extends RefCounted
 ##     if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SIGHT)
 ##     var hit := space.intersect_ray(query)
 ##     if Perf.asks: Perf.core.leave()
-## Something to count: `if Perf.counting: Perf.core.count(PerfZones.Count.SHOTS, 1)`.
+## Something to count: `if Perf.recording: Perf.core.count(PerfZones.Count.SHOTS, 1)`.
 ##
 ## Nothing in the game may ask it for anything: measuring must not change a match. `tests/test_perf_match.gd` plays the same match with and without.
 
@@ -24,8 +24,8 @@ enum Switch {
 }
 
 const SWITCH_NAMES: Dictionary[String, Switch] = {"detail": Switch.DETAIL, "queries": Switch.QUERIES, "slow": Switch.SLOW, "frames": Switch.TABLE, "trace": Switch.TRACE}
-## Without a switch, zones are timed in one tick and one frame of so many. Not a multiple of how often bots look about, or it would always meet the same ones.
-const EVERY: int = 7
+## Without a switch, zones are timed and questions counted in one tick and one frame of so many. Not a multiple of how often bots look about, or it would always meet the same ones.
+const EVERY: int = 17
 ## Slow by itself: a frame of more than three pictures of a 60 Hz screen would have shown, a tick of more than half its time.
 const SLOW_FRAME_MS: float = 33.3
 const SLOW_TICK_MS: float = 8.0
@@ -34,6 +34,7 @@ const TRACE_ZONES: int = 600000
 const TRACE_SEC: float = 10.0
 
 ## Written by `PerfRecorder` only, between two ticks or frames.
+static var recording: bool = false
 static var counting: bool = false
 static var on: bool = false
 static var deep: bool = false

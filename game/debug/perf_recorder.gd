@@ -57,6 +57,7 @@ var banks: Array[PerfStats] = [PerfStats.new(CHANNELS), PerfStats.new(CHANNELS)]
 ## The last frame, by Channel.
 var values: PackedFloat64Array = []
 var recorded_sec: float = 0.0
+var recorded_frames: int = 0
 ## Not 0: `run_sec` counts ticks of the match, so that every run does the same work however fast the machine is.
 var run_ticks: int = 0
 var fingerprint: MatchPrint = MatchPrint.new()
@@ -104,6 +105,7 @@ var _slow_notes: Dictionary[int, Dictionary] = {}
 ## The switches of `Perf` that this match began with, or has now.
 var _switches: int = 0
 var _traced: bool = false
+var _trace_from: float = 0.0
 var _load_frames: PackedInt32Array = []
 var _load_sums: PackedFloat64Array = []
 ## Sum and peak of draw calls, primitives and objects.
@@ -138,7 +140,7 @@ var _sampled_at: PackedFloat64Array = [0.0, 0.0]
 var _split_sums: PackedFloat64Array = [0.0, 0.0, 0.0]
 
 
-## Ends the part of the frame or tick that runs, and begins `zone`.
+## Ends the part of the frame or tick that runs, and begins `zone`. `NeonPerfMark` is the same in C++, for all but DEFERRED, which has more to do.
 class Mark extends Node:
 	var zone: PerfZones.Id
 	var recorder: PerfRecorder
@@ -227,9 +229,11 @@ func start(session: MatchSession) -> void:
 	_slow_notes.clear()
 	_seen = null
 	_traced = false
+	_trace_from = Perf.trace_from
 	fingerprint = MatchPrint.new()
 	file_path = ""
 	recorded_sec = 0.0
+	recorded_frames = 0
 	_next_sample = 0.0
 	load_ms = -1.0
 	_nodes_peak = 0.0
@@ -246,6 +250,7 @@ func start(session: MatchSession) -> void:
 	_draws = false
 	_steps = 0
 	_in_tick = false
+	Perf.prepare()
 	_add_markers()
 	for c: Character in Game.characters:
 		_events.watch(c)
@@ -255,11 +260,10 @@ func start(session: MatchSession) -> void:
 	RenderingServer.frame_post_draw.connect(_on_draw_ended)
 	RenderingServer.viewport_set_measure_render_time(_viewport, true)
 	recording = true
-	Perf.prepare()
 	_switches = -1
 	_apply_switches()
 	Perf.core.start()
-	Perf.counting = true
+	Perf.recording = true
 	_set_active(true)
 
 
@@ -267,6 +271,7 @@ func stop() -> void:
 	if not recording:
 		return
 	recording = false
+	Perf.recording = false
 	Perf.counting = false
 	Perf.on = false
 	Perf.deep = false
@@ -288,8 +293,13 @@ func stop() -> void:
 	_session = null
 
 
+## In the last frame.
+func get_draw_calls() -> float:
+	return _calls
+
+
 func has_data() -> bool:
-	return banks[0].frames + banks[1].frames > 0
+	return recorded_frames > 0
 
 
 func _set_active(on: bool) -> void:
@@ -299,13 +309,13 @@ func _set_active(on: bool) -> void:
 
 func _add_markers() -> void:
 	const LAST: int = (1 << 31) - 1
-	var player: Mark = Mark.new(self, PerfZones.Id.PLAYER, 0, false)
-	var hud: Mark = Mark.new(self, PerfZones.Id.HUD, 0, false)
-	var others: Mark = Mark.new(self, PerfZones.Id.OTHERS, 0, false)
-	var last: Mark = Mark.new(self, PerfZones.Id.DEFERRED, LAST, false)
-	var last_of_tick: Mark = Mark.new(self, PerfZones.Id.T_NAVIGATION, LAST, true)
+	var player: Node = _make_mark(PerfZones.Id.PLAYER, 0, false)
+	var hud: Node = _make_mark(PerfZones.Id.HUD, 0, false)
+	var others: Node = _make_mark(PerfZones.Id.OTHERS, 0, false)
+	var last: Node = Mark.new(self, PerfZones.Id.DEFERRED, LAST, false)
+	var last_of_tick: Node = _make_mark(PerfZones.Id.T_NAVIGATION, LAST, true)
 	# Nodes of the same priority run in the order of the tree: these stand right before what they are to begin.
-	var world: Mark = Mark.new(self, PerfZones.Id.T_WORLD, 0, true)
+	var world: Node = _make_mark(PerfZones.Id.T_WORLD, 0, true)
 	if _session != null:
 		_session.add_child(world) # After the autoloads, which hold the pools of sounds and sparks.
 		_session.move_child(world, 0)
@@ -320,17 +330,32 @@ func _add_markers() -> void:
 		else:
 			_markers = [others, world]
 	# Brains and the player's input have -5 and less, characters 0, a net match sends at 100.
-	var ours: Array[Mark] = [Mark.new(self, PerfZones.Id.AVATARS, InView.AFTER_CAMERA, false), Mark.new(self, PerfZones.Id.ANIMATION, InView.AFTER_CAMERA + 1, false), last,
-			Mark.new(self, PerfZones.Id.T_BOTS, -11, true), Mark.new(self, PerfZones.Id.T_POOLS if _session != null else PerfZones.Id.T_WORLD, -1, true), Mark.new(self, PerfZones.Id.T_SEND, 99, true), last_of_tick]
-	for mark: Mark in ours:
+	var ours: Array[Node] = [_make_mark(PerfZones.Id.AVATARS, InView.AFTER_CAMERA, false), _make_mark(PerfZones.Id.ANIMATION, InView.AFTER_CAMERA + 1, false), last,
+			_make_mark(PerfZones.Id.T_BOTS, -11, true), _make_mark(PerfZones.Id.T_POOLS if _session != null else PerfZones.Id.T_WORLD, -1, true), _make_mark(PerfZones.Id.T_SEND, 99, true), last_of_tick]
+	for mark: Node in ours:
 		add_child(mark)
 		_markers.append(mark)
+
+
+func _make_mark(begins: PerfZones.Id, priority: int, in_ticks: bool) -> Node:
+	var mark: Node = Native.make_node(&"NeonPerfMark") if Perf.has_ring() else null
+	if mark == null:
+		return Mark.new(self, begins, priority, in_ticks)
+	mark.set_up(begins, in_ticks)
+	mark.process_mode = Node.PROCESS_MODE_ALWAYS
+	mark.process_priority = priority
+	mark.process_physics_priority = priority
+	return mark
 
 
 ## The switches of `Perf`, between two frames.
 func _apply_switches() -> void:
 	if Perf.switches == _switches:
 		return
+	if _switches >= 0 and Perf.has(Perf.Switch.TRACE) != (_switches & Perf.Switch.TRACE != 0): # By the console: from now on, or no more.
+		_traced = false
+		_trace_from = recorded_sec
+		Perf.core.end_trace()
 	_switches = Perf.switches
 	Perf.core.set_switches(_switches, Perf.slow_frame_ms, Perf.slow_tick_ms)
 	_events.marking = Perf.has_ring() and _switches & (Perf.Switch.SLOW | Perf.Switch.TRACE) != 0
@@ -344,6 +369,7 @@ func _choose_zones(number: int) -> void:
 	if timed == Perf.on and (not timed or (Perf.deep == Perf.has(Perf.Switch.DETAIL) and Perf.asks == Perf.has(Perf.Switch.QUERIES))):
 		return
 	Perf.on = timed
+	Perf.counting = timed
 	Perf.deep = timed and _switches & Perf.Switch.DETAIL != 0
 	Perf.asks = timed and _switches & Perf.Switch.QUERIES != 0
 
@@ -399,7 +425,8 @@ func _on_draw_ended() -> void:
 func _process(_delta: float) -> void:
 	if _steps == 0:
 		Perf.core.waited(PerfZones.Id.OUTSIDE, PerfZones.Id.WAITING)
-	var counts: bool = _frame_open and not get_tree().paused
+	var paused: bool = get_tree().paused
+	var counts: bool = _frame_open and not paused
 	if counts:
 		_calls = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		_primitives = Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
@@ -413,9 +440,9 @@ func _process(_delta: float) -> void:
 		if _load_began >= 0: # The first frame is drawn, with its shaders.
 			load_ms = (Time.get_ticks_usec() - _load_began) / 1000.0
 			_load_began = -1
-	elif get_tree().paused:
+	elif paused:
 		paused_frames += 1
-	_frame_open = not get_tree().paused
+	_frame_open = not paused
 	_steps = 0
 	_drawn = false
 	_apply_switches()
@@ -451,6 +478,7 @@ func _record() -> void:
 	if bank == 1 and banks[1].frames == 0:
 		Perf.core.clear_stats() # The zones, too, are those of the match after its opening.
 	banks[bank].add(values)
+	recorded_frames += 1
 	_step_counts[mini(_steps, MAX_STEPS)] += 1
 	_tick_counts[bank] += _steps
 	if _steps >= Engine.max_physics_steps_per_frame:
@@ -504,10 +532,10 @@ func _look_closer() -> void:
 		_slow_notes[slot] = {"at": recorded_sec, "bits": _events.get_bits(_steps), "firsts": _events.get_firsts(Engine.get_physics_frames(), _steps),
 				"gpu": values[Channel.GPU], "draw_calls": _calls}
 	if _switches & Perf.Switch.TRACE:
-		if not _traced and recorded_sec >= Perf.trace_from:
+		if not _traced and recorded_sec >= _trace_from:
 			_traced = true
 			Perf.core.begin_trace(Perf.TRACE_ZONES)
-		elif _traced and recorded_sec >= Perf.trace_from + Perf.trace_sec:
+		elif _traced and recorded_sec >= _trace_from + Perf.trace_sec:
 			Perf.core.end_trace()
 
 
@@ -793,6 +821,18 @@ func _get_slow() -> Array[Dictionary]:
 	return all
 
 
-## The trace, or one of the slow frames, for a trace viewer.
-func make_trace(slot: int = -1) -> PackedByteArray:
-	return Perf.core.make_trace(slot, _events.marks, _events.marks_at) if Perf.has_ring() else PackedByteArray()
+## What lies beside a saved report: the slow frames and the trace for a trace viewer, the table of all frames. Returns the endings of those there are.
+func store_beside(report: PerfReport) -> PackedStringArray:
+	var stored: PackedStringArray = []
+	if not Perf.has_ring():
+		return stored
+	if not (report.data.slow as Array).is_empty():
+		report.store("_slow.json", Perf.core.make_trace(-2, _events.marks, _events.marks_at))
+		stored.append("_slow.json")
+	if Perf.core.get_trace_size() > 0:
+		report.store("_trace.json", Perf.core.make_trace(-1, _events.marks, _events.marks_at))
+		stored.append("_trace.json")
+	if Perf.has(Perf.Switch.TABLE):
+		report.store("_frames.tsv", Perf.core.make_table())
+		stored.append("_frames.tsv")
+	return stored

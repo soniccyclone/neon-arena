@@ -36,7 +36,9 @@ static func get_overhead_lines(data: Dictionary) -> PackedStringArray:
 	return ["  %-24s %s" % ["levels on", data.run.levels],
 			"  %-24s %.0f ns in a script, %s" % ["an empty zone takes", cost.script_zone_ns, "%.0f ns in C++" % cost.native_zone_ns if cost.native_zone_ns > 0.0 else "no C++ here"],
 			"  %-24s %.1f zones and marks, %.1f us, %.2f %% of a tick" % ["in a tick", cost.tick_zones, cost.tick_usec, 100.0 * cost.tick_share],
-			"  %-24s %.1f zones and marks, %.1f us" % ["in the rest of a frame", cost.frame_zones, cost.frame_usec]]
+			"  %-24s %.1f zones and marks, %.1f us" % ["in the rest of a frame", cost.frame_zones, cost.frame_usec],
+			"  %-24s %.1f us a frame, the zone `measuring`" % ["adding it all up", cost.get("recorder_usec", 0.0)],
+			"  %-24s about 40 us a tick on the desktop it was made on, 120 with any closer level: more than these lines add up to" % "seen from outside"]
 
 
 static func get_slow_lines(data: Dictionary) -> PackedStringArray:
