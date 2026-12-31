@@ -42,6 +42,12 @@ void NeonTuning::read(const Object *from) {
 	NUMBER(crouch_height);
 	NUMBER(step_height);
 	NUMBER(footstep_distance);
+	NUMBER(stand_eye_height);
+	NUMBER(crouch_eye_height);
+	NUMBER(slide_eye_height);
+	NUMBER(dodge_eye_height);
+	NUMBER(crouch_time);
+	NUMBER(step_smooth_rate);
 #undef NUMBER
 	knockback_dodge_escapes = bool(from->get(StringName("knockback_dodge_escapes")));
 }

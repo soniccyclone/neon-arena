@@ -1,5 +1,6 @@
 #include "neon_bench.h"
 #include "neon_motor.h"
+#include "neon_names.h"
 #include "neon_native.h"
 
 #include <godot_cpp/core/class_db.hpp>
@@ -7,17 +8,24 @@
 
 using namespace godot;
 
+const NeonNames *NeonNames::all = nullptr;
+
 // Every class of the extension gets a line here.
 static void initialize(ModuleInitializationLevel level) {
 	if (level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
 	}
+	NeonNames::make();
 	GDREGISTER_CLASS(NeonNative);
 	GDREGISTER_CLASS(NeonBench);
 	GDREGISTER_CLASS(NeonMotor);
 }
 
-static void terminate(ModuleInitializationLevel level) {}
+static void terminate(ModuleInitializationLevel level) {
+	if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		NeonNames::drop();
+	}
+}
 
 extern "C" GDExtensionBool GDE_EXPORT neon_native_init(GDExtensionInterfaceGetProcAddress get_proc_address, GDExtensionClassLibraryPtr library,
 		GDExtensionInitialization *initialization) {

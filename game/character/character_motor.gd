@@ -68,6 +68,7 @@ func choose() -> void:
 		_fast.setup(_body, _body.weapons, dodge, _body.stamina, _tuning, _body._hull, _body.floor_max_angle)
 		_fast.set_side(_body.team, _body.alive)
 		_fast.set_state(_get_state())
+		_fast.setup_run(_body.intent, _body.weapons.aim, KillZone)
 	elif not wanted and _fast != null:
 		show()
 		leave()
@@ -75,6 +76,7 @@ func choose() -> void:
 	if _fast != null:
 		_fast.set_switches(PerfSwitches.native_mover, PerfSwitches.rest_while_turning)
 	_body.stamina.fast = _fast
+	_body.fast = _fast if PerfSwitches.native_characters else null
 
 
 ## Another team, or dead, or alive again.

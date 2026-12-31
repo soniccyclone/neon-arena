@@ -6,7 +6,7 @@ class_name Native
 ## Both ways have to come to the same result, and a test compares them.
 
 ## Has to be the one in native/src/neon_native.h. A library with another one, left over from before a pull, is not used.
-const INTERFACE: int = 2
+const INTERFACE: int = 3
 ## Only the check below; what the game runs on gets classes of its own.
 const PROBE: StringName = &"NeonNative"
 

@@ -11,6 +11,7 @@ struct NeonTuning {
 	double air_accelerate, air_wish_speed_cap, gravity, jump_height, jump_buffer_sec, max_horizontal_speed, max_fall_speed;
 	double knockback_max_speed, knockback_hold_sec, knockback_fade_sec;
 	double hull_radius, stand_height, crouch_height, step_height, footstep_distance;
+	double stand_eye_height, crouch_eye_height, slide_eye_height, dodge_eye_height, crouch_time, step_smooth_rate;
 	bool knockback_dodge_escapes;
 
 	void read(const godot::Object *from);

@@ -101,6 +101,10 @@ var in_sea: bool = false
 ## Physics frame of the last `respawn`.
 var placed_at_frame: int = -100
 
+## `NeonMotor` while it does the whole tick of a living character (`PerfSwitches.native_characters`), else null. `_physics_process` below is the same in
+## script: change one, change the other (native/src/neon_motor_run.cpp).
+var fast: RefCounted = null
+
 var _motor: CharacterMotor
 var _hull: CylinderShape3D = CylinderShape3D.new()
 var _protection_left: float = 0.0
@@ -144,6 +148,12 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if fast != null and alive and puppet == null:
+		var spent: int = fast.run(delta, TickCost.on)
+		if TickCost.on:
+			TickCost.usec[TickCost.Part.MOVEMENT] += spent >> 32
+			TickCost.usec[TickCost.Part.WEAPONS] += spent & 0xffffffff
+		return
 	_previous_view_height = eye_height + view_step_offset
 	_previous_recoil = weapons.recoil
 	_previous_aim = weapons.aim.progress
@@ -171,7 +181,7 @@ func _physics_process(delta: float) -> void:
 		elif dodge_cut_short and not dodging:
 			_previous_dodge = 1.0 # The rest is skipped, not hurried through.
 		if intent.use:
-			WeaponPickup.use(self)
+			_take_from_ground()
 		began = Time.get_ticks_usec() if TickCost.on else 0
 		weapons.tick(intent, delta)
 		if TickCost.on:
@@ -439,6 +449,10 @@ func set_crouching(value: bool) -> void:
 	body_hitbox.position.y = (height - 0.3) * 0.5
 	if changed:
 		crouch_changed.emit(crouching)
+
+
+func _take_from_ground() -> void:
+	WeaponPickup.use(self)
 
 
 func _update_sea() -> void:

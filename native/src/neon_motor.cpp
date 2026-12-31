@@ -24,6 +24,8 @@ void NeonMotor::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("tick", "move", "yaw", "jump", "crouch", "sprint", "dodge", "aim", "delta", "stamina", "exhausted", "crouching",
 								 "sprinting"),
 			&NeonMotor::tick);
+	ClassDB::bind_method(D_METHOD("setup_run", "intent", "sights", "kill_zone"), &NeonMotor::setup_run);
+	ClassDB::bind_method(D_METHOD("run", "delta", "timed"), &NeonMotor::run);
 	ClassDB::bind_method(D_METHOD("tick_dead", "delta"), &NeonMotor::tick_dead);
 	ClassDB::bind_method(D_METHOD("knock_back", "impulse"), &NeonMotor::knock_back);
 	ClassDB::bind_method(D_METHOD("reset"), &NeonMotor::reset);

@@ -41,6 +41,10 @@ public:
 	double tick(const godot::Vector2 &p_move, double p_yaw, bool p_jump, bool p_crouch, bool p_sprint, bool p_dodge, double p_aim, double p_delta,
 			double p_stamina, bool p_exhausted, bool p_crouching, bool p_sprinting);
 	void tick_dead(double p_delta);
+	// What `run` needs besides: CharacterIntent, WeaponAim, and the script KillZone for its static numbers.
+	void setup_run(godot::Object *p_intent, godot::Object *p_sights, godot::Object *p_kill_zone);
+	// Character._physics_process of somebody alive who is moved here, all of it. `timed`: returns the microseconds of the move << 32 | of the weapon.
+	int64_t run(double delta, bool timed);
 	void knock_back(const godot::Vector3 &impulse);
 	void reset();
 	void wake() { still_moves = 0; }
@@ -61,6 +65,9 @@ private:
 	godot::Object *dodge_script = nullptr;
 	godot::Object *stamina_script = nullptr;
 	godot::Object *tuning_script = nullptr;
+	godot::Object *intent = nullptr;
+	godot::Object *sights = nullptr;
+	godot::Object *kill_zone = nullptr;
 	godot::Ref<godot::CylinderShape3D> hull;
 	godot::Ref<godot::KinematicCollision3D> hit;
 	NeonTuning tuning;
@@ -158,6 +165,10 @@ private:
 	void try_step_down();
 	void note_roof(double feet);
 	void smooth_step(const godot::Vector3 &moved);
+
+	// neon_motor_run.cpp
+	bool rest_weapon(double delta);
+	void move_eye(double delta);
 
 	// neon_motor_acts.cpp: dodge, slide, stamina.
 	void dodge_update(bool jump, double delta);
