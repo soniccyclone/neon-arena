@@ -213,7 +213,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_move_selector(1)
 	elif event.is_action_pressed(&"weapon_prev"):
 		_move_selector(-1)
-	elif event is InputEventJoypadButton:
+	elif event is InputEventJoypadButton or event is InputEventAction: # The latter from a trigger.
 		_press_pad(event)
 	else:
 		for i: int in SLOT_ACTIONS.size():

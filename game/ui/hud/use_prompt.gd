@@ -37,13 +37,20 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
+## A square for a letter, wider for "LEFT MOUSE".
+func get_key_width() -> float:
+	return maxf(HEIGHT - 12.0, HudStyle.text_width(_key, FONT_SIZE) + 10.0)
+
+
 func _draw() -> void:
 	if text.is_empty():
 		return
 	var width: float = HudStyle.text_width(text, FONT_SIZE)
-	var box: Rect2 = Rect2((size.x - width - HEIGHT - 24.0) * 0.5, size.y * AT - HEIGHT * 0.5, width + HEIGHT + 24.0, HEIGHT)
+	var key_width: float = get_key_width()
+	var all: float = width + key_width + 36.0
+	var box: Rect2 = Rect2((size.x - all) * 0.5, size.y * AT - HEIGHT * 0.5, all, HEIGHT)
 	HudStyle.draw_panel(self, box, _hud.get_accent(), true)
-	var key_box: Rect2 = Rect2(box.position + Vector2(6, 6), Vector2.ONE * (HEIGHT - 12.0))
+	var key_box: Rect2 = Rect2(box.position + Vector2(6, 6), Vector2(key_width, HEIGHT - 12.0))
 	draw_rect(key_box, Color(_hud.get_accent(), 0.9))
 	HudStyle.text_centered(self, key_box.position + Vector2(key_box.size.x * 0.5, 17), _key, FONT_SIZE, Color.WHITE)
-	HudStyle.text(self, box.position + Vector2(HEIGHT + 6.0, 23), text, FONT_SIZE, HudStyle.TEXT)
+	HudStyle.text(self, box.position + Vector2(key_width + 18.0, 23), text, FONT_SIZE, HudStyle.TEXT)

@@ -95,7 +95,9 @@ func on_session_started() -> void:
 
 ## Before the GUI, so that the key which opens the console is never typed into it.
 func _input(event: InputEvent) -> void:
-	if event.is_action(&"dev_console"): # Also while it is held, and when it is let go.
+	if Bindings.capturing:
+		return
+	if event.is_action(&"dev_console") and not (_is_typing() and _is_letter(event)): # Also while it is held, and when it is let go.
 		if event.is_action_pressed(&"dev_console"):
 			toggle(CONSOLE)
 		get_viewport().set_input_as_handled()
@@ -125,6 +127,13 @@ func _physics_process(_delta: float) -> void:
 func _is_pad(event: InputEvent) -> bool:
 	var motion: InputEventJoypadMotion = event as InputEventJoypadMotion
 	return event is InputEventJoypadButton or (motion != null and not PadLayout.TRIGGERS.values().has(motion.axis))
+
+
+## The player may have put the console on a letter or digit. It can be typed all the same; Escape closes the console then.
+func _is_letter(event: InputEvent) -> bool:
+	var key: InputEventKey = event as InputEventKey
+	return key != null and key.pressed and not key.echo \
+			and ((key.physical_keycode >= KEY_A and key.physical_keycode <= KEY_Z) or (key.physical_keycode >= KEY_0 and key.physical_keycode <= KEY_9))
 
 
 func _is_typing() -> bool:
