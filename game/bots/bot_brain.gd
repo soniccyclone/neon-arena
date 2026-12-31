@@ -52,6 +52,10 @@ var _behaviours: Array[BotBehaviour] = []
 var _cover: BotCover
 var _roam: BotRoam
 var _grab: BotGrab
+## `NeonBot` (native/src/neon_bot.cpp), which does the ordinary ticks in C++ and calls the functions here for all that is not (`PerfSwitches.native_bots`).
+## Null: the scripts do it. Change one, change the other.
+var fast: RefCounted = null
+
 var _next_think: float = 0.0
 var _search: Search = Search.NONE
 ## The next decision answers something that has happened, and waits for nobody.
@@ -77,6 +81,7 @@ func _enter_tree() -> void:
 		set_physics_process(false)
 		return
 	id = character.get_instance_id()
+	add_to_group(&"bot_brains")
 	character.damaged.connect(_on_damaged)
 	character.respawned.connect(_on_respawned)
 	character.knocked_back.connect(_on_knocked_back)
@@ -100,6 +105,7 @@ func _exit_tree() -> void:
 		world.leave(id)
 	if _label != null:
 		_label.queue_free()
+	fast = null
 	nav = null
 	target = null
 	behaviour = null
@@ -125,20 +131,15 @@ func _physics_process(delta: float) -> void:
 		if world.points.is_empty() and not world.prepare(get_tree(), nav.agent.get_navigation_map()):
 			return
 		_activate()
+	if fast != null:
+		fast.tick(now, delta, Net.is_active())
+		return
 	if now >= senses.due:
-		var began: int = Time.get_ticks_usec() if TickCost.on else 0
-		senses.tick()
-		if TickCost.on:
-			TickCost.usec[TickCost.Part.SENSES] += Time.get_ticks_usec() - began
-	if target != null and not (target.is_engageable() and senses.contacts.has(target.who.get_instance_id())):
-		target = null
-		_next_think = minf(_next_think, now)
-		_urgent = true
-	if now >= _next_think and _has_turn():
-		var began: int = Time.get_ticks_usec() if TickCost.on else 0
-		_think()
-		if TickCost.on:
-			TickCost.usec[TickCost.Part.DECISIONS] += Time.get_ticks_usec() - began
+		_sense()
+	if target != null:
+		_check_target()
+	if now >= _next_think:
+		_decide()
 	move = Vector3.ZERO
 	sprint = false
 	crouch = false
@@ -168,6 +169,31 @@ func _physics_process(delta: float) -> void:
 	intent.sprint = sprint
 	intent.crouch = crouch
 	intent.jump = now < _jump_until
+
+
+func _sense() -> void:
+	var began: int = Time.get_ticks_usec() if TickCost.on else 0
+	senses.tick()
+	if TickCost.on:
+		TickCost.usec[TickCost.Part.SENSES] += Time.get_ticks_usec() - began
+
+
+## Whether the enemy being fought is still there to be fought.
+func _check_target() -> void:
+	if not (target.is_engageable() and senses.contacts.has(target.who.get_instance_id())):
+		target = null
+		_next_think = minf(_next_think, now)
+		_urgent = true
+
+
+## A decision is due.
+func _decide() -> void:
+	if not _has_turn():
+		return
+	var began: int = Time.get_ticks_usec() if TickCost.on else 0
+	_think()
+	if TickCost.on:
+		TickCost.usec[TickCost.Part.DECISIONS] += Time.get_ticks_usec() - began
 
 
 # --- For behaviours -----------------------------------------------------------------------------
@@ -312,10 +338,27 @@ func _set_up() -> void:
 		_label.no_depth_test = true
 		_label.position.y = 2.2
 		character.add_child(_label)
+	update_fast()
+
+
+## C++ or script, by the switches (`PerfSwitches`). All that lasts is in the scripts, so it can change in the middle of anything.
+func update_fast() -> void:
+	if nav == null:
+		return
+	if not PerfSwitches.native_bots:
+		fast = null
+	elif fast == null:
+		fast = Native.make(&"NeonBot")
+		if fast != null:
+			fast.setup(self, Game, KillZone, WeaponDef.Slot.MELEE)
+	if fast != null:
+		fast.set_switches(PerfSwitches.bots_think_when_due)
 
 
 ## Start of a life or a match.
 func _activate() -> void:
+	if fast != null:
+		fast.refresh()
 	_active = true
 	target = null
 	_roll = Vector3.ZERO

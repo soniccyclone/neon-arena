@@ -146,6 +146,10 @@ func distance_left() -> float:
 
 ## Flat direction towards the next path corner, or zero. Takes the jump over low cover where that is shorter.
 func follow() -> Vector3:
+	return _brain.fast.follow() if _brain.fast != null else _follow()
+
+
+func _follow() -> Vector3:
 	if not has_goal or failed:
 		return Vector3.ZERO
 	var me: Vector3 = _me.get_global_position()
@@ -278,6 +282,12 @@ func keep_ashore(direction: Vector3) -> Vector3:
 			_ashore_high = calm.x + 1.0
 	if not _is_drop(here + ahead, ahead):
 		return direction
+	return _turn_back(direction, way, ahead, grounded)
+
+
+## There is a drop `ahead`, and the bot moves `way`.
+func _turn_back(direction: Vector3, way: Vector3, ahead: Vector3, grounded: bool) -> Vector3:
+	var me: Character = _me
 	vault.give_up() # The line it measured is safe, but the bot has strayed from it.
 	var land: Vector3 = NavigationServer3D.map_get_closest_point(agent.get_navigation_map(), me.get_global_position())
 	var back: Vector3 = land - me.get_global_position()

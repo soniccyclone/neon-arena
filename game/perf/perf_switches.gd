@@ -21,6 +21,7 @@ const LIST: Dictionary[String, Array] = {
 	"no_edge_removal": [false, "the engine does not smooth over the seams between triangles"],
 	# Bots.
 	"bots_think_when_due": [false, "bots with nobody to fight decide half as often, and at once when something happens"],
+	"native_bots": [true, "what a bot does in every tick (its way, its view, the edges of the map, looking round) runs in C++"],
 	"bots_take_turns": [true, "so many decisions of bots per tick, one search for a place or a jump; the others wait for the next tick"],
 	"bots_share_sight": [false, "a bot that sees nothing of an enemy answers for a tenth of a second whether the enemy sees it"],
 }
@@ -38,6 +39,7 @@ static var fewer_pushouts: bool = LIST["fewer_pushouts"][0]
 static var no_edge_removal: bool = LIST["no_edge_removal"][0]
 # Bots.
 static var bots_think_when_due: bool = LIST["bots_think_when_due"][0]
+static var native_bots: bool = LIST["native_bots"][0]
 static var bots_take_turns: bool = LIST["bots_take_turns"][0]
 static var bots_share_sight: bool = LIST["bots_share_sight"][0]
 
@@ -60,6 +62,9 @@ static func turn(name: String, on: bool) -> bool:
 		"native_motor", "native_characters", "native_mover", "rest_while_turning":
 			_tell_characters(&"update_motor")
 			WeaponPickup.update_watches()
+		"native_bots", "bots_think_when_due":
+			if Engine.get_main_loop() is SceneTree:
+				(Engine.get_main_loop() as SceneTree).call_group(&"bot_brains", &"update_fast")
 		"native_pickups":
 			WeaponPickup.update_watches()
 		"hull_margin":

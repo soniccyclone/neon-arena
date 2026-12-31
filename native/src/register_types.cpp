@@ -1,4 +1,5 @@
 #include "neon_bench.h"
+#include "neon_bot.h"
 #include "neon_motor.h"
 #include "neon_names.h"
 #include "neon_pickup_watch.h"
@@ -21,6 +22,7 @@ static void initialize(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(NeonBench);
 	GDREGISTER_CLASS(NeonMotor);
 	GDREGISTER_CLASS(NeonPickupWatch);
+	GDREGISTER_CLASS(NeonBot);
 }
 
 static void terminate(ModuleInitializationLevel level) {

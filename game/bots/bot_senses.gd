@@ -51,6 +51,9 @@ func tick() -> void:
 	var facing: Vector3 = Basis.from_euler(Vector3(me.pitch, me.yaw, 0.0)) * Vector3.FORWARD
 	var sight_range: float = _brain.get_sight_range()
 	var half_view: float = deg_to_rad(skill.fov_deg) * 0.5
+	if _brain.fast != null:
+		_brain.fast.look_round(eye, facing, sight_range, half_view, team)
+		return
 	var steps_range: float = skill.hear_steps_range
 	var guns_range: float = skill.hear_guns_range
 	for c: Character in Game.characters:
