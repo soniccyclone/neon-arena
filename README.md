@@ -114,6 +114,7 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 | Weapons: damage, rate, spread, recoil, ammo, position on screen, iron sights (zoom, spread, walking speed, raise and lower time) | `game/weapons/defs/*.tres` |
 | Weapons on the ground: time until a pad has the next one, how long dropped ones lie there and how many at most, reach, how long you cannot take back the one you just swapped away, whether it goes straight into the hands, look | `game/pickups/pickup_tuning.tres` |
 | Hammer: reach, damage, shockwave radius and damage, how hard it throws, charges | `game/weapons/defs/hammer.tres` |
+| Health that the killed leave: how much each size heals, how likely each is, how much the victim's kills and deaths matter, how long it lies there, look, and `enabled` to turn it off | `game/pickups/health_drop_tuning.tres` |
 | How often a weapon drops when its owner dies | `death_drop_chance` in `game/weapons/defs/*.tres` (katana 0.35, all others 1) |
 | Which weapon floats where, and how long until the next one | `pickups` and `pickup_respawn_sec` on the root of `game/maps/arena/arena.tscn` and `game/maps/rooftops/rooftops.tscn` |
 | Movement: speeds, sprint stamina (pool, drain, refill, lock-out), crouch slide (friction, slopes, cooldown, camera tilt), dodge roll (distance, time, cost), friction, jump, crouch, top speed when thrown and how long a throw counts for a kill | `game/tuning/movement.tres` |
@@ -182,7 +183,7 @@ and nothing of them exists then. They add
 In a normal match the cheats need `cheats 1` first (the menu asks); that ends with the match.
 
 A *recipe* is a saved situation: where you start, with what, which bots do what, and notes on what to try. They are the JSON files in `sandbox/recipes/`:
-`dummy_range`, `iron_sights`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `weapon_juggle`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_ledge`, `hammer_walk_in`, `katana_roll`, `controller`, `volt_rifle`, `sea_edges`. Open one from the menu, or directly, also with
+`dummy_range`, `iron_sights`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `health_drops`, `weapon_juggle`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_ledge`, `hammer_walk_in`, `katana_roll`, `controller`, `volt_rifle`, `sea_edges`. Open one from the menu, or directly, also with
 the developer tools off:
 
 ```

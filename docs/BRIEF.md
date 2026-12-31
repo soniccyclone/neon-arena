@@ -31,6 +31,7 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
     whoever it hits, shockwave of 7.5 m that takes a third of full health and throws enemies away, 5 charges, then the slot is empty until a melee weapon is picked up)
 - The dead drop their guns with the rounds left (and a hammer with its charges; the katana only about one time in three). Walking over a gun you carry takes its rounds;
   swapping takes a press of E. Dropped weapons vanish after a while.
+- A kill may leave health where the victim died, in three sizes (20, 40, 75), the better the rarer. Victims with many kills for their deaths leave the larger ones more often. Whoever is hurt takes it by walking over it.
 - Weapon selection works like HL2 deathmatch: a selector row at the top of the screen showing the
   slots; mouse wheel or number keys move the highlight and open the selector, primary fire
   confirms, it auto-closes after a short timeout. Q swaps to the last weapon.
