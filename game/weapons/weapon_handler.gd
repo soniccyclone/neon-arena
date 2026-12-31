@@ -159,7 +159,7 @@ func undo(trial: Trial) -> void:
 			_melee_hit_at = trial.melee_hit_at
 			_ran_dry = trial.ran_dry
 			last = trial.last
-		else: # A spent one, put away for good.
+		else: # Not carried any more.
 			equip(_get_other().def.id)
 			last = _get_other()
 	character.weapon_refused.emit(trial.taken)
@@ -188,13 +188,13 @@ func take_ammo(def: WeaponDef, rounds: int) -> int:
 	return added
 
 
-## Decides what falls to the ground, once per death: everything but guns without a round, each with its own chance.
+## Decides what falls to the ground, once per death: everything but spent weapons, each with its own chance.
 func roll_death_drops() -> void:
 	death_drops = weapons.filter(_falls)
 
 
 func _falls(w: WeaponInstance) -> bool:
-	if w.def.uses_ammo() and w.get_rounds() == 0:
+	if w.is_depleted():
 		return false
 	return w.def.death_drop_chance >= 1.0 or _draw_luck(w) < w.def.death_drop_chance
 
@@ -213,34 +213,16 @@ func _is_busy() -> bool:
 
 
 ## Once the last shot of a weapon that has just run dry is over: the first other one that can attack, by slot.
-## Only then, so an empty weapon can still be picked in the selector.
+## Only then, so an empty weapon can still be picked in the selector. It stays in its slot: nothing leaves the inventory by itself.
 func _leave_dry_weapon() -> void:
 	if _time < _next_fire:
 		return
 	_ran_dry = false
 	if not current.is_depleted():
 		return # Found rounds for it in the meantime.
-	if current.def.discard_when_empty and _discard(current):
-		return
 	var next: WeaponInstance = _get_other()
 	if next != null and not next.is_depleted():
 		equip(next.def.id)
-
-
-## Throws a spent weapon away. Its slot stays empty; if it was in hand, the first other weapon that can attack comes up. The
-## only weapon someone has stays.
-func _discard(spent: WeaponInstance) -> bool:
-	if weapons.size() < 2 or not weapons.has(spent):
-		return false
-	var before: WeaponInstance = last
-	weapons.erase(spent)
-	character.weapon_discarded.emit(spent)
-	if spent == current:
-		equip(_get_other().def.id)
-		last = before
-	if last == null or last == spent or last == current:
-		last = _get_other()
-	return true
 
 
 ## The first weapon by slot that is not in hand and can attack, else the first not in hand. Null if there is none.
@@ -274,8 +256,6 @@ func equip(id: StringName) -> bool:
 	_ready_at = _time + current.def.draw_time
 	_next_fire = _ready_at
 	character.weapon_changed.emit(current, previous)
-	if previous != null and previous.def.discard_when_empty and previous.is_depleted():
-		_discard(previous) # Put away right after its last hit.
 	return true
 
 
