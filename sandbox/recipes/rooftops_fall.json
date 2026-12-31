@@ -1,0 +1,16 @@
+{
+	"title": "Rooftops: the fall",
+	"notes": [
+		"You stand on a low roof with the edge in front of you. Walk or jump off: one death, and you fall to the street. You lie there and see the city from below until you are back up here, 5 s after the fall began to kill you.",
+		"Again in third person (P): the camera stays above the street and the body lies on it.",
+		"The dummy at the edge: smash it off with the shock hammer (left mouse button), then look down over the edge. Its body lies on the street, not gone under it.",
+		"Judge: how long you lie there (DEVELOPER TOOLS, respawn delay), and whether the street looks good enough from up close."
+	],
+	"map": "rooftops",
+	"player": {"at": [-26, 4.05, 29], "yaw": 180, "team": "cyan", "weapons": ["smg", "pistol", "hammer"], "hold": "hammer"},
+	"cheats": {"infinite_ammo": true},
+	"bots": [
+		{"name": "Edge", "at": [-24.5, 4.05, 31.3], "team": "amber", "directives": {"dummy": true}}
+	],
+	"world": {"respawn": [-26, 4.05, 29], "respawn_delay_sec": 5}
+}
