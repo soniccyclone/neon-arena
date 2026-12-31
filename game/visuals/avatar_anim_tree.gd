@@ -1,13 +1,14 @@
 class_name AvatarAnimTree
 extends RefCounted
 ## Prepares the avatar clips and builds the layered AnimationTree (see docs/ARCHITECTURE.md).
-##   stand (idle <-> directional) -> crouch -> slide -> air  = lower/full body
+##   gait (directional <-> sprint)                 = what `stand` moves with, one time scale for both so that they stay in step
+##   stand (idle <-> gait) -> crouch -> slide -> air  = lower/full body
 ##   hold pose -> fire / swing / reload one-shots  = upper body, bone filtered over the above
 ##   roll (dodge)                                  = full body over both, position set by `seek_roll`
 ##   the swings once more                          = arms only over that, so that a cut shows in a roll
 ##   alive / death_back / death_forward            = final switch
 
-const LOOPS: Array[String] = ["idle", "run", "run_back", "strafe_left", "strafe_right", "crouch_idle",
+const LOOPS: Array[String] = ["idle", "run", "sprint", "run_back", "strafe_left", "strafe_right", "crouch_idle",
 	"crouch_walk", "slide", "jump", "hold_rifle", "hold_pistol", "hold_melee", "hold_hammer"]
 const UPPER: Array[String] = ["hold_rifle", "hold_pistol", "hold_melee", "fire_rifle", "fire_pistol",
 	"melee_swing", "hold_hammer", "hammer_swing", "reload"]
@@ -23,6 +24,12 @@ const TORSO: Array[String] = ["spine", "neck", "head"]
 ## Shows `share` (0..1) of the roll clip on the next frame.
 static func seek_roll(tree: AnimationTree, player: AnimationPlayer, share: float) -> void:
 	tree[&"parameters/seek_roll/seek_request"] = share * player.get_animation("roll").length
+
+
+## Puts the sprint clip at the step the run cycle is at: both are equally long, begin with the left foot coming down and go on together.
+static func start_sprint(tree: AnimationTree) -> void:
+	tree[&"parameters/seek_sprint/seek_request"] = tree[&"parameters/directions/run/current_position"]
+	tree.advance(0.0)
 
 
 ## Sets loop flags and removes leg tracks from the upper-body clips. Safe to call repeatedly.
@@ -48,7 +55,10 @@ static func build(player: AnimationPlayer) -> AnimationTree:
 	directions.add_blend_point(_clip("strafe_left"), Vector2(-1, 0), -1, &"strafe_left")
 	_add(graph, "idle", _clip("idle"))
 	_add(graph, "directions", directions)
-	_add(graph, "move_speed", AnimationNodeTimeScale.new(), ["directions"])
+	_add(graph, "clip_sprint", _clip("sprint"))
+	_add(graph, "seek_sprint", AnimationNodeTimeSeek.new(), ["clip_sprint"])
+	_add(graph, "gait", AnimationNodeBlend2.new(), ["directions", "seek_sprint"])
+	_add(graph, "move_speed", AnimationNodeTimeScale.new(), ["gait"])
 	_add(graph, "stand", AnimationNodeBlend2.new(), ["idle", "move_speed"])
 	_add(graph, "crouch_idle", _clip("crouch_idle"))
 	_add(graph, "crouch_walk", _clip("crouch_walk"))

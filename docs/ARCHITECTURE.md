@@ -454,17 +454,24 @@ the shaders convert it. Culling is forced on because the GLBs mark everything do
 
 **Avatars** (`game/visuals/`). `AvatarVisual` (the `visual_scene` of `character.tscn`) picks the GLB from `avatar_id`.
 `AvatarAnimTree` sets loop flags, strips leg tracks from the upper-body clips and builds this tree:
-idle <-> 4-way directional blend (time-scaled to ground speed) -> crouch idle/walk -> slide -> jump = body;
+idle <-> 4-way directional blend <-> sprint (both time-scaled to ground speed) -> crouch idle/walk -> slide -> jump = body;
 hold_rifle / hold_pistol / hold_melee / hold_hammer (by weapon) -> fire / swing / reload one-shots = upper body, bone-filtered over the body
 (`parameters/upper/blend_amount` must be 1: a Blend2 starts at 0, which hides the holds and freezes the one-shots, though they report `active`);
 roll = full body over both, at the position in the clip that matches the progress of the dodge;
 `melee_swing` and `hammer_swing` (`SWINGS`) a second time, on the arms only (suffix `OVER_ROLL`) = over the roll, so that a cut shows in it;
 a final alive / death_back / death_forward switch (chosen from where the last hit came from).
 `AimPitchModifier` then bends `spine_02/03` by the look pitch, and `StrideModifier` lengthens steps so that feet keep up with
-the body (the clips are a jog at 2.9 m/s, the game runs at 5.6 and sprints at 9.5). The weapon hangs on
+the body (the `run` clip is a jog at 2.9 m/s, the game runs at 5.6). The `sprint` clip is made for the 9.5 m/s of the game and needs no longer steps. The weapon hangs on
 `weapon_r`; in first person the body is not drawn. The `slide` clip leans back at the hips and `AvatarVisual.SLIDE_LEAN` bends the spine
 forward by as much, to keep the gun on the aim. The `roll` clip is a forward roll: the model
 turns to face the roll, and for one to the rear it turns away and the clip runs backwards. The tree stops once a corpse has settled.
+
+**Sprint** (`SprintPose`, one per `AvatarVisual` and one in the `Viewmodel`). It reads `character.sprinting`, which bots, the player and remote players (`NetState.SPRINTING`) all have, and gives two weights and a turn:
+`legs` = `parameters/gait/blend_amount`, the `sprint` clip over the directional blend; `arms` = 1 - `parameters/upper/blend_amount`, how far the hold clips give way to the arms and spine of the sprint clip, whose
+right hand has the weapon, whichever it is; `turn` = the whole model faces where it runs, for a diagonal sprint. The arms go back to the weapon for a shot (0.45 s), a swing, a reload, the sights, in the air, and count only after 0.1 s
+on the ground, so a bunny hop looks as without a sprint. Meanwhile `AvatarVisual.SPRINT_LEAN` levels the gun over the leaning hips. `run` and `sprint` are equally long and begin with the same foot; `AvatarAnimTree.start_sprint` puts the
+second at the step of the first when a sprint begins, and no weight goes beyond `SprintPose.FULL` (0.98), because a clip at weight 0 stands still and would be out of step afterwards. Who does not sprint pays for no clip more.
+It is a picture only: shots start at the eye, hitboxes hang on the character, not on bones. So the clip sits 0.15 m back (`SPRINT_BACK` in avatar_anims.py), which keeps the leading helmet at the head hitbox (0.10 m off, 0.08 in a run). `tools/pose_dump.tscn` writes the poses of the tree to a file and prints how much feet slide; `scenes/sprint_strip.py` in the Blender repo draws them.
 
 **Add a weapon model**: a GLB with its origin at the grip, barrel +Z and an empty named `muzzle` (or set `muzzle_node`).
 Set `model` in the `.tres`, then tune `viewmodel_offset` / `viewmodel_rotation_deg`. Third person picks the grip by `kind`

@@ -13,6 +13,8 @@ const ATTACH_KATANA: Basis = Basis(Vector3(0, 0, -1), Vector3(-0.939693, 0.34202
 ## Degrees the `slide` clip leans the body back from the hips (`SLIDE_LEAN` in avatar_anims.py). The
 ## spine makes up for it, so that the gun stays on the aim.
 const SLIDE_LEAN: float = 14.0
+## And the `sprint` clip forward (the same name in avatar_anims.py), made up for as far as the weapon is up.
+const SPRINT_LEAN: float = 12.0
 ## A dodge roll that cuts another short tumbles on for at least this much of a turn.
 const MIN_TUMBLE: float = 0.6
 ## Of the ball round the middle of the body that has to be in the picture.
@@ -20,6 +22,7 @@ const SEEN_RADIUS: float = 2.2
 
 @export_group("Authored ground speeds (male), m/s")
 @export var run_anim_speed: float = 2.9
+@export var sprint_anim_speed: float = 6.33
 @export var back_anim_speed: float = 2.0
 @export var strafe_anim_speed: float = 1.8
 @export var crouch_anim_speed: float = 0.95
@@ -28,6 +31,8 @@ const SEEN_RADIUS: float = 2.2
 @export var max_playback_speed: float = 2.1
 ## Above this playback speed steps get longer (up to `max_stride`) before the legs get any faster.
 @export var stride_from_rate: float = 1.5
+## The same in a sprint, whose legs are stretched as far as they go already.
+@export var sprint_stride_from_rate: float = 1.75
 @export var max_stride: float = 1.45
 @export var max_crouch_playback_speed: float = 2.6
 @export var blend_rate: float = 12.0
@@ -51,6 +56,10 @@ var _muzzle: Node3D
 var _aim: AimPitchModifier
 var _stride: StrideModifier
 var _first_person: bool = false
+var _sprint: SprintPose = SprintPose.new()
+## What of it the animation tree has been told.
+var _shown_legs: float = 0.0
+var _shown_arms: float = 0.0
 var _move: Vector2 = Vector2.ZERO
 var _move_weight: float = 0.0
 var _crouch_weight: float = 0.0
@@ -178,6 +187,8 @@ func _update_state(delta: float) -> void:
 	_slide_weight = lerpf(_slide_weight, 1.0 if character.sliding else 0.0, weight)
 	_dodge_weight = lerpf(_dodge_weight, 1.0 if character.dodging else 0.0,
 			1.0 - exp(-(dodge_blend_rate if character.dodging else blend_rate) * delta))
+	_sprint.update(character, planar, delta)
+	planar = planar.rotated(-_sprint.turn)
 	_pose_dodge(delta)
 	# A short grace period keeps stairs and bumps from flickering into the jump pose.
 	_air_weight = lerpf(_air_weight, 1.0 if _air_time > 0.1 else 0.0, weight)
@@ -185,10 +196,11 @@ func _update_state(delta: float) -> void:
 		# Keep the blend point on the diamond between the four clips.
 		var direction: Vector2 = planar / (absf(planar.x) + absf(planar.y))
 		_move = _move.lerp(direction, weight)
-	var authored: float = absf(_move.x) * strafe_anim_speed \
-			+ absf(_move.y) * (run_anim_speed if _move.y >= 0.0 else back_anim_speed)
+	var gait: float = _sprint.legs * clampf(_move.y, 0.0, 1.0)
+	var authored: float = lerpf(absf(_move.x) * strafe_anim_speed \
+			+ absf(_move.y) * (run_anim_speed if _move.y >= 0.0 else back_anim_speed), sprint_anim_speed, gait)
 	var rate: float = speed / maxf(0.5, authored * scale_factor)
-	var stride: float = clampf(rate / stride_from_rate, 1.0, max_stride)
+	var stride: float = clampf(rate / lerpf(stride_from_rate, sprint_stride_from_rate, gait), 1.0, max_stride)
 	rate /= stride
 	_stride.stride = lerpf(1.0, stride, _move_weight * (1.0 - _crouch_weight) * (1.0 - _air_weight) * (1.0 - _dodge_weight))
 	if speed > 0.1:
@@ -203,7 +215,19 @@ func _update_state(delta: float) -> void:
 	animation_tree[&"parameters/slide/blend_amount"] = _slide_weight
 	animation_tree[&"parameters/air/blend_amount"] = _air_weight
 	_aim.pitch = character.pitch - deg_to_rad(SLIDE_LEAN) * _slide_weight * (1.0 - _air_weight)
+	if gait > 0.0:
+		_aim.pitch += deg_to_rad(SPRINT_LEAN) * gait * (1.0 - _sprint.arms) \
+				* (1.0 - _crouch_weight) * (1.0 - _slide_weight) * (1.0 - _air_weight)
 	_aim.pitch *= 1.0 - _dodge_weight
+	var starts: bool = gait > 0.0 and _shown_legs == 0.0
+	if gait != _shown_legs: # Nothing to tell for those who do not sprint.
+		_shown_legs = gait
+		animation_tree[&"parameters/gait/blend_amount"] = gait
+	if _sprint.arms != _shown_arms:
+		_shown_arms = _sprint.arms
+		animation_tree[&"parameters/upper/blend_amount"] = 1.0 - _sprint.arms
+	if starts:
+		AvatarAnimTree.start_sprint(animation_tree)
 
 
 ## There is one clip, a forward roll. The body turns to face the way it goes, or, for a roll to the
@@ -221,7 +245,7 @@ func _pose_dodge(delta: float) -> void:
 		# After a jump out of it the tumble goes on while it fades out.
 		_roll_turn = move_toward(_roll_turn, 0.0, blend_rate * delta)
 		_roll_at = move_toward(_roll_at, _roll_to, delta / character.tuning.dodge_time)
-	model.rotation.y = PI + _roll_turn
+	model.rotation.y = PI + _roll_turn + _sprint.turn
 	animation_tree[&"parameters/roll/blend_amount"] = _dodge_weight
 	if _dodge_weight > 0.001:
 		AvatarAnimTree.seek_roll(animation_tree, animation_player, fposmod(_roll_at, 1.0))
@@ -266,6 +290,8 @@ func _build_model() -> void:
 	_asleep = false
 	_missed = 0.0
 	_late.clear()
+	_shown_legs = 0.0
+	_shown_arms = 0.0
 	_aim = AimPitchModifier.new()
 	skeleton.add_child(_aim)
 	_stride = StrideModifier.new()
@@ -323,6 +349,11 @@ func _one_shot(clip: String, speed: float = 1.0) -> void:
 	_request("parameters/%s/request" % clip, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
+## Also for a body that nobody sees now: the time that it misses is taken off when it is seen again.
+func _keep_weapon_up(sec: float) -> void:
+	_sprint.keep_weapon_up(sec + _missed)
+
+
 func _abort_one_shots() -> void:
 	var clips: Array[String] = AvatarAnimTree.ONE_SHOTS.duplicate()
 	for clip: String in AvatarAnimTree.SWINGS:
@@ -334,21 +365,25 @@ func _abort_one_shots() -> void:
 func _on_fired(weapon: WeaponInstance, _shot: ShotResult) -> void:
 	if weapon.def.reload_per_round:
 		_request(&"parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	_keep_weapon_up(SprintPose.SHOT_SEC)
 	_one_shot("fire_pistol" if weapon.def.slot == 2 else "fire_rifle")
 
 
 func _on_melee_swung(weapon: WeaponInstance) -> void:
+	_keep_weapon_up(animation_player.get_animation(weapon.def.swing_clip).length / weapon.def.swing_clip_speed)
 	_one_shot(weapon.def.swing_clip, weapon.def.swing_clip_speed)
 	_one_shot(weapon.def.swing_clip + AvatarAnimTree.OVER_ROLL, weapon.def.swing_clip_speed)
 
 
 func _on_reload_started(weapon: WeaponInstance) -> void:
 	var length: float = animation_player.get_animation("reload").length
+	_keep_weapon_up(weapon.def.reload_time)
 	_one_shot("reload", length / maxf(0.1, weapon.def.reload_time))
 
 
 func _on_weapon_changed(weapon: WeaponInstance, _previous: WeaponInstance) -> void:
 	_abort_one_shots()
+	_sprint.free_hands()
 	_show_weapon(weapon.def)
 
 
@@ -382,6 +417,7 @@ func _on_respawned() -> void:
 	_missed = 0.0
 	_late.clear()
 	_hit_from = Vector3.ZERO
+	_sprint.reset()
 	_move = Vector2.ZERO
 	_move_weight = 0.0
 	_crouch_weight = 0.0
