@@ -136,6 +136,7 @@ func start(per_team: int, difficulty_0: int = 1, difficulty_1: int = 1) -> void:
 	if base_seed != 0:
 		seed(base_seed)
 		SpawnSelector.rng.seed = base_seed
+		HealthDrop.dice.seed = base_seed
 	Game.kill_reported.connect(_on_kill)
 	census.survey(get_tree())
 	for pickup: WeaponPickup in WeaponPickup.all:

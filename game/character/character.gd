@@ -8,6 +8,10 @@ signal damaged(amount: float, attacker: Character, from_position: Vector3, heads
 signal died(killer: Character, weapon_id: StringName, headshot: bool)
 signal respawned()
 signal health_changed(health: float)
+## Got health back, so much of it (`HealthDrop`).
+signal healed(amount: float)
+## Only on a client of a net match: the health just picked up went to somebody else.
+signal heal_refused()
 ## Team, avatar or display name changed.
 signal identity_changed()
 ## This character hurt someone (hit markers).
@@ -222,6 +226,17 @@ func take_damage(amount: float, attacker: Character, weapon_id: StringName, head
 	return amount
 
 
+## Gives back up to `amount` of lost health, never more than was lost. Returns how much.
+func heal(amount: float) -> float:
+	var given: float = clampf(amount, 0.0, MAX_HEALTH - health)
+	if not alive or given <= 0.0:
+		return 0.0
+	health += given
+	health_changed.emit(health)
+	healed.emit(given)
+	return given
+
+
 ## Throws the character: off the ground, out of a slide or a dodge roll. It can act at once, but not brake the throw for the
 ## first moment (`MovementTuning.knockback_hold_sec`). Speed it already has in that direction is added, speed against it is lost.
 ## The attack of `by` with `weapon_id` gets the credit if the world kills the character soon after.
@@ -305,6 +320,14 @@ func show_damage(amount: float, health_left: float, attacker: Character, headsho
 	health = health_left
 	health_changed.emit(health)
 	damaged.emit(amount, attacker, attacker.get_eye_position() if attacker != null else global_position, headshot)
+
+
+## What the host says about health that was picked up. `amount` 0: this machine has shown it already.
+func show_heal(amount: float, health_now: float) -> void:
+	health = health_now
+	health_changed.emit(health)
+	if amount > 0.0:
+		healed.emit(amount)
 
 
 ## Down on the ground, without a report: it died before this machine came, or the news of how is still on its way.
@@ -510,6 +533,7 @@ func _die(killer: Character, weapon_id: StringName, headshot: bool, report: bool
 	if report:
 		Game.report_kill(killer, self, weapon_id, headshot)
 	WeaponPickup.drop_all(self)
+	HealthDrop.on_death(self, killer)
 
 
 func _update_collision_layers() -> void:

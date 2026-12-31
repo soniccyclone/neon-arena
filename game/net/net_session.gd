@@ -21,6 +21,7 @@ var by_seat: Dictionary[int, Character] = {}
 
 var combat: NetCombat
 var items: NetItems
+var health: NetHealth
 ## Client: the host has given our character its first life.
 var called_in: bool = false
 
@@ -52,6 +53,8 @@ func _ready() -> void:
 	combat = NetCombat.new(self)
 	items = NetItems.new(self)
 	WeaponPickup.net = items
+	health = NetHealth.new(self)
+	HealthDrop.net = health
 	Net.player_joined.connect(_on_player_joined)
 	Net.player_left.connect(_on_player_left)
 	Net.player_updated.connect(_on_player_updated)
@@ -74,6 +77,8 @@ func _exit_tree() -> void:
 	Game.authority = true
 	if WeaponPickup.net == items:
 		WeaponPickup.net = null
+	if HealthDrop.net == health:
+		HealthDrop.net = null
 	Net.seat_rank = Callable()
 
 
@@ -288,6 +293,7 @@ func _admit(seat: int) -> void:
 	_respawn(c, c.global_transform, Game.config.spawn_protection_sec)
 	combat.tell_match(seat)
 	items.tell_all(seat)
+	health.tell_all(seat)
 
 
 ## The states of the others go out as they came in, with the clock of their owners. Passing on what this machine shows would add its delay.
