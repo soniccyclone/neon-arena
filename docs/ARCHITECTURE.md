@@ -539,7 +539,7 @@ or the arena's sea `KillZone` sees them at the origin.
 `Game.report_kill`, which is core.
 
 **Scripted runs** (after `--`): `--autotest`, `--map=arena|rooftops`, `--difficulty=easy|normal|hard`, `--kill-limit=N`, `--time-limit=SEC`, `--warmup=SEC`, `--scoreboard`,
-`--menu-shot=main|setup|settings|character|loading|pause|perf|results`. `--max-seconds=N` (default 90)
+`--menu-shot=main|setup|settings|character|loading|pause|perf|results`. `--fps` shows the FPS counter. `--max-seconds=N` (default 90)
 kills an automated run that does not end. `--scripted` marks a run as driven by simulated input: no mouse capture, no saved settings.
 `--watch=fp@6,action@12,street@20` saves pictures of a running match (`game/debug/match_watch.gd`), `--perf-run=60` measures one, see Performance report.
 With `--watch`, `--stamina=0.5` holds the player's stamina at that share (below the recovery mark it shows as exhausted).
@@ -560,11 +560,19 @@ Every match is measured, in release builds too, so that a player can send number
 | `game/debug/perf_stats.gd` (`PerfStats`) | sums and histograms: averages, percentiles, 1 % low |
 | `game/debug/perf_hardware.gd` (`PerfHardware`) | hardware, driver, screen, settings. **Nothing in it may name a person or a computer**; `test_perf.gd` looks for the user, host and home folder |
 | `game/debug/perf_report.gd` (`PerfReport`) | what limits the frame rate, the text with one line of JSON at its end, the files in `user://perf/` (the last 10) |
-| `game/ui/menus/perf_screen.gd`, `game/debug/perf_overlay.gd` | the screen behind PERFORMANCE REPORT (pause, results, settings); the live numbers |
+| `game/ui/menus/perf_screen.gd`, `game/debug/perf_overlay.gd` | the screen behind PERFORMANCE REPORT (pause, results, settings); the FPS counter and the live numbers |
+| `game/debug/fps_window.gd` (`FpsWindow`) | the frame times of the last 5 s, for the counter's 1 % low |
 
 **Ways in.** The report of a match longer than 5 s is written when it ends or is left (not for the sandbox, headless or scripted runs), and whenever the screen is opened.
 `-- --perf-run[=60] [--map=rooftops]` plays a normal match with a bot in the player's place and the player's saved settings, writes the report, prints its
 first part and quits; `--render-height=480` tries another resolution. Live numbers: the button on the screen, `perf 1` in the console, or `--perf-overlay`.
+
+**FPS counter.** `UserSettings.fps_counter` (off; FPS COUNTER on the first settings page), `fps 1` in the console, or `--fps` for one run. One line in the
+top left corner, `144 fps   1% low 97`, in matches, the sandbox and net matches, not in menus. The first number is frames over time for the last half
+second. The 1 % low is the frame rate of the slowest 1 % of the frames of the last 5 s: 1000 / their mean time in ms, at least one frame, as in the
+report. Frame times are the recorder's (paused frames do not count), and the text is written at most twice a second, when a number changes. With the
+live numbers on too they are the lines under it, without their own frame rate; alone they are where they always were. While the counter shows,
+`HudStyle.corner_taken` is the bottom of the two, and the host's address line (`NetSession`) moves below it.
 
 **How a frame is cut up.** The recorder runs first in every frame and tick (lowest priority number) and three small markers run after the bot brains, after the player's
 character and last of all. With `RenderingServer.frame_pre_draw` and `frame_post_draw` that gives parts that add up to the whole frame: scripts (player, others),
@@ -1010,6 +1018,7 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `pickup <weapon> [place]`, `pad <weapon> <respawn_sec> [place]`, `pickup_clear` | C |
 | *`timescale`* `x`, `pause [0/1]`, `step [ticks]` | C |
 | `net_stats` | in a net match: ping and how smoothly the others' states arrive; no cheat |
+| *`perf`* `0/1`, *`fps`* `0/1` | the live numbers; the FPS counter; no cheat |
 | `perf_switch [name] [0/1]` | what was done for speed and might show, one by one (`PerfSwitches`); alone it lists them; no cheat |
 | `third_person [0/1]` | the view over the shoulder, like P; no cheat |
 | `freecam [0/1]` | C; the movement keys fly, Space up, Ctrl down, Shift faster |

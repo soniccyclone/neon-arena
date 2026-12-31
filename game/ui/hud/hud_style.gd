@@ -10,6 +10,10 @@ const DIM: Color = Color(0.62, 0.72, 0.8, 0.75)
 const DANGER: Color = Color(1.0, 0.22, 0.25)
 const HEADSHOT: Color = Color(1.0, 0.85, 0.25)
 
+## How far down the top left corner is taken by the FPS counter and what is under it (`PerfOverlay`), 0 while it is off. What else wants
+## that corner goes below. Here, and not there, because `Net` compiles `NetSession` before the autoloads exist.
+static var corner_taken: float = 0.0
+
 
 ## Dark panel with two cut corners and a glowing edge along the bottom.
 static func draw_panel(on: CanvasItem, rect: Rect2, accent: Color, bright: bool = false) -> void:

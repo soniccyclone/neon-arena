@@ -145,6 +145,11 @@ For a weapon with a shockwave set the Shockwave group (`shockwave_radius` above 
 
 Pressing the slot number again steps through several weapons in one slot.
 
+## FPS counter
+
+**Settings > FPS COUNTER** (from the main menu or the pause menu), or start with `--fps` (`godot --path . -- --fps`). The top left corner then shows the
+frame rate and the 1 % low, the rate of the slowest 1 % of the frames of the last 5 seconds, which is where hitches show.
+
 ## Performance report
 
 Is the game too slow on your computer? Every match is measured. **Esc > PERFORMANCE REPORT** (also on the results screen and under Settings) shows the frame rate, what limits it
@@ -191,7 +196,7 @@ godot --path . -- --sandbox=hammer_ledge             # --sandbox alone: the empt
 | weapons on the ground | `pickup`, `pad`, `pickup_clear` |
 | world | `timescale`, `pause`, `step`, `freecam`, `show`, `damage_reset`, `respawn_at`, `respawn_delay` |
 | recipes | `recipe_load`, `recipe_save`, `recipe_list`, `notes`, `map` |
-| console | `help`, `clear`, `cheats`, `perf` |
+| console | `help`, `clear`, `cheats`, `perf`, `fps` |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section Sandbox, has the details, the format of recipes and how to add commands.
 
