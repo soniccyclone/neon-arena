@@ -8,12 +8,16 @@ extends RefCounted
 ##   the swings once more                          = arms only over that, so that a cut shows in a roll
 ##   alive / death_back / death_forward            = final switch
 
-const LOOPS: Array[String] = ["idle", "run", "sprint", "run_back", "strafe_left", "strafe_right", "crouch_idle",
-	"crouch_walk", "slide", "jump", "hold_rifle", "hold_pistol", "hold_melee", "hold_hammer"]
+const LOOPS: Array[String] = ["idle", "run", "sprint", "sprint_rifle", "sprint_melee", "sprint_hammer", "run_back",
+	"strafe_left", "strafe_right", "crouch_idle", "crouch_walk", "slide", "jump", "hold_rifle", "hold_pistol", "hold_melee", "hold_hammer"]
 const UPPER: Array[String] = ["hold_rifle", "hold_pistol", "hold_melee", "fire_rifle", "fire_pistol",
 	"melee_swing", "hold_hammer", "hammer_swing", "reload"]
 const LEGS: Array[String] = ["root", "pelvis", "thigh", "calf", "foot", "ball"]
 const HOLDS: Array[String] = ["rifle", "pistol", "melee", "hammer"]
+## The sprint clip for each hold (`WeaponDef.get_hold_pose`): pumping arms, or both hands on the weapon. The legs are the same in all.
+const SPRINTS: Dictionary[String, String] = {"rifle": "sprint_rifle", "pistol": "sprint", "melee": "sprint_melee", "hammer": "sprint_hammer"}
+## From one of them to another, for a change of weapons in a sprint.
+const CARRY_XFADE_SEC: float = 0.15
 const ONE_SHOTS: Array[String] = ["fire_rifle", "fire_pistol", "melee_swing", "hammer_swing", "reload"]
 ## A second one-shot of each swing above the roll, called `<clip>_arms`. Fired together with the first; with no roll it changes nothing.
 const SWINGS: Array[String] = ["melee_swing", "hammer_swing"]
@@ -26,8 +30,10 @@ static func seek_roll(tree: AnimationTree, player: AnimationPlayer, share: float
 	tree[&"parameters/seek_roll/seek_request"] = share * player.get_animation("roll").length
 
 
-## Puts the sprint clip at the step the run cycle is at: both are equally long, begin with the left foot coming down and go on together.
-static func start_sprint(tree: AnimationTree) -> void:
+## Puts the sprint clip for `hold` at the step the run cycle is at: all are equally long, begin with the left foot coming down and go on together.
+static func start_sprint(tree: AnimationTree, hold: String, xfade_sec: float) -> void:
+	((tree.tree_root as AnimationNodeBlendTree).get_node(&"carry") as AnimationNodeTransition).xfade_time = xfade_sec
+	tree[&"parameters/carry/transition_request"] = hold
 	tree[&"parameters/seek_sprint/seek_request"] = tree[&"parameters/directions/run/current_position"]
 	tree.advance(0.0)
 
@@ -55,8 +61,14 @@ static func build(player: AnimationPlayer) -> AnimationTree:
 	directions.add_blend_point(_clip("strafe_left"), Vector2(-1, 0), -1, &"strafe_left")
 	_add(graph, "idle", _clip("idle"))
 	_add(graph, "directions", directions)
-	_add(graph, "clip_sprint", _clip("sprint"))
-	_add(graph, "seek_sprint", AnimationNodeTimeSeek.new(), ["clip_sprint"])
+	var carry: AnimationNodeTransition = AnimationNodeTransition.new()
+	var carry_inputs: Array[String] = []
+	for n: String in HOLDS:
+		_add(graph, "clip_" + SPRINTS[n], _clip(SPRINTS[n]))
+		carry.add_input(n)
+		carry_inputs.append("clip_" + SPRINTS[n])
+	_add(graph, "carry", carry, carry_inputs)
+	_add(graph, "seek_sprint", AnimationNodeTimeSeek.new(), ["carry"])
 	_add(graph, "gait", AnimationNodeBlend2.new(), ["directions", "seek_sprint"])
 	_add(graph, "move_speed", AnimationNodeTimeScale.new(), ["gait"])
 	_add(graph, "stand", AnimationNodeBlend2.new(), ["idle", "move_speed"])

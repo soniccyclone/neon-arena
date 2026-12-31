@@ -60,6 +60,7 @@ var _sprint: SprintPose = SprintPose.new()
 ## What of it the animation tree has been told.
 var _shown_legs: float = 0.0
 var _shown_arms: float = 0.0
+var _shown_carry: String = ""
 var _move: Vector2 = Vector2.ZERO
 var _move_weight: float = 0.0
 var _crouch_weight: float = 0.0
@@ -219,15 +220,18 @@ func _update_state(delta: float) -> void:
 		_aim.pitch += deg_to_rad(SPRINT_LEAN) * gait * (1.0 - _sprint.arms) \
 				* (1.0 - _crouch_weight) * (1.0 - _slide_weight) * (1.0 - _air_weight)
 	_aim.pitch *= 1.0 - _dodge_weight
+	var hold: String = character.weapons.current.def.get_hold_pose() if gait > 0.0 else _shown_carry
 	var starts: bool = gait > 0.0 and _shown_legs == 0.0
+	var changes: bool = hold != _shown_carry
 	if gait != _shown_legs: # Nothing to tell for those who do not sprint.
 		_shown_legs = gait
 		animation_tree[&"parameters/gait/blend_amount"] = gait
 	if _sprint.arms != _shown_arms:
 		_shown_arms = _sprint.arms
 		animation_tree[&"parameters/upper/blend_amount"] = 1.0 - _sprint.arms
-	if starts:
-		AvatarAnimTree.start_sprint(animation_tree)
+	if starts or changes:
+		_shown_carry = hold
+		AvatarAnimTree.start_sprint(animation_tree, hold, 0.0 if starts else AvatarAnimTree.CARRY_XFADE_SEC)
 
 
 ## There is one clip, a forward roll. The body turns to face the way it goes, or, for a roll to the
@@ -292,6 +296,7 @@ func _build_model() -> void:
 	_late.clear()
 	_shown_legs = 0.0
 	_shown_arms = 0.0
+	_shown_carry = ""
 	_aim = AimPitchModifier.new()
 	skeleton.add_child(_aim)
 	_stride = StrideModifier.new()

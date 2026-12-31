@@ -5,6 +5,9 @@ const FRAME: float = 1.0 / 60.0
 
 ## Where the bones were in the last frame, model turned as it is drawn, y up and -z ahead.
 var _bones: Dictionary[StringName, Vector3] = {}
+## The left hand and the helmet, seen from the hand that has the weapon.
+var _off_hand: Transform3D
+var _helmet: Vector3
 
 
 func _body(id: StringName = &"male", weapon: StringName = &"smg") -> Character:
@@ -24,7 +27,10 @@ func _body(id: StringName = &"male", weapon: StringName = &"smg") -> Character:
 	v.skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	v.skeleton.skeleton_updated.connect(func() -> void:
 		for bone: StringName in [&"ball_l", &"ball_r", &"head", &"hand_l", &"hand_r", &"weapon_r", &"spine_01", &"neck_01"]:
-			_bones[bone] = v.model.transform * v.skeleton.get_bone_global_pose(v.skeleton.find_bone(bone)).origin)
+			_bones[bone] = v.model.transform * v.skeleton.get_bone_global_pose(v.skeleton.find_bone(bone)).origin
+		var weapon_hand: Transform3D = v.skeleton.get_bone_global_pose(v.skeleton.find_bone(&"weapon_r")).affine_inverse()
+		_off_hand = weapon_hand * v.skeleton.get_bone_global_pose(v.skeleton.find_bone(&"hand_l"))
+		_helmet = weapon_hand * v.skeleton.get_bone_global_pose(v.skeleton.find_bone(&"head")) * Vector3(0, 0.1, 0))
 	return c
 
 
@@ -55,17 +61,75 @@ func _shown(c: Character, node: String) -> float:
 	return _visual(c).animation_tree["parameters/%s/blend_amount" % node]
 
 
-func test_the_clip() -> void:
+func test_the_clips() -> void:
 	for id: StringName in [&"male", &"female"]:
-		var v: AvatarVisual = _visual(_body(id))
-		check(v.animation_player.has_animation("sprint"), "%s has it" % id)
-		var sprint: Animation = v.animation_player.get_animation("sprint")
-		check(sprint.loop_mode == Animation.LOOP_LINEAR, "it loops")
-		check_near(sprint.length, v.animation_player.get_animation("run").length, 0.001, "as long as the run cycle, to stay in step with it")
-		for i: int in sprint.get_track_count():
-			if sprint.track_get_type(i) == Animation.TYPE_ROTATION_3D:
-				var last: Quaternion = sprint.rotation_track_interpolate(i, sprint.length)
-				check(sprint.rotation_track_interpolate(i, 0.0).angle_to(last) < 0.02, "%s ends where it begins" % sprint.track_get_path(i))
+		var player: AnimationPlayer = _visual(_body(id)).animation_player
+		for hold: String in AvatarAnimTree.HOLDS:
+			var clip: String = AvatarAnimTree.SPRINTS[hold]
+			check(player.has_animation(clip), "%s has %s" % [id, clip])
+			var sprint: Animation = player.get_animation(clip)
+			check(sprint.loop_mode == Animation.LOOP_LINEAR, "%s loops" % clip)
+			check_near(sprint.length, player.get_animation("run").length, 0.001, "as long as the run cycle, to stay in step with it")
+			for i: int in sprint.get_track_count():
+				if sprint.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+					var last: Quaternion = sprint.rotation_track_interpolate(i, sprint.length)
+					check(sprint.rotation_track_interpolate(i, 0.0).angle_to(last) < 0.02, "%s: %s ends where it begins" % [clip, sprint.track_get_path(i)])
+
+
+## What takes two hands standing (pistols apart) keeps both in a sprint, at every frame of the cycle; with a pistol the arms pump.
+func test_both_hands_stay_on_the_weapon() -> void:
+	for avatar: StringName in [&"male", &"female"]:
+		for id: StringName in [&"smg", &"sniper", &"volt_rifle", &"hammer", &"katana", &"pistol", &"heavy_pistol"]:
+			var c: Character = _body(avatar, id)
+			await _draw(c, 40)
+			var grip: Transform3D = _off_hand
+			_run_at(c, c.tuning.sprint_speed, true)
+			await _draw(c, 60)
+			var most: Array[float] = [0.0, 0.0]
+			var clear: Array[float] = [10.0]
+			var weapon: AABB = _weapon_box(c)
+			await _draw(c, 45, func() -> void:
+				most[0] = maxf(most[0], _off_hand.origin.distance_to(grip.origin))
+				most[1] = maxf(most[1], _off_hand.basis.get_rotation_quaternion().angle_to(grip.basis.get_rotation_quaternion()))
+				var near: Vector3 = _helmet.clamp(weapon.position, weapon.end)
+				clear[0] = minf(clear[0], near.distance_to(_helmet)))
+			print("      %s, %s: left hand from its grip at most %.3f m, %.1f degrees; helmet's middle to the weapon's box at least %.3f m" % [avatar, id, most[0], rad_to_deg(most[1]), clear[0]])
+			if c.weapons.current.def.get_hold_pose() == "pistol":
+				check(most[0] > 0.4, "%s: the arms pump" % id)
+			else:
+				check(most[0] < 0.03, "%s, %s: the left hand is on its grip: %.3f m off" % [avatar, id, most[0]])
+			check(clear[0] > 0.13, "%s, %s: clear of the helmet: %.3f m" % [avatar, id, clear[0]])
+			c.free()
+
+
+## Round all of the weapon's meshes, in the space of the hand that has it.
+func _weapon_box(c: Character) -> AABB:
+	var v: AvatarVisual = _visual(c)
+	var box: AABB = AABB()
+	for node: Node in v.weapon_model.find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		if not mesh.is_visible_in_tree():
+			continue
+		var part: AABB = v.weapon_model.transform * (v.weapon_model.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb())
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	return box
+
+
+func test_another_weapon_in_a_sprint() -> void:
+	var c: Character = _body()
+	_run_at(c, c.tuning.sprint_speed, true)
+	await _draw(c, 41)
+	var tree: AnimationTree = _visual(c).animation_tree
+	check(tree[&"parameters/carry/current_state"] == "rifle", "the SMG in both hands")
+	for id: StringName in [&"pistol", &"hammer", &"smg"]:
+		if c.weapons.get_weapon(id) == null:
+			c.weapons.take(WeaponDef.find(id), 5, 5)
+		c.weapons.equip(id)
+		await _draw(c, 37)
+		var hold: String = WeaponDef.find(id).get_hold_pose()
+		check(tree[&"parameters/carry/current_state"] == hold, "%s: carried as %s" % [id, tree[&"parameters/carry/current_state"]])
+		var apart: float = absf(float(tree["parameters/clip_%s/current_position" % AvatarAnimTree.SPRINTS[hold]]) - float(tree[&"parameters/directions/run/current_position"]))
+		check(minf(apart, 0.6667 - apart) < 0.02, "%s: still in step with the run cycle: %.3f s apart" % [id, apart])
 
 
 func test_into_a_sprint_and_out_of_it() -> void:
@@ -84,7 +148,7 @@ func test_into_a_sprint_and_out_of_it() -> void:
 	await _draw(c, 20, watch)
 	check(_shown(c, "upper") < 0.1, "the arms run too")
 	var tree: AnimationTree = _visual(c).animation_tree
-	var apart: float = absf(float(tree[&"parameters/clip_sprint/current_position"]) - float(tree[&"parameters/directions/run/current_position"]))
+	var apart: float = absf(float(tree[&"parameters/clip_sprint_rifle/current_position"]) - float(tree[&"parameters/directions/run/current_position"]))
 	check(minf(apart, 0.6667 - apart) < 0.02, "in step with the run cycle: %.3f s apart" % apart)
 	check(_bones[&"neck_01"].z < _bones[&"spine_01"].z - 0.15, "leans into it: %s over %s" % [_bones[&"neck_01"], _bones[&"spine_01"]])
 	_run_at(c, c.tuning.run_speed, false)
@@ -117,8 +181,10 @@ func test_feet_keep_up_with_the_ground() -> void:
 
 ## Who aims at the helmet they see has to hit the head. The hitboxes stand upright on the feet, whatever the pose.
 func test_the_drawn_head_is_at_its_hitbox() -> void:
-	for id: StringName in [&"male", &"female"]:
-		var c: Character = _body(id)
+	for body: Array in [[&"male", &"smg"], [&"female", &"smg"], [&"male", &"pistol"], [&"female", &"pistol"], [&"male", &"katana"],
+			[&"female", &"katana"], [&"male", &"hammer"], [&"female", &"hammer"]]:
+		var id: String = "%s, %s" % body
+		var c: Character = _body(body[0], body[1])
 		var v: AvatarVisual = _visual(c)
 		var most: Array[Vector2] = [Vector2.ZERO]
 		var watch: Callable = func() -> void:
@@ -144,7 +210,7 @@ func test_every_weapon_and_what_brings_it_up() -> void:
 		check(c.weapons.current.def.id == id, "holds %s" % id)
 		_run_at(c, c.tuning.sprint_speed, true)
 		await _draw(c, 35)
-		check(_shown(c, "upper") < 0.1, "%s: the arms run" % id)
+		check(_shown(c, "upper") < 0.1, "%s: carried as in a sprint" % id)
 		var standing: Character = _body(&"male", id)
 		await _draw(standing, 30)
 		var level: Vector3 = _visual(standing).get_muzzle_position() - _visual(standing).weapon_model.global_position

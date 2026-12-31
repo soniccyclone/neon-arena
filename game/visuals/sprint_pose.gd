@@ -1,6 +1,6 @@
 class_name SprintPose
 extends RefCounted
-## How much of a sprint is shown, for AvatarVisual (the `sprint` clip) and Viewmodel: `legs` over the run cycle, `arms` over the way the weapon is held.
+## How much of a sprint is shown, for AvatarVisual (the `sprint` clips) and Viewmodel: `legs` over the run cycle, `arms` over the way the weapon is held.
 ## Whoever shoots, cuts, reloads or aims while sprinting has the weapon up as always, over sprinting legs. It only looks at the
 ## character, never tells it anything, and needs no more of it than a remote player has too.
 

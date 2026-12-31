@@ -467,10 +467,11 @@ forward by as much, to keep the gun on the aim. The `roll` clip is a forward rol
 turns to face the roll, and for one to the rear it turns away and the clip runs backwards. The tree stops once a corpse has settled.
 
 **Sprint** (`SprintPose`, one per `AvatarVisual` and one in the `Viewmodel`). It reads `character.sprinting`, which bots, the player and remote players (`NetState.SPRINTING`) all have, and gives two weights and a turn:
-`legs` = `parameters/gait/blend_amount`, the `sprint` clip over the directional blend; `arms` = 1 - `parameters/upper/blend_amount`, how far the hold clips give way to the arms and spine of the sprint clip, whose
-right hand has the weapon, whichever it is; `turn` = the whole model faces where it runs, for a diagonal sprint. The arms go back to the weapon for a shot (0.45 s), a swing, a reload, the sights, in the air, and count only after 0.1 s
+`legs` = `parameters/gait/blend_amount`, the `sprint` clip over the directional blend; `arms` = 1 - `parameters/upper/blend_amount`, how far the hold clips give way to the arms and spine of the sprint clip; `turn` = the whole model faces where it runs, for a diagonal sprint. The arms go back to the weapon for a shot (0.45 s), a swing, a reload, the sights, in the air, and count only after 0.1 s
 on the ground, so a bunny hop looks as without a sprint. Meanwhile `AvatarVisual.SPRINT_LEAN` levels the gun over the leaning hips. `run` and `sprint` are equally long and begin with the same foot; `AvatarAnimTree.start_sprint` puts the
 second at the step of the first when a sprint begins, and no weight goes beyond `SprintPose.FULL` (0.98), because a clip at weight 0 stands still and would be out of step afterwards. Who does not sprint pays for no clip more.
+How the weapon is carried follows from how it is held standing: `AvatarAnimTree.SPRINTS` has a clip for each `WeaponDef.get_hold_pose()`. Pistols are in the right hand and the arms pump (`sprint`); rifles are at port arms, the hammer
+and the katana are up at the right shoulder, all in both hands (`sprint_rifle`, `sprint_hammer`, `sprint_melee`). Legs and lean are the same in all four, and only one is played at a time, chosen by the transition `carry`.
 It is a picture only: shots start at the eye, hitboxes hang on the character, not on bones. So the clip sits 0.15 m back (`SPRINT_BACK` in avatar_anims.py), which keeps the leading helmet at the head hitbox (0.10 m off, 0.08 in a run). `tools/pose_dump.tscn` writes the poses of the tree to a file and prints how much feet slide; `scenes/sprint_strip.py` in the Blender repo draws them.
 
 **Add a weapon model**: a GLB with its origin at the grip, barrel +Z and an empty named `muzzle` (or set `muzzle_node`).

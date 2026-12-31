@@ -34,7 +34,10 @@ Source: `neon-arena-blender/scenes/avatars.py` (meshes, skeleton, weights) then 
 |---|---|---|---|---|
 | `idle` | 2.000 | yes | full | standing, rifle hold |
 | `run` | 0.667 | yes | full | forward; feet match the ground at 2.9 m/s |
-| `sprint` | 0.667 | yes | full | all-out, weapon in the right hand, arms pumping; feet match the ground at 6.33 m/s (the game plays it 1.5 times as fast at 9.5 m/s); hips lean forward 12°. Same length and first foot as `run`, to blend in step |
+| `sprint` | 0.667 | yes | full | all-out, a pistol in the right hand, arms pumping; feet match the ground at 6.33 m/s (the game plays it 1.5 times as fast at 9.5 m/s); hips lean forward 12°. Same length and first foot as `run`, to blend in step |
+| `sprint_rifle` | 0.667 | yes | full | the legs and lean of `sprint`, both hands on the rifle: port arms, across the chest, muzzle up to the left |
+| `sprint_melee` | 0.667 | yes | full | the same with the katana: both hands, blade up outside the right shoulder |
+| `sprint_hammer` | 0.667 | yes | full | the same with the hammer: both hands, head up outside the right shoulder |
 | `run_back` | 0.667 | yes | full | backpedal; 2.0 m/s |
 | `strafe_left` / `strafe_right` | 0.600 | yes | full | the character's own left / right; 1.8 m/s |
 | `crouch_idle` | 2.000 | yes | full | kneeling, right knee low, helmet top about 1.20 m (male), 4-5 cm more under the upright holds; must stay under the 1.25 m crouch hull |
@@ -70,7 +73,7 @@ better than faster legs.
    the legs. Either use a bone filter on the `AnimationNodeBlend2` / `OneShot`, or strip them:
 
 ```gdscript
-const LOOPS: Array[String] = ["idle", "run", "sprint", "run_back", "strafe_left", "strafe_right", "crouch_idle",
+const LOOPS: Array[String] = ["idle", "run", "sprint", "sprint_rifle", "sprint_melee", "sprint_hammer", "run_back", "strafe_left", "strafe_right", "crouch_idle",
 	"crouch_walk", "slide", "jump", "hold_rifle", "hold_pistol", "hold_melee",
 	"hold_hammer"]
 const UPPER: Array[String] = ["hold_rifle", "hold_pistol", "hold_melee", "fire_rifle", "fire_pistol",
