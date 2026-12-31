@@ -908,6 +908,8 @@ Steps, by prompt: written up [214](session-1-2026-12-31.md#prompt-214).
 
 **Ledger: readable in the browser, an index by ticket, and tokens per subagent** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/81)
 
+*Built by one agent in one go and merged as built. The check that every prompt of the old single-file ledger is in the new parts word for word found none missing.*
+
 The owner's prompts:
 
 - [Prompt 224](session-1-2026-12-31.md#prompt-224) · had it written up: “Do 1 and 2. Also are we reporting a token breakdown amongst the subagents we're using? That's super useful …”
@@ -923,6 +925,8 @@ Also mentioned: [225](session-1-2026-12-31.md#prompt-225), [227](session-1-2026-
 ## Ticket 82
 
 **An FPS counter in the top left corner, switched on from the settings page** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/82)
+
+*Asked for on the spot while reading laptop results, built by one agent and merged as built. The settings page needed tighter row spacing to fit the new row at 720 lines.*
 
 The owner's prompts:
 

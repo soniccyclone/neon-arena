@@ -30,13 +30,13 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | 1 | claude-opus-5-6 | subagents | 4,468 | 30,983,166 | 414,229,381 | 4,337,033 | $324.52 |
-| 1 | claude-fable-5-2 | main | 2,794 | 2,839,220 | 225,643,265 | 950,417 | $128.60 |
+| 1 | claude-fable-5-2 | main | 2,806 | 2,843,743 | 226,049,541 | 953,623 | $128.88 |
 | 1 | claude-sonnet-5-6 | subagents | 490 | 1,953,738 | 25,692,337 | 422,076 | $11.68 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 54 | 127,572 | 1,477,255 | 19,899 | $3.13 |
 | 3 | claude-fable-5-2 | main | 8 | 135,884 | 218,052 | 539 | $2.24 |
-| **All** |  |  | **7,854** | **36,196,913** | **667,347,775** | **5,769,095** | **$470.20** |
+| **All** |  |  | **7,866** | **36,201,436** | **667,754,051** | **5,772,301** | **$470.49** |
 
 ## The parts
 

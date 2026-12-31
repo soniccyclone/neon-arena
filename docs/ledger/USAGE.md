@@ -7,7 +7,7 @@ What delegating cost. Tokens are counted from each subagent's own transcript. To
 
 **Cost is an estimate at API list prices, not a bill.** It is worked out request by request from the
 [price list](https://platform.claude.com/docs/en/about-claude/pricing) as read on 2026-12-30.
-As a check, the same sum over all sessions, main conversations included, gives $470.20; the `ccusage` tool gives $470.20, a difference of 0.0 %.
+As a check, the same sum over all sessions, main conversations included, gives $470.49; the `ccusage` tool gives $470.49, a difference of 0.0 %.
 
 ## By model
 
