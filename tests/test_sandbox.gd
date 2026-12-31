@@ -412,6 +412,24 @@ func test_hammer_blast_recipe_shows_the_edge() -> void:
 	await _close()
 
 
+func test_hammer_spent_recipe() -> void:
+	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("hammer_spent"))
+	await _ticks(40)
+	app.session.controller.spectate = true
+	var me: Character = tools.player
+	var hammer: WeaponInstance = me.weapons.current
+	check(hammer.def.id == &"hammer" and hammer.magazine == 1, "one charge left")
+	for i: int in 100:
+		me.intent.fire_pressed = i < 3
+		await get_tree().physics_frame
+	check(not tools.bots.find("Near").alive, "the one in front is smashed")
+	check(hammer.is_depleted() and me.weapons.get_in_slot(3) == hammer and me.weapons.current != hammer, "spent, put away, still carried")
+	me.global_position = Vector3(2.5, 0.05, 4)
+	await _ticks(10)
+	check(hammer.magazine == 5, "the full one behind charges it: %d" % hammer.magazine)
+	await _close()
+
+
 func test_hammer_walk_in_recipe() -> void:
 	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("hammer_walk_in"))
 	app.session.controller.spectate = true

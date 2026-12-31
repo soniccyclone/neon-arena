@@ -359,6 +359,42 @@ func test_running_dry() -> void:
 	check(c.weapons.current.def.id == &"katana", "past an empty pistol to the katana")
 
 
+## Every weapon of the game: emptied by using it, it stays in its slot, and is left and taken like any other.
+func test_no_weapon_leaves_by_itself() -> void:
+	for file: String in ResourceLoader.list_directory("res://game/weapons/defs"):
+		var def: WeaponDef = load("res://game/weapons/defs".path_join(file)) as WeaponDef
+		if not def.uses_ammo():
+			continue
+		var c: Character = spawn(SPOT)
+		if c.weapons.get_weapon(def.id) == null:
+			c.weapons.take(def, 1, 0)
+		var held: WeaponInstance = c.weapons.get_weapon(def.id)
+		held.magazine = 1
+		held.reserve = 0
+		equip(c, def.id)
+		c.intent.fire_pressed = true
+		step([c], 1)
+		step([c], seconds(def.fire_interval) + 30)
+		check(held.is_depleted() and c.weapons.weapons.has(held), "%s: spent and still carried" % def.id)
+		check(c.weapons.current != held, "%s: another one came up" % def.id)
+		equip(c, def.id)
+		step([c], seconds(3.0))
+		check(c.weapons.current == held, "%s: can be drawn" % def.id)
+		var other: WeaponDef = def.duplicate() as WeaponDef
+		other.id = &"other"
+		var pickup: WeaponPickup = _lay(other, maxi(1, def.magazine_size), 0, c.global_position)
+		_use(c)
+		check(not pickup.available and c.weapons.get_weapon(def.id) == null, "%s: swapped" % def.id)
+		var left: Array[WeaponPickup] = _dropped()
+		check(left.size() == 1 and left[0].def == def and left[0].is_spent(), "%s: lies there" % def.id)
+		_run([c], seconds(rules.retake_delay_sec) + 1)
+		_use(c)
+		check(c.weapons.get_weapon(def.id) != null and c.weapons.get_weapon(def.id).is_depleted(), "%s: and is taken again" % def.id)
+		for p: WeaponPickup in _dropped():
+			p._remove()
+		c.free()
+
+
 func test_a_katana_drops_only_sometimes() -> void:
 	check(katana.death_drop_chance == 0.35, "about one death in three")
 	for def: WeaponDef in [SMG, SNIPER, load("res://game/weapons/defs/pistol.tres"), load("res://game/weapons/defs/hammer.tres")]:

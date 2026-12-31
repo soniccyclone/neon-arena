@@ -82,7 +82,7 @@ func test_audio_weapon_defs_are_complete() -> void:
 		var def: WeaponDef = load("res://game/weapons/defs/%s.tres" % id) as WeaponDef
 		var fields: Array[StringName] = [&"fire_sound", &"draw_sound", &"holster_sound"]
 		if def.kind == WeaponDef.Kind.MELEE:
-			fields.append_array([&"hit_sound", &"shockwave_sound", &"discard_sound"] if def.shockwave_radius > 0.0 else [&"hit_sound", &"wall_sound"])
+			fields.append_array([&"hit_sound", &"shockwave_sound", &"spent_sound", &"dry_sound"] if def.shockwave_radius > 0.0 else [&"hit_sound", &"wall_sound"])
 		else:
 			fields.append_array([&"dry_sound", &"reload_start_sound", &"reload_end_sound"])
 			fields.append_array([&"eject_sound"] if def.reload_per_round else [&"reload_mid_sound"])
@@ -291,9 +291,9 @@ func test_audio_hammer() -> void:
 	_run([a], 18)
 	_expect(def.shockwave_sound, "shockwave")
 	_expect(def.hit_sound, "crushing hit")
-	check(not _heard.has(def.discard_sound), "it lasts to the end of the swing")
+	check(not _heard.has(def.spent_sound), "it lasts to the end of the swing")
 	_run([a], 40)
-	_expect(def.discard_sound, "burning out")
+	_expect(def.spent_sound, "burning out")
 	check(def.shockwave_sound == SoundBank.HAMMER_SLAM and SoundBank.far_version(def.shockwave_sound) == SoundBank.HAMMER_FAR, "distant version")
 	check(SoundBank.category(def.shockwave_sound) == &"gun", "gun pool")
 
