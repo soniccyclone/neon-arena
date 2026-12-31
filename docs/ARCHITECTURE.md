@@ -126,8 +126,9 @@ jumping, walking and running never delay the refill. Refill starts `stamina_refi
 
 **The sea.** The arena has no walls at its edges. Its `KillZone` (`is_sea`) kills on the first touch, up to 0.3 m above the surface, with the cause `sea`: a kill for
 whoever threw the victim, else a suicide (waves in the feed, one death more, no score). `KillZone.sea_level` is the height of the surface, or -INF on maps without one.
-Going below it sets `character.in_sea` and emits `splashed(at)`, also for the dead (`Fx.splash`, `SoundBank.SPLASH`); bodies float (`CharacterMotor.tick_afloat`), weapons
-dropped into it are gone. A zone ignores what the physics server still reports about the place a character has just been moved away from (`placed_at_frame`): without that,
+Going below it sets `character.in_sea` and emits `splashed(at)`, also for the dead (`Fx.splash`, `SoundBank.SPLASH`); bodies float (`CharacterMotor.tick_afloat`, never more than `MAX_DIVE` deep:
+nothing is drawn under the water, so no camera goes there, the third-person one included), weapons
+dropped into it are gone, as are those dropped below the `drop_level` of a map without water. A zone ignores what the physics server still reports about the place a character has just been moved away from (`placed_at_frame`): without that,
 everybody whose body was still inside a zone (always in the sea, for 1.2 s below the roofs) died once more on respawning (`test_falls.gd`). The map script guarantees that nothing between the shore and the open sea can be stood on (`shore_check` in `arena.py`, `test_sea.gd`).
 
 **Crouch slide** (`CharacterSlide`, owned by the motor; `character.sliding`; the same for player and bots; numbers in the Slide group
@@ -476,7 +477,8 @@ frames after loading. After changing the GLB or movement hull, run `godot --head
 
 **Rooftops** (`game/maps/rooftops/`, layout and numbers in `assets/maps/README.md`). `rooftops.gd` does the same for its GLB, makes markers of the `spot_*` empties
 (places worth climbing to, e.g. `tp spot_crane_jib`), hangs blinking halos on the `halo_*` ones and sets the moonlight. One `KillZone` lies under the whole city, its top at
-`Rooftops.KILL_TOP`: nothing outside the roofs can be stood on. It is an `is_drop` zone: bots look out for it, but there is no water, and the cause is `world`. `night_sky.gd` is its `SkyDome`. After changing the GLB run `tools/bake_rooftops_nav.gd`. Pictures and draw calls:
+`Rooftops.KILL_TOP`: nothing outside the roofs can be stood on above it. Far below, the street and the neighbours' roofs are solid (`City/BelowBody`,
+left out by `bake_rooftops_nav.gd`): the dead come to rest there. It is an `is_drop` zone: bots look out for it, but there is no water, and the cause is `world`. `night_sky.gd` is its `SkyDome`. After changing the GLB run `tools/bake_rooftops_nav.gd`. Pictures and draw calls:
 `godot --path . res://game/maps/rooftops/rooftops_shots.tscn --resolution 1280x720 -- --autotest` (writes `docs/shots/rooftops_*.png`; `--shot=NAME`, `--empty`, `--shot-dir=DIR`).
 
 **Which map a match is on** is `MatchConfig.map`, a name in `MapList.SCENES` (`game/maps/map_list.gd`); the MAP row of the match setup sets it, or `--map=rooftops` on the command line.
