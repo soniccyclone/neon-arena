@@ -212,9 +212,14 @@ func test_only_a_picture() -> void:
 		c.intent.move = Vector2(0, 1)
 		c.intent.sprint = true
 		for i: int in 40:
+			# `move_and_slide` goes by the frame it is called in, so both are stepped in physics frames and differ in the drawing only.
+			await get_tree().physics_frame
 			step([c], 1)
 			if drawn == 1:
-				await _draw(c, 1)
+				var v: AvatarVisual = _visual(c)
+				v._update_state(DT)
+				v.animation_tree.advance(DT)
+				v.skeleton.advance(DT)
 			ways[drawn].append(c.position)
 			ways[drawn].append(c.velocity)
 		check(c.sprinting, "sprints")
