@@ -81,6 +81,7 @@ private:
 
 	godot::Vector3 get_eye() const;
 	double get_distance_left() const;
+	void act(double delta);
 	void do_roam();
 	bool keep_watch(double glance, bool flanking);
 	void sprint_to_travel();

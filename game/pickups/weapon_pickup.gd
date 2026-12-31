@@ -10,6 +10,10 @@ signal taken(by: Character)
 
 const TUNING: PickupTuning = preload("res://game/pickups/pickup_tuning.tres")
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 ## Every pickup in the tree, also those waiting to come back.
 static var all: Array[WeaponPickup] = []
 ## In a net match: tells the others, or on a client asks the host. Null otherwise.
@@ -209,6 +213,13 @@ func _choose_watch() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if perf_on: # Once more, as a zone.
+		perf_on = false
+		perf_core.enter(PerfZones.Id.PICKUP)
+		_physics_process(delta)
+		perf_core.leave()
+		perf_on = true
+		return
 	_tick_clocks(delta)
 	if not available:
 		return
@@ -310,6 +321,13 @@ func is_underfoot(c: Character) -> bool:
 
 
 func _process(delta: float) -> void:
+	if perf_on: # Once more, as a zone.
+		perf_on = false
+		perf_core.enter(PerfZones.Id.SPIN)
+		_process(delta)
+		perf_core.leave()
+		perf_on = true
+		return
 	if not _look.visible:
 		return
 	# For the one who has to wait it lies still and without its glow until they can take it back.

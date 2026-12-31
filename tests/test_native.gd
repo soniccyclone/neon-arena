@@ -36,5 +36,19 @@ func test_without_the_library() -> void:
 
 ## A library that Godot does not know of would leave everybody on the scripts without a word.
 func test_a_built_library_is_loaded() -> void:
-	var built: bool = FileAccess.file_exists("res://game/native/bin/libneon_native.linux.template_debug.x86_64.so")
-	check(ClassDB.class_exists(Native.PROBE) == built or not OS.has_feature("linux"), "built: %s, C++ part: %s" % [built, Native.describe()])
+	const FOLDER: String = "res://game/native/bin/"
+	const NAME: String = "libneon_native.linux.template_debug%s.x86_64.so"
+	var dev: bool = FileAccess.file_exists(FOLDER + NAME % ".dev")
+	var normal: bool = FileAccess.file_exists(FOLDER + NAME % "")
+	if not OS.has_feature("linux"):
+		check(true, "only looked at on Linux")
+		return
+	check(ClassDB.class_exists(Native.PROBE) == (dev or normal), "built: %s, C++ part: %s" % [dev or normal, Native.describe()])
+	# Which of the two is what the list says, and only one of them has the instrumentation in it.
+	if dev or normal:
+		var list: String = FileAccess.get_file_as_string(FOLDER + "neon_native.gdextension")
+		check(ClassDB.class_exists(&"NeonPerf") == list.contains(NAME % ".dev"), "the flavour that the list names")
+	for flavour: String in ["", ".dev"]:
+		if FileAccess.file_exists(FOLDER + NAME % flavour):
+			var has: bool = FileAccess.get_file_as_bytes(FOLDER + NAME % flavour).hex_encode().contains("NeonPerf".to_ascii_buffer().hex_encode())
+			check(has == (flavour == ".dev"), "instrumentation in %s: %s" % [NAME % flavour, has])

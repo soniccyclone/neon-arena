@@ -45,8 +45,14 @@ func _add_general() -> void:
 	_console.add("help", [_arg("[command]", _names)], "lists the commands, or explains one", NONE, _help)
 	_console.add_variable("cheats", "bool", "1 allows cheats in a normal match, until it ends", ["game"],
 			func() -> bool: return _console.cheats, _set_cheats)
-	_console.add_variable("perf", "bool", "1 shows live numbers about the frame rate during a match", NONE,
-			func() -> bool: return UserSettings.perf_overlay, func(on: bool) -> void: UserSettings.set_value(&"perf_overlay", on))
+	_console.add_variable("perf", "int", "what the screen shows about where the time goes: 1 numbers, 2 budget bars too, 3 the last frames too, 0 nothing", NONE,
+			func() -> int: return UserSettings.perf_overlay, _set_perf)
+	_console.add_variable("perf_record", "bool", "1 measures this match and the next ones for the performance report, 0 no more (what else needs it goes on)", NONE,
+			func() -> bool: return _console.app.perf.recording if _console.app != null else Perf.asked, _set_perf_record)
+	_console.add("perf_level", [_arg("[name]", func() -> PackedStringArray: return PackedStringArray(Perf.SWITCH_NAMES.keys())), _arg("[on:bool]")],
+			"measures more closely, each costs something: lists the levels, or switches one", NONE, _perf_level)
+	_console.add("perf_tour", [_arg("[what:rest]")],
+			"what does each thing cost: plays the same stretch again and again without one of them. Ends this match. `perf_tour list` for the names, `perf_tour long`", NONE, _perf_tour)
 	_console.add_variable("fps", "bool", "1 shows the frame rate and the 1 % low in the top left corner", NONE,
 			func() -> bool: return UserSettings.fps_counter, func(on: bool) -> void: UserSettings.set_value(&"fps_counter", on))
 	_console.add("perf_switch", [_arg("[name]", func() -> PackedStringArray: return PackedStringArray(PerfSwitches.LIST.keys())), _arg("[on:bool]")],
@@ -66,6 +72,53 @@ func _set_cheats(on: bool) -> Variant:
 		_tools().free() # Ends whatever was cheated.
 	_console.cheats = on
 	return null
+
+
+func _set_perf(level: int) -> Variant:
+	if level < 0 or level > PerfOverlay.LEVELS:
+		return DevConsole.fail("perf is 0 to %d" % PerfOverlay.LEVELS)
+	UserSettings.set_value(&"perf_overlay", level)
+	if level > 0 and not Perf.is_available():
+		return DevConsole.Result.new(true, "perf = %d, but only the time of a frame: %s" % [level, Perf.why_not()])
+	return null
+
+
+func _set_perf_record(on: bool) -> Variant:
+	Perf.asked = on
+	if _console.app != null:
+		_console.app.update_perf()
+	return DevConsole.Result.new(true, "perf_record = true, but only the frame times: " + Perf.why_not()) if on and not Perf.is_available() else null
+
+
+func _perf_tour(args: Array) -> Variant:
+	if _console.app == null:
+		return DevConsole.fail("only in the game itself")
+	var spec: String = ",".join(PackedStringArray(args))
+	if spec == "list":
+		var lines: PackedStringArray = []
+		for name: String in PerfTourItems.LIST:
+			lines.append("%-12s %s" % [name, PerfTourItems.LIST[name][0]])
+		return "\n".join(lines) + "\nand the names of perf_switch"
+	var error: String = _console.app.start_perf_tour(spec)
+	return DevConsole.fail(error) if not error.is_empty() else "the tour begins; Esc ends it, the result will be here: %s" % ProjectSettings.globalize_path(PerfTour.FOLDER)
+
+
+func _perf_level(args: Array) -> Variant:
+	var help: Dictionary[String, String] = {
+		"detail": "zones inside zones: single steps of bots and characters", "queries": "every question to the engine by itself: who asks, how long it takes",
+		"slow": "keeps the frames that take too long with all their zones", "frames": "all zones of every frame, as a table beside the report",
+		"trace": "%.0f s for a trace viewer, beside the report" % Perf.trace_sec}
+	if not Perf.is_available():
+		return DevConsole.fail(Perf.why_not())
+	if args.size() > 1:
+		Perf.turn(Perf.SWITCH_NAMES[args[0]], args[1])
+		if _console.app != null:
+			_console.app.update_perf()
+	var lines: PackedStringArray = []
+	for name: String in Perf.SWITCH_NAMES:
+		if args.is_empty() or args[0] == name:
+			lines.append("%-10s %d  %s" % [name, int(Perf.has(Perf.SWITCH_NAMES[name])), help[name]])
+	return "\n".join(lines)
 
 
 func _perf_switch(args: Array) -> Variant:

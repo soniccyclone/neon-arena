@@ -16,6 +16,10 @@ const JUMP_EASE_SEC: float = 0.1
 ## The third-person camera stays this far above a sea: it may swing low behind a body that floats in it.
 const SEA_CLEARANCE: float = 0.15
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 @export var tuning: ViewTuning = preload("res://game/tuning/view.tres")
 ## false: the player's keys and mouse do nothing (menus, match over).
 @export var input_enabled: bool = true: set = set_input_enabled
@@ -291,6 +295,12 @@ func set_view(view: Vector2) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if perf_on: perf_core.enter(PerfZones.Id.INPUT)
+	_read_keys(delta)
+	if perf_on: perf_core.leave()
+
+
+func _read_keys(delta: float) -> void:
 	selector.tick(delta)
 	if spectate:
 		return
@@ -340,8 +350,10 @@ func _wants_aim() -> bool:
 
 
 func _process(delta: float) -> void:
+	if perf_on: perf_core.enter(PerfZones.Id.CAMERA)
 	_look_with_stick(delta)
 	_update_camera(delta)
+	if perf_on: perf_core.leave()
 
 
 func _update_camera(delta: float) -> void:

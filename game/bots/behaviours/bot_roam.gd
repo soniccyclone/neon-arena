@@ -13,6 +13,10 @@ const FLANK_TO: float = 0.72
 ## How far sidesteps may take a bot on watch from its point before it walks back.
 const WATCH_RADIUS: float = 2.5
 
+## Set by `Perf`, see there.
+static var perf_deep: bool = false
+static var perf_core: RefCounted
+
 var _point: int = -1
 var _linger_until: float = 0.0
 var _arrived: bool = false
@@ -71,7 +75,9 @@ func think() -> void:
 		_point = -1
 	if _point < 0:
 		if brain.may_search():
+			if perf_deep: perf_core.enter(PerfZones.Id.PLACE)
 			_pick_point()
+			if perf_deep: perf_core.leave()
 		return
 	if brain.nav.has_arrived() and not _arrived:
 		_arrived = true
@@ -82,7 +88,9 @@ func think() -> void:
 			_ambush = brain.rng.randf() < brain.tuning.ambush_chance
 			_linger_until = brain.now + (brain.rng.randf_range(0.5, 1.0) * brain.tuning.ambush_sec if _ambush else 0.0)
 	if _arrived and (brain.now >= _linger_until or (_flanking and brain.was_hurt_recently(0.5))) and brain.may_search():
+		if perf_deep: perf_core.enter(PerfZones.Id.PLACE)
 		_pick_point()
+		if perf_deep: perf_core.leave()
 
 
 func tick(_delta: float) -> void:

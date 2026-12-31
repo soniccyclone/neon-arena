@@ -38,6 +38,12 @@ const CELL_GRAVITY: float = 14.0
 const CELL_FADE_SEC: float = 0.5
 const CELL_BURNT_GLOW: float = 0.1
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_counting: bool = false
+static var perf_asks: bool = false
+static var perf_core: RefCounted
+
 ## Positional and flat voice pools (game/audio/world_audio.gd).
 var sounds: WorldAudio = WorldAudio.new()
 
@@ -129,6 +135,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if perf_on: perf_core.enter(PerfZones.Id.FX)
 	for t: Tracer in _tracers:
 		if t.mesh.visible:
 			_advance_tracer(t, delta)
@@ -143,6 +150,7 @@ func _process(delta: float) -> void:
 	for c: Cell in _cells:
 		if c.mesh.visible:
 			_advance_cell(c, delta)
+	if perf_on: perf_core.leave()
 
 
 ## `width_scale` thickens it. With `trail_sec` the path stays behind it for that long, fading. With `held` its first picture is the one
@@ -264,7 +272,9 @@ func eject_cell(source: MeshInstance3D, at: Transform3D, velocity: Vector3, team
 	c.axis = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1) + 0.01).normalized()
 	c.spin = randf_range(11.0, 17.0)
 	var below: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at.origin, at.origin + Vector3.DOWN * 4.0, Layers.WORLD)
+	if perf_counting: perf_core.ask(PerfZones.Id.ASK_CELL)
 	var ground: Dictionary = get_world_3d().direct_space_state.intersect_ray(below)
+	if perf_asks: perf_core.leave()
 	c.floor_y = ground.position.y + 0.03 if not ground.is_empty() else -INF
 	c.age = 0.0
 	c.mesh.visible = true

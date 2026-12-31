@@ -28,8 +28,12 @@ var session: MatchSession
 var console: DevConsole
 ## Its screen and the developer menu. Comes and goes with `console`.
 var dev_ui: DevUi
-## Measures every match; `PerfReport` makes the report.
+## Measures a match when something asks for it (`wants_perf`); `PerfReport` makes the report.
 var perf: PerfRecorder = PerfRecorder.new()
+## Endings of what was saved beside the last report (`PerfReport.COMPANIONS`).
+var perf_files: PackedStringArray = []
+## While it runs, every match is one of its stretches.
+var perf_tour: PerfTour
 
 var _ui: CanvasLayer = CanvasLayer.new()
 var _menu: Control
@@ -38,6 +42,12 @@ var _team: int = 0
 var _in_sandbox: bool = false
 ## Where the performance report was opened from.
 var _perf_from: StringName = &""
+## Looking at the report during a match has it measured to its end.
+var _measure_this_match: bool = false
+## A match is being played: not over yet, nor its results on the screen.
+var _in_match: bool = false
+var _match_began: int = 0
+var _overlay: PerfOverlay
 ## Client: the match that the host has called us into.
 var _welcome: NetCodec.Welcome
 ## The address used last to join.
@@ -52,6 +62,7 @@ func _ready() -> void:
 	_read_args()
 	_add_perf()
 	UserSettings.changed.connect(_update_console)
+	UserSettings.changed.connect(update_perf)
 	InputDevice.pad_lost.connect(on_focus_lost)
 	Net.welcomed.connect(_on_welcomed)
 	Net.closed.connect(_on_net_closed)
@@ -61,6 +72,8 @@ func _ready() -> void:
 		_show_for_screenshot(StringName(shot))
 	elif recipe != null:
 		launch_sandbox(SandboxRecipe.load_id(recipe))
+	elif CmdArgs.extra.has("perf-tour"):
+		_tour_and_quit()
 	elif CmdArgs.extra.has("host") or CmdArgs.extra.has("join"):
 		net_role = &"host" if CmdArgs.extra.has("host") else &"join"
 		launch_match()
@@ -211,7 +224,12 @@ func show_settings(from_pause: bool = false) -> void:
 func show_perf() -> void:
 	var over_game: bool = session != null
 	_perf_from = screen
-	_show(&"perf", PerfScreen.new(save_perf_report() if perf.has_data() else null, over_game))
+	var report: PerfReport = save_perf_report() if perf.has_data() else null
+	var idle: bool = not perf.recording
+	if _in_match:
+		_measure_this_match = true
+		update_perf()
+	_show(&"perf", PerfScreen.new(report, over_game, idle and perf.recording))
 
 
 ## Loading screen, then a fresh match with the current options. Also used for rematch and restart. To join one we have to ask first;
@@ -235,7 +253,8 @@ func _launch(start: Callable) -> void:
 	if screen == &"loading":
 		return
 	end_session()
-	perf.mark_loading()
+	if wants_perf():
+		perf.mark_loading()
 	_show(&"loading", LoadingScreen.new())
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -260,6 +279,8 @@ func start_match() -> void:
 		session.warmup_sec = 0.25
 	if CmdArgs.extra.has("warmup"):
 		session.warmup_sec = CmdArgs.extra["warmup"].to_float()
+	if (CmdArgs.is_perf_run() or perf_tour != null) and not Net.is_active():
+		session.seed_value = CmdArgs.get_perf_seed()
 	session.finished.connect(_on_match_finished)
 	add_child(session)
 	session.add_child(MatchHud.new(session))
@@ -267,7 +288,7 @@ func start_match() -> void:
 	take_mouse()
 	if CmdArgs.extra.has("watch"):
 		session.add_child(MatchWatch.new(session))
-	perf.start(session)
+	_start_perf()
 	if dev_ui != null:
 		dev_ui.on_session_started()
 
@@ -282,7 +303,7 @@ func start_sandbox(recipe: SandboxRecipe) -> void:
 	session = sandbox
 	add_child(sandbox)
 	AudioHook.music(&"match")
-	perf.start(session)
+	_start_perf()
 	take_mouse()
 	dev_ui.on_session_started()
 
@@ -291,7 +312,7 @@ func start_sandbox(recipe: SandboxRecipe) -> void:
 func end_session() -> void:
 	if session == null:
 		return
-	_end_perf()
+	_leave_perf()
 	Net.shut_match()
 	get_tree().paused = false
 	_release_mouse()
@@ -380,7 +401,7 @@ func _on_match_finished(winning_team: int) -> void:
 func _show_results(winning_team: int, of: MatchSession) -> void:
 	if session == null or session != of:
 		return
-	_end_perf()
+	_leave_perf()
 	get_tree().paused = false
 	_release_mouse()
 	_show(&"results", ResultsScreen.new(session, winning_team))
@@ -395,10 +416,51 @@ func _release_mouse() -> void:
 
 func _add_perf() -> void:
 	add_child(perf)
-	add_child(PerfOverlay.new(perf))
-	perf.run_sec = CmdArgs.get_perf_run_sec()
+	_overlay = PerfOverlay.new(perf)
+	add_child(_overlay)
 	perf.run_ended.connect(_on_perf_run_ended)
 	get_tree().create_timer(0.0).timeout.connect(perf.mark_launched)
+
+
+## Whether this match is to be measured. Nothing of that runs otherwise.
+func wants_perf() -> bool:
+	if CmdArgs.is_perf_run() or perf_tour != null:
+		return true
+	var needed: bool = Perf.is_available() and (Perf.switches != 0 or PerfOverlay.get_level() > 0)
+	return not Perf.disabled and (needed or Perf.asked or _measure_this_match or UserSettings.measure_matches)
+
+
+## Begins or ends measuring in the middle of a match, after something has changed what `wants_perf` says.
+func update_perf() -> void:
+	perf.apply_switches()
+	if not _in_match or wants_perf() == perf.recording:
+		return
+	if perf.recording:
+		_end_perf()
+	else:
+		perf.start(session)
+		perf.began_sec = float(Engine.get_physics_frames() - _match_began) / Engine.physics_ticks_per_second
+
+
+func _start_perf() -> void:
+	_in_match = true
+	_overlay.in_match = true
+	_match_began = Engine.get_physics_frames()
+	if not wants_perf():
+		perf.forget()
+		return
+	if CmdArgs.is_perf_run():
+		# The same work on every machine. One that is too slow for real time gets as much time again, twice.
+		perf.run_ticks = int(CmdArgs.get_perf_run_sec() * Engine.physics_ticks_per_second)
+		perf.run_sec = CmdArgs.get_perf_run_sec() * 3.0
+	perf.start(session)
+
+
+func _leave_perf() -> void:
+	_end_perf()
+	_in_match = false
+	_overlay.in_match = false
+	_measure_this_match = false
 
 
 ## Files belong to matches somebody played: not to tests, scripted runs and the sandbox.
@@ -419,6 +481,8 @@ func save_perf_report() -> PerfReport:
 	if error != OK:
 		push_warning("App: cannot write the performance report: %s" % error_string(error))
 		report.file_path = ""
+	else:
+		perf_files = perf.store_beside(report)
 	perf.file_path = report.file_path
 	return report
 
@@ -428,6 +492,48 @@ func _on_perf_run_ended() -> void:
 	perf.stop()
 	var report: PerfReport = save_perf_report()
 	print("\n%s\n\nfull report: %s" % [report.text.get_slice("\nMATCH\n", 0).strip_edges(), ProjectSettings.globalize_path(report.file_path)])
+	print("fingerprint: %s" % perf.fingerprint.get_text())
+	for ending: String in perf_files:
+		print("beside it:   *%s (%.1f MB)" % [ending, FileAccess.get_size(report.file_path.trim_suffix(".txt") + ending) / 1048576.0])
+	get_tree().quit()
+
+
+## Why there can be no tour now, or "". It begins with the next frame, and ends in the main menu or, from the command line, the game.
+func start_perf_tour(spec: String) -> String:
+	var error: String = "a tour is running" if perf_tour != null else PerfTour.get_error(spec)
+	if error.is_empty():
+		_tour.call_deferred(spec)
+	return error
+
+
+func _tour(spec: String) -> PerfTour:
+	end_session()
+	net_role = &""
+	perf_tour = PerfTour.new(self, spec)
+	add_child(perf_tour)
+	print(perf_tour.get_announcement())
+	await perf_tour.run()
+	var tour: PerfTour = perf_tour
+	perf_tour = null
+	if tour.cancelled:
+		print("tour: ended early, nothing is saved")
+	else:
+		print("\n%s\nsaved as: %s" % [tour.text, ProjectSettings.globalize_path(tour.file_path)])
+	if not CmdArgs.extra.has("perf-tour"):
+		get_tree().paused = false
+		show_main("TOUR ENDED EARLY" if tour.cancelled else "TOUR SAVED: %s" % ProjectSettings.globalize_path(tour.file_path))
+	tour.queue_free()
+	return tour
+
+
+func _tour_and_quit() -> void:
+	var spec: String = CmdArgs.extra["perf-tour"]
+	var error: String = "not with --host or --join" if CmdArgs.extra.has("host") or CmdArgs.extra.has("join") else PerfTour.get_error(spec)
+	if not error.is_empty():
+		printerr("--perf-tour: " + error)
+		get_tree().quit.call_deferred(1)
+		return
+	await _tour(spec)
 	get_tree().quit()
 
 
@@ -515,7 +621,7 @@ func _apply_config() -> void:
 	config.difficulty = options[&"difficulty"]
 	if screen != &"loading" and screen != &"results" and options[&"team"] >= 0:
 		_team = options[&"team"]
-	if CmdArgs.is_perf_run(): # Goes on for as long as asked.
+	if CmdArgs.is_perf_run() or perf_tour != null: # Goes on for as long as asked.
 		config.kill_limit = 999
 		config.time_limit_sec = 0.0
 	config.player_team = _team

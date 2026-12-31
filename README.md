@@ -193,20 +193,33 @@ frame rate and the 1 % low, the rate of the slowest 1 % of the frames of the las
 
 ## Performance report
 
-Is the game too slow on your computer? Every match is measured. **Esc > PERFORMANCE REPORT** (also on the results screen and under Settings) shows the frame rate, what limits it
-and what costs the most. COPY puts the whole report on the clipboard to paste into a message or an issue; OPEN FOLDER shows the saved files, one for each of the last 10 matches. It lists your hardware, driver, screen and video settings, and nothing that names you or your computer. LIVE NUMBERS shows a few of them during the match.
+Is the game too slow on your computer? Take the **dev build**: the download with `-dev-` in its name, whose version ends in `.dev`. It is the same game, just as fast, plays with everybody else, and can measure where the time goes.
+It measures when asked: with one of the options below, with **Esc > PERFORMANCE REPORT > TIMING ON SCREEN** or **MEASURE EVERY MATCH**, or from the moment you open that screen. It shows the frame rate, what limits it
+and what costs the most. COPY puts the whole report on the clipboard to paste into a message or an issue; OPEN FOLDER shows the saved files, one for each of the last 10 measured matches. It has
+neutral facts only: number of cores, clock while playing, power source, system, settings. It names neither you nor your computer nor the models of its parts. Nothing is sent anywhere.
 
-For a run that can be repeated, start the download from a terminal in its folder. A bot plays for you for 60 seconds with your own settings, then the game prints a summary and
-the place of the full report, and closes:
+The normal build has no instrumentation. Its report has frame rate, frame times, drawing and memory, and says for the rest that you need the dev build. The FPS counter works in both.
+
+For a run that can be repeated, start the download from a terminal in its folder. A bot plays for you for 60 seconds with your own settings, always the same match, then the game prints a
+summary and the place of the full report, and closes:
 
 ```
-./neon-arena.x86_64 -- --perf-run --map=rooftops                               # Linux
-.\neon-arena.exe -- --perf-run --map=rooftops                                  # Windows; prints nothing, the report is in %APPDATA%\Godot\app_userdata\Neon Arena\perf
-"Neon Arena.app/Contents/MacOS/Neon Arena" -- --perf-run --map=rooftops        # macOS
-godot --path . -- --perf-run --map=rooftops                                    # from this folder
+./neon-arena.x86_64 -- --perf-run --perf-label=laptop-battery                               # Linux
+.\neon-arena.exe -- --perf-run --perf-label=laptop-battery                                  # Windows; prints nothing, the report is in %APPDATA%\Godot\app_userdata\Neon Arena\perf
+"Neon Arena.app/Contents/MacOS/Neon Arena" -- --perf-run --perf-label=laptop-battery        # macOS
+godot --path . -- --perf-run --perf-label=laptop-battery                                    # from this folder
 ```
 
-`--perf-run=30` measures for 30 seconds; without `--map` it is the lighthouse arena.
+`--perf-label` is what you call this machine or run. `--perf-run=30` measures for 30 seconds, `--map=rooftops` on the other map, `--perf-seed=2` another match (0: a different one every time).
+
+| add this | and you get |
+|---|---|
+| `--perf-tour` instead of `--perf-run` | the same stretch again and again, each time without one thing (HUD, shadows, characters, poses, effects, sound, sky, map, ...): what each of them costs. About 5 minutes; `--perf-tour=hud,sky` for less |
+| `--perf-overlay=1`, `2`, `3` | on the screen: numbers and the dearest zones; bars against the time there is; the last frames as a graph. Also under PERFORMANCE REPORT, TIMING ON SCREEN |
+| `--perf-levels=slow` | frames over 33 ms (`--perf-slow-ms=20`) with everything that was in them, in the report and as `*_slow.json` |
+| `--perf-trace=10@20` | 10 seconds from second 20 on as `*_trace.json`, up to 30 MB: open it at ui.perfetto.dev or speedscope.app (both read it on your computer) |
+
+Two versions side by side, three runs each: `tools/perf_compare.py --before a1.json a2.json a3.json --after b1.json b2.json b3.json` with the `.json` files beside the reports.
 
 ## Developer tools
 
@@ -237,7 +250,7 @@ godot --path . -- --sandbox=hammer_ledge             # --sandbox alone: the empt
 | weapons on the ground | `pickup`, `pad`, `pickup_clear` |
 | world | `timescale`, `pause`, `step`, `freecam`, `show`, `damage_reset`, `respawn_at`, `respawn_delay` |
 | recipes | `recipe_load`, `recipe_save`, `recipe_list`, `notes`, `map` |
-| console | `help`, `clear`, `cheats`, `perf`, `fps` |
+| console | `help`, `clear`, `cheats`, `perf`, `perf_level`, `perf_tour`, `fps` |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section Sandbox, has the details, the format of recipes and how to add commands.
 
@@ -287,7 +300,7 @@ clients without windows on this machine and compares what they saw of each other
 Downloads for Windows, Linux and macOS are attached to the GitHub releases. They are made by the
 `Release` workflow (`.github/workflows/release.yml`), which only runs when started by hand: the
 "Run workflow" button on the Actions page, or `gh workflow run release.yml`. It runs the tests and
-creates a release with the three downloads; its options switch each part off (`-f tests=false`,
+creates a release with a normal and a dev build for each of the three systems; its options switch each part off (`-f tests=false`,
 `-f downloads=false`) or name the release (`-f tag=v0.2`). The macOS build is not signed with an
 Apple developer account.
 

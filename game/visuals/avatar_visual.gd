@@ -21,6 +21,10 @@ const MIN_TUMBLE: float = 0.6
 const SEEN_RADIUS: float = 2.2
 
 @export_group("Authored ground speeds (male), m/s")
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 @export var run_anim_speed: float = 2.9
 @export var sprint_anim_speed: float = 6.33
 @export var back_anim_speed: float = 2.0
@@ -118,6 +122,15 @@ func get_muzzle_position() -> Vector3:
 
 
 func _process(delta: float) -> void:
+	if perf_on: # Once more, as a zone.
+		perf_on = false
+		perf_core.enter(PerfZones.Id.AVATAR)
+		_process(delta)
+		if not _asleep:
+			perf_core.count(PerfZones.Count.POSED, 1)
+		perf_core.leave()
+		perf_on = true
+		return
 	if model == null:
 		return
 	if PerfSwitches.pose_only_seen and not _is_seen():

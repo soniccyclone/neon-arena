@@ -99,7 +99,7 @@ func test_text_changes_twice_a_second() -> void:
 
 func test_shows_in_a_match_and_goes() -> void:
 	UserSettings.fps_counter = false
-	UserSettings.perf_overlay = false
+	UserSettings.perf_overlay = 0
 	await _play(0.1)
 	check(not _overlay().visible, "off: nothing")
 	UserSettings.set_value(&"fps_counter", true)
@@ -126,7 +126,7 @@ func test_shows_in_a_match_and_goes() -> void:
 
 func test_with_and_without_live_numbers() -> void:
 	UserSettings.fps_counter = false
-	UserSettings.perf_overlay = true
+	UserSettings.perf_overlay = 1
 	await _play()
 	check(_shown(_live()) and not _counter().visible, "live numbers alone")
 	check(_live().position == PerfOverlay.PLACE and _live().text.contains(" fps "), "where and as they were: %s" % _live().text)
@@ -142,7 +142,7 @@ func test_with_and_without_live_numbers() -> void:
 ## Nothing of the HUD is where the counter is, at the smallest layout there is (1280x720; larger windows stretch or widen it).
 func test_clear_of_the_hud() -> void:
 	UserSettings.fps_counter = true
-	UserSettings.perf_overlay = false
+	UserSettings.perf_overlay = 0
 	await _play()
 	_counter().text = PerfOverlay.get_counter_text(9999, 9999)
 	await _frames()
@@ -188,7 +188,7 @@ func test_by_the_settings_row() -> void:
 
 func test_command_line_and_console() -> void:
 	UserSettings.fps_counter = false
-	UserSettings.perf_overlay = false
+	UserSettings.perf_overlay = 0
 	CmdArgs.extra["fps"] = ""
 	await _play()
 	check(_shown(_counter()) and _has_counter_shape(_counter().text), "--fps: %s" % _counter().text)
@@ -205,7 +205,7 @@ func test_command_line_and_console() -> void:
 
 func test_sandbox_and_net_match() -> void:
 	UserSettings.fps_counter = true
-	UserSettings.perf_overlay = false
+	UserSettings.perf_overlay = 0
 	await _open()
 	await _wait(0.8)
 	check(_shown(_counter()) and _has_counter_shape(_counter().text), "in the sandbox: %s" % _counter().text)
@@ -216,7 +216,7 @@ func test_sandbox_and_net_match() -> void:
 	check(app.session is NetSession and _shown(_counter()) and _has_counter_shape(_counter().text), "in a net match: %s" % _counter().text)
 	var line: Label = (app.session as NetSession)._address_line
 	check(line.position.y >= _counter().get_global_rect().end.y, "the host's address is under it: %s" % line.position)
-	UserSettings.set_value(&"perf_overlay", true)
+	UserSettings.set_value(&"perf_overlay", 1)
 	await _wait(0.5)
 	await _ticks(2)
 	check(line.position.y >= _live().get_global_rect().end.y, "and under the live numbers: %s" % line.position)

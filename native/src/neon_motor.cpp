@@ -25,7 +25,7 @@ void NeonMotor::_bind_methods() {
 								 "sprinting"),
 			&NeonMotor::tick);
 	ClassDB::bind_method(D_METHOD("setup_run", "intent", "sights", "kill_zone"), &NeonMotor::setup_run);
-	ClassDB::bind_method(D_METHOD("run", "delta", "timed"), &NeonMotor::run);
+	ClassDB::bind_method(D_METHOD("run", "delta"), &NeonMotor::run);
 	ClassDB::bind_method(D_METHOD("tick_dead", "delta"), &NeonMotor::tick_dead);
 	ClassDB::bind_method(D_METHOD("knock_back", "impulse"), &NeonMotor::knock_back);
 	ClassDB::bind_method(D_METHOD("reset"), &NeonMotor::reset);
@@ -200,6 +200,7 @@ double NeonMotor::get_horizontal_speed() const {
 }
 
 bool NeonMotor::can_stand() const {
+	NEON_ASK(ASK_STAND);
 	return !body->test_move(body->get_global_transform(), UP * (tuning.stand_height - tuning.crouch_height));
 }
 
@@ -447,7 +448,7 @@ void NeonMotor::update_crouch(bool wanted) {
 		}
 		return;
 	}
-	if (airborne && !body->test_move(body->get_global_transform(), Vector3(0, -1, 0) * shift)) {
+	if (airborne && !test_step(body->get_global_transform(), Vector3(0, -1, 0) * shift)) {
 		shift_feet(-shift);
 		crouching = false;
 		body->call("set_crouching", false);

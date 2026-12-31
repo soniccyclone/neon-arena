@@ -14,6 +14,10 @@ const REACH: PickupTuning = WeaponPickup.TUNING
 ## Lower or higher than the ground under the body by more than this, the place in front of it is another floor.
 const SAME_FLOOR: float = 0.6
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 static var tuning: HealthDropTuning = preload("res://game/pickups/health_drop_tuning.tres")
 ## Those lying there now, the oldest first.
 static var all: Array[HealthDrop] = []
@@ -132,6 +136,13 @@ func choose_watch() -> void:
 
 ## The same as `NeonPickupWatch`: change one, change the other.
 func _physics_process(delta: float) -> void:
+	if perf_on: # Once more, as a zone.
+		perf_on = false
+		perf_core.enter(PerfZones.Id.PICKUP)
+		_physics_process(delta)
+		perf_core.leave()
+		perf_on = true
+		return
 	_tick_clocks(delta)
 	if not available:
 		return
@@ -209,6 +220,13 @@ func remove() -> void:
 
 
 func _process(delta: float) -> void:
+	if perf_on: # Once more, as a zone.
+		perf_on = false
+		perf_core.enter(PerfZones.Id.SPIN)
+		_process(delta)
+		perf_core.leave()
+		perf_on = true
+		return
 	_age += delta
 	_look.position.y = REACH.dropped_hover_height + sin(_age * 2.0) * REACH.bob_height
 	_look.rotation.y = _age * deg_to_rad(REACH.turn_deg_per_sec)

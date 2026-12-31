@@ -11,6 +11,10 @@ const HIDDEN_RANGE: float = 45.0
 const LOOK_INTERVAL: float = 0.2
 const FONT_SIZE: int = 14
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var _session: MatchSession
 var _in_view: Dictionary[Character, bool] = {}
 var _next_look: float = 0.0
@@ -36,6 +40,12 @@ func _is_marked(c: Character) -> bool:
 
 
 func _draw() -> void:
+	if perf_on: perf_core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if perf_on: perf_core.leave()
+
+
+func _paint() -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
 		return

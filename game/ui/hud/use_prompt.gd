@@ -8,6 +8,10 @@ const AT: float = 0.66
 const HEIGHT: float = 34.0
 const FONT_SIZE: int = 17
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var text: String = ""
 ## The key or button it names.
 var _key: String = ""
@@ -46,6 +50,12 @@ func get_key_width() -> float:
 
 
 func _draw() -> void:
+	if perf_on: perf_core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if perf_on: perf_core.leave()
+
+
+func _paint() -> void:
 	if text.is_empty():
 		return
 	var width: float = HudStyle.text_width(text, FONT_SIZE)

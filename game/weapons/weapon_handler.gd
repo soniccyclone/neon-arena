@@ -7,6 +7,10 @@ extends Node
 ## A semi-auto click this long before the weapon is ready still fires.
 const PRESS_BUFFER_SEC: float = 0.12
 
+## Set by `Perf`, see there.
+static var perf_deep: bool = false
+static var perf_core: RefCounted
+
 @export var loadout: LoadoutDef = preload("res://game/weapons/default_loadout.tres")
 @export var pickup_tuning: PickupTuning = preload("res://game/pickups/pickup_tuning.tres")
 
@@ -433,7 +437,10 @@ func _shoot() -> void:
 		current.magazine -= 1
 		_ran_dry = current.is_depleted()
 	var direction: Vector3 = _apply_spread(character.get_aim_basis(), get_spread_deg())
+	if perf_deep: perf_core.enter(PerfZones.Id.SHOT)
 	var shot: ShotResult = Hitscan.shoot(character, character.get_eye_position(), direction, def.max_range)
+	if perf_deep: perf_core.leave()
+	if Perf.recording: Perf.core.count(PerfZones.Count.SHOTS, 1)
 	_shot_spread = minf(def.spread_max, _shot_spread + def.spread_per_shot)
 	recoil.y = minf(deg_to_rad(def.recoil_max), recoil.y + deg_to_rad(def.recoil_pitch))
 	recoil.x += deg_to_rad(_rng.randf_range(-def.recoil_yaw, def.recoil_yaw))

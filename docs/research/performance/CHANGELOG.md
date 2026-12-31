@@ -333,3 +333,33 @@ Of 58 figures one differs by more than 2 standard errors (weapons and rounds fet
 
 Of 0.62 ms about 0.31 are characters, weapons and pickups, 0.25 bots, 0.07 the physics engine. Most of the first is questions to the engine about the map (sweeps, contacts, `move_and_slide` at walls), which cost the same from any language.
 In script no function takes more than 0.03 ms any more. Another large step would need cheaper collision shapes or fewer questions, not another language. The body as a capsule was turned down for now.
+
+# Observability (ticket #96)
+
+Nothing here makes the game faster, and nothing changes how it plays: seeded matches go the same way to the last bit as before the ticket, and with every level of measuring on as with none.
+
+## What a player can notice
+
+- **Reports name no hardware.** No processor or graphics card model, only cores, clock while playing, power source and governor, system, renderer, and the label typed with `--perf-label`.
+- **`--perf-run` is the same match every time** (seed 1 on the arena), and as many ticks long on every machine. `--perf-seed=0` is the old way.
+- **TIMING ON SCREEN** on the report's screen in place of LIVE NUMBERS ON/OFF: off, numbers, bars, bars and graph. Who had live numbers on has to switch them on again. `perf` in the console takes 0 to 3.
+- **A match is measured only when asked**, and in full only by the dev build (`-dev-` in the download's name, `.dev` at the end of the version). Before, every match was. MEASURE EVERY MATCH on the report's screen brings that back.
+- **The normal build has no instrumentation.** Its reports have frame rate, frame times, drawing and memory; the FPS counter is the same in both.
+- **A `.json` beside every report** in place of the long line at its end.
+
+## What is new for finding things
+
+- One tree of named zones over scripts and C++, for every tick and frame, with a line for what has no name: 6.8 % of a tick and 3.7 % of a frame on the desktop without a window (49 % of a tick on the laptop before).
+- Counts: questions to the engine by kind and by who asks, bots that thought, characters posed, sounds, shots, net messages and bytes, objects made.
+- The tour, slow frames with what had just happened, a table of all frames, traces, the comparison of two sets of reports.
+
+## What it costs
+
+Exported release builds on the desktop, of 1.1 ms for a tick and the scripts of a frame; the table is in [OBSERVABILITY.md](OBSERVABILITY.md).
+
+- The normal build, and the dev build until something is asked of it: within 3 µs of the game before, which is the noise.
+- The dev build while it measures: 10 µs (0.9 %) for the coarse level, 82 to 89 (7.5 to 8 %) for any closer one or all. The rest of the work is done by a thread of its own, 2 to 3 ms for every second of a match.
+
+## Gone
+
+`TickCost`, `tools/tick_profile.gd` and `tools/tick_probe.gd`: `--perf-run --perf-levels=detail,queries` says the same and more, in an exported dev build too. The old one could time every single function; this one times what has a zone.

@@ -322,6 +322,7 @@ func broadcast_snapshot(bytes: PackedByteArray) -> void:
 	for peer: int in _clients:
 		if _clients[peer].playing:
 			_snapshot.rpc_id(peer, bytes)
+			if Perf.recording: Perf.count_net(PerfZones.Count.MESSAGES_OUT, bytes.size())
 
 
 func _on_hello(peer: int, hello: NetCodec.Hello) -> void:
@@ -479,6 +480,7 @@ func report_loaded() -> void:
 func send_own_state(bytes: PackedByteArray) -> void:
 	if _is_connected(): # The end of a connection is only dealt with after the tick that brought it.
 		_own_state.rpc_id(HOST_PEER, bytes)
+		if Perf.recording: Perf.count_net(PerfZones.Count.MESSAGES_OUT, bytes.size())
 
 
 func _is_connected() -> bool:
@@ -565,10 +567,12 @@ func flush() -> void:
 func _send(peer: int, bytes: PackedByteArray) -> void:
 	if _is_connected() and _is_there(peer):
 		_message.rpc_id(peer, bytes)
+		if Perf.recording: Perf.count_net(PerfZones.Count.MESSAGES_OUT, bytes.size())
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _message(bytes: PackedByteArray) -> void:
+	if Perf.recording: Perf.count_net(PerfZones.Count.MESSAGES_IN, bytes.size())
 	var from: int = multiplayer.get_remote_sender_id()
 	if mode == Mode.HOST and not _lets_in(from, bytes.size()):
 		return
@@ -603,6 +607,7 @@ func _read(from: int, bytes: PackedByteArray) -> void:
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", OWN_STATE_CHANNEL)
 func _own_state(bytes: PackedByteArray) -> void:
+	if Perf.recording: Perf.count_net(PerfZones.Count.MESSAGES_IN, bytes.size())
 	var from: int = multiplayer.get_remote_sender_id()
 	var client: Client = _clients.get(from)
 	if mode != Mode.HOST or not _lets_in(from, bytes.size()) or client == null or not client.playing or not NetCodec.read_state(bytes, 0, _received):
@@ -613,6 +618,7 @@ func _own_state(bytes: PackedByteArray) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered", SNAPSHOT_CHANNEL)
 func _snapshot(bytes: PackedByteArray) -> void:
+	if Perf.recording: Perf.count_net(PerfZones.Count.MESSAGES_IN, bytes.size())
 	if mode == Mode.CLIENT:
 		_heard_at = Time.get_ticks_usec() / 1000000.0
 		snapshot_received.emit(bytes)

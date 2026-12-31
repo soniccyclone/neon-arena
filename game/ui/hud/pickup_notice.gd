@@ -8,6 +8,10 @@ const PANEL: Vector2 = Vector2(230, 58)
 ## Above the ammo panel of `Vitals`.
 const BOTTOM: float = 102.0
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var text: String = ""
 var detail: String = ""
 
@@ -42,6 +46,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if perf_on: perf_core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if perf_on: perf_core.leave()
+
+
+func _paint() -> void:
 	if _left <= 0.0:
 		return
 	modulate.a = clampf(_left / FADE_SEC, 0.0, 1.0)

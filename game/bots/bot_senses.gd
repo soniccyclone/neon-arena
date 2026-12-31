@@ -8,6 +8,12 @@ const TOUCH_RANGE: float = 1.6
 ## How long two characters share it that one does not see the other: a tenth of a second.
 const SHARED_TICKS: int = 6
 
+## Set by `Perf`, see there.
+static var perf_deep: bool = false
+static var perf_counting: bool = false
+static var perf_asks: bool = false
+static var perf_core: RefCounted
+
 var contacts: Dictionary[int, BotContact] = {}
 
 ## The next look round, on the clock of the brain.
@@ -72,7 +78,9 @@ func tick() -> void:
 		var chest: Vector3 = c.get_aim_point()
 		# Too far off to be seen, and not in view so far: nothing to look at.
 		if chest.distance_to(eye) < sight_range or (contact != null and contact.visible):
+			if perf_deep: perf_core.enter(PerfZones.Id.LOOK)
 			_look(c, id, contact, noise, eye, chest, facing, sight_range, half_view)
+			if perf_deep: perf_core.leave()
 		var shots: int = noise.shots
 		var heard: int = _heard.get(id, -1)
 		var fired: bool = heard >= 0 and heard != shots
@@ -139,6 +147,13 @@ func pick_lead() -> BotContact:
 
 
 func is_blocked(from: Vector3, to: Vector3) -> bool:
+	if perf_counting: # Once more, as a zone.
+		perf_counting = false
+		perf_core.ask(PerfZones.Id.ASK_SIGHT)
+		var told: bool = is_blocked(from, to)
+		if perf_asks: perf_core.leave()
+		perf_counting = true
+		return told
 	_ray.from = from
 	_ray.to = to
 	return not _brain.character.get_world_3d().get_direct_space_state().intersect_ray(_ray).is_empty()

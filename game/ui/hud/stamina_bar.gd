@@ -9,6 +9,10 @@ const FADE_IN_SEC: float = 0.1
 const FADE_OUT_SEC: float = 0.5
 const FLASHES_PER_SEC: float = 3.0
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var _hud: Hud
 var _flash: float = 0.0
 
@@ -39,6 +43,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if perf_on: perf_core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if perf_on: perf_core.leave()
+
+
+func _paint() -> void:
 	if _hud == null or modulate.a <= 0.0:
 		return
 	var stamina: CharacterStamina = _hud.character.stamina

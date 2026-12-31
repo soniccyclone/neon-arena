@@ -1,13 +1,17 @@
 class_name PerfReport
 extends RefCounted
-## Turns what `PerfRecorder` measured into text that reads well in a chat, with everything as one line of JSON at its end, and
-## keeps the last few as files. Nothing personal may get in: see `PerfHardware`.
+## Turns what `PerfRecorder` measured into text that reads well in a chat, and into the same as JSON for `tools/perf_compare.py`, and keeps the last few as
+## files. Nothing personal and no model of a processor or graphics card may get in: see `PerfHardware`.
 
 const FOLDER: String = "user://perf"
 const KEEP: int = 10
 const MISSING: String = PerfHardware.NOT_AVAILABLE
-const SECTIONS: Array[String] = ["SUMMARY", "HARDWARE", "SETTINGS", "MATCH", "FRAME TIMES", "WHERE THE TIME GOES", "TICKS", "DRAWING",
-		"MEMORY", "LONGEST FRAMES", "THE FIRST 5 SECONDS", "OVER TIME", "DATA"]
+const SECTIONS: Array[String] = ["SUMMARY", "MACHINE", "SETTINGS", "MATCH", "FRAME TIMES", "WHERE THE TIME GOES", "TICKS", "ZONES", "COUNTS",
+		"MEASURING", "DRAWING", "MEMORY", "LONGEST FRAMES", "SLOW FRAMES", "THE FIRST 5 SECONDS", "OVER TIME"]
+## All there is of them in a build without the instrumentation.
+const BASIC_SECTIONS: Array[String] = ["SUMMARY", "MACHINE", "SETTINGS", "MATCH", "FRAME TIMES", "DRAWING", "MEMORY"]
+## What may lie beside a report: the same as data, the slow frames and the trace for a trace viewer, and the table of all frames.
+const COMPANIONS: Array[String] = [".json", "_slow.json", "_trace.json", "_frames.tsv"]
 ## [channel, label]. An indented one is part of the one before it that is not.
 const PARTS: Array[Array] = [
 	["own_scripts", "scripts: player, HUD, effects"],
@@ -34,7 +38,6 @@ const KEEPS_UP: float = 1.08
 ## A frame with this many ticks makes up for a late one before it. Two are normal now and then: there are 64 a second.
 const CATCHING_UP: int = 3
 const USUAL_REFRESH_RATES: Array[float] = [60.0, 75.0, 90.0, 120.0, 144.0, 165.0, 240.0]
-const EVENTS: Array[String] = ["spawn", "death", "hammer shockwave"]
 
 var text: String = ""
 var data: Dictionary = {}
@@ -80,10 +83,26 @@ func save(folder: String = FOLDER) -> Error:
 		return FileAccess.get_open_error()
 	file.store_string(text)
 	file.close()
+	store(".json", (JSON.stringify(_rounded(data), " ", false) + "\n").to_utf8_buffer())
 	var files: PackedStringArray = list(folder)
 	for i: int in maxi(0, files.size() - KEEP):
-		DirAccess.remove_absolute(folder.path_join(files[i]))
+		remove(folder.path_join(files[i]))
 	return OK
+
+
+## One of the COMPANIONS of a saved report.
+func store(ending: String, bytes: PackedByteArray) -> void:
+	var file: FileAccess = FileAccess.open(file_path.trim_suffix(".txt") + ending, FileAccess.WRITE)
+	if file != null:
+		file.store_buffer(bytes)
+
+
+## A report and all that lies beside it.
+static func remove(path: String) -> void:
+	DirAccess.remove_absolute(path)
+	for ending: String in COMPANIONS:
+		if FileAccess.file_exists(path.trim_suffix(".txt") + ending):
+			DirAccess.remove_absolute(path.trim_suffix(".txt") + ending)
 
 
 ## The saved reports, oldest first.
@@ -109,6 +128,12 @@ func _wait_ms() -> float:
 
 ## What the frame rate hangs on, and the most expensive part of that.
 func _judge() -> void:
+	if data.basic:
+		limit = Perf.why_not()
+		sink = limit
+		data["limit"] = limit
+		data["sink"] = sink
+		return
 	var frame: float = maxf(0.001, _mean("frame"))
 	var gpu: float = _mean("gpu")
 	var busy: float = frame - _wait_ms() - _mean("outside")
@@ -157,29 +182,43 @@ func _write(hardware: Array[Array], settings: Array[Array]) -> void:
 	_row("hitches", _get_hitch_line())
 	_row("catching up", _get_catch_up_line())
 	_row("game speed", "%.0f %% of real time%s" % [100.0 * data.speed, "" if data.speed > 0.97 else ": too slow to run every tick"])
-	_section("HARDWARE")
+	_section("MACHINE", "no models and no names: call it something with --perf-label=NAME")
+	_row("label", data.run.label if not data.run.label.is_empty() else "none")
 	for row: Array in hardware:
 		_row(row[0], row[1])
-	_row("speed while playing", _get_clock_line())
+	_row("clock while playing", _get_clock_line())
+	if data.plugged.has(0) and data.plugged.has(1):
+		_row("power", "CHANGED during the run: battery and mains")
 	_section("SETTINGS")
 	for row: Array in settings:
 		_row(row[0], row[1])
 	_write_match()
 	_write_frames()
+	if data.basic:
+		_write_drawing()
+		_write_memory()
+		_section("NOT IN THIS REPORT", "where the time goes, ticks, zones, slow frames, traces: " + Perf.why_not())
+		return
 	_write_parts()
 	_write_ticks()
+	_section("ZONES", "after the first 5 s; the dearest first, each with what is inside it")
+	_lines.append_array(PerfReportZones.get_zone_lines(data))
+	_section("COUNTS")
+	_lines.append_array(PerfReportZones.get_count_lines(data))
+	_section("MEASURING", "what looking took, by the cost of an empty zone")
+	_lines.append_array(PerfReportZones.get_overhead_lines(data))
 	_write_drawing()
 	_write_memory()
 	_section("LONGEST FRAMES", "after the first 5 s; ms")
 	_write_moments(data.moments)
+	_section("SLOW FRAMES", "with the switch `slow`: all zones of a frame over its limit; the .json for a trace viewer has the frames before it too")
+	_lines.append_array(PerfReportZones.get_slow_lines(data))
 	_section("THE FIRST 5 SECONDS", "kept apart: shaders compile when something is first seen")
 	_row("start of the game", "%s to the first menu" % _seconds(data.launch_ms))
 	_row("loading the match", "%s to the end of its first frame" % _seconds(data.load_ms))
 	_row("frames", "%d, %.1f fps, %d over 33.3 ms, %d over 50 ms" % [data.opening.frames, data.opening.fps, data.opening.above["33.3"], data.opening.above["50"]])
 	_write_moments(data.opening_moments)
 	_write_timeline()
-	_section("DATA")
-	_lines.append(JSON.stringify(_rounded(data)))
 
 
 func get_rate_line() -> String:
@@ -239,9 +278,13 @@ func _write_match() -> void:
 	_row("map", "%s (%s, %s)" % [info.map, info.kind, str(info.difficulty).to_lower() + " bots" if info.bots > 0 else "no bots"])
 	_row("characters", "%d, %.1f alive on average, %d bots%s" % [info.characters, data.alive, info.bots,
 			", and a bot plays for the player" if info.played_by_bot else ""])
+	if data.began_sec > 0.0:
+		_row("began", "%.0f s into the match, when measuring was switched on" % data.began_sec)
 	_row("measured", "%.0f s, %d frames while paused left out, %d frames without the focus" % [data.recorded_sec, data.paused_frames, data.unfocused_frames])
 	if data.unwatched_frames > 0:
 		_row("in the background", "%d of these frames without vsync, because a net match has to go on" % data.unwatched_frames)
+	_row("dice", "seed %d" % data.run.seed if data.run.seed != 0 else "not seeded: another match every time")
+	_row("fingerprint", data.run.fingerprint)
 	_row("view", "third person %.0f %% of the time" % (100.0 * info.third_person_share))
 	_row("network", info.net)
 
@@ -294,10 +337,6 @@ func _write_ticks() -> void:
 	_section("TICKS", "%d a second are due; a slow machine runs several per frame" % data.tick_rate)
 	_row("all ticks, ms/frame", "average %.2f   95%% %.2f   worst %.2f" % [physics.mean, physics.p95, physics.worst])
 	_row("one tick, ms", "%.2f on average, %.1f %% of all time" % [_get_tick_ms(), 100.0 * physics.mean / maxf(0.001, _mean("frame"))])
-	var inside: PackedStringArray = []
-	for part: String in data.tick_parts:
-		inside.append("%s %.2f" % [part, data.tick_parts[part]])
-	_row("of that, ms", "   ".join(inside))
 	var parts: PackedStringArray = []
 	var many: int = 0
 	for count: int in steps.size():
@@ -319,6 +358,9 @@ func _write_drawing() -> void:
 	for row: Array in [["draw calls", "draw_calls"], ["triangles, lines, points", "primitives"], ["objects", "objects"]]:
 		_row(row[0], "%.0f average, %.0f peak" % [data[row[1]].mean, data[row[1]].peak])
 	_row("draw calls by kind", "3D view %.0f, shadows %.0f, HUD %.0f" % [data.calls_3d, data.calls_shadow, data.calls_2d])
+	if data.basic:
+		_row("graphics card, ms", "%.2f average" % _mean("gpu") if _mean("gpu") > 0.0 else MISSING)
+		return
 	_lines.append("  %-16s %8s %10s %18s %14s" % ["draw calls", "frames", "ms/frame", "processor drawing", "graphics card"])
 	for row: Dictionary in data.by_load:
 		_lines.append("  %-16s %8d %10.2f %18.2f %14s" % ["%d to %d" % [row.from, row.from + PerfRecorder.LOAD_STEP - 1], row.frames, row.ms,
@@ -344,21 +386,15 @@ func _write_moments(moments: Array) -> void:
 			"calls", "alive", "just before, * = for the first time"])
 	_lines.append("  %7s %7s %8s %6s %6s %6s %8s %6s %6s" % ["s", "ms", "ms", "ms", "ms", "ms", "ms", "ms", "count"])
 	for m: Dictionary in moments:
-		var events: PackedStringArray = []
-		for i: int in EVENTS.size():
-			if int(m.events) & (1 << i):
-				events.append(EVENTS[i])
-		for what: String in m.firsts:
-			events.append("*" + what)
 		_lines.append("  %7.1f %7.1f %8.1f %6.1f %6.1f %6.1f %8.1f %6s %6d %6d %6d  %s" % [m.at, m.frame, m.scripts, m.deferred, m.physics, m.draw,
-				m.outside, "%.1f" % m.gpu if m.gpu > 0.0 else "-", m.steps, m.draw_calls, m.alive, ", ".join(events) if not events.is_empty() else "-"])
+				m.outside, "%.1f" % m.gpu if m.gpu > 0.0 else "-", m.steps, m.draw_calls, m.alive, PerfEvents.describe(int(m.events), m.firsts)])
 
 
 ## Down the page one line per measure, across one number for every 5 s, so that ten minutes still fit.
 func _write_timeline() -> void:
 	_section("OVER TIME", "one number for every %.0f s; ms are averages per frame" % PerfRecorder.SLICE_SEC)
 	var names: Dictionary[String, String] = {"fps": "fps", "low": "slowest frame, fps", "scripts_ms": "scripts, poses", "physics_ms": "ticks",
-			"draw_ms": "drawing and wait", "gpu_ms": "graphics card", "draw_calls": "draw calls"}
+			"draw_ms": "drawing and wait", "gpu_ms": "graphics card", "draw_calls": "draw calls", "ghz": "clock, GHz"}
 	for key: String in names:
 		var values: PackedStringArray = []
 		var empty: bool = true
@@ -369,7 +405,7 @@ func _write_timeline() -> void:
 				"low": value = 1000.0 / slice[2] if slice[2] > 0.0 else 0.0
 				_: value = slice[PerfRecorder.SLICE_FIELDS.find(StringName(key))]
 			empty = empty and value <= 0.0
-			values.append(("%.1f" if key.ends_with("_ms") else "%.0f") % value)
+			values.append(("%.2f" if key == "ghz" else "%.1f" if key.ends_with("_ms") else "%.0f") % value)
 		_row(names[key], " ".join(values) if not empty else MISSING)
 
 
@@ -397,10 +433,10 @@ static func _to_dictionary(rows: Array[Array]) -> Dictionary:
 	return found
 
 
-## Two decimals are plenty, and the line stays short enough to paste.
+## So many digits are plenty.
 static func _rounded(value: Variant) -> Variant:
 	if value is float:
-		return snappedf(value, 0.01) if absf(value) < 1000.0 else roundf(value)
+		return 0.0 if not is_finite(value) else snappedf(value, 0.00001 if absf(value) < 1.0 else 0.001) if absf(value) < 1000.0 else roundf(value)
 	if value is Array:
 		return (value as Array).map(_rounded)
 	if value is Dictionary:

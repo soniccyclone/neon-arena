@@ -8,6 +8,10 @@ const LEGS: Array[Array] = [[&"thigh_l", &"calf_l", &"foot_l"], [&"thigh_r", &"c
 ## Share of the full leg length a step may use; a locked knee pops.
 const MAX_REACH: float = 0.985
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 ## 1 leaves the clip alone.
 var stride: float = 1.0
 ## Travel direction in skeleton space (the model faces +Z).
@@ -38,8 +42,10 @@ func _process_modification_with_delta(_delta: float) -> void:
 		if _fast != null:
 			_fast.stretch(skeleton, _bones, _rests, direction, stride)
 			return
+	if perf_on: perf_core.enter(PerfZones.Id.LEGS)
 	_stretch(skeleton, _bones[0], _bones[1], _bones[2], _rests[0])
 	_stretch(skeleton, _bones[3], _bones[4], _bones[5], _rests[1])
+	if perf_on: perf_core.leave()
 
 
 func _stretch(skeleton: Skeleton3D, thigh: int, calf: int, foot: int, rest: Vector3) -> void:

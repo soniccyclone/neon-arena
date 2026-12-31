@@ -74,6 +74,7 @@ func play_at(stream: AudioStream, at: Vector3, volume_db: float, pitch_jitter: f
 	voice.player.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
 	voice.player.global_position = at
 	voice.player.play()
+	if Perf.recording: Perf.core.count(PerfZones.Count.SOUNDS, 1)
 
 
 func play_flat(stream: AudioStream, volume_db: float, bus: StringName, pitch_jitter: float) -> void:
@@ -92,6 +93,7 @@ func play_flat(stream: AudioStream, volume_db: float, bus: StringName, pitch_jit
 	player.volume_db = volume_db
 	player.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
 	player.play()
+	if Perf.recording: Perf.core.count(PerfZones.Count.SOUNDS, 1)
 
 
 ## A free voice, else the farthest / oldest one; null when the new sound is farther than all.

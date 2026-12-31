@@ -5,6 +5,9 @@
 #include "neon_pickup_watch.h"
 #include "neon_stride.h"
 #include "neon_native.h"
+#ifdef NEON_METRICS
+#include "neon_perf.h"
+#endif
 
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/godot.hpp>
@@ -25,10 +28,18 @@ static void initialize(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(NeonPickupWatch);
 	GDREGISTER_CLASS(NeonBot);
 	GDREGISTER_CLASS(NeonStride);
+#ifdef NEON_METRICS
+	GDREGISTER_CLASS(NeonPerf);
+	GDREGISTER_CLASS(NeonPerfPump);
+	GDREGISTER_CLASS(NeonPerfMark);
+#endif
 }
 
 static void terminate(ModuleInitializationLevel level) {
 	if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+#ifdef NEON_METRICS
+		NeonPerf::shut_down();
+#endif
 		NeonNames::drop();
 	}
 }

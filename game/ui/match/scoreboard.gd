@@ -9,6 +9,10 @@ const HEADER: float = 66.0
 ## Right edges of the K, D and HS columns, from the panel's right edge.
 const COLUMNS: Array[float] = [132.0, 80.0, 20.0]
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 ## Draw from the top of the control and without the dimmed backdrop.
 var embedded: bool = false
 var _session: MatchSession
@@ -27,6 +31,12 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	if perf_on: perf_core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if perf_on: perf_core.leave()
+
+
+func _paint() -> void:
 	var rows: Array[Array] = [_session.get_rows(0), _session.get_rows(1)]
 	var height: float = HEADER + ROW * maxi(rows[0].size(), rows[1].size()) + 10.0
 	var left: float = (size.x - WIDTH * 2.0 - GAP) * 0.5

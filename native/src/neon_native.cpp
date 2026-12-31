@@ -19,10 +19,16 @@ String NeonNative::get_build() {
 	const char *platform = "linux";
 #endif
 #ifdef DEBUG_ENABLED
-	return String(platform) + " debug";
+	const char *variant = "debug";
 #else
-	return String(platform) + " release";
+	const char *variant = "release";
 #endif
+#ifdef NEON_METRICS
+	const char *flavour = "dev"; // Everything in it can be timed, see neon_metrics.h.
+#else
+	const char *flavour = "normal";
+#endif
+	return String(platform) + " " + variant + ", " + flavour;
 }
 
 Vector3 NeonNative::sum(const PackedVector3Array &points) {

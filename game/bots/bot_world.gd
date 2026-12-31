@@ -9,6 +9,11 @@ const MIN_POINTS: int = 16
 const RANDOM_POINTS: int = 40
 const MAX_SIGHTINGS: int = 6
 
+## Set by `Perf`, see there.
+static var perf_counting: bool = false
+static var perf_asks: bool = false
+static var perf_core: RefCounted
+
 static var _shared: WeakRef = null
 
 
@@ -72,6 +77,13 @@ func _init() -> void:
 
 ## Builds the point list once the navigation map is ready. Returns false until then.
 func prepare(tree: SceneTree, map: RID) -> bool:
+	if perf_counting: # Once more, as a zone.
+		perf_counting = false
+		perf_core.ask(PerfZones.Id.ASK_POINTS)
+		var told: bool = prepare(tree, map)
+		if perf_asks: perf_core.leave()
+		perf_counting = true
+		return told
 	if not points.is_empty():
 		return true
 	if not map.is_valid() or NavigationServer3D.map_get_iteration_id(map) == 0:

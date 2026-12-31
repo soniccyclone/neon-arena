@@ -20,6 +20,10 @@ const TICK_GAP: float = 7.0
 const TICK_LENGTH: float = 5.0
 const LINE: Color = Color(0.02, 0.03, 0.04, 0.85)
 
+## Set by `Perf`, see there.
+static var perf_on: bool = false
+static var perf_core: RefCounted
+
 var _hud: Hud
 var _mesh: ArrayMesh
 var _progress: float = 0.0
@@ -47,6 +51,12 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	if perf_on: perf_core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if perf_on: perf_core.leave()
+
+
+func _paint() -> void:
 	if _progress <= FADE_FROM:
 		return
 	var centre: Vector2 = size * 0.5

@@ -1,6 +1,7 @@
 #include "neon_pickup_watch.h"
 #include "neon_motor.h"
 #include "neon_names.h"
+#include "neon_metrics.h"
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -32,6 +33,7 @@ void NeonPickupWatch::_physics_process(double delta) {
 	if (pickup == nullptr) {
 		return;
 	}
+	NEON_ZONE(ZONE_PICKUP);
 	const NeonNames &n = *NeonNames::all;
 	const double left = pickup->get(n.time_left);
 	if (double(pickup->get(n._retake_left)) > 0.0 || (left != 0.0 && left - delta <= 0.0)) {
