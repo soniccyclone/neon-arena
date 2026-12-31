@@ -12,7 +12,7 @@ const SLIDERS: Array[Dictionary] = [
 	{"key": &"music_volume", "title": "MUSIC VOLUME", "min": 0.0, "max": 1.0, "step": 0.05, "format": "%.0f%%", "scale": 100.0},
 ]
 const TOGGLES: Array[Array] = [[&"invert_y", "INVERT Y"], [&"aim_toggle", "TOGGLE AIM"],
-		[&"fullscreen", "FULLSCREEN (F11)"], [&"vsync", "VSYNC"],
+		[&"fullscreen", "FULLSCREEN (F11)"], [&"vsync", "VSYNC"], [&"fps_counter", "FPS COUNTER"],
 		[&"developer_tools", "DEVELOPER TOOLS"]]
 
 const PAD_SLIDERS: Array[Dictionary] = [
@@ -53,7 +53,7 @@ func _build() -> void:
 	body.add_theme_constant_override("separation", 10)
 	add_heading("SETTINGS", 40)
 	body.add_child(_tab_row())
-	var general: VBoxContainer = _page(SLIDERS, TOGGLES)
+	var general: VBoxContainer = _page(SLIDERS, TOGGLES, 6) # Tighter: it has the most rows and must fit 720.
 	general.add_child(_render_row())
 	pages = [general, _page(PAD_SLIDERS, PAD_TOGGLES), ControlsPage.new()]
 	for page: Control in pages:
@@ -89,8 +89,8 @@ func _tab_row() -> HBoxContainer:
 	return line
 
 
-func _page(sliders: Array[Dictionary], toggles: Array[Array]) -> VBoxContainer:
-	var page: VBoxContainer = MenuStyle.column(10)
+func _page(sliders: Array[Dictionary], toggles: Array[Array], gap: int = 10) -> VBoxContainer:
+	var page: VBoxContainer = MenuStyle.column(gap)
 	for spec: Dictionary in sliders:
 		page.add_child(_slider_row(spec))
 	for spec: Array in toggles:

@@ -47,6 +47,8 @@ func _add_general() -> void:
 			func() -> bool: return _console.cheats, _set_cheats)
 	_console.add_variable("perf", "bool", "1 shows live numbers about the frame rate during a match", NONE,
 			func() -> bool: return UserSettings.perf_overlay, func(on: bool) -> void: UserSettings.set_value(&"perf_overlay", on))
+	_console.add_variable("fps", "bool", "1 shows the frame rate and the 1 % low in the top left corner", NONE,
+			func() -> bool: return UserSettings.fps_counter, func(on: bool) -> void: UserSettings.set_value(&"fps_counter", on))
 	_console.add("perf_switch", [_arg("[name]", func() -> PackedStringArray: return PackedStringArray(PerfSwitches.LIST.keys())), _arg("[on:bool]")],
 			"changes made for speed that might show: lists them, or switches one off or on at once", NONE, _perf_switch)
 	_console.add("net_stats", [], "in a net match: ping, and how smoothly the news of the others arrive", ["game"],

@@ -7,7 +7,7 @@ signal changed()
 const SECTION: String = "settings"
 const KEYS: Array[StringName] = [&"mouse_sensitivity", &"invert_y", &"fov", &"master_volume",
 		&"sfx_volume", &"music_volume", &"fullscreen", &"vsync", &"render_height", &"aim_toggle",
-		&"developer_tools", &"perf_overlay", &"pad_look_x", &"pad_look_y", &"pad_invert_y", &"pad_dead_zone", &"pad_curve",
+		&"developer_tools", &"perf_overlay", &"fps_counter", &"pad_look_x", &"pad_look_y", &"pad_invert_y", &"pad_dead_zone", &"pad_curve",
 		&"pad_aim_assist", &"pad_sprint_toggle", &"pad_vibration", &"join_address",
 		&"host_bots"]
 ## Buses a volume slider drives.
@@ -35,6 +35,8 @@ var render_height: int = 0
 var developer_tools: bool = false
 ## A few live numbers about the frame rate during a match. See `PerfOverlay`.
 var perf_overlay: bool = false
+## The frame rate in the top left corner. See `PerfOverlay`.
+var fps_counter: bool = false
 ## Gamepad. Degrees per second with the right stick fully tilted.
 var pad_look_x: float = 220.0
 var pad_look_y: float = 140.0
