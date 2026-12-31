@@ -388,7 +388,7 @@ func test_shipped_recipes_set_up_what_they_say() -> void:
 func test_hammer_recipe_throws_dummies_into_the_pit() -> void:
 	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("hammer_ledge"))
 	await _ticks(40)
-	tools.teleport([24, 0, -42.3])
+	tools.teleport([24, 0, -41.3])
 	tools.player.intent.fire_pressed = true
 	app.session.controller.spectate = true
 	for i: int in 160:
@@ -410,6 +410,39 @@ func test_hammer_blast_recipe_shows_the_edge() -> void:
 		var bot: Character = tools.bots.find(spec[0])
 		check(bot.health == spec[1], "%s: %.0f health" % [spec[0], bot.health])
 	await _close()
+
+
+func test_hammer_power_recipe() -> void:
+	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("hammer_power"))
+	check(tools.bots.get_all().size() == 8 and tools.player.weapons.current.def.id == &"hammer" and tools.player.invulnerable, "a crowd, three with guns, the hammer")
+	await _ticks(40)
+	for name: String in ["SMG 3 m", "SMG 6 m", "SMG 10 m"]:
+		check(tools.bots.find(name).weapons.weapons.size() == 1, "%s has nothing else" % name)
+		_good("bot_kick \"%s\"" % name)
+	app.session.controller.spectate = true
+	var read_out: Control = (tools.find_children("*", "SandboxOverlays", true, false)[0] as SandboxOverlays).active[&"show_swings"]
+	var c: Character = tools.player
+	for spec: Array in [["new", 0.125, 0.703, true], ["old", 0.1875, 1.0, false]]:
+		_good("hammer all " + spec[0])
+		tools.teleport([0, 0, -4.6])
+		c.intent.yaw = 0.0
+		c.intent.pitch = 0.0
+		await _ticks(100)
+		c.intent.fire_pressed = true
+		await get_tree().physics_frame
+		c.intent.fire_pressed = false
+		await _ticks(75)
+		check_near(read_out.hit_sec, spec[1], 0.001, spec[0] + ": the blow")
+		check_near(read_out.ready_sec, spec[2], 0.001, spec[0] + ": the next swing")
+		check((read_out.lunge > 2.0) == spec[3] and (read_out.killed > 0) == spec[3], "%s: %s" % [spec[0], read_out.text])
+	_good("hammer lunge new; hammer arc 90")
+	var def: WeaponDef = c.weapons.current.def
+	check(def.lunge_distance == 3.0 and def.melee_arc_deg == 90.0 and def.fire_interval == 1.0, "one by one, or any number")
+	_bad("hammer arc wide", "a number")
+	_bad("hammer all 3", "old or new")
+	_bad("hammer hit 0", "above 0")
+	await _close()
+	check(def.melee_arc_deg == 100.0 and def.fire_interval == 0.7 and def.melee_hit_delay == 0.12, "back to the file when it closes")
 
 
 func test_hammer_spent_recipe() -> void:
@@ -487,7 +520,7 @@ func test_sea_recipe() -> void:
 		tools.player.intent.move = Vector2(0, 1) if tools.player.deaths == 0 else Vector2.ZERO
 		await get_tree().physics_frame
 	check(tools.player.deaths == 1 and tools.player.kills == 1, "walked off")
-	check(tools.player.alive and _flat(tools.player.global_position, Vector3(1.3, 0, 37)) < 0.3, "back on the pier: %s" % tools.player.global_position)
+	check(tools.player.alive and _flat(tools.player.global_position, Vector3(2.3, 0, 37)) < 0.3, "back on the pier: %s" % tools.player.global_position)
 	await _close()
 
 

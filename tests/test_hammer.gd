@@ -55,6 +55,7 @@ func test_the_swing_kills_at_full_health() -> void:
 func test_the_shockwave_takes_a_third() -> void:
 	check(HAMMER.shockwave_damage == ceilf(Character.MAX_HEALTH / 3.0), "a third of full health, rounded up")
 	var c: Character = _armed()
+	c.intent.pitch = -1.2 # At the ground: no lunge.
 	var enemy: Character = spawn(SPOT + Vector3(0, 0, -4), 1)
 	var out: Character = spawn(SPOT + Vector3(0, 0, -HAMMER.shockwave_ahead - HAMMER.shockwave_radius - 0.2), 1)
 	var mate: Character = spawn(SPOT + Vector3(1.5, 0, -1))
@@ -569,9 +570,10 @@ func test_timing() -> void:
 		step([c], 1)
 	check(swings[0] == 0, "starts on the tick of the press")
 	check_near((hits[0] - swings[0]) * DT, HAMMER.melee_hit_delay, DT + 0.001, "hit after")
-	check_near((swings[1] - swings[0]) * DT, 1.0, DT + 0.001, "next swing after")
+	check_near((swings[1] - swings[0]) * DT, HAMMER.fire_interval, DT + 0.001, "next swing after")
 	c.intent.fire_pressed = false
 	step([c], seconds(1.2))
+	c.weapons.current.magazine = 5
 	var before: int = c.weapons.current.magazine
 	c.intent.fire = true
 	step([c], seconds(2.5))
@@ -613,7 +615,7 @@ func test_in_the_air_and_in_a_roll() -> void:
 	c.respawn(Transform3D(Basis.IDENTITY, SPOT))
 	c.weapons.take(HAMMER, 5, 0)
 	equip(c, &"hammer")
-	enemy.respawn(Transform3D(Basis.IDENTITY, SPOT + Vector3(0, 0, -5.5)))
+	enemy.respawn(Transform3D(Basis.IDENTITY, SPOT + Vector3(0, 0, -4.6))) # Too far for a lunge.
 	c.intent.move = Vector2(0, 1)
 	c.intent.dodge = true
 	step([c], 1)
