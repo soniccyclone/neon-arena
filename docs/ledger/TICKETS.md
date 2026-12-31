@@ -174,7 +174,7 @@ The owner's prompts:
 
 Steps, by prompt: work started [233](session-1-2026-12-31.md#prompt-233) · pull request [243](session-1-2026-12-31.md#prompt-243) · merge run [246](session-1-2026-12-31.md#prompt-246).
 
-Also mentioned: [31](session-1-2026-12-27.md#prompt-31), [51](session-1-2026-12-27.md#prompt-51), [69](session-1-2026-12-28.md#prompt-69), [74](session-1-2026-12-28.md#prompt-74), [78](session-1-2026-12-28.md#prompt-78), [87](session-1-2026-12-28.md#prompt-87), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [163](session-1-2026-12-29-2.md#prompt-163), [193](session-1-2026-12-30.md#prompt-193), [231](session-1-2026-12-31.md#prompt-231), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241), [242](session-1-2026-12-31.md#prompt-242), [244](session-1-2026-12-31.md#prompt-244), [245](session-1-2026-12-31.md#prompt-245), [246](session-1-2026-12-31.md#prompt-246).
+Also mentioned: [31](session-1-2026-12-27.md#prompt-31), [51](session-1-2026-12-27.md#prompt-51), [69](session-1-2026-12-28.md#prompt-69), [74](session-1-2026-12-28.md#prompt-74), [78](session-1-2026-12-28.md#prompt-78), [87](session-1-2026-12-28.md#prompt-87), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [163](session-1-2026-12-29-2.md#prompt-163), [193](session-1-2026-12-30.md#prompt-193), [231](session-1-2026-12-31.md#prompt-231), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241), [242](session-1-2026-12-31.md#prompt-242), [244](session-1-2026-12-31.md#prompt-244), [245](session-1-2026-12-31.md#prompt-245), [246](session-1-2026-12-31.md#prompt-246), [249](session-1-2026-12-31-2.md#prompt-249).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -196,7 +196,7 @@ The owner's prompts:
 
 Steps, by prompt: written up [36](session-1-2026-12-27.md#prompt-36) · closed by hand [199](session-1-2026-12-30-2.md#prompt-199).
 
-Also mentioned: [44](session-1-2026-12-27.md#prompt-44), [51](session-1-2026-12-27.md#prompt-51), [69](session-1-2026-12-28.md#prompt-69), [74](session-1-2026-12-28.md#prompt-74), [78](session-1-2026-12-28.md#prompt-78), [87](session-1-2026-12-28.md#prompt-87), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [163](session-1-2026-12-29-2.md#prompt-163), [178](session-1-2026-12-30.md#prompt-178), [199](session-1-2026-12-30-2.md#prompt-199).
+Also mentioned: [44](session-1-2026-12-27.md#prompt-44), [51](session-1-2026-12-27.md#prompt-51), [69](session-1-2026-12-28.md#prompt-69), [74](session-1-2026-12-28.md#prompt-74), [78](session-1-2026-12-28.md#prompt-78), [87](session-1-2026-12-28.md#prompt-87), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [163](session-1-2026-12-29-2.md#prompt-163), [178](session-1-2026-12-30.md#prompt-178), [199](session-1-2026-12-30-2.md#prompt-199), [249](session-1-2026-12-31-2.md#prompt-249).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -286,7 +286,7 @@ The owner's prompts:
 
 Steps, by prompt: pull request [242](session-1-2026-12-31.md#prompt-242) · merge run [242](session-1-2026-12-31.md#prompt-242).
 
-Also mentioned: [163](session-1-2026-12-29-2.md#prompt-163), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241), [243](session-1-2026-12-31.md#prompt-243), [244](session-1-2026-12-31.md#prompt-244), [245](session-1-2026-12-31.md#prompt-245), [246](session-1-2026-12-31.md#prompt-246).
+Also mentioned: [163](session-1-2026-12-29-2.md#prompt-163), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241), [243](session-1-2026-12-31.md#prompt-243), [244](session-1-2026-12-31.md#prompt-244), [245](session-1-2026-12-31.md#prompt-245), [246](session-1-2026-12-31.md#prompt-246), [249](session-1-2026-12-31-2.md#prompt-249).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -492,7 +492,7 @@ The owner's prompts:
 
 Steps, by prompt: pull request [236](session-1-2026-12-31.md#prompt-236) · merge run [238](session-1-2026-12-31.md#prompt-238).
 
-Also mentioned: [163](session-1-2026-12-29-2.md#prompt-163), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [236](session-1-2026-12-31.md#prompt-236), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241), [242](session-1-2026-12-31.md#prompt-242), [246](session-1-2026-12-31.md#prompt-246).
+Also mentioned: [163](session-1-2026-12-29-2.md#prompt-163), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [236](session-1-2026-12-31.md#prompt-236), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241), [242](session-1-2026-12-31.md#prompt-242), [246](session-1-2026-12-31.md#prompt-246), [249](session-1-2026-12-31-2.md#prompt-249).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -530,7 +530,7 @@ The owner's prompts:
 
 Steps, by prompt: written up [136](session-1-2026-12-29.md#prompt-136) · pull request [235](session-1-2026-12-31.md#prompt-235) · merge run [235](session-1-2026-12-31.md#prompt-235), [241](session-1-2026-12-31.md#prompt-241).
 
-Also mentioned: [137](session-1-2026-12-29.md#prompt-137), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [236](session-1-2026-12-31.md#prompt-236), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241), [242](session-1-2026-12-31.md#prompt-242), [246](session-1-2026-12-31.md#prompt-246).
+Also mentioned: [137](session-1-2026-12-29.md#prompt-137), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [236](session-1-2026-12-31.md#prompt-236), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241), [242](session-1-2026-12-31.md#prompt-242), [246](session-1-2026-12-31.md#prompt-246), [249](session-1-2026-12-31-2.md#prompt-249).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -867,7 +867,7 @@ The owner's prompts:
 
 Steps, by prompt: pull request [237](session-1-2026-12-31.md#prompt-237) · merge run [238](session-1-2026-12-31.md#prompt-238), [241](session-1-2026-12-31.md#prompt-241).
 
-Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241).
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241), [246](session-1-2026-12-31.md#prompt-246), [249](session-1-2026-12-31-2.md#prompt-249).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -946,7 +946,7 @@ The owner's prompts:
 
 Steps, by prompt: pull request [240](session-1-2026-12-31.md#prompt-240), [244](session-1-2026-12-31.md#prompt-244) · merge run [246](session-1-2026-12-31.md#prompt-246).
 
-Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [242](session-1-2026-12-31.md#prompt-242), [243](session-1-2026-12-31.md#prompt-243), [245](session-1-2026-12-31.md#prompt-245), [246](session-1-2026-12-31.md#prompt-246).
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [242](session-1-2026-12-31.md#prompt-242), [243](session-1-2026-12-31.md#prompt-243), [245](session-1-2026-12-31.md#prompt-245), [246](session-1-2026-12-31.md#prompt-246), [249](session-1-2026-12-31-2.md#prompt-249).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -978,21 +978,25 @@ Also mentioned: [209](session-1-2026-12-30-3.md#prompt-209).
 
 ## Ticket 79
 
-**Performance, round 3: map collision from convex blocks, and the body's shape** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/79)
+**Performance, round 3: map collision from convex blocks, and the body's shape** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/79)
+
+*Not built. The research phase showed the ticket's premise was out of date: since the C++ mover, collision questions are about 17 % of a tick, so both levers together would have saved an estimated 8 to 14 %. The owner closed it and asked for instrumentation instead (#96). The write-up and measuring tools were merged for readers; a trial C++ class was left out, so some of its figures cannot be reproduced from the repo.*
 
 The owner's prompts:
 
 - [Prompt 214](session-1-2026-12-31.md#prompt-214) · had it written up: “Also write up another ticket about bot intelligence since we definitely noticed it dropped after these …”
 - [Prompt 245](session-1-2026-12-31.md#prompt-245) · approved, merged or closed it: “Cut a release once all three are merged. Then begin #79.”
 - [Prompt 246](session-1-2026-12-31.md#prompt-246) · work on it began: “You could probably start #79's research phase now though.”
+- [Prompt 247](session-1-2026-12-31.md#prompt-247) · approved, merged or closed it: “Ok it sounds like #79 we should actually close since it won't gain us anything. Then we should have a new gh …”
+- [Prompt 252](session-1-2026-12-31-2.md#prompt-252) · started it: “#79: yes make it so. LAN timing: yes. #96: go all the way from the start actually and then we'll start …”
 
-Steps, by prompt: written up [214](session-1-2026-12-31.md#prompt-214) · work started [246](session-1-2026-12-31.md#prompt-246).
+Steps, by prompt: written up [214](session-1-2026-12-31.md#prompt-214) · work started [246](session-1-2026-12-31.md#prompt-246) · pull request [252](session-1-2026-12-31-2.md#prompt-252) · merge run [252](session-1-2026-12-31-2.md#prompt-252) · closed by hand [247](session-1-2026-12-31.md#prompt-247).
 
-Also mentioned: [227](session-1-2026-12-31.md#prompt-227), [231](session-1-2026-12-31.md#prompt-231).
+Also mentioned: [227](session-1-2026-12-31.md#prompt-227), [231](session-1-2026-12-31.md#prompt-231), [248](session-1-2026-12-31.md#prompt-248), [249](session-1-2026-12-31-2.md#prompt-249), [251](session-1-2026-12-31-2.md#prompt-251).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
-| Ticket 79 research phase | opus-5-6 | 95,895 | 9,180,810 | $6.26 | 31 min |
+| Ticket 79 research phase | opus-5-6 | 103,946 | 10,612,816 | $8.63 | 43 min |
 
 ## Ticket 80
 
@@ -1058,7 +1062,37 @@ The owner's prompts:
 
 Steps, by prompt: written up [234](session-1-2026-12-31.md#prompt-234).
 
-Also mentioned: [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241), [243](session-1-2026-12-31.md#prompt-243).
+Also mentioned: [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241), [243](session-1-2026-12-31.md#prompt-243), [246](session-1-2026-12-31.md#prompt-246).
+
+## Ticket 96
+
+**Observability: instrument the game so performance hot spots are measured, not guessed** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/96)
+
+The owner's prompts:
+
+- [Prompt 247](session-1-2026-12-31.md#prompt-247) · had it written up: “Ok it sounds like #79 we should actually close since it won't gain us anything. Then we should have a new gh …”
+- [Prompt 248](session-1-2026-12-31.md#prompt-248) · work on it began: “I want you to actually start #96 as a prior art check what 2000s shooters did for performance metrics before …”
+- [Prompt 252](session-1-2026-12-31-2.md#prompt-252) · started it: “#79: yes make it so. LAN timing: yes. #96: go all the way from the start actually and then we'll start …”
+
+Steps, by prompt: written up [247](session-1-2026-12-31.md#prompt-247) · work started [248](session-1-2026-12-31.md#prompt-248).
+
+Also mentioned: [249](session-1-2026-12-31-2.md#prompt-249), [250](session-1-2026-12-31-2.md#prompt-250), [251](session-1-2026-12-31-2.md#prompt-251), [253](session-1-2026-12-31-2.md#prompt-253).
+
+| Subagent | Model | Output tokens | All tokens | Est. cost | Time |
+|---|---|---:|---:|---:|---:|
+| Ticket 96 prior art research | opus-5-6 | 46,725 | 3,770,123 | $3.66 | 10 min |
+| Ticket 96 build observability | opus-5-6 | 163,283 | 10,119,268 | $9.87 | – |
+| **Together** |  | **210,008** | **13,889,391** | **$13.53** | **10 min** |
+
+## Ticket 97
+
+**LAN test: checks that fail by timing when the machine is busy** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/97)
+
+The owner's prompts:
+
+- [Prompt 252](session-1-2026-12-31-2.md#prompt-252) · had it written up: “#79: yes make it so. LAN timing: yes. #96: go all the way from the start actually and then we'll start …”
+
+Steps, by prompt: written up [252](session-1-2026-12-31-2.md#prompt-252).
 
 ## By cost
 
@@ -1072,6 +1106,7 @@ Subagents only, dearest first.
 | [64](#ticket-64) | Performance: cut the cost of a game tick (the laptop's limit is the processor) | 1 | 27,125,484 | $14.30 |
 | [16](#ticket-16) | Players should drop health on kills | 1 | 13,262,759 | $13.92 |
 | [9](#ticket-9) | Online multiplayer (peer-to-peer) | 2 | 16,338,757 | $13.87 |
+| [96](#ticket-96) | Observability: instrument the game so performance hot spots are measured, not guessed | 2 | 13,889,391 | $13.53 |
 | [63](#ticket-63) | Make the chance-dependent bot tests robust | 1 | 9,897,499 | $12.52 |
 | [10](#ticket-10) | Performance: run on very low-end hardware, with a deliberate GameCube-era look | 4 | 15,405,222 | $11.15 |
 | [6](#ticket-6) | Dodge roll | 1 | 12,724,966 | $11.04 |
@@ -1079,12 +1114,12 @@ Subagents only, dearest first.
 | [20](#ticket-20) | Sandbox map with debug tools and saved test recipes | 2 | 13,816,691 | $10.80 |
 | [4](#ticket-4) | Map pickups, with a sniper rifle as the first pickup weapon | 2 | 10,833,866 | $9.67 |
 | [5](#ticket-5) | Shockwave hammer: heavy melee pickup with area knockback | 2 | 11,407,549 | $9.50 |
+| [79](#ticket-79) | Performance, round 3: map collision from convex blocks, and the body's shape | 1 | 10,612,816 | $8.63 |
 | [21](#ticket-21) | New map: rooftops of a 2000s metro city at night | 1 | 13,538,901 | $8.25 |
 | [59](#ticket-59) | LAN multiplayer, stage 3: bots fill the seats | 1 | 12,003,158 | $7.55 |
 | [55](#ticket-55) | Bot tactics: roles, vantage points and team spread | 1 | 10,415,951 | $7.47 |
 | [22](#ticket-22) | Lighthouse map: open the edges so players can fall into the sea | 1 | 10,797,267 | $6.60 |
 | [27](#ticket-27) | Controller support | 1 | 8,110,199 | $6.47 |
-| [79](#ticket-79) | Performance, round 3: map collision from convex blocks, and the body's shape | 1 | 9,180,810 | $6.26 |
 | [50](#ticket-50) | Performance report: match stats and hardware the owner can send back | 1 | 7,558,811 | $6.15 |
 | [81](#ticket-81) | Ledger: readable in the browser, an index by ticket, and tokens per subagent | 1 | 5,756,282 | $6.02 |
 | [23](#ticket-23) | Agent harness: build tickets in parallel, review each from its own playable preview | 1 | 9,015,881 | $5.46 |
