@@ -53,5 +53,7 @@
  "76": {"title": "Drop the browser build and GitHub Pages for now", "state": "closed"},
  "79": {"title": "Performance, round 3: map collision from convex blocks, and the body's shape", "state": "open"},
  "80": {"title": "Bots seem less sharp since the performance work: find out why", "state": "open"},
- "81": {"title": "Ledger: readable in the browser, an index by ticket, and tokens per subagent", "state": "open"}
+ "81": {"title": "Ledger: readable in the browser, an index by ticket, and tokens per subagent", "state": "closed"},
+ "82": {"title": "An FPS counter in the top left corner, switched on from the settings page", "state": "closed"},
+ "83": {"title": "Shotgun", "state": "open"}
 }
