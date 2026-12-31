@@ -1,7 +1,7 @@
 {
 	"title": "Sniper rifle at 25, 50 and 80 m",
 	"notes": [
-		"Hold the right mouse button for the scope. Standing still, shots go exactly where you look; walking or jumping they spread a little, from the hip a lot.",
+		"Hold {aim} for the scope. Standing still, shots go exactly where you look; walking or jumping they spread a little, from the hip a lot.",
 		"A hit in the head kills, in the body it takes two (90 each), at any distance. The dead return after 1.5 s.",
 		"The one at 50 m walks from side to side, for leading. The dummy 4 m away is for trying it from the hip."
 	],

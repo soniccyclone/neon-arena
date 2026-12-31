@@ -67,21 +67,21 @@ static func place(marker: Node3D, weapon: WeaponDef, back_after: float = TUNING.
 
 
 ## `weapon` with the rounds left in it on the ground below `from`, moved `aside` if there is room. Returns null
-## if it is empty or there is no ground above the sea. `left_by` left it in a swap and has to wait for it.
+## if there is no ground above the sea or the drop (`KillZone.drop_level`). `left_by` left it in a swap and has to wait for it.
 static func drop(from: Character, weapon: WeaponInstance, aside: Vector3 = Vector3.ZERO, left_by: Character = null) -> WeaponPickup:
-	if weapon == null or (weapon.def.uses_ammo() and weapon.get_rounds() == 0):
+	if weapon == null:
 		return null
 	var ground: Vector3 = find_ground(from, from.get_global_position(), aside)
 	return lay(from.get_parent(), weapon.def, weapon.magazine, weapon.reserve, ground, left_by) if ground.is_finite() else null
 
 
-## The ground below `at`, moved `aside` if there is room. Infinite if there is none above the sea.
+## The ground below `at`, moved `aside` if there is room. Infinite if there is none above the sea or the drop: what fell off a roof stays gone.
 static func find_ground(anyone: Character, at: Vector3, aside: Vector3 = Vector3.ZERO) -> Vector3:
 	var start: Vector3 = at + Vector3.UP * 0.5
 	if aside != Vector3.ZERO and Hitscan.is_open(anyone, start, start + aside * 1.5):
 		start += aside
 	var ground: Dictionary = Hitscan.cast_world(anyone, start, start + Vector3.DOWN * 40.0)
-	if ground.is_empty() or ground.position.y < KillZone.sea_level:
+	if ground.is_empty() or ground.position.y < maxf(KillZone.sea_level, KillZone.drop_level):
 		return Vector3.INF
 	return ground.position
 
@@ -140,18 +140,19 @@ static func get_drops() -> Array[WeaponPickup]:
 
 ## The weapon that `use` would take: in reach, of another kind than the one in its slot, and not one that `c` has only just left
 ## in a swap (`is_held_back`). Of several, the one
-## nearest to the centre of the view, but a plain katana in place of a better melee weapon only if there is nothing else.
+## nearest to the centre of the view, but a plain katana in place of a better melee weapon that is not spent only if there is nothing else.
 ## Null if there is none.
 static func find_usable(c: Character) -> WeaponPickup:
 	if net != null and net.is_waiting():
 		return null
 	var best: WeaponPickup = null
 	var best_angle: float = INF
+	var melee: WeaponInstance = c.weapons.get_in_slot(WeaponDef.Slot.MELEE)
 	for pickup: WeaponPickup in all:
 		if not pickup.available or not pickup.is_in_reach(c) or pickup.is_held_back(c) or c.weapons.get_weapon(pickup.def.id) != null:
 			continue
 		var angle: float = c.get_aim_direction().angle_to(pickup.get_centre() - c.get_eye_position())
-		if pickup.def.slot == WeaponDef.Slot.MELEE and c.weapons.loadout.weapons.has(pickup.def) and c.weapons.get_in_slot(pickup.def.slot) != null:
+		if pickup.def.slot == WeaponDef.Slot.MELEE and c.weapons.loadout.weapons.has(pickup.def) and melee != null and not melee.is_depleted():
 			angle += TAU
 		if angle < best_angle:
 			best = pickup
@@ -280,6 +281,11 @@ static func get_nearest_to(here: Vector3) -> float:
 
 func get_rounds() -> int:
 	return magazine + reserve
+
+
+## A weapon that works with rounds and has none left in it.
+func is_spent() -> bool:
+	return def.uses_ammo() and get_rounds() == 0
 
 
 ## The middle of the floating model.

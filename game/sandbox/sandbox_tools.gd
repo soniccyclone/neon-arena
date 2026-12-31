@@ -342,7 +342,7 @@ func _announce(r: SandboxRecipe, errors: PackedStringArray) -> void:
 		return
 	if r.id.is_empty() and r.get_notes().is_empty():
 		return
-	print("\n  ".join(PackedStringArray(["Sandbox: %s (%s)" % [r.get_title(), r.id]]) + r.get_notes()))
+	print(InputDevice.fill_keys("\n  ".join(PackedStringArray(["Sandbox: %s (%s)" % [r.get_title(), r.id]]) + r.get_notes())))
 	notice.display(r.get_title(), r.get_notes())
 
 

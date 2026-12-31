@@ -46,8 +46,6 @@ const SIGHT_GAP: float = 0.0022
 ## With `reload_per_round`: so many rounds go in together, in `reload_time`. They are one cell, and one of the `round_nodes`, which
 ## flies off the weapon with the last of them.
 @export_range(1, 20) var rounds_per_cell: int = 1
-## Once the last round is spent the weapon vanishes and its slot stays empty.
-@export var discard_when_empty: bool = false
 ## How often it falls to the ground when its owner dies, if there is anything left in it. A weapon swapped for another always does.
 @export_range(0.0, 1.0) var death_drop_chance: float = 1.0
 
@@ -130,8 +128,8 @@ const SIGHT_GAP: float = 0.0022
 @export var wall_sound: AudioStream
 ## The shockwave, heard from its centre.
 @export var shockwave_sound: AudioStream
-## The weapon gives out (`discard_when_empty`).
-@export var discard_sound: AudioStream
+## Put away without a round left, in place of `holster_sound`. Empty = that one.
+@export var spent_sound: AudioStream
 @export var dry_sound: AudioStream
 @export var reload_start_sound: AudioStream
 @export var reload_end_sound: AudioStream

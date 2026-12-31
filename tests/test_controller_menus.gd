@@ -186,11 +186,11 @@ func test_settings_by_pad() -> void:
 		check_near(UserSettings.get(spec.key), value + spec.step, 0.0001, "%s up a step" % spec.key)
 	await _press("CONTROLS")
 	var list: ControlsPage = menu.pages[2]
-	check(list.get_shown("JUMP") == "A" and list.get_shown("MOVE") == "LEFT STICK" and list.get_shown("FIRE") == "RT", "the list names buttons")
+	check(list.get_shown("JUMP") == "A" and list.get_shown("MOVE LEFT") == "LEFT STICK" and list.get_shown("FIRE") == "RT", "the list names buttons")
 	_key(KEY_SHIFT, true)
 	_key(KEY_SHIFT, false)
 	await _frames()
-	check(list.get_shown("JUMP") == "SPACE" and list.get_shown("MOVE") == "W  A  S  D" and list.get_shown("FIRE") == "LEFT MOUSE", "or keys")
+	check(list.get_shown("JUMP") == "SPACE" and list.get_shown("MOVE LEFT") == "A" and list.get_shown("FIRE") == "LEFT MOUSE", "or keys")
 	for row: Array in ControlsPage.ROWS:
 		check(not list.get_shown(row[0]).is_empty(), "%s has a key" % row[0])
 	await _tap(JOY_BUTTON_B)

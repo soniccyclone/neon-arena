@@ -326,12 +326,12 @@ func _add_world() -> void:
 					return DevConsole.fail("<ticks> must be above 0")
 				_tools().clock.step(ticks)
 				return "stepping %d" % ticks)
-	_console.add("freecam", [_arg("[on:bool]")], "flies a camera about while you stay where you are, also in a frozen game; moves like you, Space and Ctrl for up and down, Shift for faster",
+	_console.add("freecam", [_arg("[on:bool]")], "flies a camera about while you stay where you are, also in a frozen game; moves like you, {jump} and {crouch} for up and down, {sprint} for faster",
 			CHEAT, func(args: Array) -> String:
 				var camera: SandboxFreecam = _tools().freecam
 				camera.active = args[0] if not args.is_empty() else not camera.active
 				return "freecam = %d" % int(camera.active)).state = func(_choice: String) -> bool: return _tools().freecam.active
-	_console.add("third_person", [_arg("[on:bool]")], "looks at yourself from over the shoulder, or through your eyes again; the same as the key %s" % InputDevice.get_key_name(&"toggle_third_person"),
+	_console.add("third_person", [_arg("[on:bool]")], "looks at yourself from over the shoulder, or through your eyes again; the same as the key {toggle_third_person}",
 			["game"], func(args: Array) -> String:
 				var controller: PlayerController = _console.session.controller
 				controller.third_person = args[0] if not args.is_empty() else not controller.third_person

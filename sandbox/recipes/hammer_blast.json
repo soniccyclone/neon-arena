@@ -3,7 +3,7 @@
 	"notes": [
 		"Smash from where you start. The dummies stand 5 m (old edge), 7.4 m and 8 m from the impact.",
 		"The first two lose 34 health and are thrown, the third is not touched. The ring stops short of it.",
-		"Thrown dummies stay where they land: START OVER on the RECIPES tab (G) puts them back."
+		"Thrown dummies stay where they land: START OVER on the RECIPES tab ({dev_menu}) puts them back."
 	],
 	"player": {"at": [0, 0, 0], "yaw": 0, "weapons": ["smg", "pistol", "hammer"], "hold": "hammer"},
 	"cheats": {"infinite_ammo": true},
