@@ -123,9 +123,9 @@ bool NeonMover::move(const Vector3 &from, const Vector3 &velocity, bool grounded
 		ways[same ? SAME_FLOOR : NEXT_FLOOR]++;
 		return true;
 	}
-	// Touched higher up than that already: the hull is as wide there, so it would be stopped again.
+	// Touched higher up than that already: the hull is as wide there, so it would be stopped again. Uphill it has climbed by then.
 	const Vector3 higher = from + Vector3(0, BUMP, 0);
-	if (is_higher_than(from.y + BUMP + 0.001) || !is_free(higher, along)) {
+	if (is_higher_than(from.y + MAX(0.0, double(along.y)) + BUMP + 0.001) || !is_free(higher, along)) {
 		return give_up(BLOCKED);
 	}
 	if (!land(space, higher + along, BUMP, height, to, same)) {

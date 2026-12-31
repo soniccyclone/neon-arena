@@ -115,8 +115,8 @@ private:
 	int64_t rested = 0;
 	godot::Transform3D still_at;
 	godot::Vector3 still_normal;
-	// The step-up that has just been tried was stopped by something that only the very top of the hull touches.
-	bool under_roof = false;
+	// The step-up that has just been tried failed in a way that a hull 5 mm lower may not: under a roof, or with no floor to stand on.
+	bool try_lower = false;
 
 	// CharacterStamina.
 	double stamina = 0.0;

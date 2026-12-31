@@ -160,10 +160,10 @@ void NeonMotor::try_step_up(const Vector3 &start, const Vector3 &velocity_before
 	if (body->test_move(xf, up, hit)) {
 		up = hit->get_travel();
 	}
-	under_roof = false;
-	if (!step_up_by(up, start, velocity_before, motion) && under_roof && up.y > ROOF_GAP) {
+	try_lower = false;
+	if (!step_up_by(up, start, velocity_before, motion) && try_lower && up.y > ROOF_GAP) {
 		// Raised to its full height the hull may just catch on a roof over the step, or not, by a tenth of a millimetre: once more, clear of it.
-		// Not at a plain wall, which stops the lower hull just the same: that would double what a wall costs.
+		// Not at a plain wall, with the old floor still below, which stops the lower hull just the same: that would double what a wall costs.
 		step_up_by(up - UP * ROOF_GAP, start, velocity_before, motion);
 	}
 }
@@ -176,7 +176,7 @@ void NeonMotor::note_roof(double feet) {
 			return;
 		}
 	}
-	under_roof = own_mover;
+	try_lower = own_mover;
 }
 
 // The step-up with the hull raised by `up`. False: it leads nowhere, and nothing has changed.
@@ -212,6 +212,7 @@ bool NeonMotor::step_up_by(const Vector3 &up, const Vector3 &start, const Vector
 				hit->get_normal().angle_to(UP) <= max_slope;
 	}
 	if (!found) {
+		try_lower = own_mover; // Nothing to stand on: at the round edge of a rock 5 mm lower may be told otherwise.
 		return false;
 	}
 	xf.origin += hit->get_travel();

@@ -71,6 +71,9 @@ void NeonMotor::set_side(int64_t p_team, bool p_alive) {
 }
 
 void NeonMotor::set_switches(bool p_own_mover, bool p_turning) {
+	if (own_mover == p_own_mover && turning == p_turning) {
+		return; // What is known of the floor and of standing still goes on.
+	}
 	own_mover = p_own_mover;
 	turning = p_turning;
 	mover.note_floor(body->get_floor_normal());

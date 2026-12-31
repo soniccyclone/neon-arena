@@ -5,6 +5,7 @@ extends SceneTree
 ##       [--look=0]          leaves out the third number, which takes a while
 ##       [--stats]           also what happened, for changes that do alter the match: kills, falls, stuck and still time, shots
 ##       [--perf-on=NAME,..] [--perf-off=NAME,..]    see game/perf/perf_switches.gd
+##       [--flip=NAME,..]    these switches change over again and again during the match, each at its own pace
 ## play:  place, speed, view, health, stamina, weapon and rounds of everybody after every tick; every shot with its end; every kill and death.
 ## heard: every sound that is asked for, and where.
 ## look:  poses (hands, feet, head, weapon) and blob shadows in every frame. Without a camera everybody counts as seen.
@@ -62,8 +63,13 @@ func _match(map: String, seed_value: int, args: Dictionary) -> void:
 	var killed: Callable = func(killer: Node, victim: Node, weapon: StringName, headshot: bool) -> void:
 		_play = hash([_play, killer.display_name if killer != null else "", victim.display_name, String(weapon), headshot])
 	game.kill_reported.connect(killed)
+	var switches: GDScript = load("res://game/perf/perf_switches.gd")
+	var flipped: PackedStringArray = (args.get("flip", "") as String).split(",", false)
 	var ticks: int = int(args.get("seconds", "60").to_float() * 64.0)
 	for i: int in ticks:
+		for n: int in flipped.size():
+			if i % (37 + n * 10) == 0:
+				switches.turn(flipped[n], not switches.is_on(flipped[n]))
 		await process_frame
 		for c: Node in game.characters:
 			if looking:
