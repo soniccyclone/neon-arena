@@ -8,7 +8,7 @@ This describes the code as it is. `BRIEF.md` is the original brief.
 project.godot             input map, layers, autoloads, Jolt, 64 ticks/s, physics interpolation on
 game/core/                cmd_args.gd (autoload CmdArgs), game.gd (autoload Game), match_config.gd,
                           layers.gd, spawn_points.gd, kill_zone.gd, mouse_capture.gd (the only code that captures the mouse),
-                          input_device.gd (autoload InputDevice), pad_layout.gd (the gamepad's buttons). See Input
+                          input_device.gd (autoload InputDevice), pad_layout.gd (the gamepad's buttons), bindings.gd (what the player rebinds). See Input
 game/tuning/              movement.tres, view.tres and their scripts (all documented numbers)
 game/character/           character.tscn/.gd, character_motor.gd (movement), character_stamina.gd, character_slide.gd, character_intent.gd,
                           hitbox.gd, character_visual.gd (base class), placeholder_visual.*
@@ -369,9 +369,11 @@ does not shoot), it closes after `WeaponSelector.timeout_sec` (1.6), Q swaps to 
 Keys and mouse are in the input map of `project.godot`. The gamepad is one table, `PadLayout` (`game/core/pad_layout.gd`), which `InputDevice` adds to the input map
 at startup: where a button means the same as a key it is another event of the same action, so everything behind it is shared. Buttons go by position, with the letters of an Xbox pad.
 
+Both are the defaults; what the player changes goes through `Bindings` (below).
+
 | pad | action | |
 |---|---|---|
-| left / right stick | | `PadInput.get_move()` / `get_turn()`; the sticks are read directly, not through actions |
+| left / right stick (swapped with `pad_southpaw`) | | `PadInput.get_move()` / `get_turn()`; the sticks are read directly, not through actions |
 | RT / LT | `fire` / `aim` | `PadLayout.TRIGGERS` |
 | A, B, Y, LB | `jump`, `crouch_toggle`, `last_weapon`, `dodge` | the same as Space, C, Q, V |
 | X | `pad_use_or_reload` | takes the weapon if `WeaponPickup.find_usable` has one, which is what the prompt asks too; else reloads |
@@ -380,11 +382,19 @@ at startup: where a button means the same as a key it is another event of the sa
 | Start, Back | `pause`, `scoreboard` | |
 | A, B | `ui_accept`, `ui_cancel` | Godot moves the focus with D-pad and left stick |
 
-- **`InputDevice`** (autoload) has `using_pad`, `pad_id`, `get_prompt(action)` ("E" or "X") and the signals `changed` and `pad_lost`. A pressed button, a pulled trigger or a stick
-  beyond `STICK_WAKE` makes the pad the device in use; a key, a click or `MOUSE_WAKE` counts of mouse travel within 0.3 s take it back. It only decides what is *shown* (prompts, list of
+- **`Bindings`** (`game/core/bindings.gd`) is the only code that changes the input map after the start. A binding is a text: `key:86` (physical position), `mouse:4`, `button:2`, `axis:5` (a trigger), `""` for none; one per action and
+  device. `read_defaults()` takes them from the input map at startup, `apply(keys, pad)` brings the map to the defaults plus `UserSettings.key_bindings` / `pad_bindings`, which hold only what differs, and touches only actions whose binding
+  becomes another: without saved bindings the map is exactly that of `project.godot` and `PadLayout`. Unknown actions in the file are ignored, nonsense falls back to the default. `InputDevice` applies them on `UserSettings.changed`.
+  `why_not` has the rules: Escape, F11 and Start are never given away, the wheel not to what must be held, and the developer keys not to a key that works the menus. `pause` and the `ui_*` actions are not in `ACTIONS`, so they cannot be rebound.
+- **`ControlsPage`** waits for the key in `_input` (`Bindings.capturing` keeps `DevUi` out meanwhile) and binds it when it is *let go*: Godot remembers held actions by the place of the event in the map, so changing the map under a held key would
+  leave its old action pressed. That is only in the menu; in play a binding is an ordinary event of the input map and nothing is delayed.
+- **X on the pad** is one action, `pad_use_or_reload`, and moves as one. `use` and `reload` can each have a pad button as well, or instead, which splits them. `PadLayout.get_label` prefers the button of its own.
+- **Texts** that name keys: `InputDevice.get_prompt(action)`, read again on `changed`. In recipe notes and console help write `{dodge}` for the player's own key or button, `{pad:dodge}` for the button (`InputDevice.fill_keys`).
+- **`InputDevice`** (autoload) has `using_pad`, `pad_id`, `get_prompt(action)` ("E" or "X") and the signals `changed` (another device, or another binding) and `pad_lost`. A pressed button, a pulled trigger or a stick
+  beyond `STICK_WAKE` makes the pad the device in use; a key, a click or `MOUSE_WAKE` counts of mouse travel within 0.3 s take it back. It only decides what is *shown* (prompts, heading of the list of
   controls) and whether the pad vibrates; the focus frame in menus always shows: both devices always work. Unplugging the pad in use pauses the match.
 - **Triggers** send a stream of positions, and `is_action_pressed` would be true for each. `InputDevice` sends one `InputEventAction` when a trigger crosses `trigger_press` and one below
-  `trigger_release`, within the same flush of events, so it counts on the tick of the crossing. Do not bind trigger axes in the input map.
+  `trigger_release`, within the same flush of events, so it counts on the tick of the crossing. Do not bind trigger axes in the input map; which action a trigger presses is in `Bindings.triggers`. What only a pad has therefore also comes as an `InputEventAction` (`PlayerController._press_pad`).
 - **Walking**: round dead zone, the rest is spread evenly over 0..1. Keys win if both ask. `CharacterMotor` lowers the wished speed by the tilt, but not the grip; keys always ask for 1.
 - **Looking**: a speed in degrees per second at full tilt, applied every rendered frame by real time (the time scale of the sandbox does not count), after dead zone and curve (`tilt ^ pad_curve`), divided by the zoom
   of the sights as the mouse is.
@@ -401,7 +411,7 @@ at startup: where a button means the same as a key it is another event of the sa
   or the environment variable `SDL_GAMECONTROLLERCONFIG` teaches it one.
 
 **Add an action to both devices**: the action with its key in `project.godot`; a line in `PadLayout.BUTTONS`; its handling in `PlayerController._unhandled_input` (or its polling in `_physics_process`), which
-sees no difference; a row in `ControlsPage.ROWS`. If the pad must do something else, name it `pad_...`, add it to `PAD_VERSIONS` for the prompts and handle it in `PlayerController._press_pad`.
+sees no difference; a line in `Bindings.ACTIONS` for each device and a row in `ControlsPage.ROWS`, which make it rebindable (`test_bindings.gd` checks that every action has a row). If the pad must do something else, name it `pad_...`, add it to `PAD_VERSIONS` for the prompts and handle it in `PlayerController._press_pad`.
 
 **Tests** make real pad events: `ControllerTestBase`, `test_controller*.gd`, and `tests/e2e/pad_session.gd` for a whole match. `tools/heavy.sh` hides real pads, or whoever plays meanwhile would steer the tests.
 
@@ -520,7 +530,7 @@ firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots
 | `match/match_session.gd` (`MatchSession`) | level, 16 characters, player rig, bots, warm-up, respawns, headshot stats, rows |
 | `match/spawn_selector.gd` | spawn choice (free, unseen, far from enemies); used instead of `SpawnPoints` |
 | `match/callsigns.gd`, `match/audio_hook.gd` | bot names; safe calls into the optional `Audio` autoload |
-| `ui/menus/*` | `MenuScreen` base, main, setup, character select (`AvatarPreview`), settings (tabs; `ControlsPage` lists the controls), loading, `MenuStyle` |
+| `ui/menus/*` | `MenuScreen` base, main, setup, character select (`AvatarPreview`), settings (tabs; `ControlsPage` lists and changes the controls), loading, `MenuStyle` |
 | `ui/match/*` | `MatchHud` = `ScoreBar` (score, clock, notices, countdown), `TeammateMarkers`, `DeathOverlay`, `Scoreboard`; `PauseMenu`, `ResultsScreen` |
 
 **Signals.** `MenuScreen.action(name)` and `option_chosen(key, value)` go to `App`. `MatchSession.finished(winning_team)`
@@ -1002,7 +1012,7 @@ recipe and the field, and nothing is set up. The complete list of fields is `FIE
 folder, to `user://sandbox/recipes/` in an export, and returns the path. Tests can use recipes: see `SandboxTestBase`.
 
 To write one: set the situation up with the menu and save it on the RECIPES tab, or copy a file and edit it (START OVER reads it again). `notes`: one sentence a line, first what to do with which
-key, then what should happen, in plain words and with the numbers to look for; at most three lines or so, since they have to end above the crosshair. Switch on the overlays that show it.
+key (written `{dodge}`, so that it names the player's own), then what should happen, in plain words and with the numbers to look for; at most three lines or so, since they have to end above the crosshair. Switch on the overlays that show it.
 `test_shipped_recipes_set_up_what_they_say` and `test_notes_hide_and_return` check every file. In a file `"paused": true` runs 6 ticks first, so that everybody stands properly.
 
 **Console** (`App.console`, a `DevConsole`). `execute(line) -> Result {ok, text}` runs a line, `complete(line)` lists what its last word can become, `complete_line(line)` completes it as far as

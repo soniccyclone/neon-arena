@@ -1,8 +1,8 @@
 {
 	"title": "Iron sights of every gun at 15, 25 and 40 m",
 	"notes": [
-		"1 steps through machine gun, volt rifle and sniper rifle, 2 through pistol and heavy pistol. Hold the right mouse button and put the lit tip of the front post on the dummies at 15 and 40 m.",
-		"The target stays visible above the tip and between the rear posts. The front post is one piece down to the gun; no gap under it, no cut faces, no loose bits. Watch that while the sights go up and down, while firing, and through a reload (R).",
+		"{slot_1} steps through machine gun, volt rifle and sniper rifle, {slot_2} through pistol and heavy pistol. Hold {aim} and put the lit tip of the front post on the dummies at 15 and 40 m.",
+		"The target stays visible above the tip and between the rear posts. The front post is one piece down to the gun; no gap under it, no cut faces, no loose bits. Watch that while the sights go up and down, while firing, and through a reload ({reload}).",
 		"Shots go just above the lit tip, and group much tighter than from the hip. Walking gets slower, speed in the air does not. Sprinting lowers the sights.",
 		"Numbers, aim speed and zoom are as before. The volt rifle and the scope of the sniper rifle should look as they did."
 	],

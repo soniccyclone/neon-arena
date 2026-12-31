@@ -3,7 +3,7 @@
 	"notes": [
 		"You stand on the pier with the shock hammer. Smash from where you are: the dummy flies off the pier, splashes, and the kill is yours, with the hammer in the feed. Too close and the hammer itself kills it.",
 		"Two more stand at the edge of the quay, one to each side of the pier, and one up on the cliff path in the north. The console line `tp -7 2.9 -32` takes you there.",
-		"Then walk off yourself: a splash, YOU FELL INTO THE SEA, waves before your name in the feed, one death more on the scoreboard (Tab) and no kill for anybody. You return to the pier.",
+		"Then walk off yourself: a splash, YOU FELL INTO THE SEA, waves before your name in the feed, one death more on the scoreboard ({scoreboard}) and no kill for anybody. You return to the pier.",
 		"The two boats beside the pier are solid now: a jump gets you on deck and back."
 	],
 	"map": "arena",

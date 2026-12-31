@@ -68,7 +68,7 @@ func _update_list() -> void:
 		var load_it: Button = button(line, "LOAD", "recipe_load " + id)
 		load_it.name = id
 		load_it.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		var about: Label = MenuStyle.label("%s  (%s)\n%s" % [recipe.get_title(), id, " ".join(recipe.get_notes() if recipe.errors.is_empty() else recipe.errors)], 15,
+		var about: Label = MenuStyle.label("%s  (%s)\n%s" % [recipe.get_title(), id, InputDevice.fill_keys(" ".join(recipe.get_notes())) if recipe.errors.is_empty() else " ".join(recipe.errors)], 15,
 				HudStyle.TEXT if recipe.errors.is_empty() else DevStyle.ERROR)
 		about.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

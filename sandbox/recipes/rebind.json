@@ -1,0 +1,11 @@
+{
+	"title": "Your own keys",
+	"notes": [
+		"{use} takes the sniper rifle ahead, {dodge} rolls, {crouch_toggle} slides out of a sprint. Now pause > SETTINGS > CONTROLS: put TAKE A WEAPON on another key, say F or a mouse button.",
+		"Back here the prompt at the rifle and these lines name the new key, and it acts on the press as before. Put DODGE ROLL on a key that is taken: it asks to swap, replace or cancel.",
+		"Controller: move RELOAD + TAKE to another button, or give TAKE A WEAPON one of its own. Everything is kept after quitting. RESET EVERYTHING puts it back."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "weapons": [{"id": "smg", "magazine": 20, "reserve": 200}, "pistol", "katana"], "hold": "smg"},
+	"bots": [{"name": "Dummy", "at": [3, 0, -14], "god": true, "directives": {"dummy": true}}],
+	"pickups": [{"weapon": "sniper", "at": [0, 0, -4], "respawn_sec": 5}, {"weapon": "heavy_pistol", "at": [3, 0, -4], "respawn_sec": 5}]
+}

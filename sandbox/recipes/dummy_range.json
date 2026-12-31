@@ -1,7 +1,7 @@
 {
 	"title": "Dummies at 10, 25 and 50 m",
 	"notes": [
-		"Shoot the dummies on the lane with machine gun, pistol and sniper rifle (1 steps through the two long guns).",
+		"Shoot the dummies on the lane with machine gun, pistol and sniper rifle ({slot_1} steps through the two long guns).",
 		"They stand still, never shoot and lose no health. Damage falls off with distance; headshots count more."
 	],
 	"player": {"at": "lane_0", "yaw": 0, "weapons": ["smg", "sniper", "pistol", "katana"], "hold": "smg"},

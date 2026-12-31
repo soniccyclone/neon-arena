@@ -37,15 +37,19 @@ static func shape(stick: Vector2, dead_zone: float, full: float) -> Vector2:
 	return stick.normalized() * clampf(inverse_lerp(dead_zone, full, stick.length()), 0.0, 1.0)
 
 
+static func _get_stick(right: bool) -> Vector2:
+	return InputDevice.get_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y) if right else InputDevice.get_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+
+
 ## For `CharacterIntent.move`: its length is the share of the walking speed.
 func get_move() -> Vector2:
-	var stick: Vector2 = shape(InputDevice.get_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y), UserSettings.pad_dead_zone, tuning.full_tilt)
+	var stick: Vector2 = shape(_get_stick(UserSettings.pad_southpaw), UserSettings.pad_dead_zone, tuning.full_tilt)
 	return Vector2(stick.x, -stick.y)
 
 
 ## Radians to turn in `delta` seconds: x to the right, y up.
 func get_turn(view: Vector2, delta: float) -> Vector2:
-	var stick: Vector2 = shape(InputDevice.get_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y), UserSettings.pad_dead_zone, tuning.full_tilt)
+	var stick: Vector2 = shape(_get_stick(not UserSettings.pad_southpaw), UserSettings.pad_dead_zone, tuning.full_tilt)
 	if stick == Vector2.ZERO:
 		return Vector2.ZERO
 	stick = stick.normalized() * pow(stick.length(), UserSettings.pad_curve)

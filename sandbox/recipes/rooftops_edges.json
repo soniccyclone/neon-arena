@@ -2,8 +2,8 @@
 	"title": "Rooftops: bots at the edge",
 	"notes": [
 		"Watch: the bots fight each other on and around this roof. They run, strafe and jump close to its edges and do not go over by themselves.",
-		"You hold the shock hammer: smash (left mouse button) near a bot at the edge and it still flies off. That is your kill.",
-		"Then walk or jump off yourself: nothing holds you back. One line in the feed, one death more on the scoreboard (Tab), and a second later you are back on the roof, alive."
+		"You hold the shock hammer: smash ({fire}) near a bot at the edge and it still flies off. That is your kill.",
+		"Then walk or jump off yourself: nothing holds you back. One line in the feed, one death more on the scoreboard ({scoreboard}), and a second later you are back on the roof, alive."
 	],
 	"map": "rooftops",
 	"player": {"at": [-21, 4.05, 24], "yaw": 180, "team": "cyan", "weapons": ["smg", "pistol", "hammer"], "hold": "hammer"},
