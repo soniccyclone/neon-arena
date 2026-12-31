@@ -58,6 +58,11 @@ extends Resource
 ## Goes for rounds once a gun has less than this share of what it can hold.
 @export_range(0.0, 1.0) var restock_below: float = 0.4
 
+@export_group("Health on the ground")
+## With nobody to fight a bot fetches health from this near once it has less than this share of its own.
+@export var heal_range: float = 12.0
+@export_range(0.0, 1.0) var heal_below: float = 0.7
+
 @export_group("Volt rifle")
 ## Draws it for enemies beyond the first distance and puts it away for those within the second.
 @export var rifle_min_range: float = 8.0

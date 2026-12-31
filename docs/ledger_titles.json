@@ -7,14 +7,14 @@
  "6": {"title": "Dodge roll", "state": "closed"},
  "7": {"title": "Stamina for sprinting", "state": "closed"},
  "8": {"title": "Crouch slide out of a sprint", "state": "closed"},
- "9": {"title": "Online multiplayer (peer-to-peer)", "state": "open"},
+ "9": {"title": "Online multiplayer (peer-to-peer)", "state": "closed"},
  "10": {"title": "Performance: run on very low-end hardware, with a deliberate GameCube-era look", "state": "closed"},
  "11": {"title": "C-w in browser kills tab", "state": "closed"},
  "12": {"title": "Swap primary and melee weapon positions", "state": "closed"},
  "13": {"title": "Remove 480p and make native the default rendering", "state": "closed"},
  "14": {"title": "Make bots choose from both male and female avatars", "state": "closed"},
  "15": {"title": "Increase sprint speed", "state": "closed"},
- "16": {"title": "Players should drop health on kills", "state": "open"},
+ "16": {"title": "Players should drop health on kills", "state": "closed"},
  "17": {"title": "Katana swing does not show in third person", "state": "closed"},
  "18": {"title": "Heavy pistol: a high-damage sidearm pickup", "state": "closed"},
  "19": {"title": "Bolt-action rifle: an iron-sighted precision primary pickup", "state": "closed"},
@@ -48,7 +48,7 @@
  "70": {"title": "LAN multiplayer, stage 4: weapons on the map, drops and the hammer over the network", "state": "closed"},
  "71": {"title": "Performance, round 2: research prior art first, then make 16 characters cheap", "state": "closed"},
  "72": {"title": "Add Grenades", "state": "open"},
- "73": {"title": "Running animation", "state": "open"},
+ "73": {"title": "Running animation", "state": "closed"},
  "75": {"title": "Vehicles", "state": "open"},
  "76": {"title": "Drop the browser build and GitHub Pages for now", "state": "closed"},
  "79": {"title": "Performance, round 3: map collision from convex blocks, and the body's shape", "state": "open"},
@@ -58,5 +58,6 @@
  "83": {"title": "Shotgun", "state": "open"},
  "86": {"title": "Hosting over the internet: a button that asks the router to open the port (UPnP)", "state": "open"},
  "89": {"title": "Empty weapon burnout sounds", "state": "open"},
- "91": {"title": "Practice range", "state": "open"}
+ "91": {"title": "Practice range", "state": "open"},
+ "95": {"title": "Third person reticule spasms all over the place on shot", "state": "open"}
 }

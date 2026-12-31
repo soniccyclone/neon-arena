@@ -1,0 +1,19 @@
+{
+	"title": "Sprint animation",
+	"notes": [
+		"Four sprint across the lane beside a jogger. SMG, katana and hammer stay in both hands, the SMG slanted across the chest; with the pistol the arms pump. One comes at you: its gun goes up to shoot.",
+		"P shows your own body. Hold Shift + W, change weapons (1, 2, 3), then slide (C), roll (V), hop (Space), turn, and shoot: the gun is up at once and down half a second later.",
+		"Speed, stamina and controls are as before. Console: `timescale 0.25` for slow motion."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "weapons": ["smg", "pistol", "katana"], "hold": "smg"},
+	"cheats": {"god": true, "infinite_stamina": true},
+	"bots": [
+		{"name": "Smg", "at": [-6, 0, -9], "god": true, "directives": {"move": "walk", "walk_to": [6, 0, -9], "sprint": true, "vault": true, "never_shoot": true}},
+		{"name": "Jogger", "at": [-6, 0, -11], "god": true, "directives": {"move": "walk", "walk_to": [6, 0, -11], "never_shoot": true}},
+		{"name": "Katana", "at": [6, 0, -13], "avatar": "female", "weapon": "katana", "god": true, "directives": {"move": "walk", "walk_to": [-6, 0, -13], "sprint": true, "vault": true, "never_shoot": true, "only_weapon": "katana"}},
+		{"name": "Pistol", "at": [-6, 0, -14.5], "weapon": "pistol", "god": true, "directives": {"move": "walk", "walk_to": [6, 0, -14.5], "sprint": true, "vault": true, "never_shoot": true, "only_weapon": "pistol"}},
+		{"name": "Hammer", "at": [6, 0, -16], "avatar": "female", "weapon": "hammer", "god": true, "directives": {"move": "walk", "walk_to": [-6, 0, -16], "sprint": true, "vault": true, "never_shoot": true, "only_weapon": "hammer"}},
+		{"name": "Towards you", "at": [-8.5, 0, -45], "team": "amber", "god": true, "directives": {"move": "walk", "walk_to": [-8.5, 0, -18], "sprint": true, "vault": true, "fire_every": 2}}
+	],
+	"overlays": {"show_speed": true}
+}

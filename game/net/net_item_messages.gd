@@ -4,6 +4,8 @@ extends RefCounted
 
 ## Clocks go over the wire in hundredths of a second.
 const CLOCK_STEP: float = 0.01
+## Nobody carries more.
+const MOST_DROPS: int = 16
 
 
 ## The host to everybody: how a weapon on the ground is now. Also makes a dropped one appear.
@@ -156,7 +158,10 @@ class Drops:
 			return null
 		var d: Drops = Drops.new()
 		d.life = from.get_u8()
-		for i: int in from.get_u8():
+		var count: int = from.get_u8()
+		if count > MOST_DROPS:
+			return null
+		for i: int in count:
 			var w: Dropped = Dropped.read(from)
 			if w == null:
 				return null

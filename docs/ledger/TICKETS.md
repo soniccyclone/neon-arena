@@ -161,19 +161,20 @@ Also mentioned: [31](session-1-2026-12-27.md#prompt-31), [51](session-1-2026-12-
 
 ## Ticket 9
 
-**Online multiplayer (peer-to-peer)** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/9)
+**Online multiplayer (peer-to-peer)** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/9)
 
-*Split into stages for a local network first (#45, #53, #59, #70, with the server browser in #60). Playing over the internet is not built.*
+*The issue text was out of date (browser play, dropped in #76), so the assistant proposed a scope. The first agent launch was blocked by the permission check, the owner then chose the scope and moved the router port-opening button to #86. Tested only through a simulated bad connection on one computer, never over the real internet. The merge needed two small conflicts reconciled with #29 and #16.*
 
 The owner's prompts:
 
 - [Prompt 170](session-1-2026-12-29-2.md#prompt-170) · work on it began: “I approve everything. Put a bow on it all. Once you've finished house keeping (e.g. ledger, release, etc.) …”
 - [Prompt 233](session-1-2026-12-31.md#prompt-233) · named it: “Tack on #9 as well.”
 - [Prompt 234](session-1-2026-12-31.md#prompt-234) · named it: “Do all parts of #9 except the router button. Write that up as a separate gh issue and defer working on it for …”
+- [Prompt 243](session-1-2026-12-31.md#prompt-243) · approved, merged or closed it: “I approve 9”
 
-Steps, by prompt: work started [233](session-1-2026-12-31.md#prompt-233).
+Steps, by prompt: work started [233](session-1-2026-12-31.md#prompt-233) · pull request [243](session-1-2026-12-31.md#prompt-243) · merge run [246](session-1-2026-12-31.md#prompt-246).
 
-Also mentioned: [31](session-1-2026-12-27.md#prompt-31), [51](session-1-2026-12-27.md#prompt-51), [69](session-1-2026-12-28.md#prompt-69), [74](session-1-2026-12-28.md#prompt-74), [78](session-1-2026-12-28.md#prompt-78), [87](session-1-2026-12-28.md#prompt-87), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [163](session-1-2026-12-29-2.md#prompt-163), [193](session-1-2026-12-30.md#prompt-193), [231](session-1-2026-12-31.md#prompt-231), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241).
+Also mentioned: [31](session-1-2026-12-27.md#prompt-31), [51](session-1-2026-12-27.md#prompt-51), [69](session-1-2026-12-28.md#prompt-69), [74](session-1-2026-12-28.md#prompt-74), [78](session-1-2026-12-28.md#prompt-78), [87](session-1-2026-12-28.md#prompt-87), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [163](session-1-2026-12-29-2.md#prompt-163), [193](session-1-2026-12-30.md#prompt-193), [231](session-1-2026-12-31.md#prompt-231), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241), [242](session-1-2026-12-31.md#prompt-242), [244](session-1-2026-12-31.md#prompt-244), [245](session-1-2026-12-31.md#prompt-245), [246](session-1-2026-12-31.md#prompt-246).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -273,14 +274,19 @@ Also mentioned: [56](session-1-2026-12-27.md#prompt-56).
 
 ## Ticket 16
 
-**Players should drop health on kills** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/16)
+**Players should drop health on kills** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/16)
+
+*The brief assumed the game already had health pickups; it did not, so the agent built the drops from the weapon-pickup rules. One of its new network checks failed in the assistant's own run: the test's probe could miss a heal on a busy machine. The agent fixed the test, not the game. The merge needed two documentation lines reconciled with #26.*
 
 The owner's prompts:
 
 - [Prompt 232](session-1-2026-12-31.md#prompt-232) · work on it began: “Start #68, #29, #26, #16 and #73 in parallel. Let's see if you can do five at once.”
 - [Prompt 238](session-1-2026-12-31.md#prompt-238) · passed on to its subagent: “Anything else waiting on my review?”
+- [Prompt 242](session-1-2026-12-31.md#prompt-242) · approved, merged or closed it: “I approve 16”
 
-Also mentioned: [163](session-1-2026-12-29-2.md#prompt-163), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241).
+Steps, by prompt: pull request [242](session-1-2026-12-31.md#prompt-242) · merge run [242](session-1-2026-12-31.md#prompt-242).
+
+Also mentioned: [163](session-1-2026-12-29-2.md#prompt-163), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241), [243](session-1-2026-12-31.md#prompt-243), [244](session-1-2026-12-31.md#prompt-244), [245](session-1-2026-12-31.md#prompt-245), [246](session-1-2026-12-31.md#prompt-246).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -486,7 +492,7 @@ The owner's prompts:
 
 Steps, by prompt: pull request [236](session-1-2026-12-31.md#prompt-236) · merge run [238](session-1-2026-12-31.md#prompt-238).
 
-Also mentioned: [163](session-1-2026-12-29-2.md#prompt-163), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [236](session-1-2026-12-31.md#prompt-236), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241).
+Also mentioned: [163](session-1-2026-12-29-2.md#prompt-163), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [236](session-1-2026-12-31.md#prompt-236), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241), [242](session-1-2026-12-31.md#prompt-242), [246](session-1-2026-12-31.md#prompt-246).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -524,7 +530,7 @@ The owner's prompts:
 
 Steps, by prompt: written up [136](session-1-2026-12-29.md#prompt-136) · pull request [235](session-1-2026-12-31.md#prompt-235) · merge run [235](session-1-2026-12-31.md#prompt-235), [241](session-1-2026-12-31.md#prompt-241).
 
-Also mentioned: [137](session-1-2026-12-29.md#prompt-137), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [236](session-1-2026-12-31.md#prompt-236), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241).
+Also mentioned: [137](session-1-2026-12-29.md#prompt-137), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [236](session-1-2026-12-31.md#prompt-236), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241), [242](session-1-2026-12-31.md#prompt-242), [246](session-1-2026-12-31.md#prompt-246).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -927,21 +933,24 @@ Also mentioned: [231](session-1-2026-12-31.md#prompt-231).
 
 ## Ticket 73
 
-**Running animation** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/73)
+**Running animation** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/73)
+
+*The first version carried every weapon in one hand while sprinting. The owner played it and asked for a two-handed carry for long guns and the hammer, which the agent then built. The assistant's own check ran once on the half-changed branch and failed for that reason only.*
 
 The owner's prompts:
 
 - [Prompt 232](session-1-2026-12-31.md#prompt-232) · work on it began: “Start #68, #29, #26, #16 and #73 in parallel. Let's see if you can do five at once.”
 - [Prompt 240](session-1-2026-12-31.md#prompt-240) · approved, merged or closed it: “I approve 73”
 - [Prompt 241](session-1-2026-12-31.md#prompt-241) · passed on to its subagent: “Hmm on two handed weapons they should hold it two handed rifle sprint style actually when they sprint. same …”
+- [Prompt 244](session-1-2026-12-31.md#prompt-244) · approved, merged or closed it: “I approve 73”
 
-Steps, by prompt: pull request [240](session-1-2026-12-31.md#prompt-240).
+Steps, by prompt: pull request [240](session-1-2026-12-31.md#prompt-240), [244](session-1-2026-12-31.md#prompt-244) · merge run [246](session-1-2026-12-31.md#prompt-246).
 
-Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239).
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [242](session-1-2026-12-31.md#prompt-242), [243](session-1-2026-12-31.md#prompt-243), [245](session-1-2026-12-31.md#prompt-245), [246](session-1-2026-12-31.md#prompt-246).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
-| Ticket 73 sprint animation | opus-5-6 | 103,470 | 18,977,014 | $16.39 | 1 h 40 min |
+| Ticket 73 sprint animation | opus-5-6 | 106,781 | 19,514,921 | $17.84 | 2 h 29 min |
 
 ## Ticket 75
 
@@ -974,10 +983,16 @@ Also mentioned: [209](session-1-2026-12-30-3.md#prompt-209).
 The owner's prompts:
 
 - [Prompt 214](session-1-2026-12-31.md#prompt-214) · had it written up: “Also write up another ticket about bot intelligence since we definitely noticed it dropped after these …”
+- [Prompt 245](session-1-2026-12-31.md#prompt-245) · approved, merged or closed it: “Cut a release once all three are merged. Then begin #79.”
+- [Prompt 246](session-1-2026-12-31.md#prompt-246) · work on it began: “You could probably start #79's research phase now though.”
 
-Steps, by prompt: written up [214](session-1-2026-12-31.md#prompt-214).
+Steps, by prompt: written up [214](session-1-2026-12-31.md#prompt-214) · work started [246](session-1-2026-12-31.md#prompt-246).
 
 Also mentioned: [227](session-1-2026-12-31.md#prompt-227), [231](session-1-2026-12-31.md#prompt-231).
+
+| Subagent | Model | Output tokens | All tokens | Est. cost | Time |
+|---|---|---:|---:|---:|---:|
+| Ticket 79 research phase | opus-5-6 | 95,895 | 9,180,810 | $6.26 | 31 min |
 
 ## Ticket 80
 
@@ -1043,7 +1058,7 @@ The owner's prompts:
 
 Steps, by prompt: written up [234](session-1-2026-12-31.md#prompt-234).
 
-Also mentioned: [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241).
+Also mentioned: [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241), [243](session-1-2026-12-31.md#prompt-243).
 
 ## By cost
 
@@ -1053,7 +1068,7 @@ Subagents only, dearest first.
 |---|---|---:|---:|---:|
 | [71](#ticket-71) | Performance, round 2: research prior art first, then make 16 characters cheap | 10 | 126,043,680 | $80.87 |
 | [19](#ticket-19) | Bolt-action rifle: an iron-sighted precision primary pickup | 1 | 37,871,479 | $33.17 |
-| [73](#ticket-73) | Running animation | 1 | 18,977,014 | $16.39 |
+| [73](#ticket-73) | Running animation | 1 | 19,514,921 | $17.84 |
 | [64](#ticket-64) | Performance: cut the cost of a game tick (the laptop's limit is the processor) | 1 | 27,125,484 | $14.30 |
 | [16](#ticket-16) | Players should drop health on kills | 1 | 13,262,759 | $13.92 |
 | [9](#ticket-9) | Online multiplayer (peer-to-peer) | 2 | 16,338,757 | $13.87 |
@@ -1069,6 +1084,7 @@ Subagents only, dearest first.
 | [55](#ticket-55) | Bot tactics: roles, vantage points and team spread | 1 | 10,415,951 | $7.47 |
 | [22](#ticket-22) | Lighthouse map: open the edges so players can fall into the sea | 1 | 10,797,267 | $6.60 |
 | [27](#ticket-27) | Controller support | 1 | 8,110,199 | $6.47 |
+| [79](#ticket-79) | Performance, round 3: map collision from convex blocks, and the body's shape | 1 | 9,180,810 | $6.26 |
 | [50](#ticket-50) | Performance report: match stats and hardware the owner can send back | 1 | 7,558,811 | $6.15 |
 | [81](#ticket-81) | Ledger: readable in the browser, an index by ticket, and tokens per subagent | 1 | 5,756,282 | $6.02 |
 | [23](#ticket-23) | Agent harness: build tickets in parallel, review each from its own playable preview | 1 | 9,015,881 | $5.46 |

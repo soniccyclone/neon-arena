@@ -14,13 +14,13 @@ game/character/           character.tscn/.gd, character_motor.gd (movement), cha
                           hitbox.gd, character_visual.gd (base class), placeholder_visual.*
 game/weapons/             weapon_def.gd, defs/*.tres, loadout_def.gd, default_loadout.tres,
                           weapon_instance.gd (ammo), weapon_handler.gd (runtime), weapon_aim.gd (iron sights), hitscan.gd, shot_result.gd
-game/pickups/             weapon_pickup.gd, pickup_tuning.gd/.tres (weapons lying on the map)
+game/pickups/             weapon_pickup.gd, pickup_tuning.gd/.tres (weapons lying on the map), health_drop.gd, health_drop_tuning.gd/.tres (health left by the killed)
 game/player/              player_rig.tscn = player_controller.gd + camera + viewmodel.gd + HUD,
                           first_person_arms.gd + two_bone_ik.gd (the player's arms), weapon_selector.gd (state machine), placeholder_weapons.gd
 game/ui/hud/              hud.tscn and one script per widget, hud_style.gd (colours, panel, text)
 game/fx/                  fx.gd (autoload Fx: pooled tracers, sparks, flashes, sounds), character_fx.gd
 game/levels/              greybox.* (code-built test level), test_range.* (weapon range, open by path), dummy_brain.gd
-game/net/                 net.gd (autoload Net) and the rest of LAN multiplayer. See Networking
+game/net/                 net.gd (autoload Net) and the rest of multiplayer. See Networking
 game/bots, match, maps, visuals, ui, audio, debug    see the sections below
 game/sandbox/             developer tools: test map, bot directives, recipes, console, menu, overlays. See Sandbox
 game/native/              native.gd, the way to the C++ part; bin/ holds its libraries (built, not committed)
@@ -296,6 +296,20 @@ weapons (`pickups` in `arena.tscn`) and calls `WeaponPickup.place(marker, def)`.
   `pickup_respawn_sec` in `arena.tscn`: 45 s for the hammer, 30 s for the heavy pistol) after its weapon was
   taken, or after the first of its rounds were.
 
+**Health on the ground** (`HealthDrop`, `game/pickups/`; every number in `health_drop_tuning.tres`). The only way to get health back in a life. There are no health pads.
+
+- *When*: `Character._die` calls `HealthDrop.on_death(victim, killer)` once the kill is counted. Only an enemy's kill leaves anything: no fall without somebody who threw them, no own doing.
+  `tuning.pick(kills, deaths, draw)` turns one number from `HealthDrop.dice` into a tier or nothing. `dice` is a stream of its own; seed it with the others (`TestBase.seed_chance`, `BotSim`).
+- *Odds*: 30, 15 and 5 % for a victim with as many kills as deaths. The victim's score of this match (`Character.kills`, `deaths`, this death included) shifts them: ratio = (kills + 3) / (deaths + 3),
+  held between 1/3 and 3; medium counts times ratio ^ 0.5, large times ratio, and the three are scaled back to the same sum. So every second kill leaves something whoever dies; who does well leaves
+  better health. At ratio 3 it is 21, 18, 11 %, at 1/3 37, 11, 2 %.
+- *Where*: `find_place`: on the ground below, 0.7 m in front of the body if that is the same floor. Nothing over the sea, below `KillZone.drop_level` or where there is no ground.
+- *Who*: anybody hurt, of either team, by walking over it: the cylinder of `is_underfoot` above (`PickupTuning.walk_over_reach`, `walk_over_height`). Nobody at full health, and never above it. `Character.heal(amount)`, signal `healed(amount)`.
+- *How long*: `life_sec` (20 s). More than `max_drops` (32), and the oldest goes; a match has one or two at a time, seven at most in 8 of 4 minutes.
+- *Look*: a neon cross in a dark one, made in code (48 triangles), and a halo: green, white and pink, 0.32, 0.48 and 0.7 m.
+- *Off*: `enabled = false`. In the sandbox `drop_health` (`HealthDrop.mode`).
+- *Watched* by the same `NeonPickupWatch` as weapons, which needs `time_left`, `available`, `_retake_left`, `_tick_clocks` and `_look_underfoot` of its parent and nothing else, or by `_physics_process`.
+
 **Add a weapon**: copy a file in `game/weapons/defs/`, give it a new `id`, `slot` and `slot_order`, and
 add it to `default_loadout.tres`. Several weapons per slot work. For a slot number above 3, also add an input
 action, extend `PlayerController.SLOT_ACTIONS` and raise `SelectorView.SLOT_COUNT`.
@@ -469,17 +483,25 @@ the shaders convert it. Culling is forced on because the GLBs mark everything do
 
 **Avatars** (`game/visuals/`). `AvatarVisual` (the `visual_scene` of `character.tscn`) picks the GLB from `avatar_id`.
 `AvatarAnimTree` sets loop flags, strips leg tracks from the upper-body clips and builds this tree:
-idle <-> 4-way directional blend (time-scaled to ground speed) -> crouch idle/walk -> slide -> jump = body;
+idle <-> 4-way directional blend <-> sprint (both time-scaled to ground speed) -> crouch idle/walk -> slide -> jump = body;
 hold_rifle / hold_pistol / hold_melee / hold_hammer (by weapon) -> fire / swing / reload one-shots = upper body, bone-filtered over the body
 (`parameters/upper/blend_amount` must be 1: a Blend2 starts at 0, which hides the holds and freezes the one-shots, though they report `active`);
 roll = full body over both, at the position in the clip that matches the progress of the dodge;
 `melee_swing` and `hammer_swing` (`SWINGS`) a second time, on the arms only (suffix `OVER_ROLL`) = over the roll, so that a cut shows in it;
 a final alive / death_back / death_forward switch (chosen from where the last hit came from).
 `AimPitchModifier` then bends `spine_02/03` by the look pitch, and `StrideModifier` lengthens steps so that feet keep up with
-the body (the clips are a jog at 2.9 m/s, the game runs at 5.6 and sprints at 9.5). The weapon hangs on
+the body (the `run` clip is a jog at 2.9 m/s, the game runs at 5.6). The `sprint` clip is made for the 9.5 m/s of the game and needs no longer steps. The weapon hangs on
 `weapon_r`; in first person the body is not drawn. The `slide` clip leans back at the hips and `AvatarVisual.SLIDE_LEAN` bends the spine
 forward by as much, to keep the gun on the aim. The `roll` clip is a forward roll: the model
 turns to face the roll, and for one to the rear it turns away and the clip runs backwards. The tree stops once a corpse has settled.
+
+**Sprint** (`SprintPose`, one per `AvatarVisual` and one in the `Viewmodel`). It reads `character.sprinting`, which bots, the player and remote players (`NetState.SPRINTING`) all have, and gives two weights and a turn:
+`legs` = `parameters/gait/blend_amount`, the `sprint` clip over the directional blend; `arms` = 1 - `parameters/upper/blend_amount`, how far the hold clips give way to the arms and spine of the sprint clip; `turn` = the whole model faces where it runs, for a diagonal sprint. The arms go back to the weapon for a shot (0.45 s), a swing, a reload, the sights, in the air, and count only after 0.1 s
+on the ground, so a bunny hop looks as without a sprint. Meanwhile `AvatarVisual.SPRINT_LEAN` levels the gun over the leaning hips. `run` and `sprint` are equally long and begin with the same foot; `AvatarAnimTree.start_sprint` puts the
+second at the step of the first when a sprint begins, and no weight goes beyond `SprintPose.FULL` (0.98), because a clip at weight 0 stands still and would be out of step afterwards. Who does not sprint pays for no clip more.
+How the weapon is carried follows from how it is held standing: `AvatarAnimTree.SPRINTS` has a clip for each `WeaponDef.get_hold_pose()`. Pistols are in the right hand and the arms pump (`sprint`); rifles are at port arms, the hammer
+and the katana are up at the right shoulder, all in both hands (`sprint_rifle`, `sprint_hammer`, `sprint_melee`). Legs and lean are the same in all four, and only one is played at a time, chosen by the transition `carry`.
+It is a picture only: shots start at the eye, hitboxes hang on the character, not on bones. So the clip sits 0.15 m back (`SPRINT_BACK` in avatar_anims.py), which keeps the leading helmet at the head hitbox (0.10 m off, 0.08 in a run). `tools/pose_dump.tscn` writes the poses of the tree to a file and prints how much feet slide; `scenes/sprint_strip.py` in the Blender repo draws them.
 
 **Add a weapon model**: a GLB with its origin at the grip, barrel +Z and an empty named `muzzle` (or set `muzzle_node`).
 Set `model` in the `.tres`, then tune `viewmodel_offset` / `viewmodel_rotation_deg`. Third person picks the grip by `kind`
@@ -740,7 +762,7 @@ before it has changed anything. So each can be turned over in the middle of a ma
 | `NeonMotor` | moving; with `run` the whole tick of a living character | `CharacterMotor` and its parts; `Character._physics_process` | `native_motor`, `native_characters` |
 | `NeonMover` | moves a body that meets nothing new | the engine's `move_and_slide` | `native_mover` |
 | `NeonBot` | the ordinary tick of a bot: roaming, following its way, turning its view, keeping off edges and team mates, which enemies are worth a look | `BotBrain._physics_process`, `BotRoam.tick`, `BotNav.follow`, `adjust` and `keep_ashore`, `BotAim.tick`, the loop of `BotSenses.tick` | `native_bots` |
-| `NeonPickupWatch` | a node in each `WeaponPickup`: its clocks, and whether anybody is near | `WeaponPickup._physics_process` | `native_pickups` |
+| `NeonPickupWatch` | a node in each `WeaponPickup` and `HealthDrop`: its clocks, and whether anybody is near | `_physics_process` of both | `native_pickups` |
 | `NeonStride` | longer steps for runners, per drawn frame | `StrideModifier` | `native_stride` |
 
 **Change one, change the other.** `tests/test_native_match.gd` plays the same match in C++, in script, and changing over all the time, and wants the same to the last bit; `tools/match_fingerprint.gd` does it for longer
@@ -752,8 +774,8 @@ its own, and puts all three into `game/native/bin` before the import. It stops i
 
 ## Networking
 
-LAN multiplayer over ENet (UDP 24680), desktop only. Done: 1 people join a running match and see each other move, 2 shooting, death, respawn and score between them, 3 bots in the
-empty seats, 4 weapons on the map, drops and the hammer. Planned: 5 polish.
+Multiplayer over ENet (UDP 24680), on one network or over the internet, desktop only. Done: 1 people join a running match and see each other move, 2 shooting, death, respawn and score between them, 3 bots in the
+empty seats, 4 weapons on the map, drops and the hammer, 5 playing over the internet: names, addresses, bad connections, and whatever strangers may send. Not there: opening the port on the router (issue #86).
 
 **Who decides what.** Every machine loads the level and plays its own character with the usual code: no input delay, no prediction, no corrections. All others are *puppets* that show what their
 owner's machine reported a moment ago. Nothing is protected against cheating.
@@ -765,6 +787,7 @@ owner's machine reported a moment ago. Nothing is protected against cheating.
 | whether that hit counts (team, protection, dead already, earlier life), health, death, a lethal blow | host |
 | having fallen into the sea or a pit, and who had thrown them there | the machine of that player reports it, the host makes it a death |
 | the weapons on the map: pads, their timers, what lies on the ground, who gets one | host |
+| health on the ground: whether a kill leaves some, which size, who gets it | host |
 | what the dead leave, and with how many rounds | the machine of that player says it, the host lays it down |
 | a throw by the hammer: whom and how hard | the machine of the wielder; the host checks it as a hit; the machine of the thrown one flies |
 | respawn: when, where, how long protected | host |
@@ -778,6 +801,8 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 |---|---|
 | `net.gd` (autoload `Net`) | connection, joining, seats, roster (`PlayerInfo` by seat), time-outs, ping. Knows nothing of characters. `_create_peer` is the only place that names ENet |
 | `net_codec.gd` (`NetCodec`) | every message as bytes, `PROTOCOL` |
+| `net_address.gd` (`NetAddress`) | an address as a player types it: IPv4, IPv6, host name, port |
+| `net_gate.gd` (`NetGate`) | host: how much one connection may send, and how long it may take for each step |
 | `net_state.gd` (`NetState`) | one character at one moment |
 | `net_seats.gd` (`NetSeats`) | 16 seats, 0..7 cyan, 8..15 amber |
 | `snapshot_buffer.gd` | the last states of one puppet, read `delay` seconds back |
@@ -785,6 +810,7 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 | `net_messages.gd` (`NetMessages`) | the reliable messages about the fight, one class each |
 | `net_combat.gd` (`NetCombat`) | sends and acts on them: actions, claims, throws, damage, deaths, respawns, end of the match |
 | `net_item_messages.gd` (`NetItemMessages`), `net_items.gd` (`NetItems`) | the same for the weapons on the map |
+| `net_health.gd` (`NetHealth`) | the same for the health that the killed leave, messages included |
 | `net_session.gd` (`NetSession extends MatchSession`) | the match: makes puppets and the host's bots, sends and takes in states, begins lives |
 | `lan_beacon.gd` (`LanBeacon`) | finding matches on the local network: see Discovery |
 
@@ -811,6 +837,10 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 | `ASK` | client, host | `use`, or standing on rounds that fit | number of the question, life, pickup, rounds wanted; for a weapon what is left in its place and where (23 bytes, rounds 7) |
 | `ANSWER` | host, who asked | always | number of the question, granted or not, the rounds in it (7 bytes) |
 | `DROPS` | client, host | own character died | life, weapons with rounds and places (3 bytes and 16 each) |
+| `HEALTH_DROP` | host, clients | a kill has left health; all of them to who has just joined | number, tier, clock, place (18 bytes) |
+| `HEALTH_GONE` | host, clients | it was taken or its time is over | number (3 bytes) |
+| `HEALTH_ASK` | client, host | own character is hurt and stands on it | number, life (4 bytes) |
+| `HEAL` | host, clients; a no only to who asked | somebody has taken it | number, seat, life, how much (0 = no), health after it (13 bytes) |
 | own state | client, host | every tick (64 Hz) | one `NetState`, 36 bytes |
 | snapshot | host, clients | every 2nd tick | tick, phase, clock, a `NetState` for everybody (590 bytes with 16), with health, alive and protected as the host has them |
 
@@ -819,7 +849,7 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
   not show on a third machine.
 - `Net.post(bytes)` queues a message about the match (client: to the host, host: to all who play), `Net.flush()` sends one packet per machine at the end of the tick. Everything that must keep its order is on this one channel.
 - `Character.life` / `NetState.life` counts the lives, by the host's orders only. States, claims and falls from another life are dropped: a late packet neither drags anybody back to their grave nor hurts them after the respawn.
-- Delay: `NetSession.CLIENT_DELAY` 80 ms, `HOST_DELAY` 40 ms. Too low shows in `net_stats` (console) or `--net-stats` as `missed`: ticks in which the next state had not come. Then a puppet moves on for
+- Delay: `NetSession.CLIENT_DELAY` 80 ms, `HOST_DELAY` 40 ms, and on a bad connection more, see The internet. Too low shows in `net_stats` (console) or `--net-stats` as `missed`: ticks in which the next state had not come. Then a puppet moves on for
   `EXTRAPOLATE_SEC` and waits.
 
 **A hit.** `WeaponHandler` calls `take_damage` on whom it hit, as always. On the host that is all. On a client the claim goes to the host in the packet of that tick, `NetCombat._on_claim` calls `take_damage` there with the shooter's
@@ -868,6 +898,26 @@ used to flood somebody; it answers only private and VPN-style IPv4 addresses (`i
 answer and includes a frame or so of each side. A host reachable over two networks at once is listed twice. A friend whose firewall drops answers to broadcasts sees an empty list: the address
 field remains.
 
+**The internet.** The same connection, only slower and with holes in it. Nothing about the own character changes: no delay, no buffer, no correction.
+
+- *Others* are shown between two states that have both arrived, `delay` back (as in Quake 3, 50 ms, and Source, 100 ms). `SnapshotBuffer._learn` follows the delay that would have been enough for 97 % of the states, by how late each came and how
+  many before it were lost, and `delay` goes there, 5 % of real time, so nobody jumps. On a LAN it stays at 80 and 40 ms, and with 5 % loss too, which those and moving on for 60 ms cover; it grows on lines that hang for 0.1 s and more again and again. **`SnapshotBuffer.MOST_EXTRA` (0.1 s) is the tunable: how much may be added at most. 0 switches it off.** More delay
+  means less stutter, and hits after the victim has reached cover come a bit later still. The machines do not agree on anything for this: each puppet has its own delay.
+- *States* are never sent twice: the next one is better than an old one. All that must arrive is reliable, and ENet repeats it after about a round trip and a half. States can overtake it: somebody who is dead by the states, while the
+  `DEATH` is still under way, stands still for up to `CharacterPuppet.DEATH_WAIT_SEC` (0.6 s), so that they die of the shot that killed them, instead of just lying there.
+- *Connecting*: `Net.join` takes an IP address or a name (`NetAddress`). A name is looked up in the background, then its IPv4 address is tried, then the IPv6 one, `CONNECT_SEC` (6 s) each. The server listens on both kinds. After that
+  the host has `WELCOME_SEC` to call us in, since it may be loading.
+- *The end*: `Net.closed(reason)`. Nothing heard for `SILENCE_SEC` before it: the line was cut, otherwise the host has left. While connecting it leads back to JOIN, in a match to `DisconnectedScreen` (JOIN AGAIN, MAIN MENU). Before that, after 1.5 s of silence,
+  `NetSession` shows a red line, as everybody else stands still.
+- *Names*: `UserSettings.player_name`, asked for in HOST and JOIN, `--name` for one run. The host makes them unique. `NetCodec.clean_name` cuts them to 24 characters without control characters, on both ends. Who comes and goes is a line in the kill feed (`KillFeed.add_note`).
+
+**What strangers may send.** Movement and hits are taken on trust by design, so this is for friends; nothing here is against cheating. But nobody who finds the port may stop the match:
+
+- `NetGate`: a message of more than 4096 bytes, more than 2000 messages at once or 400 a second on average, no HELLO within 10 s, no LOADED within 120 s: the connection is closed (`Net._kick`). Four more connections than seats are taken in, so that the 17th hears that the match is full.
+- Every `unpack` gives null for what is cut off or makes no sense: places more than 10 km away or no numbers, unknown weapons, text that is not UTF-8, more than 16 dropped weapons. Throws are cut to 60 m/s. Ids that end up in the name of a file are letters, digits and `_` only (`NetCodec.get_id`).
+  A new message needs the same care, and a sample in `test_net_internet.gd`, which feeds all of them to a host and to a client cut off, spoiled and as noise.
+- What stays open: the engine reads the packets before we do, and puts long ones together in memory (ENet, 32 MB a connection at most). A flood of plain UDP fills the line of the host whatever the game does.
+
 **Weapons on the map.** `WeaponPickup` is the same class as alone. `WeaponPickup.net` (`NetItems`, null outside net matches) is told of every change on the host and sends it; on a client (`is_shown_only()`) a pickup does nothing by itself:
 its clock brings nothing back and removes nothing, and only the host's `ITEM` and `ITEM_GONE` do. Pads have the numbers 0.. in the order of their marker names, the same on every machine since all have the same map; dropped weapons count from 256.
 Snapshots do not carry any of it. Joining costs one message per pickup, about 150 bytes on the arena.
@@ -881,6 +931,10 @@ Snapshots do not carry any of it. Joining costs one message per pickup, about 15
 - *Death*: only the machine of the dead knows the rounds, so it sends DROPS, after an open question has been answered, or a weapon could lie there twice. The host takes one per life. Whether a katana falls is drawn from seat and life, alike on all machines, since the others hide it from the hand of the body.
 - *Leaving*: whoever leaves alive leaves the weapon in their hands, unless everybody starts with one (Quake 3 does the same). A bot that makes room for a human leaves nothing.
 - *What others see*: the weapon in hand comes with the states. TOOK_WEAPON brings its rounds, the sound, and what is not in the hands (`BotSquad` counts the rifles of people). That a hammer is spent they know from its last SHOCKWAVE, which says 0 charges; it stays on the back of the puppet.
+
+**Health on the ground.** `HealthDrop.net` (`NetHealth`) does for it what `NetItems` does for weapons: drops on a client are pictures of the host's. Whoever is hurt and walks over one sees it taken and gets the health
+on that tick (`ask_for`), and HEALTH_ASK goes out. The host gives it to the first who asks, is alive in that life and is hurt there; HEAL tells everybody, with the health after it, which is final. On a no the drop is back,
+the health is what the host says, and `heal_refused` takes the notice off the HUD. Damage and healing are on the same channel, so everybody sees them in the host's order.
 
 **The hammer.** The wielder's machine finds whom the wave reaches, on what it sees, as with a shot. `apply_knockback` on a puppet only emits `Game.knock_claimed`; `NetCombat` sends KNOCK. The host refuses it for team-mates, the protected and earlier lives, throws its own people itself and passes the
 others on; there `apply_knockback` runs on the tick on which it arrives, before the character moves, so hold and fade are those of `movement.tres`. The damage is a CLAIM as for any hit. Everybody shows the wave at the wielder's moment (`ACTION`), so the thrown one flies up to `CLIENT_DELAY` before seeing it.
@@ -897,10 +951,10 @@ of the others even out; at 300 fps it sends no more than that, and the engine dr
 Only while the window has no focus (`UserSettings.run_in_background`) is the wait for vsync lifted, since a covered window can wait for ever and would stop its ticks. Meanwhile it is limited to
 the refresh rate of its screen (64 at least), or it would take the graphics card from the window in front. On focus the player's settings are back at once. With vsync off in the settings nothing is touched at all.
 
-**Test.** `test_net.gd`, `test_net_combat.gd`, `test_net_items.gd` and `test_net_bots.gd` have the parts without a network. `tools/heavy.sh python3 tools/net_test.py` (about 90 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
-bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. Then two reach for every weapon on the map in the same moment, one throws the other with the hammer, and one comes late; all must agree on what lies where. Last a host with 15 bots and two friends, one of whom leaves, on both maps at once: 16 characters all the time, and again one story everywhere. `--keep` keeps logs and reports. At its end it runs `tools/lan_test.py`: two hosts and three who look for them, over the list. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
+**Test.** `test_net.gd`, `test_net_combat.gd`, `test_net_items.gd` and `test_net_bots.gd` have the parts without a network, `test_net_internet.gd` addresses, names, the delay and hostile messages. `tools/heavy.sh python3 tools/net_test.py` (about 90 s, in real time, so not in the suite; a merge runs it) starts a host and clients without windows, played by
+bots, on a random port, and compares where everybody was with where the others saw them. Then four machines fight, one of them with its pause menu open and one leaving, and must agree on every hit, health, death, score and the winner. Then two reach for every weapon on the map in the same moment, one throws the other with the hammer, and one comes late; all must agree on what lies where. Last a host with 15 bots and two friends, one of whom leaves, on both maps at once: 16 characters all the time, and again one story everywhere. `--keep` keeps logs and reports. At its end it runs `tools/lan_test.py`: two hosts and three who look for them, over the list. `tools/heavy.sh python3 tools/net_link_test.py` (not part of a merge) does it over a bad connection, made by the UDP proxy `tools/bad_net.py`, and prints how well others are seen, how long answers take and what each machine sends: `--all` for a table from 40 ms to 200 ms, `--friends` for the traffic with 1 and 7 friends, `--cut` for a line that goes dead. By hand, with a bot as the friend: `godot --headless --path . -- --autotest --join=127.0.0.1`.
 
-User args: `--host`, `--no-announce`, `--join` (first match found) or `--join=ADDRESS[:PORT]`, `--port=N`, `--discovery-port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--difficulty`, `--kill-limit`, `--time-limit`. For the host also `--no-bots` and `--bots`.
+User args: `--host`, `--no-announce`, `--join` (first match found) or `--join=ADDRESS[:PORT]` (IP or host name; IPv6 with a port as `[::1]:24680`), `--port=N`, `--discovery-port=N`, `--name=NAME`, `--team=cyan|amber`, `--net-stats`; they work with `--autotest`, `--map`, `--difficulty`, `--kill-limit`, `--time-limit`. For the host also `--no-bots` and `--bots`.
 
 ## Sandbox
 
@@ -944,7 +998,7 @@ reason in `last_error`.
   ground, "start" or a place), `cheats.god / infinite_ammo / infinite_stamina / noclip`. God mode takes hits, throws and reports as usual, but no health; the pit still kills.
 - Bots: `bots.spawn(spec)` with the fields of a recipe's bot, `bots.remove(bot)`, `remove_all()`, `find(name)`, `get_all()`, `set_directives(bot, {...})`, `get_directives(bot)`, `set_god(bot, on)`.
   They return to their own spot after dying.
-- World: `place_pickup(weapon, place, respawn_sec)` (0 = once), `remove_pickups()`, `clock.time_scale`, `clock.frozen`, `clock.step(ticks)`, `set_overlay(flag, on)`, signal `overlay_changed`.
+- World: `place_pickup(weapon, place, respawn_sec)` (0 = once), `place_health(tier, place)`, `remove_pickups()`, `clock.time_scale`, `clock.frozen`, `clock.step(ticks)`, `set_overlay(flag, on)`, signal `overlay_changed`.
 - Overlay data: `log.damage_events`, `log.get_damage_taken(c)`, `log.last_shots`, `log.last_shockwave`, signals `damage_recorded`, `shockwave_recorded`, `cleared`.
 - Free camera: `freecam.active`. It works in a frozen game (a paused tree) and at any time scale, moves only while the game has the mouse, and draws the player's body meanwhile.
   `get_look_origin()` / `get_look_direction()`, and so "crosshair", are then those of that camera.
@@ -1032,6 +1086,9 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `bot_do <name/all> <directive...>` | C; `still`, `walk lane_0 lane_10`, `strafe`, `crouch`, `jump_every=2`, `melee`, `attack=player`; adds to earlier orders, `key=off` drops one, `clear` all. A place `crosshair` means where it is now |
 | `bot_god <name/all> [0/1]` | C; hits cost it no health |
 | `pickup <weapon> [place]`, `pad <weapon> <respawn_sec> [place]`, `pickup_clear` | C |
+| `lay_health <small/medium/large> [place]` | C; stays until somebody hurt takes it |
+| `drop_health [usual/off/always/small/medium/large]` | C; what the killed leave: by the odds, nothing, always something, or always that size |
+| `score <me/name/all> [kills deaths]` | C; shows or sets them, and shows the odds of the health they leave |
 | *`timescale`* `x`, `pause [0/1]`, `step [ticks]` | C |
 | `net_stats` | in a net match: ping and how smoothly the others' states arrive; no cheat |
 | *`perf`* `0/1`, *`fps`* `0/1` | the live numbers; the FPS counter; no cheat |
@@ -1108,6 +1165,8 @@ utility selector: at every decision the `BotBehaviour` with the highest `score()
   default weapon for one that is not in the loadout, or an empty one for any with rounds (a spent hammer not for a katana, see below); never a rifle with rounds for a machine gun.
   Each time a pad fills up a bot decides once whether it cares (`pickup_interest`), then goes from within `pickup_range`, or
   `dropped_pickup_range` for a dropped one. `BotWorld` claims allow one bot per team.
+- Health on the ground (`BotHeal`): with less than `heal_below` (0.7) of its health, nobody to fight and no hit for 2 s, a bot fetches the nearest drop within `heal_range` (12 m). One bot per team, by the same claims as
+  weapons. It takes it by walking over it, as people do. With no drop on the map this is one look at an empty list per decision.
 - Scoped weapon: used beyond `scope_min_range`, put away under `scope_give_up_range`; the bot backs off inside `scope_preferred_range`. Single
   shots after `scope_settle_sec` of aiming, `scope_pause_sec` apart, with the usual reaction and aim error times `scope_error_scale`.
 - Volt rifle (`bots_aim`): used beyond `rifle_min_range`, put away under `rifle_give_up_range`, from around `rifle_preferred_range`. Single aimed shots like
