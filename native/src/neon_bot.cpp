@@ -1,5 +1,6 @@
 #include "neon_bot.h"
 #include "neon_names.h"
+#include "neon_perf.h"
 
 #include <godot_cpp/classes/physics_direct_space_state3d.hpp>
 #include <godot_cpp/classes/world3d.hpp>
@@ -99,36 +100,33 @@ void NeonBot::tick(double p_now, double delta, bool net) {
 	ERR_FAIL_NULL(brain);
 	const NeonNames &n = *NeonNames::all;
 	now = p_now;
+	NeonParts part(ZONE_STATE);
 	if (--refresh_in <= 0) {
 		refresh();
 	}
 	if (now >= number(senses, n.due)) {
+		part.next(ZONE_SENSE);
 		brain->call(n._sense);
+		part.next(ZONE_STATE);
 	}
 	if (brain->get(n.target).operator Object *() != nullptr) {
 		brain->call(n._check_target);
 	}
 	if (now >= number(brain, n._next_think)) {
+		part.next(ZONE_DECIDE);
 		brain->call(n._decide);
+		part.next(ZONE_STATE);
 	}
 	move = Vector3();
 	sprint = false;
 	crouch = false;
 	intent->set(n.fire, false);
 	intent->set(n.aim, false);
-	Object *behaviour = brain->get(n.behaviour);
-	if (behaviour == roam) {
-		do_roam();
-	} else {
-		brain->set(n.move, move);
-		brain->set(n.sprint, false);
-		brain->set(n.crouch, false);
-		behaviour->call(n.tick, delta);
-		move = brain->get(n.move);
-		sprint = is(brain, n.sprint);
-		crouch = is(brain, n.crouch);
-	}
+	part.next(ZONE_ACT);
+	act(delta);
+	part.next(ZONE_STATE);
 	if (now >= number(gun, n.next_blade_check) && brain->get(n.target).operator Object *() == nullptr) {
+		part.next(ZONE_BLADE);
 		const Array carried = weapons->get(n.weapons);
 		const Object *last = carried.is_empty() ? nullptr : carried[carried.size() - 1].operator Object *();
 		const Object *def = last == nullptr ? nullptr : last->get(n.def).operator Object *();
@@ -138,8 +136,10 @@ void NeonBot::tick(double p_now, double delta, bool net) {
 			gun->call(n.pick_up_blade);
 		}
 	}
+	part.next(ZONE_AIM);
 	turn_view(delta);
 
+	part.next(ZONE_STEER);
 	Vector3 direction = adjust(move);
 	if (net) {
 		direction = nav->call(n.keep_apart, direction);
@@ -162,6 +162,23 @@ void NeonBot::tick(double p_now, double delta, bool net) {
 	intent->set(n.sprint, sprint);
 	intent->set(n.crouch, crouch);
 	intent->set(n.jump, now < number(brain, n._jump_until));
+}
+
+// What the behaviour does in every tick.
+void NeonBot::act(double delta) {
+	const NeonNames &n = *NeonNames::all;
+	Object *behaviour = brain->get(n.behaviour);
+	if (behaviour == roam) {
+		do_roam();
+		return;
+	}
+	brain->set(n.move, move);
+	brain->set(n.sprint, false);
+	brain->set(n.crouch, false);
+	behaviour->call(n.tick, delta);
+	move = brain->get(n.move);
+	sprint = is(brain, n.sprint);
+	crouch = is(brain, n.crouch);
 }
 
 // --- BotRoam --------------------------------------------------------------------------------------
@@ -337,6 +354,7 @@ double NeonBot::get_distance_left() const {
 }
 
 Vector3 NeonBot::follow() {
+	NeonZone zone(ZONE_FOLLOW, NeonPerf::deep);
 	const NeonNames &n = *NeonNames::all;
 	if (!is(nav, n.has_goal) || is(nav, n.failed)) {
 		return Vector3();
@@ -351,7 +369,11 @@ Vector3 NeonBot::follow() {
 		return nav->call(n._follow);
 	}
 	nav->set(n._followed_at, now);
-	const Vector3 next = agent->get_next_path_position();
+	Vector3 next;
+	{
+		NeonAsk ask(ASK_PATH);
+		next = agent->get_next_path_position();
+	}
 	if (agent->is_navigation_finished()) { // The goal is off the mesh or cut off.
 		nav->set(n.failed, true);
 		brain->call(n.think_soon);
@@ -403,6 +425,7 @@ Vector3 NeonBot::adjust_in_script(const Vector3 &wish) {
 }
 
 void NeonBot::separate() {
+	NeonZone zone(ZONE_SEPARATE, NeonPerf::deep);
 	const NeonNames &n = *NeonNames::all;
 	nav->set(n._next_separation, now + 0.1);
 	Vector3 sum;
@@ -433,6 +456,7 @@ void NeonBot::separate() {
 }
 
 Vector3 NeonBot::keep_ashore(const Vector3 &direction) {
+	NeonZone zone(ZONE_ASHORE, NeonPerf::deep);
 	const NeonNames &n = *NeonNames::all;
 	const bool grounded = body->is_on_floor();
 	const Vector3 here = body->get_global_position();
@@ -504,7 +528,11 @@ bool NeonBot::is_drop(const Vector3 &place, const Vector3 &way, double floor, do
 		const Vector3 from = i == 0 ? place : place + way.normalized() * 0.6;
 		down->set_from(from + UP);
 		down->set_to(from + DOWN * 40.0);
-		const Dictionary hit = space->intersect_ray(down);
+		Dictionary hit;
+		{
+			NeonAsk ask(ASK_EDGE);
+			hit = space->intersect_ray(down);
+		}
 		if (hit.is_empty()) {
 			return true;
 		}
@@ -550,6 +578,7 @@ bool NeonBot::find_square(const Vector3 &place, int64_t &square) const {
 // --- BotSenses ------------------------------------------------------------------------------------
 
 void NeonBot::look_round(const Vector3 &eye, const Vector3 &facing, double sight_range, double half_view, int64_t team) {
+	NeonZone zone(ZONE_LOOK, NeonPerf::deep);
 	const NeonNames &n = *NeonNames::all;
 	const Array characters = game->get(n.characters);
 	const Dictionary noises = world->get(n._noise);

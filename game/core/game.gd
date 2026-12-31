@@ -97,6 +97,7 @@ func report_kill(killer: Character, victim: Character, weapon_id: StringName, he
 func register_character(character: Character) -> void:
 	if not characters.has(character):
 		characters.append(character)
+		character.number = characters.size()
 		character_registered.emit(character)
 
 

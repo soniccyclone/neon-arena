@@ -2,6 +2,7 @@
 #include "neon_bot.h"
 #include "neon_motor.h"
 #include "neon_names.h"
+#include "neon_perf.h"
 #include "neon_pickup_watch.h"
 #include "neon_stride.h"
 #include "neon_native.h"
@@ -25,6 +26,7 @@ static void initialize(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(NeonPickupWatch);
 	GDREGISTER_CLASS(NeonBot);
 	GDREGISTER_CLASS(NeonStride);
+	GDREGISTER_CLASS(NeonPerf);
 }
 
 static void terminate(ModuleInitializationLevel level) {

@@ -287,7 +287,9 @@ func tick_dead(delta: float) -> void:
 	if _is_at_rest():
 		return
 	var before: Transform3D = _body.get_global_transform()
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SLIDE)
 	_body.move_and_slide()
+	if Perf.asks: Perf.core.leave()
 	_note_rest(before, velocity)
 
 
@@ -298,7 +300,9 @@ func tick_afloat(surface: float, delta: float) -> void:
 	_body.velocity.y += (surface + FLOAT_HEIGHT - height) * FLOAT_LIFT * delta
 	# Never so deep that the camera of the dead gets under the water: there is nothing drawn below it.
 	_body.velocity.y = maxf(_body.velocity.y, minf(0.0, (surface - MAX_DIVE - height) / delta))
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SLIDE)
 	_body.move_and_slide()
+	if Perf.asks: Perf.core.leave()
 
 
 ## Sprint only while moving mostly forward, and not when out of breath.
@@ -368,13 +372,19 @@ func _move(grounded: bool, delta: float) -> void:
 		return
 	var before: Transform3D = body.get_global_transform()
 	var start: Vector3 = before.origin
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SLIDE)
 	body.move_and_slide()
+	if Perf.asks: Perf.core.leave()
 	_note_rest(before, velocity_before)
 	if grounded:
 		if body.is_on_wall():
+			if Perf.deep: Perf.core.enter(PerfZones.Id.STEP)
 			_try_step_up(start, velocity_before, delta)
+			if Perf.deep: Perf.core.leave()
 		if not body.is_on_floor():
+			if Perf.deep: Perf.core.enter(PerfZones.Id.STEP)
 			_try_step_down()
+			if Perf.deep: Perf.core.leave()
 		if body.is_on_floor():
 			var at: Vector3 = body.get_global_position()
 			if absf((at - start).y) > 0.04:
@@ -439,20 +449,20 @@ func _try_step_up(start: Vector3, velocity_before: Vector3, delta: float) -> voi
 	var hit: KinematicCollision3D = KinematicCollision3D.new()
 	var xf: Transform3D = Transform3D(_body.get_global_basis(), start)
 	var up: Vector3 = Vector3.UP * _tuning.step_height
-	if _body.test_move(xf, up, hit):
+	if _test_step(xf, up, hit):
 		up = hit.get_travel()
 	xf.origin += up
 	var velocity: Vector3 = Vector3(velocity_before.x, 0.0, velocity_before.z)
-	if _body.test_move(xf, motion, hit):
+	if _test_step(xf, motion, hit):
 		var wall: Vector3 = Vector3(hit.get_normal().x, 0.0, hit.get_normal().z).normalized()
 		velocity = velocity.slide(wall)
 		var rest: Vector3 = hit.get_remainder().slide(wall)
 		xf.origin += hit.get_travel()
-		motion = hit.get_travel() + (hit.get_travel() if _body.test_move(xf, rest, hit) else rest)
+		motion = hit.get_travel() + (hit.get_travel() if _test_step(xf, rest, hit) else rest)
 		xf.origin = start + up + motion
 	else:
 		xf.origin += motion
-	if not _body.test_move(xf, Vector3.DOWN * (up.y + WALKABLE_SNAP_MARGIN), hit):
+	if not _test_step(xf, Vector3.DOWN * (up.y + WALKABLE_SNAP_MARGIN), hit):
 		return
 	if hit.get_normal().angle_to(Vector3.UP) > _body.floor_max_angle:
 		return
@@ -464,13 +474,20 @@ func _try_step_up(start: Vector3, velocity_before: Vector3, delta: float) -> voi
 	_body.velocity = velocity
 
 
+func _test_step(from: Transform3D, motion: Vector3, hit: KinematicCollision3D) -> bool:
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_STEP)
+	var blocked: bool = _body.test_move(from, motion, hit)
+	if Perf.asks: Perf.core.leave()
+	return blocked
+
+
 ## Backup for Godot's floor snap, which fails on the tick the hull grazes the face of the step it
 ## just left. Probes from slightly farther along instead.
 func _try_step_down() -> void:
 	var ahead: Vector3 = Vector3(_body.get_velocity().x, 0.0, _body.get_velocity().z).normalized() * STEP_DOWN_NUDGE
 	var xf: Transform3D = _body.get_global_transform().translated(ahead)
 	var hit: KinematicCollision3D = KinematicCollision3D.new()
-	if not _body.test_move(xf, Vector3.DOWN * _tuning.step_height, hit):
+	if not _test_step(xf, Vector3.DOWN * _tuning.step_height, hit):
 		return
 	if hit.get_normal().angle_to(Vector3.UP) > _body.floor_max_angle:
 		return
@@ -511,7 +528,7 @@ func _update_crouch(wanted: bool) -> void:
 		if airborne:
 			_shift_feet(shift)
 		return
-	if airborne and not _body.test_move(_body.get_global_transform(), Vector3.DOWN * shift):
+	if airborne and not _test_step(_body.get_global_transform(), Vector3.DOWN * shift, null):
 		_shift_feet(-shift)
 		_body.set_crouching(false)
 	elif _body.can_stand():

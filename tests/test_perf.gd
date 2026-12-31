@@ -12,7 +12,7 @@ func _stats_of(times: Array[float]) -> PerfStats:
 
 
 func _fake_hardware() -> Array[Array]:
-	return [["processor", "Test CPU"], ["graphics card", "Test GPU"]]
+	return [["processor", "4 threads"], ["renderer", "test"]]
 
 
 func _report_of(snapshot: Dictionary, refresh: float = 60.0, vsync: String = "on") -> PerfReport:
@@ -31,7 +31,7 @@ func _play(frames: int = 40) -> void:
 func _clean() -> void:
 	for folder: String in [FOLDER, PerfReport.FOLDER]:
 		for file: String in PerfReport.list(folder):
-			DirAccess.remove_absolute(folder.path_join(file))
+			PerfReport.remove(folder.path_join(file))
 
 
 func test_statistics() -> void:
@@ -109,8 +109,7 @@ func test_recording_reserves_nothing_per_frame() -> void:
 	var objects: float = Performance.get_monitor(Performance.OBJECT_COUNT)
 	var memory: float = Performance.get_monitor(Performance.MEMORY_STATIC)
 	for i: int in 5000:
-		perf._frame_began = Time.get_ticks_usec()
-		perf._measure(perf._frame_began + 1000 + i)
+		perf._measure(Perf.core.end_frame(false))
 		perf._record()
 	check(Performance.get_monitor(Performance.OBJECT_COUNT) == objects, "no objects")
 	check(Performance.get_monitor(Performance.MEMORY_STATIC) - memory < 1024.0,
@@ -125,16 +124,23 @@ func test_report_has_everything_and_nobody_in_it() -> void:
 		check(("\n" + report.text).contains("\n%s" % section), "section %s" % section)
 	for part: Array in PerfReport.PARTS:
 		check(report.text.contains(part[1]), "row %s" % part[1])
-	for part: String in TickCost.NAMES:
-		check(report.text.contains(part + " "), "tick part %s" % part)
-	check(TickCost.ticks > 0 and TickCost.usec[TickCost.Part.MOVEMENT] > 0, "parts of a tick were timed")
 	check(report.text.contains("graphics card, at the same time          not available"), "says so when the graphics card cannot be timed")
 	check(report.text.contains("nothing was drawn"), "and that nothing was drawn")
-	var json: Variant = JSON.parse_string(report.text.get_slice("\nDATA\n", 1))
-	check(json is Dictionary and json.main.has("fps") and json.match.map == "arena" and int(json.match.bots) == 15, "ends with the data")
+	check(report.save(FOLDER) == OK, "saved")
+	var written: String = FileAccess.get_file_as_string(report.file_path.trim_suffix(".txt") + ".json")
+	var json: Variant = JSON.parse_string(written)
+	check(json is Dictionary and json.main.has("fps") and json.match.map == "arena" and int(json.match.bots) == 15 and json.zones.size() > 20, "the data beside it")
+	_check_private(report.text, "text")
+	_check_private(written, "data")
+	_clean()
+	await _done()
+
+
+## Nothing in it may tell whose machine it was, nor which: reports get published.
+func _check_private(text: String, what: String) -> void:
 	var home: String = OS.get_environment("HOME") + OS.get_environment("USERPROFILE")
-	check(home.is_empty() or not report.text.contains(home), "no home folder")
-	check(not report.text.contains(ProjectSettings.globalize_path("user://")), "no path of this computer")
+	check(home.is_empty() or not text.contains(home), "no home folder in the " + what)
+	check(not text.contains(ProjectSettings.globalize_path("user://")), "no path of this computer in the " + what)
 	var host: PackedStringArray = []
 	OS.execute("hostname", [], host)
 	var names: PackedStringArray = [OS.get_environment("USER"), OS.get_environment("USERNAME"), OS.get_environment("LOGNAME"),
@@ -143,9 +149,12 @@ func test_report_has_everything_and_nobody_in_it() -> void:
 		if who.length() < 2:
 			continue
 		var word: RegEx = RegEx.create_from_string("(?i)(?<![a-z0-9])\\Q%s\\E(?![a-z0-9])" % who)
-		check(word.search(report.text) == null, "a name of the user or the computer is in the report")
-	check(RegEx.create_from_string("([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}").search(report.text) == null, "no hardware address")
-	await _done()
+		check(word.search(text) == null, "a name of the user or the computer is in the %s" % what)
+	check(RegEx.create_from_string("([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}").search(text) == null, "no hardware address in the " + what)
+	for model: String in [OS.get_processor_name(), RenderingServer.get_video_adapter_name(), OS.get_model_name()]:
+		check(model.length() < 4 or model == "GenericDevice" or not text.contains(model), "no model of a processor or graphics card in the " + what)
+	var makers: RegEx = RegEx.create_from_string("(?i)\\b(ryzen|radeon|geforce|nvidia|intel|amd|iris|threadripper|core i\\d|mesa|snapdragon|qualcomm|apple m\\d)\\b")
+	check(makers.search(text) == null, "nor its maker in the " + what)
 
 
 func test_clock_of_the_processor() -> void:
@@ -156,7 +165,7 @@ func test_clock_of_the_processor() -> void:
 	app.process_mode = Node.PROCESS_MODE_DISABLED
 	perf.process_mode = Node.PROCESS_MODE_DISABLED
 	perf.start(app.session)
-	check(_report_of(perf.snapshot()).text.contains("speed while playing      not available"), "says so when the system does not tell")
+	check(_report_of(perf.snapshot()).text.contains("clock while playing      not available"), "says so when the system does not tell")
 	for ghz: float in [2.0, 0.0, 1.0, 3.0]:
 		perf._sample_clock(ghz)
 	var clock: Dictionary = perf.snapshot().clock
@@ -350,7 +359,9 @@ func test_perf_run_ends_by_itself() -> void:
 	check(files.size() == 1 and files[0].ends_with("_rooftops.txt"), "one report: %s" % [files])
 	if files.size() == 1:
 		var text: String = FileAccess.get_file_as_string(PerfReport.FOLDER.path_join(files[0]))
-		check(text.contains("a bot plays for the player") and text.contains("\nDATA\n"), "complete")
+		check(text.contains("a bot plays for the player") and text.contains("\nZONES") and text.contains("seed 1"), "complete")
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PerfReport.FOLDER.path_join(files[0]).trim_suffix(".txt") + ".json"))
+		check(int(data.run.seed) == 1 and data.run.fingerprint.ends_with("after 192 ticks"), "the same match, as many ticks long as asked: %s" % data.run.fingerprint)
 	_clean()
 
 

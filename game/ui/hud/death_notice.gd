@@ -21,6 +21,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if Perf.on: Perf.core.leave()
+
+
+func _paint() -> void:
 	if _hud == null or _hud.character.alive:
 		return
 	var at: Vector2 = Vector2(size.x * 0.5, size.y * 0.7)

@@ -132,6 +132,12 @@ func choose_watch() -> void:
 
 ## The same as `NeonPickupWatch`: change one, change the other.
 func _physics_process(delta: float) -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.PICKUP)
+	_look_out(delta)
+	if Perf.on: Perf.core.leave()
+
+
+func _look_out(delta: float) -> void:
 	_tick_clocks(delta)
 	if not available:
 		return
@@ -209,6 +215,12 @@ func remove() -> void:
 
 
 func _process(delta: float) -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.SPIN)
+	_spin(delta)
+	if Perf.on: Perf.core.leave()
+
+
+func _spin(delta: float) -> void:
 	_age += delta
 	_look.position.y = REACH.dropped_hover_height + sin(_age * 2.0) * REACH.bob_height
 	_look.rotation.y = _age * deg_to_rad(REACH.turn_deg_per_sec)

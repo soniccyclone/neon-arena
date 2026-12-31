@@ -5,8 +5,6 @@
 #include "neon_motor.h"
 #include "neon_names.h"
 
-#include <godot_cpp/classes/time.hpp>
-
 using namespace godot;
 
 namespace {
@@ -23,9 +21,10 @@ void NeonMotor::setup_run(Object *p_intent, Object *p_sights, Object *p_kill_zon
 	kill_zone = p_kill_zone;
 }
 
-int64_t NeonMotor::run(double delta, bool timed) {
-	ERR_FAIL_NULL_V(intent, 0);
+void NeonMotor::run(double delta) {
+	ERR_FAIL_NULL(intent);
 	const NeonNames &n = *NeonNames::all;
+	NeonParts part(ZONE_STATE);
 	body->set(n._previous_view_height, number(body, n.eye_height) + number(body, n.view_step_offset));
 	body->set(n._previous_recoil, weapons->get(n.recoil));
 	const Variant sights_up = sights->get(n.progress);
@@ -43,12 +42,12 @@ int64_t NeonMotor::run(double delta, bool timed) {
 	turned.y = yaw;
 	body->set_rotation(turned);
 
-	const uint64_t began = timed ? Time::get_singleton()->get_ticks_usec() : 0;
 	const bool wants_dodge = is(intent, n.dodge);
+	part.next(ZONE_MOVE);
 	const double left = tick(intent->get(n.move), number(intent, n.yaw), is(intent, n.jump), is(intent, n.crouch), is(intent, n.sprint), wants_dodge, sights_up,
 			delta, number(stamina_script, n.value), is(stamina_script, n.exhausted), is(body, n.crouching), is(body, n.sprinting));
+	part.next(ZONE_STATE);
 	stamina_script->set(n.value, left);
-	const uint64_t moved = timed ? Time::get_singleton()->get_ticks_usec() : 0;
 
 	if (number(body, n._knock_left) > 0.0) {
 		body->call(n._tick_knock_credit, delta);
@@ -61,6 +60,7 @@ int64_t NeonMotor::run(double delta, bool timed) {
 	body->set(n._previous_dodge, previous_dodge);
 
 	bool acted = wants_dodge;
+	part.next(ZONE_WEAPON);
 	if (is(intent, n.use)) {
 		body->call(n._take_from_ground);
 		acted = true;
@@ -69,8 +69,8 @@ int64_t NeonMotor::run(double delta, bool timed) {
 		weapons->call(n.tick, intent, delta);
 		acted = true;
 	}
-	const uint64_t shot = timed ? Time::get_singleton()->get_ticks_usec() : 0;
 
+	part.next(ZONE_WATER_EYE);
 	const bool was_in_sea = is(body, n.in_sea);
 	if ((was_in_sea || !(body->get_velocity().y > 0.0f)) &&
 			(was_in_sea || double(body->get_global_position().y) < number(kill_zone, n.sea_level) + SPLASH_HEIGHT)) {
@@ -80,7 +80,6 @@ int64_t NeonMotor::run(double delta, bool timed) {
 	if (acted) {
 		intent->call(n.clear_one_shots);
 	}
-	return int64_t(((moved - began) << 32) | (shot - moved));
 }
 
 // WeaponHandler.tick of a weapon that is only held. False if there is more to it: then nothing has been changed.

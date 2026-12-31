@@ -164,6 +164,12 @@ func prepare_model(root: Node) -> void:
 
 
 func _process(delta: float) -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.VIEW_MODEL)
+	_move(delta)
+	if Perf.on: Perf.core.leave()
+
+
+func _move(delta: float) -> void:
 	if _shown == null:
 		return
 	_switch_time += delta

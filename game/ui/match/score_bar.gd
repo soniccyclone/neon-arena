@@ -84,6 +84,12 @@ func _on_score_changed(team: int, score: int) -> void:
 
 
 func _draw() -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if Perf.on: Perf.core.leave()
+
+
+func _paint() -> void:
 	var middle: Rect2 = Rect2(size.x * 0.5 - MIDDLE * 0.5, TOP, MIDDLE, HEIGHT)
 	_draw_team(0, Rect2(middle.position.x - SIDE - 4.0, TOP, SIDE, HEIGHT))
 	_draw_team(1, Rect2(middle.end.x + 4.0, TOP, SIDE, HEIGHT))

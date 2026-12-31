@@ -32,7 +32,9 @@ static func shoot(shooter: Character, from: Vector3, direction: Vector3, distanc
 	_shot.from = from
 	_shot.to = result.end
 	_shot.exclude = exclude
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SHOT)
 	var hit: Dictionary = shooter.get_world_3d().get_direct_space_state().intersect_ray(_shot)
+	if Perf.asks: Perf.core.leave()
 	if hit.is_empty():
 		return result
 	result.end = hit.position
@@ -92,4 +94,7 @@ static func is_open(anyone: Character, from: Vector3, to: Vector3) -> bool:
 static func cast_world(anyone: Character, from: Vector3, to: Vector3) -> Dictionary:
 	_line.from = from
 	_line.to = to
-	return anyone.get_world_3d().get_direct_space_state().intersect_ray(_line)
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_LINE)
+	var hit: Dictionary = anyone.get_world_3d().get_direct_space_state().intersect_ray(_line)
+	if Perf.asks: Perf.core.leave()
+	return hit

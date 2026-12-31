@@ -72,7 +72,9 @@ func tick() -> void:
 		var chest: Vector3 = c.get_aim_point()
 		# Too far off to be seen, and not in view so far: nothing to look at.
 		if chest.distance_to(eye) < sight_range or (contact != null and contact.visible):
+			if Perf.deep: Perf.core.enter(PerfZones.Id.LOOK)
 			_look(c, id, contact, noise, eye, chest, facing, sight_range, half_view)
+			if Perf.deep: Perf.core.leave()
 		var shots: int = noise.shots
 		var heard: int = _heard.get(id, -1)
 		var fired: bool = heard >= 0 and heard != shots
@@ -141,7 +143,10 @@ func pick_lead() -> BotContact:
 func is_blocked(from: Vector3, to: Vector3) -> bool:
 	_ray.from = from
 	_ray.to = to
-	return not _brain.character.get_world_3d().get_direct_space_state().intersect_ray(_ray).is_empty()
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_SIGHT)
+	var hit: Dictionary = _brain.character.get_world_3d().get_direct_space_state().intersect_ray(_ray)
+	if Perf.asks: Perf.core.leave()
+	return not hit.is_empty()
 
 
 func _look(c: Character, id: int, contact: BotContact, noise: BotWorld.Ear, eye: Vector3, chest: Vector3,

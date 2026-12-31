@@ -103,6 +103,13 @@ func _find_threat() -> BotContact:
 
 ## The best few points by distance are checked with rays; the first that hides the bot wins.
 func _find_point(threat_eye: Vector3) -> int:
+	if Perf.deep: Perf.core.enter(PerfZones.Id.COVER)
+	var found: int = _search_point(threat_eye)
+	if Perf.deep: Perf.core.leave()
+	return found
+
+
+func _search_point(threat_eye: Vector3) -> int:
 	var world: BotWorld = brain.world
 	var me: Vector3 = brain.character.get_global_position()
 	var to_threat: Vector3 = brain.flat_direction_to(threat_eye)

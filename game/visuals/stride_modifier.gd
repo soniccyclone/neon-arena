@@ -38,8 +38,10 @@ func _process_modification_with_delta(_delta: float) -> void:
 		if _fast != null:
 			_fast.stretch(skeleton, _bones, _rests, direction, stride)
 			return
+	if Perf.on: Perf.core.enter(PerfZones.Id.LEGS)
 	_stretch(skeleton, _bones[0], _bones[1], _bones[2], _rests[0])
 	_stretch(skeleton, _bones[3], _bones[4], _bones[5], _rests[1])
+	if Perf.on: Perf.core.leave()
 
 
 func _stretch(skeleton: Skeleton3D, thigh: int, calf: int, foot: int, rest: Vector3) -> void:

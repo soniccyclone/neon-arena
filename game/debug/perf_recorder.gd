@@ -3,9 +3,10 @@ extends Node
 ## Measures every match, in release builds too, and costs next to nothing: numbers go into arrays reserved beforehand, nothing is
 ## written to disk and no text is made while the match runs. `PerfReport` turns `snapshot()` into something to read.
 ##
-## A frame is the time from one call of `_process` here to the next. This node runs first of all in every frame and tick, and three
-## markers run at known points after it, so the stamps cut the whole frame into parts that add up to it:
+## A frame is the time from one call of `_process` here to the next. This node runs first of all in every frame and tick, and marks run at known points after
+## it, so that they cut the whole frame into parts that add up to it (`PerfZones`, level MARK):
 ##   scripts (own, others) | deferred | drawing | outside | ticks (bots, characters, engine)
+## What is inside those parts the zones of `Perf` say, in one tick and frame of `Perf.EVERY`, or in all with one of its switches.
 ## The engine's own monitors of script and physics time cannot do that: they hold the worst value of the last second, and what they
 ## call process time includes drawing and waiting for the screen.
 
@@ -13,7 +14,7 @@ extends Node
 enum Channel {
 	FRAME,
 	OWN_SCRIPTS, ## `_process` of the effects, the map, the player's character, viewmodel and HUD.
-	OTHER_SCRIPTS, ## `_process` and animation trees of everybody else.
+	OTHER_SCRIPTS, ## `_process` and animation trees of everybody else, pickups, match HUD.
 	DEFERRED, ## Between the scripts and drawing: skeleton poses, drawing commands of the HUD, transforms, timers, tweens.
 	DRAW, ## The engine's whole drawing call, with the wait for the screen.
 	OUTSIDE, ## Input events, sound, a frame limit, the start of the first tick.
@@ -25,21 +26,17 @@ enum Channel {
 	DRAW_CPU, ## Part of DRAW: culling and handing the view to the graphics driver.
 	GPU, ## The graphics card, next to all of the above.
 }
-## What happened just before a long frame.
-enum Event { SPAWN, DEATH, SHOCKWAVE }
-
 const CHANNELS: int = 13
 ## The first seconds are kept apart: shaders are compiled when something is first seen.
 const OPENING_SEC: float = 5.0
 const SLICE_SEC: float = 5.0
 const MAX_SLICES: int = 360
-const SLICE_FIELDS: Array[StringName] = [&"frames", &"ms", &"worst_ms", &"scripts_ms", &"physics_ms", &"draw_ms", &"gpu_ms", &"draw_calls"]
+const SLICE_FIELDS: Array[StringName] = [&"frames", &"ms", &"worst_ms", &"scripts_ms", &"physics_ms", &"draw_ms", &"gpu_ms", &"draw_calls",
+		&"ghz", &"clock_samples"]
 ## Longest frames kept, of the opening and of the rest.
 const KEPT: Array[int] = [4, 8]
 const MOMENT_FIELDS: Array[StringName] = [&"at", &"frame", &"scripts", &"deferred", &"physics", &"draw", &"outside", &"gpu", &"steps",
 		&"draw_calls", &"primitives", &"alive", &"events", &"tick"]
-## An event counts for a frame this many ticks later.
-const EVENT_TICKS: int = 6
 const MAX_STEPS: int = 16
 ## Frames by their draw calls, this many calls to a row.
 const LOAD_STEP: int = 100
@@ -60,6 +57,9 @@ var banks: Array[PerfStats] = [PerfStats.new(CHANNELS), PerfStats.new(CHANNELS)]
 ## The last frame, by Channel.
 var values: PackedFloat64Array = []
 var recorded_sec: float = 0.0
+## Not 0: `run_sec` counts ticks of the match, so that every run does the same work however fast the machine is.
+var run_ticks: int = 0
+var fingerprint: MatchPrint = MatchPrint.new()
 var paused_frames: int = 0
 var unfocused_frames: int = 0
 ## Drawn while `UserSettings` had lifted vsync for a net match in the background.
@@ -68,29 +68,28 @@ var unwatched_frames: int = 0
 var launch_ms: float = -1.0
 var load_ms: float = -1.0
 
+## 0: the dice of this match were not seeded.
+var match_seed: int = 0
+
 var _session: MatchSession
 var _markers: Array[Node] = []
 var _viewport: RID
 var _focused: bool = true
 var _load_began: int = -1
 
-# Stamps, microseconds.
-var _frame_began: int = -1
-var _others_began: int = 0
-var _scripts_ended: int = 0
-var _draw_began: int = 0
-var _draw_ended: int = 0
-var _ticks_began: int = 0
-var _tick_began: int = 0
-var _bots_ended: int = 0
-var _tick_scripts_ended: int = 0
-# Sums over the ticks of a frame, microseconds.
+## The frame that runs counts: it did not begin in a pause.
+var _frame_open: bool = false
+var _drawn: bool = false
+## Something was drawn in the last frame.
+var _draws: bool = false
 var _steps: int = 0
-var _bots_usec: int = 0
-var _characters_usec: int = 0
-var _engine_usec: int = 0
+var _in_tick: bool = false
 
 var _drawn_frames: int = 0
+## Of the frame that has ended.
+var _calls: float = 0.0
+var _primitives: float = 0.0
+var _objects: float = 0.0
 var _step_counts: PackedInt32Array = []
 ## By bank, like `banks`.
 var _tick_counts: PackedInt32Array = [0, 0]
@@ -98,11 +97,13 @@ var _max_step_hits: int = 0
 var _slices: PackedFloat64Array = []
 var _moments: Array[PackedFloat64Array] = [PackedFloat64Array(), PackedFloat64Array()]
 var _shortest_kept: PackedFloat64Array = [0.0, 0.0]
-var _event_ticks: PackedInt64Array = [-1000, -1000, -1000]
-## What was seen for the first time in this match, "smg shot" for instance, and in which tick. The driver may compile shaders then.
-var _firsts: Dictionary[StringName, int] = {}
-var _weapons_fired: Dictionary[StringName, bool] = {}
-var _weapons_swung: Dictionary[StringName, bool] = {}
+var _events: PerfEvents = PerfEvents.new()
+var _seen: FirstSeen
+## What had just happened, by slow frame kept.
+var _slow_notes: Dictionary[int, Dictionary] = {}
+## The switches of `Perf` that this match began with, or has now.
+var _switches: int = 0
+var _traced: bool = false
 var _load_frames: PackedInt32Array = []
 var _load_sums: PackedFloat64Array = []
 ## Sum and peak of draw calls, primitives and objects.
@@ -127,32 +128,40 @@ var _navigation_sum: float = 0.0
 ## The clock of the game's core in GHz (`PerfHardware.read_clock`): sum, lowest, highest.
 var _clock: PackedFloat64Array = [0.0, 0.0, 0.0]
 var _clock_samples: int = 0
+## Whether the machine was plugged in, looked at once for every SLICE_SEC: 1, 0, or -1 where the system does not say.
+var _plugged: PackedInt32Array = []
+## Objects of the engine: how many there were at the first look and at the last one, and the count of all that were ever made (`_count_made`).
+var _object_counts: PackedInt64Array = [0, 0]
+var _objects_made: PackedInt64Array = [0, 0]
+var _sampled_at: PackedFloat64Array = [0.0, 0.0]
 ## Draw calls of the 3D view, its shadows and the 2D layer.
 var _split_sums: PackedFloat64Array = [0.0, 0.0, 0.0]
 
 
-class OthersMarker extends Node:
+## Ends the part of the frame or tick that runs, and begins `zone`.
+class Mark extends Node:
+	var zone: PerfZones.Id
 	var recorder: PerfRecorder
+
+	func _init(of: PerfRecorder, begins: PerfZones.Id, priority: int, in_ticks: bool) -> void:
+		recorder = of
+		zone = begins
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		process_priority = priority
+		process_physics_priority = priority
+		ready.connect(func() -> void:
+			set_process(not in_ticks)
+			set_physics_process(in_ticks))
 
 	func _process(_delta: float) -> void:
-		recorder._others_began = Time.get_ticks_usec()
-
-
-class BotsMarker extends Node:
-	var recorder: PerfRecorder
-
-	func _physics_process(_delta: float) -> void:
-		recorder._bots_ended = Time.get_ticks_usec()
-
-
-class LastMarker extends Node:
-	var recorder: PerfRecorder
-
-	func _process(_delta: float) -> void:
-		recorder._scripts_ended = Time.get_ticks_usec()
+		Perf.core.cut(1, zone)
+		if zone == PerfZones.Id.DEFERRED:
+			recorder._end_deferred.call_deferred()
+			recorder._look_for_new()
 
 	func _physics_process(_delta: float) -> void:
-		recorder._end_tick_scripts()
+		if recorder._in_tick:
+			Perf.core.cut(2, zone)
 
 
 func _init() -> void:
@@ -210,14 +219,15 @@ func start(session: MatchSession) -> void:
 	_view_peaks.fill(0.0)
 	_split_sums.fill(0.0)
 	_clock.fill(0.0)
+	_plugged.clear()
 	_step_counts.fill(0)
 	_tick_counts.fill(0)
-	_firsts.clear()
-	_weapons_fired.clear()
-	_weapons_swung.clear()
 	_load_frames.fill(0)
-	_event_ticks.fill(-1000)
-	TickCost.clear()
+	_events.clear()
+	_slow_notes.clear()
+	_seen = null
+	_traced = false
+	fingerprint = MatchPrint.new()
 	file_path = ""
 	recorded_sec = 0.0
 	_next_sample = 0.0
@@ -231,16 +241,25 @@ func start(session: MatchSession) -> void:
 			&"_third_person_samples"]:
 		set(counter, 0)
 	_net_mode = Net.mode
-	_frame_began = -1
-	_clear_ticks()
+	match_seed = session.seed_value if session != null else 0
+	_frame_open = false
+	_draws = false
+	_steps = 0
+	_in_tick = false
 	_add_markers()
 	for c: Character in Game.characters:
-		_watch(c)
-	Game.character_registered.connect(_watch)
+		_events.watch(c)
+	Game.character_registered.connect(_events.watch)
+	Net.player_joined.connect(_on_player_joined)
 	RenderingServer.frame_pre_draw.connect(_on_draw_began)
 	RenderingServer.frame_post_draw.connect(_on_draw_ended)
 	RenderingServer.viewport_set_measure_render_time(_viewport, true)
 	recording = true
+	Perf.prepare()
+	_switches = -1
+	_apply_switches()
+	Perf.core.start()
+	Perf.counting = true
 	_set_active(true)
 
 
@@ -248,22 +267,23 @@ func stop() -> void:
 	if not recording:
 		return
 	recording = false
-	TickCost.on = false
+	Perf.counting = false
+	Perf.on = false
+	Perf.deep = false
+	Perf.asks = false
+	Perf.core.stop()
 	_set_active(false)
 	session_info = _describe_session()
 	RenderingServer.viewport_set_measure_render_time(_viewport, false)
 	RenderingServer.frame_pre_draw.disconnect(_on_draw_began)
 	RenderingServer.frame_post_draw.disconnect(_on_draw_ended)
-	Game.character_registered.disconnect(_watch)
+	Game.character_registered.disconnect(_events.watch)
+	Net.player_joined.disconnect(_on_player_joined)
 	for c: Character in Game.characters:
-		if c.died.is_connected(_on_death):
-			c.died.disconnect(_on_death)
-			c.respawned.disconnect(_on_spawn)
-			c.shockwave_released.disconnect(_on_shockwave)
-			c.fired.disconnect(_on_fired)
-			c.melee_swung.disconnect(_on_swung)
+		_events.unwatch(c)
 	for marker: Node in _markers:
-		marker.queue_free()
+		if is_instance_valid(marker):
+			marker.queue_free()
 	_markers.clear()
 	_session = null
 
@@ -278,102 +298,147 @@ func _set_active(on: bool) -> void:
 
 
 func _add_markers() -> void:
-	var others: OthersMarker = OthersMarker.new()
-	var bots: BotsMarker = BotsMarker.new()
-	var last: LastMarker = LastMarker.new()
-	others.recorder = self
-	bots.recorder = self
-	last.recorder = self
-	bots.process_physics_priority = -1 # Brains and the player's input have -5 and less, characters 0.
-	last.process_priority = (1 << 31) - 1
-	last.process_physics_priority = (1 << 31) - 1
-	_markers = [others, bots, last]
-	for marker: Node in _markers:
-		marker.process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(bots)
-	add_child(last)
-	# Nodes of the same priority run in the order of the tree, and the player's character comes before all others.
-	_session.add_child(others)
-	if _session.player != null:
-		_session.move_child(others, _session.player.get_index() + 1)
+	const LAST: int = (1 << 31) - 1
+	var player: Mark = Mark.new(self, PerfZones.Id.PLAYER, 0, false)
+	var hud: Mark = Mark.new(self, PerfZones.Id.HUD, 0, false)
+	var others: Mark = Mark.new(self, PerfZones.Id.OTHERS, 0, false)
+	var last: Mark = Mark.new(self, PerfZones.Id.DEFERRED, LAST, false)
+	var last_of_tick: Mark = Mark.new(self, PerfZones.Id.T_NAVIGATION, LAST, true)
+	# Nodes of the same priority run in the order of the tree: these stand right before what they are to begin.
+	var world: Mark = Mark.new(self, PerfZones.Id.T_WORLD, 0, true)
+	if _session != null:
+		_session.add_child(world) # After the autoloads, which hold the pools of sounds and sparks.
+		_session.move_child(world, 0)
+		_session.add_child(others)
+		if _session.player != null:
+			_session.move_child(others, _session.player.get_index() + 1)
+			_session.player.add_child(player)
+			_session.player.move_child(player, _session.controller.get_index())
+			_session.controller.add_child(hud)
+			_session.controller.move_child(hud, _session.controller.hud.get_index())
+			_markers = [player, hud, others, world]
+		else:
+			_markers = [others, world]
+	# Brains and the player's input have -5 and less, characters 0, a net match sends at 100.
+	var ours: Array[Mark] = [Mark.new(self, PerfZones.Id.AVATARS, InView.AFTER_CAMERA, false), Mark.new(self, PerfZones.Id.ANIMATION, InView.AFTER_CAMERA + 1, false), last,
+			Mark.new(self, PerfZones.Id.T_BOTS, -11, true), Mark.new(self, PerfZones.Id.T_POOLS if _session != null else PerfZones.Id.T_WORLD, -1, true), Mark.new(self, PerfZones.Id.T_SEND, 99, true), last_of_tick]
+	for mark: Mark in ours:
+		add_child(mark)
+		_markers.append(mark)
+
+
+## The switches of `Perf`, between two frames.
+func _apply_switches() -> void:
+	if Perf.switches == _switches:
+		return
+	_switches = Perf.switches
+	Perf.core.set_switches(_switches, Perf.slow_frame_ms, Perf.slow_tick_ms)
+	_events.marking = Perf.has_ring() and _switches & (Perf.Switch.SLOW | Perf.Switch.TRACE) != 0
+	if _events.marking and _seen == null and _session != null and _session.level != null:
+		_seen = FirstSeen.new(_session.level)
+
+
+## Whether zones are timed in this tick or frame.
+func _choose_zones(number: int) -> void:
+	var timed: bool = _switches != 0 or number % Perf.EVERY == 0
+	if timed == Perf.on and (not timed or (Perf.deep == Perf.has(Perf.Switch.DETAIL) and Perf.asks == Perf.has(Perf.Switch.QUERIES))):
+		return
+	Perf.on = timed
+	Perf.deep = timed and _switches & Perf.Switch.DETAIL != 0
+	Perf.asks = timed and _switches & Perf.Switch.QUERIES != 0
 
 
 # --- Every tick and frame -----------------------------------------------------------------------
 
 func _physics_process(_delta: float) -> void:
-	var now: int = Time.get_ticks_usec()
+	if get_tree().paused:
+		return
 	if _steps == 0:
-		_ticks_began = now
-	else:
-		_engine_usec += now - _tick_scripts_ended
+		Perf.core.waited(PerfZones.Id.OUTSIDE, PerfZones.Id.WAITING)
+	Perf.core.begin_tick(PerfZones.Id.T_NET)
 	_steps += 1
-	_tick_began = now
-	TickCost.on = Engine.get_physics_frames() % TickCost.EVERY == 0
-	TickCost.ticks += int(TickCost.on)
+	_in_tick = true
+	_choose_zones(Engine.get_physics_frames())
+	Perf.core.set_sampled(Perf.on, Perf.deep, Perf.asks)
+	_end_navigation.call_deferred()
+	if Game.state == Game.MatchState.PLAYING:
+		fingerprint.add()
 
 
-func _end_tick_scripts() -> void:
-	_tick_scripts_ended = Time.get_ticks_usec()
-	_bots_usec += _bots_ended - _tick_began
-	_characters_usec += _tick_scripts_ended - _bots_ended
+## What was put off in the tick runs before the physics engine's step, and this with it.
+func _end_navigation() -> void:
+	if _in_tick:
+		Perf.core.cut(2, PerfZones.Id.T_PHYSICS)
+		_in_tick = false
+
+
+## The same in a frame: skeletons and the drawing of the HUD have been put off before this.
+func _end_deferred() -> void:
+	if not recording:
+		return
+	Perf.core.cut(1, PerfZones.Id.SETTLE if _draws else PerfZones.Id.OUTSIDE)
+	if not _draws:
+		Perf.core.work_from_here()
 
 
 func _on_draw_began() -> void:
-	_draw_began = Time.get_ticks_usec()
+	Perf.core.cut(1, PerfZones.Id.DRAW)
+	Perf.core.work_from_here()
+	_drawn = true
 
 
 func _on_draw_ended() -> void:
-	_draw_ended = Time.get_ticks_usec()
+	Perf.core.waited(PerfZones.Id.DRAW, PerfZones.Id.WAITING)
+	# These two are about a frame or two ago.
+	Perf.core.put(PerfZones.Id.DRAW, PerfZones.Id.SETUP, RenderingServer.get_frame_setup_time_cpu() * 1000.0)
+	Perf.core.put(PerfZones.Id.DRAW, PerfZones.Id.DRIVER, RenderingServer.viewport_get_measured_render_time_cpu(_viewport) * 1000.0)
+	Perf.core.cut(1, PerfZones.Id.OUTSIDE)
+	Perf.core.work_from_here()
 
 
 func _process(_delta: float) -> void:
-	var now: int = Time.get_ticks_usec()
-	if get_tree().paused:
-		paused_frames += 1
-		_frame_began = -1
-	elif _frame_began >= 0:
-		_measure(now)
+	if _steps == 0:
+		Perf.core.waited(PerfZones.Id.OUTSIDE, PerfZones.Id.WAITING)
+	var counts: bool = _frame_open and not get_tree().paused
+	if counts:
+		_calls = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		_primitives = Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+		_objects = Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
+	var told: PackedFloat64Array = Perf.core.end_frame(not counts)
+	Perf.core.cut(1, PerfZones.Id.RECORDER)
+	_in_tick = false
+	if counts:
+		_measure(told)
 		_record()
 		if _load_began >= 0: # The first frame is drawn, with its shaders.
-			load_ms = (now - _load_began) / 1000.0
+			load_ms = (Time.get_ticks_usec() - _load_began) / 1000.0
 			_load_began = -1
-	if not get_tree().paused:
-		_frame_began = now
-	_clear_ticks()
-	if run_sec > 0.0 and recorded_sec >= run_sec:
+	elif get_tree().paused:
+		paused_frames += 1
+	_frame_open = not get_tree().paused
+	_steps = 0
+	_drawn = false
+	_apply_switches()
+	_choose_zones(Engine.get_process_frames())
+	Perf.core.set_sampled(Perf.on, Perf.deep, Perf.asks)
+	_end_run()
+	Perf.core.cut(1, PerfZones.Id.EFFECTS)
+
+
+func _end_run() -> void:
+	if (run_ticks > 0 and fingerprint.ticks >= run_ticks) or (run_sec > 0.0 and recorded_sec >= run_sec):
 		run_sec = 0.0
+		run_ticks = 0
 		run_ended.emit.call_deferred()
 
 
-func _clear_ticks() -> void:
-	_steps = 0
-	_bots_usec = 0
-	_characters_usec = 0
-	_engine_usec = 0
-
-
-## Fills `values` for the frame that ends now.
-func _measure(now: int) -> void:
-	var ticks_began: int = now
-	if _steps > 0:
-		_engine_usec += now - _tick_scripts_ended
-		ticks_began = _ticks_began
-	values[Channel.FRAME] = (now - _frame_began) * 0.001
-	values[Channel.OWN_SCRIPTS] = (_others_began - _frame_began) * 0.001
-	values[Channel.OTHER_SCRIPTS] = (_scripts_ended - _others_began) * 0.001
-	if _draw_began >= _frame_began:
+## Fills `values` for the frame that has ended, from what the core says its marks took.
+func _measure(told: PackedFloat64Array) -> void:
+	for channel: int in told.size():
+		values[channel] = told[channel]
+	if _drawn:
 		_drawn_frames += 1
-		values[Channel.DEFERRED] = (_draw_began - _scripts_ended) * 0.001
-		values[Channel.DRAW] = (_draw_ended - _draw_began) * 0.001
-		values[Channel.OUTSIDE] = (ticks_began - _draw_ended) * 0.001
-	else: # Nothing was drawn, so there is no telling where the deferred part ends.
-		values[Channel.DEFERRED] = 0.0
-		values[Channel.DRAW] = 0.0
-		values[Channel.OUTSIDE] = (ticks_began - _scripts_ended) * 0.001
-	values[Channel.TICK_BOTS] = _bots_usec * 0.001
-	values[Channel.TICK_CHARACTERS] = _characters_usec * 0.001
-	values[Channel.TICK_ENGINE] = _engine_usec * 0.001
-	values[Channel.PHYSICS] = (now - ticks_began) * 0.001
+	_draws = _drawn
 	# These three are about a frame or two ago.
 	values[Channel.DRAW_SETUP] = RenderingServer.get_frame_setup_time_cpu()
 	values[Channel.DRAW_CPU] = RenderingServer.viewport_get_measured_render_time_cpu(_viewport)
@@ -383,6 +448,8 @@ func _measure(now: int) -> void:
 func _record() -> void:
 	var ms: float = values[Channel.FRAME]
 	var bank: int = 0 if recorded_sec < OPENING_SEC else 1
+	if bank == 1 and banks[1].frames == 0:
+		Perf.core.clear_stats() # The zones, too, are those of the match after its opening.
 	banks[bank].add(values)
 	_step_counts[mini(_steps, MAX_STEPS)] += 1
 	_tick_counts[bank] += _steps
@@ -393,9 +460,9 @@ func _record() -> void:
 	if UserSettings.is_unwatched():
 		unwatched_frames += 1
 
-	var calls: float = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
-	var primitives: float = Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
-	var objects: float = Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
+	var calls: float = _calls
+	var primitives: float = _primitives
+	var objects: float = _objects
 	_view_sums[0] += calls
 	_view_sums[1] += primitives
 	_view_sums[2] += objects
@@ -426,6 +493,22 @@ func _record() -> void:
 	if ms > _shortest_kept[bank]:
 		_keep_moment(bank, calls, primitives)
 	recorded_sec += ms * 0.001
+	if _events.marking:
+		_look_closer()
+
+
+## Slow frames and the trace.
+func _look_closer() -> void:
+	var slot: int = Perf.core.take_slow()
+	if slot >= 0:
+		_slow_notes[slot] = {"at": recorded_sec, "bits": _events.get_bits(_steps), "firsts": _events.get_firsts(Engine.get_physics_frames(), _steps),
+				"gpu": values[Channel.GPU], "draw_calls": _calls}
+	if _switches & Perf.Switch.TRACE:
+		if not _traced and recorded_sec >= Perf.trace_from:
+			_traced = true
+			Perf.core.begin_trace(Perf.TRACE_ZONES)
+		elif _traced and recorded_sec >= Perf.trace_from + Perf.trace_sec:
+			Perf.core.end_trace()
 
 
 ## Takes the place of the shortest of the frames kept.
@@ -450,11 +533,7 @@ func _keep_moment(bank: int, calls: float, primitives: float) -> void:
 	kept[at + 9] = calls
 	kept[at + 10] = primitives
 	kept[at + 11] = _alive
-	var events: int = 0
-	for event: int in _event_ticks.size():
-		if Engine.get_physics_frames() - _event_ticks[event] <= EVENT_TICKS + _steps:
-			events |= 1 << event
-	kept[at + 12] = events
+	kept[at + 12] = _events.get_bits(_steps)
 	kept[at + 13] = Engine.get_physics_frames()
 	_moments[bank] = kept
 	var least: float = INF
@@ -477,6 +556,12 @@ func _sample() -> void:
 	_video_peak = maxf(_video_peak, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
 	_texture_peak = maxf(_texture_peak, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
 	_sample_clock(PerfHardware.read_clock())
+	if int(recorded_sec / SLICE_SEC) >= _plugged.size() and _plugged.size() < MAX_SLICES:
+		_plugged.append(PerfHardware.read_plugged())
+	var look: int = 0 if _samples == 1 else 1
+	_object_counts[look] = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	_objects_made[look] = _count_made()
+	_sampled_at[look] = recorded_sec
 	_navigation_sum += Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0
 	for type: int in 3: # VIEWPORT_RENDER_INFO_TYPE_VISIBLE, _SHADOW, _CANVAS
 		_split_sums[type] += RenderingServer.viewport_get_render_info(_viewport, type as RenderingServer.ViewportRenderInfoType,
@@ -491,6 +576,15 @@ func _sample_clock(ghz: float) -> void:
 	_clock[1] = ghz if _clock_samples == 0 else minf(_clock[1], ghz)
 	_clock[2] = maxf(_clock[2], ghz)
 	_clock_samples += 1
+	var slice: int = int(recorded_sec / SLICE_SEC)
+	if slice < MAX_SLICES:
+		_slices[slice * SLICE_FIELDS.size() + 8] += ghz
+		_slices[slice * SLICE_FIELDS.size() + 9] += 1.0
+
+
+## All objects ever made. The engine numbers them, and the number is in the upper bits of the id (core/object/object_id.h); no monitor tells, release or not.
+static func _count_made() -> int:
+	return (RefCounted.new().get_instance_id() >> 24) & 0x7fffffffff
 
 
 func _count_alive() -> void:
@@ -500,42 +594,15 @@ func _count_alive() -> void:
 			_alive += 1
 
 
-# --- Events -------------------------------------------------------------------------------------
-
-func _watch(c: Character) -> void:
-	if c.died.is_connected(_on_death):
-		return
-	c.died.connect(_on_death)
-	c.respawned.connect(_on_spawn)
-	c.shockwave_released.connect(_on_shockwave)
-	c.fired.connect(_on_fired)
-	c.melee_swung.connect(_on_swung)
+func _on_player_joined(_info: PlayerInfo) -> void:
+	_events.note(PerfEvents.Event.JOINED)
 
 
-func _on_spawn() -> void:
-	_event_ticks[Event.SPAWN] = Engine.get_physics_frames()
-
-
-func _on_death(_killer: Character, _weapon_id: StringName, _headshot: bool) -> void:
-	_event_ticks[Event.DEATH] = Engine.get_physics_frames()
-	if not _firsts.has(&"death"):
-		_firsts[&"death"] = Engine.get_physics_frames()
-
-
-func _on_shockwave(_weapon: WeaponInstance, _centre: Vector3, _victims: Array[Character]) -> void:
-	_event_ticks[Event.SHOCKWAVE] = Engine.get_physics_frames()
-
-
-func _on_fired(weapon: WeaponInstance, _shot: ShotResult) -> void:
-	if not _weapons_fired.has(weapon.def.id):
-		_weapons_fired[weapon.def.id] = true
-		_firsts[StringName("%s shot" % weapon.def.id)] = Engine.get_physics_frames()
-
-
-func _on_swung(weapon: WeaponInstance) -> void:
-	if not _weapons_swung.has(weapon.def.id):
-		_weapons_swung[weapon.def.id] = true
-		_firsts[StringName("%s swing" % weapon.def.id)] = Engine.get_physics_frames()
+## What comes into the picture for the first time in this match. After the camera has moved.
+func _look_for_new() -> void:
+	if _seen != null:
+		for what: String in _seen.look(get_viewport()):
+			_events.note_first(StringName("seen: " + what))
 
 
 # --- Afterwards ---------------------------------------------------------------------------------
@@ -551,6 +618,7 @@ func snapshot() -> Dictionary:
 		ticks += steps * _step_counts[steps]
 	var samples: float = maxf(1.0, _samples)
 	var pacing: int = 1 if unwatched_frames * 2 > all_frames else 0
+	var tree: PerfTree = PerfTree.new(Perf.core)
 	return {
 		"match": info,
 		"recorded_sec": recorded_sec,
@@ -569,7 +637,16 @@ func snapshot() -> Dictionary:
 		"max_steps": Engine.max_physics_steps_per_frame,
 		"max_step_hits": _max_step_hits,
 		"ticks": ticks,
-		"tick_parts": TickCost.get_parts(),
+		"zones": tree.rows, "zone_scopes": {"ticks": tree.ticks, "sampled_ticks": tree.sampled_ticks, "frames": tree.frames, "sampled_frames": tree.sampled_frames},
+		"tick_unnamed": tree.tick_unnamed, "frame_unnamed": tree.frame_unnamed,
+		"counters": PerfCosts.get_counters(tree, float(Engine.physics_ticks_per_second)),
+		"overhead": PerfCosts.get_overhead(tree),
+		"slow": _get_slow(),
+		"run": {"label": Perf.label, "seed": match_seed, "fingerprint": fingerprint.get_text(), "fingerprint_steps": Array(fingerprint.steps),
+				"levels": "coarse" + "".join(Array(Perf.get_switch_names()).map(func(n: String) -> String: return ", " + n))},
+		"plugged": Array(_plugged),
+		"object_count": _object_counts[1], "objects_made_per_sec": (_objects_made[1] - _objects_made[0]) / maxf(1.0, _sampled_at[1] - _sampled_at[0]),
+		"objects_grown": _object_counts[1] - _object_counts[0],
 		"speed": _get_speed(1 if main == banks[1] else 0),
 		"tick_rate": Engine.physics_ticks_per_second,
 		"draw_calls": _view(0, all_frames), "primitives": _view(1, all_frames), "objects": _view(2, all_frames),
@@ -671,9 +748,10 @@ func _get_timeline() -> Array[Array]:
 	for slice: int in mini(ceili(recorded_sec / SLICE_SEC), MAX_SLICES):
 		var frames: float = _slices[slice * fields]
 		var row: Array = [int(frames)]
-		for field: int in range(1, fields):
+		for field: int in range(1, fields - 2):
 			var value: float = _slices[slice * fields + field]
 			row.append(value if SLICE_FIELDS[field] == &"worst_ms" else value / maxf(1.0, frames))
+		row.append(_slices[slice * fields + 8] / maxf(1.0, _slices[slice * fields + 9]))
 		rows.append(row)
 	if not rows.is_empty() and rows[-1][0] == 0: # The last frame ended just as the next slice began.
 		rows.pop_back()
@@ -690,11 +768,31 @@ func _get_moments(bank: int) -> Array[Dictionary]:
 		var row: Dictionary = {}
 		for field: int in fields:
 			row[String(MOMENT_FIELDS[field])] = _moments[bank][i * fields + field]
-		row["firsts"] = []
-		for what: StringName in _firsts:
-			var ago: float = row.tick - _firsts[what]
-			if ago >= 0.0 and ago <= EVENT_TICKS + row.steps:
-				row["firsts"].append(String(what))
+		row["firsts"] = _events.get_firsts(int(row.tick), int(row.steps))
 		rows.append(row)
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.frame > b.frame)
 	return rows
+
+
+## The kept slow frames with their trees, the longest first. `slot`: the number that `Perf.core.make_trace` wants.
+func _get_slow() -> Array[Dictionary]:
+	var all: Array[Dictionary] = []
+	if not Perf.has_ring():
+		return all
+	var nodes: Array = Perf.core.get_nodes()
+	var kept: Array[Dictionary] = Perf.core.get_slow()
+	for slot: int in kept.size():
+		var one: Dictionary = kept[slot].duplicate()
+		one["slot"] = slot
+		one["ms"] = one.frames[-1].ms
+		for frame: Dictionary in one.frames:
+			frame["places"] = PerfReportZones.to_tree(frame.places, nodes)
+		one.merge(_slow_notes.get(slot, {"at": 0.0, "bits": 0, "firsts": [], "gpu": 0.0, "draw_calls": 0.0}))
+		all.append(one)
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.ms > b.ms)
+	return all
+
+
+## The trace, or one of the slow frames, for a trace viewer.
+func make_trace(slot: int = -1) -> PackedByteArray:
+	return Perf.core.make_trace(slot, _events.marks, _events.marks_at) if Perf.has_ring() else PackedByteArray()

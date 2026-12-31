@@ -57,6 +57,8 @@ const MAX_HEALTH: float = 100.0
 @export var avatar_id: StringName = &"male": set = set_avatar_id
 @export var display_name: String = "Player"
 
+## From 1, in the order of joining, for measurements (`Perf`) only.
+var number: int = 0
 ## Its place in a net match (`NetSeats`), the same on every machine. -1 in all other matches.
 var seat: int = -1
 ## Which of its lives this is (0..255, going round), counted by the host of a net match. What was said about an earlier one is out of date.
@@ -150,32 +152,38 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Perf.on: Perf.core.enter_for(PerfZones.Id.CHARACTER, number)
 	if fast != null and alive and puppet == null:
-		var spent: int = fast.run(delta, TickCost.on)
-		if TickCost.on:
-			TickCost.usec[TickCost.Part.MOVEMENT] += spent >> 32
-			TickCost.usec[TickCost.Part.WEAPONS] += spent & 0xffffffff
-		return
+		fast.run(delta)
+	else:
+		_run(delta)
+	if Perf.on: Perf.core.leave()
+
+
+## The same as `NeonMotor::run`: change one, change the other.
+func _run(delta: float) -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.STATE)
 	_previous_view_height = eye_height + view_step_offset
 	_previous_recoil = weapons.recoil
 	_previous_aim = weapons.aim.progress
 	_previous_dodge = _motor.dodge.progress
 	if puppet != null:
 		_protection_left = maxf(0.0, _protection_left - delta)
+		if Perf.on: Perf.core.leave()
 		puppet.tick(delta)
 		_update_sea()
 		_update_eye(delta)
 		return
 	if _protection_left > 0.0:
 		_protection_left = maxf(0.0, _protection_left - delta)
+	if Perf.on: Perf.core.leave()
 	if alive:
 		yaw = wrapf(intent.yaw, -PI, PI)
 		pitch = clampf(intent.pitch, -PI * 0.494, PI * 0.494)
 		rotation.y = yaw
-		var began: int = Time.get_ticks_usec() if TickCost.on else 0
+		if Perf.on: Perf.core.enter(PerfZones.Id.MOVE)
 		_motor.tick(intent, delta)
-		if TickCost.on:
-			TickCost.usec[TickCost.Part.MOVEMENT] += Time.get_ticks_usec() - began
+		if Perf.on: Perf.core.leave()
 		if _knock_left > 0.0:
 			_tick_knock_credit(delta)
 		if _motor.dodge.progress < _previous_dodge:
@@ -184,18 +192,19 @@ func _physics_process(delta: float) -> void:
 			_previous_dodge = 1.0 # The rest is skipped, not hurried through.
 		if intent.use:
 			_take_from_ground()
-		began = Time.get_ticks_usec() if TickCost.on else 0
+		if Perf.on: Perf.core.enter(PerfZones.Id.WEAPON)
 		weapons.tick(intent, delta)
-		if TickCost.on:
-			TickCost.usec[TickCost.Part.WEAPONS] += Time.get_ticks_usec() - began
+		if Perf.on: Perf.core.leave()
 	elif in_sea:
 		_motor.tick_afloat(KillZone.sea_level, delta)
 		weapons.lower_sights(delta)
 	else:
 		_motor.tick_dead(delta)
 		weapons.lower_sights(delta)
+	if Perf.on: Perf.core.enter(PerfZones.Id.WATER_EYE)
 	_update_sea()
 	_update_eye(delta)
+	if Perf.on: Perf.core.leave()
 	intent.clear_one_shots()
 
 
@@ -387,7 +396,10 @@ func get_hull_height() -> float:
 
 ## Whether a crouching character has the headroom to stand up on the spot.
 func can_stand() -> bool:
-	return not test_move(global_transform, Vector3.UP * (tuning.stand_height - tuning.crouch_height))
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_STAND)
+	var blocked: bool = test_move(global_transform, Vector3.UP * (tuning.stand_height - tuning.crouch_height))
+	if Perf.asks: Perf.core.leave()
+	return not blocked
 
 
 func get_horizontal_speed() -> float:

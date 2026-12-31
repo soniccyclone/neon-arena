@@ -39,6 +39,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if Perf.on: Perf.core.leave()
+
+
+func _paint() -> void:
 	if _hud == null or modulate.a <= 0.0:
 		return
 	var stamina: CharacterStamina = _hud.character.stamina

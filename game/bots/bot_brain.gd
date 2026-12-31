@@ -13,7 +13,7 @@ const JUMP_HOLD_SEC: float = 0.05
 enum Search { NONE, WAITING, GRANTED }
 
 ## Set by the user arg `--bot-debug`: state labels over heads, path lines, state changes printed.
-static var debug: bool = CmdArgs.extra.has("bot-debug")
+static var debug: bool = OS.get_cmdline_user_args().has("--bot-debug") # Not from `CmdArgs`, which may be loading this very script.
 
 @export var difficulty: MatchConfig.Difficulty = MatchConfig.Difficulty.NORMAL
 ## Seeds personality and behaviour. 0 = personality from the display name, behaviour random.
@@ -121,6 +121,12 @@ func _notification(what: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Perf.on: Perf.core.enter_for(PerfZones.Id.BOT, character.number)
+	_run(delta)
+	if Perf.on: Perf.core.leave()
+
+
+func _run(delta: float) -> void:
 	now += delta
 	if Game.state != Game.MatchState.PLAYING or not character.alive:
 		if _active:
@@ -136,26 +142,38 @@ func _physics_process(delta: float) -> void:
 		fast.tick(now, delta, Net.is_active())
 		return
 	if now >= senses.due:
+		if Perf.on: Perf.core.enter(PerfZones.Id.SENSE)
 		_sense()
+		if Perf.on: Perf.core.leave()
 	if target != null:
 		_check_target()
 	if now >= _next_think:
+		if Perf.on: Perf.core.enter(PerfZones.Id.DECIDE)
 		_decide()
+		if Perf.on: Perf.core.leave()
 	move = Vector3.ZERO
 	sprint = false
 	crouch = false
 	var intent: CharacterIntent = character.intent
 	intent.fire = false
 	intent.aim = false
+	if Perf.on: Perf.core.enter(PerfZones.Id.ACT)
 	behaviour.tick(delta)
+	if Perf.on: Perf.core.leave()
 	if target == null and now >= gun.next_blade_check:
+		if Perf.on: Perf.core.enter(PerfZones.Id.BLADE)
 		gun.pick_up_blade()
+		if Perf.on: Perf.core.leave()
+	if Perf.on: Perf.core.enter(PerfZones.Id.AIM)
 	aim.tick(delta)
+	if Perf.on: Perf.core.leave()
 	# What all of it comes to for the body.
+	if Perf.on: Perf.core.enter(PerfZones.Id.STEER)
 	var direction: Vector3 = nav.adjust(move)
 	if Net.is_active():
 		direction = nav.keep_apart(direction)
 	direction = nav.keep_ashore(direction)
+	if Perf.on: Perf.core.leave()
 	if _roll != Vector3.ZERO:
 		intent.dodge = true
 		direction = _roll
@@ -173,10 +191,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _sense() -> void:
-	var began: int = Time.get_ticks_usec() if TickCost.on else 0
+	if Perf.counting: Perf.core.count(PerfZones.Count.LOOKS, 1)
 	senses.tick()
-	if TickCost.on:
-		TickCost.usec[TickCost.Part.SENSES] += Time.get_ticks_usec() - began
 
 
 ## Whether the enemy being fought is still there to be fought.
@@ -191,10 +207,8 @@ func _check_target() -> void:
 func _decide() -> void:
 	if not _has_turn():
 		return
-	var began: int = Time.get_ticks_usec() if TickCost.on else 0
+	if Perf.counting: Perf.core.count(PerfZones.Count.THOUGHTS, 1)
 	_think()
-	if TickCost.on:
-		TickCost.usec[TickCost.Part.DECISIONS] += Time.get_ticks_usec() - began
 
 
 # --- For behaviours -----------------------------------------------------------------------------
@@ -213,7 +227,10 @@ func roll(direction: Vector3) -> bool:
 		if not nav.is_walkable(direction, distance * share):
 			return false
 	var raised: Transform3D = character.get_global_transform().translated(Vector3.UP * character.tuning.step_height)
-	if character.test_move(raised, direction * distance):
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_ROLL)
+	var blocked: bool = character.test_move(raised, direction * distance)
+	if Perf.asks: Perf.core.leave()
+	if blocked:
 		return false
 	_roll = direction
 	return true
@@ -395,18 +412,24 @@ func _think() -> void:
 	var wobble: float = rng.randf_range(0.9, 1.1)
 	_next_think = INF
 	_urgent = false
+	if Perf.deep: Perf.core.enter(PerfZones.Id.SQUAD)
 	world.squads[character.team].review_when_due(tuning, world.turns)
+	if Perf.deep: Perf.core.leave()
 	target = senses.pick_target(target)
 	var best: BotBehaviour = _roam
 	var best_score: float = 0.0
+	if Perf.deep: Perf.core.enter(PerfZones.Id.SCORES)
 	for b: BotBehaviour in _behaviours:
 		var value: float = b.score()
 		if value > best_score:
 			best_score = value
 			best = b
+	if Perf.deep: Perf.core.leave()
 	if best != behaviour:
 		_switch(best)
+	if Perf.deep: Perf.core.enter(PerfZones.Id.THINK)
 	behaviour.think()
+	if Perf.deep: Perf.core.leave()
 	if _search == Search.GRANTED: # It has thought better of it.
 		_search = Search.NONE
 	if _next_think == INF: # Else it could not finish, and goes on in the next tick.

@@ -57,6 +57,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.SOUNDS)
+	_tick(delta)
+	if Perf.on: Perf.core.leave()
+
+
+func _tick(delta: float) -> void:
 	if _character == null or not _character.alive:
 		return
 	if not _mid_played:

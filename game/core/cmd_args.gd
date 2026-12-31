@@ -6,7 +6,13 @@ extends Node
 ##   --frames=N            quit after N rendered frames
 ##   --screenshot=PATH     save the viewport as PNG just before quitting (needs --frames)
 ##   --perf-run[=SEC]      measure a match for SEC seconds (default 60) with a bot playing for the human and the saved settings, write
-##                         the performance report, print it, quit
+##                         the performance report, print it, quit. Always the same match, the same number of ticks long:
+##     --perf-seed=N       another one (default 1), 0 = left to chance; --map=NAME, --difficulty=NAME as ever
+##   --perf-label=NAME     what to call this machine or run in reports, which never say by themselves: laptop-battery
+##   --perf-levels=NAMES   measure more closely: detail,queries,slow,frames,trace or all (`Perf.Switch`)
+##   --perf-slow-ms=N, --perf-slow-tick-ms=N    from where on a frame or tick is slow
+##   --perf-trace[=SEC[@FROM]]    write a trace of so many seconds (default 10)
+##   --no-perf             measure nothing at all, not even the little that is always measured
 ##   --max-seconds=N       hard limit for any of the above (default 90); the process is killed after it
 ##   --perf-on=NAMES, --perf-off=NAMES     switch single changes made for speed (`PerfSwitches`)
 ## Unknown `--key=value` / `--key` args are available through `extra`.
@@ -37,6 +43,8 @@ func _init() -> void:
 			"screenshot": screenshot_path = value
 			_: extra[key] = value
 	PerfSwitches.read(extra)
+	for name: String in Perf.read(extra):
+		printerr("--perf-levels: there is no %s, only %s, all" % [name, ", ".join(Perf.SWITCH_NAMES.keys())])
 	if is_perf_run():
 		autotest = true
 	if not screenshot_path.is_empty() and frames <= 0:
@@ -86,6 +94,11 @@ func get_perf_run_sec() -> float:
 		return 0.0
 	var sec: float = extra["perf-run"].to_float()
 	return sec if sec > 0.0 else DEFAULT_PERF_SECONDS
+
+
+## The match of a performance run. 0 = left to chance.
+func get_perf_seed() -> int:
+	return extra.get("perf-seed", "1").to_int()
 
 
 ## Saves the viewport now. Renders by itself, so it works while the desktop is not presenting the

@@ -118,6 +118,12 @@ func get_muzzle_position() -> Vector3:
 
 
 func _process(delta: float) -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.AVATAR)
+	_show_state(delta)
+	if Perf.on: Perf.core.leave()
+
+
+func _show_state(delta: float) -> void:
 	if model == null:
 		return
 	if PerfSwitches.pose_only_seen and not _is_seen():
@@ -130,6 +136,7 @@ func _process(delta: float) -> void:
 		_catch_up(delta)
 	else:
 		_update_state(delta)
+	if Perf.counting: Perf.core.count(PerfZones.Count.POSED, 1)
 	if not character.alive and _dead_time >= death_settle_sec and animation_tree.active:
 		animation_tree.active = false
 		skeleton.process_mode = Node.PROCESS_MODE_DISABLED # Nothing moves it any more.

@@ -130,6 +130,13 @@ func is_due() -> bool:
 
 ## Looks for a jump along the path to come. `corners` starts with the next corner. True if there is one to take now.
 func look(corners: PackedVector3Array) -> bool:
+	if Perf.deep: Perf.core.enter(PerfZones.Id.VAULT)
+	var found: bool = _look(corners)
+	if Perf.deep: Perf.core.leave()
+	return found
+
+
+func _look(corners: PackedVector3Array) -> bool:
 	var me: Character = _brain.character
 	if not is_due():
 		return false
@@ -378,7 +385,10 @@ func _survey(tries: int) -> Verdict:
 func _measure(place: Vector3, top: float) -> float:
 	_sweep.transform = Transform3D(Basis.IDENTITY, Vector3(place.x, top + _hull.height * 0.5, place.z))
 	_sweep.motion = Vector3.ZERO
-	if not _brain.character.get_world_3d().get_direct_space_state().intersect_shape(_sweep, 1).is_empty():
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_VAULT_ROOM)
+	var inside: Array[Dictionary] = _brain.character.get_world_3d().get_direct_space_state().intersect_shape(_sweep, 1)
+	if Perf.asks: Perf.core.leave()
+	if not inside.is_empty():
 		return NAN # A cast ignores what it starts in.
 	var down: float = get_height() + MAX_DROP + 0.5
 	var free: float = _cast(Vector3(place.x, top, place.z), Vector3.DOWN * down)
@@ -397,7 +407,10 @@ func _find_face(at: float, ground: float) -> float:
 func _cast(feet: Vector3, motion: Vector3) -> float:
 	_sweep.transform = Transform3D(Basis.IDENTITY, feet + Vector3.UP * _hull.height * 0.5)
 	_sweep.motion = motion
-	return _brain.character.get_world_3d().get_direct_space_state().cast_motion(_sweep)[0]
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_VAULT_CAST)
+	var share: float = _brain.character.get_world_3d().get_direct_space_state().cast_motion(_sweep)[0]
+	if Perf.asks: Perf.core.leave()
+	return share
 
 
 ## How far past the front of the obstacle a jump at `speed` comes down.
@@ -409,14 +422,19 @@ func _get_flight(speed: float) -> float:
 func _is_on_mesh(place: Vector3) -> bool:
 	if _brain.world.ground.is_on_mesh(place, 0.45):
 		return true
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_ON_MESH)
 	var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(_brain.nav.agent.get_navigation_map(), place)
+	if Perf.asks: Perf.core.leave()
 	return absf(on_mesh.y - place.y) < 0.5 and _flat(on_mesh, place) < 0.5
 
 
 func _is_blocked(from: Vector3, to: Vector3) -> bool:
 	_ray.from = from
 	_ray.to = to
-	return not _brain.character.get_world_3d().get_direct_space_state().intersect_ray(_ray).is_empty()
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_VAULT_LINE)
+	var hit: Dictionary = _brain.character.get_world_3d().get_direct_space_state().intersect_ray(_ray)
+	if Perf.asks: Perf.core.leave()
+	return not hit.is_empty()
 
 
 func _flat(a: Vector3, b: Vector3) -> float:

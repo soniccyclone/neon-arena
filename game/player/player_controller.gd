@@ -291,6 +291,12 @@ func set_view(view: Vector2) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.INPUT)
+	_read_keys(delta)
+	if Perf.on: Perf.core.leave()
+
+
+func _read_keys(delta: float) -> void:
 	selector.tick(delta)
 	if spectate:
 		return
@@ -340,8 +346,10 @@ func _wants_aim() -> bool:
 
 
 func _process(delta: float) -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.CAMERA)
 	_look_with_stick(delta)
 	_update_camera(delta)
+	if Perf.on: Perf.core.leave()
 
 
 func _update_camera(delta: float) -> void:

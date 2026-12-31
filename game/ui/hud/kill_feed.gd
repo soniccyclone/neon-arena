@@ -35,6 +35,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if Perf.on: Perf.core.leave()
+
+
+func _paint() -> void:
 	var y: float = 24.0
 	for row: Dictionary in _rows:
 		_draw_row(row, y, clampf(row.left / FADE_SEC, 0.0, 1.0))

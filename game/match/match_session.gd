@@ -19,6 +19,8 @@ const PLAYER_NAME: String = "You"
 ## Set before adding to the tree.
 var warmup_sec: float = WARMUP_SEC
 var warmup_left: float = 0.0
+## Not 0: the bots play the same match every time (`MatchDice`). It then begins once the ground is charted, not in the middle of that.
+var seed_value: int = 0
 var player: Character
 var controller: PlayerController
 var level: Node3D
@@ -29,11 +31,16 @@ var _headshots: Dictionary[Character, int] = {}
 ## Dead characters and the seconds until they return.
 var _respawns: Dictionary[Character, float] = {}
 var _over: bool = false
+## A seeded match: what the bots know about the map, made before they need it, and how long that may still take.
+var _world: BotWorld
+var _patience: float = 20.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	Game.reset_match()
+	if seed_value != 0:
+		MatchDice.throw(seed_value)
 	level = _load_level()
 	add_child(level)
 	_add_ambience()
@@ -50,12 +57,25 @@ func _ready() -> void:
 		AudioHook.stinger(&"countdown_tick")
 
 
+func _exit_tree() -> void:
+	if seed_value != 0:
+		MatchDice.forget()
+
+
 func _physics_process(delta: float) -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.RULES)
+	_run_rules(delta)
+	if Perf.on: Perf.core.leave()
+
+
+func _run_rules(delta: float) -> void:
 	if warmup_left > 0.0:
 		var second: int = ceili(warmup_left)
 		warmup_left -= delta
 		if warmup_left > 0.0 and ceili(warmup_left) != second:
 			AudioHook.stinger(&"countdown_tick")
+		if warmup_left <= 0.0 and not _is_ready(delta):
+			warmup_left = delta * 0.5
 		if warmup_left <= 0.0:
 			_begin()
 		return
@@ -66,6 +86,16 @@ func _physics_process(delta: float) -> void:
 		if _respawns[c] <= 0.0:
 			_respawns.erase(c)
 			_respawn(c, _spawn_transform(c), Game.config.spawn_protection_sec)
+
+
+## The navigation map and the chart of the ground come from other threads. Bots play without them for a moment, which never takes equally long.
+func _is_ready(delta: float) -> bool:
+	_patience -= delta
+	if seed_value == 0 or _patience <= 0.0:
+		return true
+	if _world == null:
+		_world = BotWorld.acquire()
+	return _world.prepare(get_tree(), get_world_3d().navigation_map) and _world.ground.is_ready(true)
 
 
 ## Brings a dead character back.
@@ -194,6 +224,8 @@ func _add_brain(c: Character) -> void:
 		var dummy: DummyBrain = DummyBrain.new()
 		dummy.mode = DummyBrain.Mode.SHOOTER
 		brain = dummy
+	if seed_value != 0:
+		MatchDice.give(seed_value, _brains.size(), c, brain)
 	c.add_child(brain)
 	_brains.append(brain)
 

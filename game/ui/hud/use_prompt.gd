@@ -46,6 +46,12 @@ func get_key_width() -> float:
 
 
 func _draw() -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if Perf.on: Perf.core.leave()
+
+
+func _paint() -> void:
 	if text.is_empty():
 		return
 	var width: float = HudStyle.text_width(text, FONT_SIZE)

@@ -72,6 +72,13 @@ func _init() -> void:
 
 ## Builds the point list once the navigation map is ready. Returns false until then.
 func prepare(tree: SceneTree, map: RID) -> bool:
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_POINTS)
+	var ready: bool = _prepare(tree, map)
+	if Perf.asks: Perf.core.leave()
+	return ready
+
+
+func _prepare(tree: SceneTree, map: RID) -> bool:
 	if not points.is_empty():
 		return true
 	if not map.is_valid() or NavigationServer3D.map_get_iteration_id(map) == 0:

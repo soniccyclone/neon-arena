@@ -37,6 +37,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if Perf.on: Perf.core.leave()
+
+
+func _paint() -> void:
 	if _hud == null or _shown == null or _alpha <= 0.0:
 		return
 	var total: float = SMALL.x * (SLOT_COUNT - 1) + LARGE.x + GAP * (SLOT_COUNT - 1)

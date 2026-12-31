@@ -1,10 +1,10 @@
 class_name PerfHardware
 extends RefCounted
 ## What the game runs on and with which settings, as [label, value] rows for `PerfReport`.
-## Never add anything that names a person or a machine here: no user, host, path, address or serial number. Reports get published.
+## Never add anything that names a person or a machine here: no user, host, path, address or serial number, and no model of a processor or graphics card.
+## Reports get published. To tell machines apart the player gives them a name with `--perf-label=NAME`.
 
 const NOT_AVAILABLE: String = "not available"
-const VENDORS: Dictionary[String, String] = {"0x1002": "AMD", "0x10de": "NVIDIA", "0x8086": "Intel"}
 const WINDOW_MODES: Dictionary[DisplayServer.WindowMode, String] = {
 	DisplayServer.WINDOW_MODE_WINDOWED: "window", DisplayServer.WINDOW_MODE_MINIMIZED: "minimised",
 	DisplayServer.WINDOW_MODE_MAXIMIZED: "maximised window", DisplayServer.WINDOW_MODE_FULLSCREEN: "full screen",
@@ -12,26 +12,19 @@ const WINDOW_MODES: Dictionary[DisplayServer.WindowMode, String] = {
 const VSYNC_MODES: Dictionary[DisplayServer.VSyncMode, String] = {
 	DisplayServer.VSYNC_DISABLED: "off", DisplayServer.VSYNC_ENABLED: "on", DisplayServer.VSYNC_ADAPTIVE: "adaptive",
 	DisplayServer.VSYNC_MAILBOX: "mailbox"}
-static var _driver: PackedStringArray = []
-static var _driver_read: bool = false
 
 
 static func get_rows() -> Array[Array]:
 	var version: Dictionary = Engine.get_version_info()
 	var rows: Array[Array] = [
-		["system", _get_system()],
-		["processor", "%s, %s threads%s" % [_or_missing(OS.get_processor_name()), OS.get_processor_count(), _get_cores()]],
+		["system", OS.get_name()],
+		["processor", "%d threads%s" % [OS.get_processor_count(), _get_cores()]],
 		["processor speed", _get_cpu_policy()],
-		["memory", _get_memory()],
-		["graphics card", _or_missing(RenderingServer.get_video_adapter_name())],
-		["graphics maker", _or_missing(RenderingServer.get_video_adapter_vendor())],
-		["all graphics cards", _get_cards()],
-		["graphics driver", _get_driver()],
-		["graphics API", "%s, %s" % [_or_missing(RenderingServer.get_video_adapter_api_version()), RenderingServer.get_current_rendering_driver_name()]],
-		["power", _get_power()],
-		["screen", _get_screen()],
-		["game", "Neon Arena %s, %s" % [get_version(), "debug build" if OS.is_debug_build() else "release build"]],
-		["engine", "Godot %s, %s" % [version.string, RenderingServer.get_current_rendering_method()]],
+		["power source", _get_power()],
+		["renderer", _get_renderer()],
+		["build", "debug" if OS.is_debug_build() else "release"],
+		["game", "Neon Arena %s" % get_version()],
+		["engine", "Godot %d.%d.%d %s" % [version.major, version.minor, version.patch, version.status]],
 		["C++ part", Native.describe()],
 	]
 	return rows
@@ -65,13 +58,6 @@ static func get_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", "dev"))
 
 
-static func _get_system() -> String:
-	var name: String = OS.get_name()
-	if name == "Linux":
-		return "%s, kernel %s, %s" % [OS.get_distribution_name() + " " + OS.get_version(), _or_missing(_read("/proc/sys/kernel/osrelease")), DisplayServer.get_name()]
-	return "%s %s" % [name, OS.get_version_alias()]
-
-
 static func _get_cores() -> String:
 	for line: String in _read_lines("/proc/cpuinfo"):
 		if line.begins_with("cpu cores"):
@@ -82,10 +68,10 @@ static func _get_cores() -> String:
 ## On a laptop these decide a lot.
 static func _get_cpu_policy() -> String:
 	var folder: String = "/sys/devices/system/cpu/cpu0/cpufreq/"
-	var khz: String = _read(folder + "cpuinfo_max_freq")
-	if khz.is_empty():
+	var governor: String = _read(folder + "scaling_governor")
+	if governor.is_empty():
 		return NOT_AVAILABLE
-	var parts: PackedStringArray = ["up to %.1f GHz" % (khz.to_float() / 1e6), "governor " + _or_missing(_read(folder + "scaling_governor"))]
+	var parts: PackedStringArray = ["governor " + governor]
 	var preference: String = _read(folder + "energy_performance_preference")
 	if not preference.is_empty():
 		parts.append("preference " + preference)
@@ -96,21 +82,13 @@ static func _get_cpu_policy() -> String:
 
 
 ## How fast the core runs that this program's main thread is on, GHz, right now. 0 where the system does not say. A laptop that saves
-## power may stay far below what `get_rows` calls its speed. Asking takes the kernel a moment, so only this one core, and not every frame.
+## power may stay far below what its processor can do. Asking takes the kernel a moment, so only this one core, and not every frame.
 static func read_clock() -> float:
 	if OS.get_name() != "Linux":
 		return 0.0
 	# Field 39, counted from behind the program's name, which may have spaces in it.
 	var fields: PackedStringArray = _read("/proc/self/stat").get_slice(") ", 1).split(" ")
 	return _read("/sys/devices/system/cpu/cpu%s/cpufreq/scaling_cur_freq" % fields[36]).to_float() / 1e6 if fields.size() > 36 else 0.0
-
-
-static func _get_memory() -> String:
-	var info: Dictionary = OS.get_memory_info()
-	if info.physical <= 0:
-		return NOT_AVAILABLE
-	var text: String = "%.1f GB" % (info.physical / 1073741824.0)
-	return text + (", %.1f GB available" % (info.available / 1073741824.0) if info.available > 0 else "")
 
 
 ## The most the game has had in memory, MB. -1 = not available.
@@ -121,47 +99,34 @@ static func get_process_peak_mb() -> float:
 	return -1.0
 
 
-## All cards of a Linux machine: tells whether a laptop leaves a faster one unused.
-static func _get_cards() -> String:
-	var found: PackedStringArray = []
-	for card: String in _list("/sys/class/drm"):
-		if card.begins_with("card") and card.trim_prefix("card").is_valid_int():
-			var device: String = "/sys/class/drm/%s/device/" % card
-			var vendor: String = _read(device + "vendor")
-			if not vendor.is_empty():
-				found.append("%s %s" % [VENDORS.get(vendor, vendor), _read(device + "device")])
-	return ", ".join(found) if not found.is_empty() else NOT_AVAILABLE
+## The way of drawing and the version of the driver's interface. What stands behind the numbers may name the driver or the card, so it goes.
+static func _get_renderer() -> String:
+	var digits: RegEx = RegEx.create_from_string("^[0-9]+(\\.[0-9]+)*")
+	var found: RegExMatch = digits.search(RenderingServer.get_video_adapter_api_version())
+	var version: String = found.get_string() if found != null else "version " + NOT_AVAILABLE
+	return "%s, %s %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name(), version]
 
 
-static func _get_driver() -> String:
-	if not _driver_read: # Asks other programs on Linux, once is enough.
-		_driver_read = true
-		_driver = OS.get_video_adapter_driver_info() if DisplayServer.get_name() != "headless" else PackedStringArray()
-	return " ".join(_driver) if not "".join(_driver).is_empty() else NOT_AVAILABLE
-
-
-## Linux only: Godot itself does not say.
-static func _get_power() -> String:
+## 1 = on mains, 0 = on battery, -1 = not known: no battery, or not Linux, where Godot does not say.
+static func read_plugged() -> int:
 	var folder: String = "/sys/class/power_supply/"
 	var plugged: bool = false
-	var battery: String = ""
+	var battery: bool = false
 	for supply: String in _list(folder):
-		var type: String = _read(folder + supply + "/type")
-		if type == "Battery" and _read(folder + supply + "/scope") != "Device": # Not that of a mouse.
-			battery = "%s %%, %s" % [_read(folder + supply + "/capacity"), _read(folder + supply + "/status").to_lower()]
-		elif type != "Battery" and _read(folder + supply + "/online") == "1":
+		if _read(folder + supply + "/type") == "Battery":
+			battery = battery or _read(folder + supply + "/scope") != "Device" # Not that of a mouse.
+		elif _read(folder + supply + "/online") == "1":
 			plugged = true
-	if battery.is_empty():
-		return "no battery found" if OS.get_name() == "Linux" else NOT_AVAILABLE
-	return "%s (battery %s)" % ["plugged in" if plugged else "ON BATTERY", battery]
+	return -1 if not battery else int(plugged)
 
 
-static func _get_screen() -> String:
-	if DisplayServer.get_name() == "headless":
-		return NOT_AVAILABLE
-	var size: Vector2i = DisplayServer.screen_get_size()
-	var rate: float = get_refresh_rate()
-	return "%d x %d, %s, scale %.2f" % [size.x, size.y, "%.0f Hz" % rate if rate > 0.0 else "refresh rate not available", DisplayServer.screen_get_scale()]
+static func _get_power() -> String:
+	match read_plugged():
+		1:
+			return "mains"
+		0:
+			return "BATTERY"
+	return "no battery found" if OS.get_name() == "Linux" else NOT_AVAILABLE
 
 
 static func _or_missing(value: String) -> String:

@@ -71,7 +71,10 @@ func _sweep(from: Vector3, motion: Vector3) -> float:
 	query.transform = Transform3D(Basis.IDENTITY, from)
 	query.motion = motion
 	query.collision_mask = Layers.WORLD
-	return _character.get_world_3d().direct_space_state.cast_motion(query)[0] * motion.length()
+	if Perf.counting: Perf.core.ask(PerfZones.Id.ASK_CAMERA)
+	var share: float = _character.get_world_3d().direct_space_state.cast_motion(query)[0]
+	if Perf.asks: Perf.core.leave()
+	return share * motion.length()
 
 
 func _feel(from: Vector3, aim: Basis, distance: float) -> float:

@@ -260,6 +260,8 @@ func start_match() -> void:
 		session.warmup_sec = 0.25
 	if CmdArgs.extra.has("warmup"):
 		session.warmup_sec = CmdArgs.extra["warmup"].to_float()
+	if CmdArgs.is_perf_run() and not Net.is_active():
+		session.seed_value = CmdArgs.get_perf_seed()
 	session.finished.connect(_on_match_finished)
 	add_child(session)
 	session.add_child(MatchHud.new(session))
@@ -267,7 +269,7 @@ func start_match() -> void:
 	take_mouse()
 	if CmdArgs.extra.has("watch"):
 		session.add_child(MatchWatch.new(session))
-	perf.start(session)
+	_start_perf()
 	if dev_ui != null:
 		dev_ui.on_session_started()
 
@@ -282,7 +284,7 @@ func start_sandbox(recipe: SandboxRecipe) -> void:
 	session = sandbox
 	add_child(sandbox)
 	AudioHook.music(&"match")
-	perf.start(session)
+	_start_perf()
 	take_mouse()
 	dev_ui.on_session_started()
 
@@ -396,9 +398,18 @@ func _release_mouse() -> void:
 func _add_perf() -> void:
 	add_child(perf)
 	add_child(PerfOverlay.new(perf))
-	perf.run_sec = CmdArgs.get_perf_run_sec()
 	perf.run_ended.connect(_on_perf_run_ended)
 	get_tree().create_timer(0.0).timeout.connect(perf.mark_launched)
+
+
+func _start_perf() -> void:
+	if Perf.disabled and not CmdArgs.is_perf_run():
+		return
+	if CmdArgs.is_perf_run():
+		# The same work on every machine. One that is too slow for real time gets as much time again, twice.
+		perf.run_ticks = int(CmdArgs.get_perf_run_sec() * Engine.physics_ticks_per_second)
+		perf.run_sec = CmdArgs.get_perf_run_sec() * 3.0
+	perf.start(session)
 
 
 ## Files belong to matches somebody played: not to tests, scripted runs and the sandbox.

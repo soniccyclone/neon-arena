@@ -209,6 +209,12 @@ func _choose_watch() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.PICKUP)
+	_look_out(delta)
+	if Perf.on: Perf.core.leave()
+
+
+func _look_out(delta: float) -> void:
 	_tick_clocks(delta)
 	if not available:
 		return
@@ -310,6 +316,12 @@ func is_underfoot(c: Character) -> bool:
 
 
 func _process(delta: float) -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.SPIN)
+	_spin(delta)
+	if Perf.on: Perf.core.leave()
+
+
+func _spin(delta: float) -> void:
 	if not _look.visible:
 		return
 	# For the one who has to wait it lies still and without its glow until they can take it back.

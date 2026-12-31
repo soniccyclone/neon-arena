@@ -39,7 +39,7 @@ func _build() -> void:
 		_line("FRAME RATE", _find("frame rate"))
 		_line("LIMITED BY", _find("limited by"))
 		_line("BIGGEST COST", _find("biggest cost"))
-		_line("HARDWARE", "%s\n%s" % [_find("processor"), _find("graphics card")])
+		_line("MACHINE", "%s\n%s, clock %s" % [_find("label"), _find("processor"), _find("clock while playing").get_slice(" (", 0)])
 		if not _path.is_empty():
 			_line("SAVED AS", ProjectSettings.globalize_path(_path))
 	_said = MenuStyle.label("Nothing in it names you or your computer.", 18, HudStyle.DIM)

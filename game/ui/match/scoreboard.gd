@@ -27,6 +27,12 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if Perf.on: Perf.core.leave()
+
+
+func _paint() -> void:
 	var rows: Array[Array] = [_session.get_rows(0), _session.get_rows(1)]
 	var height: float = HEADER + ROW * maxi(rows[0].size(), rows[1].size()) + 10.0
 	var left: float = (size.x - WIDTH * 2.0 - GAP) * 0.5

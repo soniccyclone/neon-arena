@@ -38,7 +38,10 @@ bool NeonMotor::move_body(bool grounded, double delta) {
 			return true;
 		}
 	}
-	body->move_and_slide();
+	{
+		NeonAsk ask(ASK_SLIDE);
+		body->move_and_slide();
+	}
 	if (own_mover && body->is_on_floor()) {
 		mover.note_floor(body->get_floor_normal());
 		mover.note_carried(is_over_somebody());
@@ -150,6 +153,7 @@ bool NeonMotor::is_over_somebody() const {
 }
 
 void NeonMotor::try_step_up(const Vector3 &start, const Vector3 &velocity_before, double delta) {
+	NeonZone zone(ZONE_STEP, NeonPerf::deep);
 	Vector3 motion = Vector3(velocity_before.x, 0.0, velocity_before.z) * delta;
 	if (double(motion.length()) < 0.0005) {
 		return;
@@ -157,7 +161,7 @@ void NeonMotor::try_step_up(const Vector3 &start, const Vector3 &velocity_before
 	motion = motion.normalized() * MAX(double(motion.length()), MIN_STEP_ADVANCE);
 	Transform3D xf = Transform3D(body->get_global_basis(), start);
 	Vector3 up = UP * tuning.step_height;
-	if (body->test_move(xf, up, hit)) {
+	if (test_step(xf, up, hit)) {
 		up = hit->get_travel();
 	}
 	try_lower = false;
@@ -184,14 +188,14 @@ bool NeonMotor::step_up_by(const Vector3 &up, const Vector3 &start, const Vector
 	Transform3D xf = Transform3D(body->get_global_basis(), start + up);
 	Vector3 velocity = Vector3(velocity_before.x, 0.0, velocity_before.z);
 	const int32_t wanted = own_mover ? ROOF_CONTACTS : 1;
-	if (body->test_move(xf, motion, hit, SAFE_MARGIN, false, wanted)) {
+	if (test_step(xf, motion, hit, SAFE_MARGIN, false, wanted)) {
 		note_roof(start.y + up.y);
 		const Vector3 wall = Vector3(hit->get_normal().x, 0.0, hit->get_normal().z).normalized();
 		velocity = velocity.slide(wall);
 		const Vector3 rest = hit->get_remainder().slide(wall);
 		const Vector3 first = hit->get_travel();
 		xf.origin += first;
-		const bool stopped = body->test_move(xf, rest, hit, SAFE_MARGIN, false, wanted);
+		const bool stopped = test_step(xf, rest, hit, SAFE_MARGIN, false, wanted);
 		if (stopped) {
 			note_roof(start.y + up.y);
 		}
@@ -201,14 +205,14 @@ bool NeonMotor::step_up_by(const Vector3 &up, const Vector3 &start, const Vector
 		xf.origin += motion;
 	}
 	const Vector3 deep = DOWN * (double(up.y) + WALKABLE_SNAP_MARGIN);
-	bool found = body->test_move(xf, deep, hit) && hit->get_normal().angle_to(UP) <= max_slope;
+	bool found = test_step(xf, deep, hit) && hit->get_normal().angle_to(UP) <= max_slope;
 	if (!found && own_mover) {
 		// With only a few millimetres of the hull over the step the engine may overlook its edge or call it steep, and a runner loses their speed for a
 		// tick. A little farther along it is plain to see: the height is asked there, and the hull stays where it is. (With the engine's mover it is
 		// as it always was.)
 		Transform3D ahead = xf;
 		ahead.origin += motion.normalized() * STEP_NUDGE;
-		found = !body->test_move(xf, motion.normalized() * STEP_NUDGE) && body->test_move(ahead, deep, hit) &&
+		found = !test_step(xf, motion.normalized() * STEP_NUDGE) && test_step(ahead, deep, hit) &&
 				hit->get_normal().angle_to(UP) <= max_slope;
 	}
 	if (!found) {
@@ -228,9 +232,10 @@ bool NeonMotor::step_up_by(const Vector3 &up, const Vector3 &start, const Vector
 }
 
 void NeonMotor::try_step_down() {
+	NeonZone zone(ZONE_STEP, NeonPerf::deep);
 	const Vector3 ahead = Vector3(body->get_velocity().x, 0.0, body->get_velocity().z).normalized() * STEP_NUDGE;
 	const Transform3D xf = body->get_global_transform().translated(ahead);
-	if (!body->test_move(xf, DOWN * tuning.step_height, hit)) {
+	if (!test_step(xf, DOWN * tuning.step_height, hit)) {
 		return;
 	}
 	if (hit->get_normal().angle_to(UP) > max_slope) {

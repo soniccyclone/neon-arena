@@ -47,6 +47,12 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	if Perf.on: Perf.core.enter(PerfZones.Id.DRAW_HUD)
+	_paint()
+	if Perf.on: Perf.core.leave()
+
+
+func _paint() -> void:
 	if _progress <= FADE_FROM:
 		return
 	var centre: Vector2 = size * 0.5

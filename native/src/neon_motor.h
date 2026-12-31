@@ -1,6 +1,7 @@
 #pragma once
 
 #include "neon_mover.h"
+#include "neon_perf.h"
 #include "neon_tuning.h"
 
 #include <godot_cpp/classes/character_body3d.hpp>
@@ -44,7 +45,7 @@ public:
 	// What `run` needs besides: CharacterIntent, WeaponAim, and the script KillZone for its static numbers.
 	void setup_run(godot::Object *p_intent, godot::Object *p_sights, godot::Object *p_kill_zone);
 	// Character._physics_process of somebody alive who is moved here, all of it. `timed`: returns the microseconds of the move << 32 | of the weapon.
-	int64_t run(double delta, bool timed);
+	void run(double delta);
 	void knock_back(const godot::Vector3 &impulse);
 	void reset();
 	void wake() { still_moves = 0; }
@@ -168,6 +169,12 @@ private:
 	void note_rest(const godot::Transform3D &before, const godot::Vector3 &velocity);
 	bool is_alone() const;
 	bool is_over_somebody() const;
+	// A question to the engine about a step.
+	template <typename... Args>
+	bool test_step(const Args &...args) const {
+		NeonAsk ask(ASK_STEP);
+		return body->test_move(args...);
+	}
 	void try_step_up(const godot::Vector3 &start, const godot::Vector3 &velocity_before, double delta);
 	bool step_up_by(const godot::Vector3 &up, const godot::Vector3 &start, const godot::Vector3 &velocity_before, godot::Vector3 motion);
 	void try_step_down();
