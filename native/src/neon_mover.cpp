@@ -57,6 +57,11 @@ bool NeonMover::is_free(const Vector3 &at, const Vector3 &motion) {
 	return !PhysicsServer3D::get_singleton()->body_test_motion(body->get_rid(), motion_query, motion_result) && motion_result->get_travel() == motion;
 }
 
+// Whether the last question was answered by something that touches the hull above `height`.
+bool NeonMover::is_higher_than(double height) const {
+	return motion_result->get_collision_count() > 0 && motion_result->get_collision_point(0).y > height;
+}
+
 // The floor right below a hull at `at`, where it is free: how high it is and which way it looks. False if there is none within `reach`, or if
 // something beside the hull is nearer.
 bool NeonMover::find_floor(PhysicsDirectSpaceState3D *space, const Vector3 &at, double reach, double height, double &floor, Vector3 &normal) {
@@ -118,8 +123,9 @@ bool NeonMover::move(const Vector3 &from, const Vector3 &velocity, bool grounded
 		ways[same ? SAME_FLOOR : NEXT_FLOOR]++;
 		return true;
 	}
+	// Touched higher up than that already: the hull is as wide there, so it would be stopped again.
 	const Vector3 higher = from + Vector3(0, BUMP, 0);
-	if (!is_free(higher, along)) {
+	if (is_higher_than(from.y + BUMP + 0.001) || !is_free(higher, along)) {
 		return give_up(BLOCKED);
 	}
 	if (!land(space, higher + along, BUMP, height, to, same)) {

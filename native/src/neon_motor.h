@@ -100,6 +100,8 @@ private:
 	int64_t rested = 0;
 	godot::Transform3D still_at;
 	godot::Vector3 still_normal;
+	// The step-up that has just been tried was stopped by something that only the very top of the hull touches.
+	bool under_roof = false;
 
 	// CharacterStamina.
 	double stamina = 0.0;
@@ -154,6 +156,7 @@ private:
 	void try_step_up(const godot::Vector3 &start, const godot::Vector3 &velocity_before, double delta);
 	bool step_up_by(const godot::Vector3 &up, const godot::Vector3 &start, const godot::Vector3 &velocity_before, godot::Vector3 motion);
 	void try_step_down();
+	void note_roof(double feet);
 	void smooth_step(const godot::Vector3 &moved);
 
 	// neon_motor_acts.cpp: dodge, slide, stamina.

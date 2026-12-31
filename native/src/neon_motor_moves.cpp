@@ -8,6 +8,12 @@ const double WALKABLE_SNAP_MARGIN = 0.05;
 const double MIN_STEP_ADVANCE = 0.06;
 const double STEP_NUDGE = 0.02;
 const double ROOF_GAP = 0.005;
+// Between where the engine says two bodies touch and where they do.
+const double ROOF_SLACK = 0.005;
+// So many places where the hull touches something are looked at, to tell a roof from a wall.
+const int32_t ROOF_CONTACTS = 4;
+// The engine's own default.
+const double SAFE_MARGIN = 0.001;
 const int64_t REST_AFTER = 2;
 const double REST_ALONE = 1.6;
 const int64_t REST_TICKS = 32;
@@ -154,23 +160,42 @@ void NeonMotor::try_step_up(const Vector3 &start, const Vector3 &velocity_before
 	if (body->test_move(xf, up, hit)) {
 		up = hit->get_travel();
 	}
-	if (!step_up_by(up, start, velocity_before, motion) && own_mover && up.y > ROOF_GAP) {
+	under_roof = false;
+	if (!step_up_by(up, start, velocity_before, motion) && under_roof && up.y > ROOF_GAP) {
 		// Raised to its full height the hull may just catch on a roof over the step, or not, by a tenth of a millimetre: once more, clear of it.
+		// Not at a plain wall, which stops the lower hull just the same: that would double what a wall costs.
 		step_up_by(up - UP * ROOF_GAP, start, velocity_before, motion);
 	}
+}
+
+// What `hit` tells of touches the hull, whose feet are at `feet`, only at the very top.
+void NeonMotor::note_roof(double feet) {
+	const double top = feet + get_height() - ROOF_GAP - ROOF_SLACK;
+	for (int32_t i = 0; own_mover && i < hit->get_collision_count(); i++) {
+		if (hit->get_position(i).y < top) {
+			return;
+		}
+	}
+	under_roof = own_mover;
 }
 
 // The step-up with the hull raised by `up`. False: it leads nowhere, and nothing has changed.
 bool NeonMotor::step_up_by(const Vector3 &up, const Vector3 &start, const Vector3 &velocity_before, Vector3 motion) {
 	Transform3D xf = Transform3D(body->get_global_basis(), start + up);
 	Vector3 velocity = Vector3(velocity_before.x, 0.0, velocity_before.z);
-	if (body->test_move(xf, motion, hit)) {
+	const int32_t wanted = own_mover ? ROOF_CONTACTS : 1;
+	if (body->test_move(xf, motion, hit, SAFE_MARGIN, false, wanted)) {
+		note_roof(start.y + up.y);
 		const Vector3 wall = Vector3(hit->get_normal().x, 0.0, hit->get_normal().z).normalized();
 		velocity = velocity.slide(wall);
 		const Vector3 rest = hit->get_remainder().slide(wall);
 		const Vector3 first = hit->get_travel();
 		xf.origin += first;
-		motion = first + (body->test_move(xf, rest, hit) ? hit->get_travel() : rest);
+		const bool stopped = body->test_move(xf, rest, hit, SAFE_MARGIN, false, wanted);
+		if (stopped) {
+			note_roof(start.y + up.y);
+		}
+		motion = first + (stopped ? hit->get_travel() : rest);
 		xf.origin = start + up + motion;
 	} else {
 		xf.origin += motion;

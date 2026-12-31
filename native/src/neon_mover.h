@@ -58,6 +58,7 @@ private:
 	godot::Variant point_key = godot::String("point");
 
 	bool is_free(const godot::Vector3 &at, const godot::Vector3 &motion);
+	bool is_higher_than(double height) const;
 	bool find_floor(godot::PhysicsDirectSpaceState3D *space, const godot::Vector3 &at, double reach, double height, double &floor, godot::Vector3 &normal);
 	bool land(godot::PhysicsDirectSpaceState3D *space, const godot::Vector3 &over, double predicted, double height, godot::Vector3 &to, bool &same);
 	static bool give_up(Way why);
