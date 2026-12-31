@@ -26,8 +26,6 @@ signal melee_swung(weapon: WeaponInstance)
 signal melee_landed(weapon: WeaponInstance, shot: ShotResult)
 ## A swing came down and its shockwave threw `victims` (not those that the swing itself hit).
 signal shockwave_released(weapon: WeaponInstance, centre: Vector3, victims: Array[Character])
-## A spent weapon is gone; the default one of its slot is back.
-signal weapon_discarded(weapon: WeaponInstance)
 ## Thrown by something. `by` may be null.
 signal knocked_back(by: Character)
 signal reload_started(weapon: WeaponInstance)

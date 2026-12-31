@@ -28,9 +28,9 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
     to about 56 m or four to the body, exact in the sights on the ground, ten rounds in five cells loaded one by one)
   - slot 2, secondary: pistol (semi-auto, accurate), or the heavy pistol from the map (as accurate, much more damage, slower, few rounds)
   - slot 3, melee: katana (fast swing, high damage, short range), or the shock hammer from the map (slow overhead smash, kills
-    whoever it hits, shockwave of 7.5 m that takes a third of full health and throws enemies away, 5 charges, then the slot is empty until a melee weapon is picked up)
+    whoever it hits, shockwave of 7.5 m that takes a third of full health and throws enemies away, 5 charges; spent it stays in its slot like an empty gun)
 - The dead drop their guns with the rounds left (and a hammer with its charges; the katana only about one time in three). Walking over a gun you carry takes its rounds;
-  swapping takes a press of E. Dropped weapons vanish after a while.
+  swapping takes a press of E. Dropped weapons vanish after a while. No weapon ever leaves the inventory by itself, spent ones included.
 - Weapon selection works like HL2 deathmatch: a selector row at the top of the screen showing the
   slots; mouse wheel or number keys move the highlight and open the selector, primary fire
   confirms, it auto-closes after a short timeout. Q swaps to the last weapon.

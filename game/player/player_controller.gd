@@ -92,7 +92,6 @@ func _ready() -> void:
 	character.respawned.connect(_on_respawned)
 	character.dodge_changed.connect(_on_dodge_changed)
 	character.weapon_picked_up.connect(func(_w: WeaponInstance) -> void: selector.close()) # It may show the old one.
-	character.weapon_discarded.connect(func(_w: WeaponInstance) -> void: selector.close())
 	character.shockwave_released.connect(func(_w: WeaponInstance, _at: Vector3, _v: Array[Character]) -> void: _slam = 1.0)
 	character.damaged.connect(_on_damaged)
 	character.died.connect(_on_died)
