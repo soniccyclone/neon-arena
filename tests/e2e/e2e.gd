@@ -618,7 +618,7 @@ func _hammer() -> void:
 			c.weapons.weapons.erase(c.weapons.get_weapon(&"katana"))
 			break
 	await seconds(0.3)
-	check(hud.use_prompt.text == "SWAP FOR KATANA", "a dead enemy's katana is offered: %s" % hud.use_prompt.text)
+	check(hud.use_prompt.text == "TAKE KATANA", "a dead enemy's katana is offered: %s" % hud.use_prompt.text)
 	await tap(KEY_E)
 	check(c.weapons.get_weapon(&"katana") != null, "E takes it")
 	await tap(KEY_1)
