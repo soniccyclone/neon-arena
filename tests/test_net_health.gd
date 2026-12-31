@@ -143,6 +143,14 @@ func test_a_client_shows_it_at_once() -> void:
 	_tell(_heal(7, BEN, (ben.life + 1) & 0xff, 20.0, 99.0))
 	check(ben.health == 40.0, "nothing from another life")
 
+	# Somebody new, healed in the same moment as they appear: a slow machine gets both at once.
+	const EVE: int = 9
+	Net.roster[EVE] = PlayerInfo.new(EVE, "Eve")
+	_tell(_respawn(EVE, 5, Vector3(9, 30, 9)))
+	_tell(_heal(9, EVE, 5, 40.0, 76.0))
+	check(_session.by_seat[EVE].alive and _session.by_seat[EVE].health == 76.0, "healed as soon as they are there")
+	_freeze(_session.by_seat[EVE])
+
 	# It never goes by its own clock, and a death here draws nothing.
 	_tell(_drop(8, here + Vector3(20, 0, 0)))
 	HealthDrop.all[0].set_physics_process(false)

@@ -39,12 +39,19 @@ out = Path(tempfile.mkdtemp(prefix="neon-net-"))
 port = 0
 running = {}
 problems = []
+untried = []
 
 
 def check(ok, what):
     print(("ok    " if ok else "FAIL  ") + what)
     if not ok:
         problems.append(what)
+
+
+def not_tried(what):
+    """The match did not come to it, so there was nothing to check. Not a failure, but said at the end as well."""
+    print("--    not tried: " + what)
+    untried.append(what)
 
 
 def start(name, *args, player="--autotest"):
@@ -217,9 +224,15 @@ def compare_with_bots(map_name, found):
     check(is_end_of(ann["hits"], hal["hits"]), f"the same hits ({len(ann['hits'])})")
     check(ann["table"] == hal["table"], "the same score, table and winner")
     check(ann.get("items") == hal.get("items") and len(hal.get("items", {})) > 5, f"the same {len(hal.get('items', {}))} weapons on the map")
-    # What she took herself is written down when she showed it, before the host's word on it.
-    healed = {n: [h for h in r.get("healed", []) if h[0] != names[1]] for n, r in found.items()}
-    check(healed[names[0]] and is_end_of(healed[names[1]], healed[names[0]]), f"health picked up: the same of all others ({len(healed[names[1]])}), Ann herself {len(ann.get('healed', [])) - len(healed[names[1]])} times")
+    healed, told = hal.get("healed", []), ann.get("healed", [])
+    seats = {who[0]: int(seat) for seat, who in ann["all"].items()}
+    own = sum(h[0] == seats.get(names[1]) for h in told)
+    check(is_end_of(told, healed), f"Ann was told of the same health picked up ({len(told)} of {len(healed)}, from her first moment on)")
+    check("not_healed" not in ann, f"and showed it {ann.get('not_healed', '')}")
+    if own == 0:  # The host sees to it (`_lay_health_under_friends`), but bots may be quicker. Two clients at one drop: `compare_grabs`.
+        not_tried(f"Ann picked up no health herself on the {map_name}")
+    else:
+        print(f"      she took {own} of them herself")
     check(ann.get("health") == hal.get("health"), f"the same {len(hal.get('health', {}))} health drops on the map")
     missed = [float(x) for x in re.findall(r"missed ([0-9.]+) %", ann["stats"])]
     check(len(missed) == 15 and sum(missed) / 15 < 5, f"news of all 15 others in time ({sum(missed) / max(1, len(missed)):.1f} % of the ticks without)")
@@ -328,6 +341,8 @@ check(subprocess.call([sys.executable, str(ROOT / "tools" / "lan_test.py")]) == 
 
 print("\n%s in %.0f s%s" % ("%d problems" % len(problems) if problems else "all good", time.time() - began,
                             f", files in {out}" if problems or "--keep" in sys.argv else ""))
+if untried:
+    print("not tried: " + "; ".join(untried))
 if not problems and "--keep" not in sys.argv:
     shutil.rmtree(out)
 sys.exit(1 if problems else 0)
