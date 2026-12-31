@@ -53,7 +53,7 @@
   "73": "The first version carried every weapon in one hand while sprinting. The owner played it and asked for a two-handed carry for long guns and the hammer, which the agent then built. The assistant's own check ran once on the half-changed branch and failed for that reason only.",
   "75": "",
   "76": "The owner dropped the browser version for the time being.",
-  "79": "",
+  "79": "Not built. The research phase showed the ticket's premise was out of date: since the C++ mover, collision questions are about 17 % of a tick, so both levers together would have saved an estimated 8 to 14 %. The owner closed it and asked for instrumentation instead (#96). The write-up and measuring tools were merged for readers; a trial C++ class was left out, so some of its figures cannot be reproduced from the repo.",
   "80": "",
   "81": "Built by one agent in one go and merged as built. The check that every prompt of the old single-file ledger is in the new parts word for word found none missing.",
   "82": "Asked for on the spot while reading laptop results, built by one agent and merged as built. The settings page needed tighter row spacing to fit the new row at 720 lines."
