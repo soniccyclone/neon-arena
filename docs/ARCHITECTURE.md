@@ -300,7 +300,7 @@ weapons (`pickups` in `arena.tscn`) and calls `WeaponPickup.place(marker, def)`.
   better health. At ratio 3 it is 21, 18, 11 %, at 1/3 37, 11, 2 %.
 - *Where*: `find_place`: on the ground below, 0.7 m in front of the body if that is the same floor. Nothing over the sea, below `KillZone.drop_level` or where there is no ground.
 - *Who*: anybody hurt, of either team, by walking over it: the cylinder of `is_underfoot` above (`PickupTuning.walk_over_reach`, `walk_over_height`). Nobody at full health, and never above it. `Character.heal(amount)`, signal `healed(amount)`.
-- *How long*: `life_sec` (20 s). More than `max_drops` (32), and the oldest goes; a match has two or three at a time.
+- *How long*: `life_sec` (20 s). More than `max_drops` (32), and the oldest goes; a match has one or two at a time, seven at most in 8 of 4 minutes.
 - *Look*: a neon cross in a dark one, made in code (48 triangles), and a halo: green, white and pink, 0.32, 0.48 and 0.7 m.
 - *Off*: `enabled = false`. In the sandbox `drop_health` (`HealthDrop.mode`).
 - *Watched* by the same `NeonPickupWatch` as weapons, which needs `time_left`, `available`, `_retake_left`, `_tick_clocks` and `_look_underfoot` of its parent and nothing else, or by `_physics_process`.

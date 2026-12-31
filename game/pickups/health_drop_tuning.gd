@@ -30,7 +30,7 @@ extends Resource
 @export_group("On the ground")
 ## As long as a dropped weapon.
 @export var life_sec: float = 20.0
-## Only so that nothing can pile up without end: more than this, and the oldest goes. A match has two or three at a time.
+## Only so that nothing can pile up without end: more than this, and the oldest goes. A match has one or two at a time.
 @export var max_drops: int = 32
 ## So far in front of the body, if there is room, so that it does not lie inside the dropped weapons.
 @export var aside_metres: float = 0.7
