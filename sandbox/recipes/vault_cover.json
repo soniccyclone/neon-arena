@@ -2,7 +2,7 @@
 	"title": "Jumping over cover",
 	"notes": [
 		"Run at the green wall (1.35 m) and jump: a plain jump clears it and keeps your speed, also at a sprint or while bunny hopping.",
-		"Orange (1.6 m) and red (2.05 m) to the right need a crouch-jump: jump, then hold Ctrl in the air. A plain jump is stopped by them.",
+		"Orange (1.6 m) and red (2.05 m) to the right need a crouch-jump: jump, then hold {crouch} in the air. A plain jump is stopped by them.",
 		"On the left a bot sprints back and forth over the green wall. It should never get stuck there."
 	],
 	"player": {"at": [13, 0, 1], "yaw": 0},

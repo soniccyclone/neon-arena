@@ -5,7 +5,7 @@ extends RefCounted
 const PRIMARY: int = WeaponDef.Slot.PRIMARY
 const SIDEARM: int = WeaponDef.Slot.SECONDARY
 const BLADE: int = WeaponDef.Slot.MELEE
-## A bot that has a melee weapon asks itself this often whether it still does.
+## A bot that has a melee weapon to use asks itself this often whether it still does.
 const BLADE_CHECK_SEC: float = 0.1
 
 ## When `pick_up_blade` is due again. Only while it has nothing to pick up one for.
@@ -83,16 +83,17 @@ func tend() -> void:
 		_brain.character.intent.reload = true
 
 
-## Without a melee weapon: takes one that happens to be in reach. Call in peace whenever `next_blade_check` has come.
+## Without a melee weapon, or with a spent one: takes one that happens to be in reach. Call in peace whenever `next_blade_check` has come.
 func pick_up_blade() -> void:
 	# They are sorted by slot, and this is asked in every tick: nearly always the last one answers it.
 	var carried: Array[WeaponInstance] = _brain.character.weapons.weapons
-	if (not carried.is_empty() and carried[-1].def.slot == BLADE) or _brain.character.weapons.get_in_slot(BLADE) != null:
+	var melee: WeaponInstance = carried[-1] if not carried.is_empty() and carried[-1].def.slot == BLADE else _brain.character.weapons.get_in_slot(BLADE)
+	if melee != null and not melee.is_depleted():
 		if PerfSwitches.bots_think_when_due:
 			next_blade_check = _brain.now + BLADE_CHECK_SEC
 		return
 	var found: WeaponPickup = WeaponPickup.find_usable(_brain.character)
-	if found != null and found.def.slot == BLADE:
+	if found != null and found.def.slot == BLADE and not found.is_spent():
 		_brain.character.intent.use = true
 
 
@@ -184,6 +185,8 @@ func _choose(target: BotContact, distance: float) -> void:
 	var handler: WeaponHandler = _brain.character.weapons
 	var held: int = _held_slot()
 	var melee: WeaponInstance = handler.get_in_slot(BLADE)
+	if melee != null and melee.is_depleted():
+		melee = null # As good as none.
 	if _has_hammer(melee):
 		if _wants_hammer(target, distance, held == BLADE):
 			if held != BLADE:

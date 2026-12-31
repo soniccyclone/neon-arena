@@ -336,9 +336,9 @@ func test_the_world_finishes_it_for_the_wielder() -> void:
 	Game.kill_reported.disconnect(record)
 	check(reports.size() == 1 and reports[0] == [c, enemy, &"hammer"], "thrown into it: %s" % [reports])
 	check(c.kills == 1 and Game.scores[0] == 1, "a kill on the scoreboard")
-	# The feed shows the hammer even when it is gone by now.
+	# The feed shows the hammer even when it is put away by now.
 	step([c], seconds(HAMMER.fire_interval))
-	check(c.weapons.get_weapon(&"hammer") == null, "the hammer is spent")
+	check(c.weapons.current.def != HAMMER, "the hammer is spent")
 	var feed: KillFeed = KillFeed.new()
 	add_child(feed)
 	feed._on_kill_reported(c, enemy, &"hammer", false)
@@ -370,18 +370,16 @@ func test_the_credit_runs_out() -> void:
 
 func test_charges_go_at_the_impact() -> void:
 	var c: Character = _armed()
-	var gone: Array[WeaponInstance] = []
-	c.weapon_discarded.connect(func(w: WeaponInstance) -> void: gone.append(w))
+	var hammer: WeaponInstance = c.weapons.current
 	for left: int in [4, 3, 2, 1, 0]:
-		var hammer: WeaponInstance = c.weapons.current
 		c.intent.fire_pressed = true
 		step([c], hit_ticks - 2)
 		check(hammer.magazine == left + 1, "not before the hit: %d" % hammer.magazine)
 		step([c], 2)
 		check(hammer.magazine == left, "a miss costs one as well: %d left" % hammer.magazine)
-		check(gone.is_empty() and c.weapons.current == hammer, "in hand to the end of the swing")
+		check(c.weapons.current == hammer, "in hand to the end of the swing")
 		step([c], seconds(HAMMER.fire_interval) - hit_ticks + 2)
-	check(gone.size() == 1 and _ids(c) == [&"smg", &"pistol"], "then it is gone and nothing takes its place: %s" % [_ids(c)])
+	check(_ids(c) == [&"smg", &"pistol", &"hammer"] and c.weapons.get_in_slot(3) == hammer, "spent, and still in its slot: %s" % [_ids(c)])
 	check(c.weapons.current.def.id == &"smg", "the machine gun comes up")
 	check(WeaponPickup.get_drops().is_empty(), "nothing on the ground")
 	c.respawn(Transform3D(Basis.IDENTITY, SPOT))
@@ -427,12 +425,75 @@ func test_a_switch_after_the_last_hit() -> void:
 	step([c], hit_ticks)
 	c.intent.select_weapon = &"pistol"
 	step([c], 1)
-	check(c.weapons.current.def.id == &"pistol" and _ids(c) == [&"smg", &"pistol"], "gone at once: %s" % [_ids(c)])
+	check(c.weapons.current.def.id == &"pistol" and _ids(c) == [&"smg", &"pistol", &"hammer"], "it stays: %s" % [_ids(c)])
 	c.intent.select_last = true
 	step([c], 1)
-	check(c.weapons.current.def.id == &"smg", "Q leads to the other gun")
+	check(c.weapons.current.def == HAMMER, "Q leads back to it")
+	step([c], seconds(2.0))
+	check(c.weapons.current.def == HAMMER, "drawn spent it stays in hand, like an empty gun")
 
 
+## It is what an empty gun is: to be seen, drawn, clicked with, left for another one, found again and filled up.
+func test_a_spent_hammer() -> void:
+	var c: Character = _armed()
+	var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+	c.add_child(rig)
+	rig.set_physics_process(false)
+	var enemy: Character = spawn(SPOT + Vector3(0, 0, -1.8), 1)
+	c.weapons.current.magazine = 0
+	var log: Array[String] = []
+	c.melee_swung.connect(func(_w: WeaponInstance) -> void: log.append("swing"))
+	c.shockwave_released.connect(func(_w: WeaponInstance, _at: Vector3, _v: Array[Character]) -> void: log.append("wave"))
+	c.dry_fired.connect(func(w: WeaponInstance) -> void: log.append("dry %s" % w.def.id))
+	c.intent.fire_pressed = true
+	step([c], 1)
+	check(log == ["dry hammer"], "a press clicks on its tick: %s" % [log])
+	step([c], seconds(1.5))
+	check(log == ["dry hammer"] and enemy.health == Character.MAX_HEALTH, "and does nothing else")
+	equip(c, &"smg")
+	rig.selector.press_slot(3)
+	check(rig.selector.is_open and rig.selector.highlighted.def == HAMMER, "3 finds it")
+	check(rig.hud.selector_view._weapon_color(rig.selector.highlighted, true) == Color(HudStyle.DANGER, 0.8), "red, as an empty gun")
+	rig.selector.close()
+	# Left for a katana, and taken again.
+	_lay_katana(c.global_position)
+	var rifle: WeaponPickup = WeaponPickup.place(level, preload("res://game/weapons/defs/sniper.tres"))
+	rifle.set_physics_process(false)
+	rifle.global_position = c.global_position + Vector3(0, 0, 0.8)
+	aim(c, WeaponPickup.get_drops()[0].get_centre())
+	step([c], 1)
+	check(WeaponPickup.find_usable(c).def == KATANA, "a katana in place of a spent hammer is as good as anything")
+	rifle.free()
+	c.intent.use = true
+	step([c], 1)
+	check(c.weapons.get_in_slot(3).def == KATANA, "the katana")
+	var left: WeaponPickup = WeaponPickup.get_drops()[0]
+	check(left.def == HAMMER and left.is_spent() and left.time_left > 0.0, "the spent hammer lies there, for as long as any other")
+	check(left.is_held_back(c) and WeaponPickup.find_usable(c) == null, "and has to wait")
+	left.tick(WeaponPickup.TUNING.retake_delay_sec)
+	rig.hud.use_prompt._process(DT)
+	check(rig.hud.use_prompt.text == "SWAP FOR SHOCK HAMMER (EMPTY)", rig.hud.use_prompt.text)
+	c.intent.use = true
+	step([c], 1)
+	check(c.weapons.get_in_slot(3).def == HAMMER and c.weapons.get_in_slot(3).is_depleted(), "taken again, still spent")
+	# Charges.
+	var pad: WeaponPickup = WeaponPickup.place(level, HAMMER)
+	pad.set_physics_process(false)
+	pad.global_position = c.global_position
+	pad.tick(DT)
+	check(c.weapons.get_in_slot(3).magazine == 5 and not pad.available, "walking over another one fills it up")
+	equip(c, &"hammer")
+	aim(c, enemy.get_aim_point())
+	_smash(c)
+	check(log.has("wave") and not enemy.alive, "and it works again")
+	c.weapons.current.magazine = 0
+	for p: WeaponPickup in WeaponPickup.get_drops():
+		p._remove()
+	c.kill()
+	check(WeaponPickup.get_drops().all(func(p: WeaponPickup) -> bool: return p.def != HAMMER), "the dead leave no spent weapons")
+
+
+## Only a loadout without a melee weapon leaves the slot empty.
 func test_an_empty_melee_slot() -> void:
 	var c: Character = _armed()
 	var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
@@ -444,7 +505,8 @@ func test_an_empty_melee_slot() -> void:
 	c.intent.fire_pressed = true
 	step([c], seconds(HAMMER.fire_interval) + 2)
 	check(c.weapons.current.def.id == &"pistol", "past the empty machine gun to the pistol")
-	check(c.weapons.get_in_slot(3) == null and c.weapons.last.def.id == &"smg", "nothing in slot 3, Q knows the machine gun")
+	c.weapons.weapons.erase(c.weapons.get_weapon(&"hammer"))
+	c.weapons.last = c.weapons.get_weapon(&"smg")
 	rig.selector.press_slot(3)
 	check(not rig.selector.is_open, "3 does nothing")
 	rig.selector.cycle(1)
@@ -630,7 +692,7 @@ func test_hud_and_kick() -> void:
 	check(absf(rig.camera.rotation.x - level_pitch) < deg_to_rad(0.05), "over at once")
 	rig.selector.press_slot(3)
 	step([c], seconds(HAMMER.fire_interval))
-	check(not rig.selector.is_open and c.weapons.current.def.id == &"smg", "the selector does not go on showing the spent hammer")
+	check(c.weapons.current.def.id == &"smg" and rig.selector.highlighted == c.weapons.get_weapon(&"hammer"), "an open selector goes on showing the spent hammer, which is still there")
 
 
 func test_the_ring_shows_the_radius() -> void:
@@ -683,7 +745,7 @@ func test_bots_fetch_it() -> void:
 	check(not brain._grab._is_better(pad), "and wants no second one")
 
 
-func test_bots_without_a_melee_weapon() -> void:
+func test_bots_with_a_spent_hammer() -> void:
 	await BotSim.wait_for_navigation(get_tree())
 	Game.config.time_limit_sec = 0.0
 	Game.start_match()
@@ -691,7 +753,11 @@ func test_bots_without_a_melee_weapon() -> void:
 	bot.weapons.current.magazine = 1
 	_smash(bot)
 	step([bot], seconds(HAMMER.fire_interval))
-	check(bot.weapons.get_in_slot(3) == null, "no melee weapon")
+	var spent: WeaponInstance = bot.weapons.get_in_slot(3)
+	check(spent.def == HAMMER and spent.is_depleted(), "carries a spent hammer")
+	equip(bot, &"hammer") # The worst case: it is out when the fight begins.
+	var dry: Array[int] = [0]
+	bot.dry_fired.connect(func(_w: WeaponInstance) -> void: dry[0] += 1)
 	var brain: BotBrain = _brain(bot, MatchConfig.Difficulty.HARD, 3)
 	_lay_katana(Vector3(-16, 0, 10.5))
 	bot.set_physics_process(true)
@@ -705,7 +771,9 @@ func test_bots_without_a_melee_weapon() -> void:
 		await get_tree().physics_frame
 		if not enemy.alive:
 			break
-	check(not enemy.alive, "wins with the guns")
+	check(not enemy.alive and bot.weapons.current != spent, "puts it away and wins with the guns")
+	check(dry[0] == 0, "without trying to swing it: %d" % dry[0])
+	check(bot.weapons.get_in_slot(3) == spent, "it is still there")
 	enemy.free()
 	for p: WeaponPickup in WeaponPickup.get_drops():
 		p._remove()
@@ -714,7 +782,9 @@ func test_bots_without_a_melee_weapon() -> void:
 	_lay_katana(bot.global_position)
 	for i: int in seconds(0.5):
 		await get_tree().physics_frame
-	check(bot.weapons.get_in_slot(3) != null, "takes one it comes across")
+	check(bot.weapons.get_in_slot(3).def == KATANA, "takes a katana it comes across")
+	var left: Array[WeaponPickup] = WeaponPickup.get_drops().filter(func(p: WeaponPickup) -> bool: return p.def == HAMMER)
+	check(left.size() == 1 and left[0].is_spent() and not brain._grab._is_better(left[0]), "leaves the spent hammer, and does not want it back")
 	for i: int in seconds(1.5):
 		await get_tree().physics_frame
 	check(bot.weapons.current.def.id == &"smg", "and goes on with the gun in hand: %s" % bot.weapons.current.def.id)

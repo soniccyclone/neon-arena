@@ -1,8 +1,8 @@
 class_name PadLayout
 extends RefCounted
-## What every gamepad button does: the one place to change it. `install()` adds the buttons to the input map next to the keys
+## What every gamepad button does as the game comes: the one place to change it. What the player rebinds is in `Bindings`. `install()` adds the buttons to the input map next to the keys
 ## from project.godot. Buttons are named by position with the letters of an Xbox pad (A is the lowest).
-## The sticks are read in `PadInput`: left moves, right looks.
+## The sticks are read in `PadInput`: left moves, right looks, or the other way round (`UserSettings.pad_southpaw`).
 
 ## Action -> button. Actions that start with `pad_` exist only here, where a pad must do something else than the keys do.
 const BUTTONS: Dictionary[StringName, JoyButton] = {
@@ -22,7 +22,7 @@ const BUTTONS: Dictionary[StringName, JoyButton] = {
 	&"ui_accept": JOY_BUTTON_A,
 	&"ui_cancel": JOY_BUTTON_B,
 }
-## Action -> trigger. `InputDevice` turns them into presses.
+## Action -> trigger. `InputDevice` turns them into presses (`Bindings.triggers`).
 const TRIGGERS: Dictionary[StringName, JoyAxis] = {
 	&"fire": JOY_AXIS_TRIGGER_RIGHT,
 	&"aim": JOY_AXIS_TRIGGER_LEFT,
@@ -36,7 +36,8 @@ const BUTTON_NAMES: Dictionary[JoyButton, String] = {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
 	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
 	JOY_BUTTON_DPAD_UP: "D-PAD UP", JOY_BUTTON_DPAD_DOWN: "D-PAD DOWN", JOY_BUTTON_DPAD_LEFT: "D-PAD LEFT", JOY_BUTTON_DPAD_RIGHT: "D-PAD RIGHT",
-	JOY_BUTTON_START: "START", JOY_BUTTON_BACK: "BACK",
+	JOY_BUTTON_START: "START", JOY_BUTTON_BACK: "BACK", JOY_BUTTON_MISC1: "SHARE", JOY_BUTTON_TOUCHPAD: "TOUCHPAD",
+	JOY_BUTTON_PADDLE1: "PADDLE 1", JOY_BUTTON_PADDLE2: "PADDLE 2", JOY_BUTTON_PADDLE3: "PADDLE 3", JOY_BUTTON_PADDLE4: "PADDLE 4",
 }
 const TRIGGER_NAMES: Dictionary[JoyAxis, String] = {JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT"}
 
@@ -52,9 +53,10 @@ static func install() -> void:
 			InputMap.action_add_event(action, event)
 
 
-## "X", "LB", "RT", or "" for an action the pad does not have.
+## "X", "LB", "RT" as the player has bound them, or "" for an action that is not on the pad. A button of its own goes before a shared one.
 static func get_label(action: StringName) -> String:
-	var own: StringName = PAD_VERSIONS.get(action, action)
-	if TRIGGERS.has(own):
-		return TRIGGER_NAMES[TRIGGERS[own]]
-	return BUTTON_NAMES[BUTTONS[own]] if BUTTONS.has(own) else ""
+	for own: StringName in [action, PAD_VERSIONS.get(action, action)]:
+		var label: String = Bindings.get_label(Bindings.get_bound(Bindings.PAD, own))
+		if not label.is_empty():
+			return label
+	return BUTTON_NAMES[BUTTONS[action]] if BUTTONS.has(action) and not Bindings.ACTIONS[Bindings.PAD].has(action) else ""

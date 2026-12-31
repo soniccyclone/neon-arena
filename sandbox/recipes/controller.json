@@ -1,9 +1,9 @@
 {
 	"title": "Controller",
 	"notes": [
-		"LEFT STICK walk, a small tilt is slow. L3 sprint, B crouch or slide, LB dodge roll, A jump: the wall on the right is made for it.",
-		"RIGHT STICK look, LT aim, RT fire, X reload. The view turns slower over an enemy: SETTINGS > CONTROLLER > AIM ASSIST, 0 is off.",
-		"X at the pad on the left swaps your gun. D-PAD left, up, right: a weapon of each slot, RB next, Y last. START pauses, BACK hides this."
+		"LEFT STICK walk, a small tilt is slow. {pad:sprint} sprint, {pad:crouch_toggle} crouch or slide, {pad:dodge} dodge roll, {pad:jump} jump: the wall on the right is made for it.",
+		"RIGHT STICK look, {pad:aim} aim, {pad:fire} fire, {pad:reload} reload. The view turns slower over an enemy: SETTINGS > CONTROLLER > AIM ASSIST, 0 is off.",
+		"{pad:use} at the pad on the left swaps your gun. {pad:slot_1}, {pad:slot_2}, {pad:slot_3}: a weapon of each slot, {pad:weapon_next} next, {pad:last_weapon} last. START pauses, {pad:scoreboard} hides this."
 	],
 	"player": {"at": "start", "yaw": 0, "weapons": ["smg", "pistol", "katana"], "hold": "smg"},
 	"cheats": {"god": true},

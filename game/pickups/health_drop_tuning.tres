@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="HealthDropTuning" format=3]
+
+[ext_resource type="Script" path="res://game/pickups/health_drop_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+enabled = true
+heal_small = 20.0
+heal_medium = 40.0
+heal_large = 75.0
+chance_small = 0.3
+chance_medium = 0.15
+chance_large = 0.05
+even_start = 3.0
+ratio_limit = 3.0
+pull_medium = 0.5
+pull_large = 1.0
+life_sec = 20.0
+max_drops = 32

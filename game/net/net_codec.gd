@@ -6,12 +6,12 @@ extends RefCounted
 ## A change to any layout needs a new PROTOCOL. The start of HELLO (kind, protocol) must stay as it is for good, and so must REFUSED:
 ## they are how a host tells an older or newer build why it cannot play.
 
-const PROTOCOL: int = 4
+const PROTOCOL: int = 5
 
 ## BATCH holds several of the others. From ACTION on they are about the running match: `NetMessages` packs them, `NetCombat` acts on them. From ITEM on
-## they are about the weapons on the map: `NetItemMessages`, `NetItems`.
+## they are about the weapons on the map: `NetItemMessages`, `NetItems`. From HEALTH_DROP on about the health that the dead leave: `NetHealth`.
 enum Kind { HELLO = 1, WELCOME, LOADED, REFUSED, PLAYER, LEFT, BATCH, ACTION, CLAIM, WORLD_DEATH, DAMAGE, DEATH, RESPAWN, MATCH, KNOCK,
-		ITEM, ITEM_GONE, ASK, ANSWER, DROPS }
+		ITEM, ITEM_GONE, ASK, ANSWER, DROPS, HEALTH_DROP, HEALTH_GONE, HEALTH_ASK, HEAL }
 
 ## Index = the number sent. Only ever add at the end.
 const WEAPONS: Array[StringName] = [&"katana", &"pistol", &"smg", &"sniper", &"heavy_pistol", &"hammer", &"volt_rifle"]
@@ -23,6 +23,8 @@ const HEADER_SIZE: int = 14
 const VELOCITY_STEP: float = 0.01
 const NAME_LENGTH: int = 24
 const LONGEST_TEXT: int = 512
+## Metres from the middle of the map. Nothing is farther away, and numbers beyond it are not worth reading.
+const FARTHEST: float = 10000.0
 
 
 # --- Characters ---------------------------------------------------------------------------------
@@ -64,7 +66,11 @@ static func read_state(bytes: PackedByteArray, at: int, s: NetState) -> bool:
 	var direction: float = _unpack_angle(bytes.decode_u16(at + 32))
 	s.dodge_direction = Vector3(sin(direction), 0.0, cos(direction))
 	s.dodge_progress = bytes.decode_u16(at + 34) / 65535.0
-	return s.seat < NetSeats.COUNT and s.position.is_finite()
+	return s.seat < NetSeats.COUNT and is_place(s.position)
+
+
+static func is_place(at: Vector3) -> bool:
+	return at.is_finite() and maxf(absf(at.x), maxf(absf(at.y), absf(at.z))) < FARTHEST
 
 
 static func pack_weapon(id: StringName) -> int:
@@ -123,7 +129,7 @@ static func read_header(bytes: PackedByteArray, h: Header) -> bool:
 	h.time_left = bytes.decode_float(5)
 	h.time_elapsed = bytes.decode_float(9)
 	h.count = bytes.decode_u8(13)
-	return h.phase < Game.MatchState.size() and bytes.size() == get_snapshot_size(h.count)
+	return h.phase < Game.MatchState.size() and h.count <= NetSeats.COUNT and is_finite(h.time_left) and is_finite(h.time_elapsed) and bytes.size() == get_snapshot_size(h.count)
 
 
 # --- Reliable messages --------------------------------------------------------------------------
@@ -205,7 +211,13 @@ static func unpack_welcome(bytes: PackedByteArray) -> Welcome:
 	welcome.config.spawn_protection_sec = from.get_float()
 	welcome.config.difficulty = mini(from.get_u8(), MatchConfig.Difficulty.size() - 1) as MatchConfig.Difficulty
 	welcome.config.bot_count = 0 # They run on the host.
-	for i: int in from.get_u8():
+	for sec: float in [welcome.config.time_limit_sec, welcome.config.respawn_delay_sec, welcome.config.spawn_protection_sec]:
+		if not is_finite(sec) or sec < 0.0:
+			return null
+	var count: int = from.get_u8()
+	if count > NetSeats.COUNT:
+		return null
+	for i: int in count:
 		var player: PlayerInfo = _get_player(from)
 		if player == null:
 			return null
@@ -275,12 +287,14 @@ static func unpack_batch(bytes: PackedByteArray) -> Array[PackedByteArray]:
 	return messages
 
 
-## One line without control characters, not too long.
+## One line, not too long, without control characters and those that turn the text around or cannot be seen.
 static func clean_name(text: String) -> String:
-	var clean: String = ""
-	for i: int in text.length():
-		clean += text[i] if text.unicode_at(i) >= 32 else ""
-	return clean.strip_edges().left(NAME_LENGTH)
+	var kept: String = ""
+	for i: int in mini(text.length(), LONGEST_TEXT):
+		var c: int = text.unicode_at(i)
+		if not (c < 32 or (c >= 127 and c < 160) or (c >= 0x200b and c <= 0x200f) or (c >= 0x2028 and c <= 0x202e) or (c >= 0x2060 and c <= 0x206f) or c == 0xfeff):
+			kept += text[i]
+	return kept.strip_edges().left(NAME_LENGTH)
 
 
 static func start(kind: Kind) -> StreamPeerBuffer:
@@ -299,11 +313,43 @@ static func open(bytes: PackedByteArray, least: int) -> StreamPeerBuffer:
 	return from
 
 
+## Empty if it is too long or no text.
 static func get_text(from: StreamPeerBuffer) -> String:
 	if from.get_available_bytes() < 4:
 		return ""
 	var length: int = from.get_u32()
-	return from.get_utf8_string(length) if length > 0 and length <= mini(LONGEST_TEXT, from.get_available_bytes()) else ""
+	if length <= 0 or length > mini(LONGEST_TEXT, from.get_available_bytes()):
+		return ""
+	var bytes: PackedByteArray = from.get_data(length)[1]
+	return bytes.get_string_from_utf8() if is_utf8(bytes) else ""
+
+
+## The id of a weapon or of another way to die. It ends up in the name of a file, so nothing but letters, digits and `_`.
+static func get_id(from: StreamPeerBuffer, otherwise: StringName) -> StringName:
+	var text: String = get_text(from)
+	return StringName(text) if text.length() <= 32 and text.is_valid_ascii_identifier() else otherwise
+
+
+
+
+## Checked by hand, because the engine prints an error for every broken character it is given. No zero byte either.
+static func is_utf8(bytes: PackedByteArray) -> bool:
+	var i: int = 0
+	while i < bytes.size():
+		var first: int = bytes[i]
+		var more: int = 0 if first < 0x80 else 1 if first >= 0xc2 and first < 0xe0 else 2 if first >= 0xe0 and first < 0xf0 \
+				else 3 if first >= 0xf0 and first < 0xf5 else -1
+		if first == 0 or more < 0 or i + more >= bytes.size():
+			return false
+		var code: int = first & (0x7f if more == 0 else 0x3f >> more)
+		for k: int in range(1, more + 1):
+			if bytes[i + k] & 0xc0 != 0x80:
+				return false
+			code = code << 6 | (bytes[i + k] & 0x3f)
+		if code < [0, 0x80, 0x800, 0x10000][more] or code > 0x10ffff or (code >= 0xd800 and code < 0xe000):
+			return false
+		i += more + 1
+	return true
 
 
 static func _get_avatar(from: StreamPeerBuffer) -> StringName:

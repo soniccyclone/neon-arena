@@ -39,12 +39,19 @@ out = Path(tempfile.mkdtemp(prefix="neon-net-"))
 port = 0
 running = {}
 problems = []
+untried = []
 
 
 def check(ok, what):
     print(("ok    " if ok else "FAIL  ") + what)
     if not ok:
         problems.append(what)
+
+
+def not_tried(what):
+    """The match did not come to it, so there was nothing to check. Not a failure, but said at the end as well."""
+    print("--    not tried: " + what)
+    untried.append(what)
 
 
 def start(name, *args, player="--autotest"):
@@ -171,6 +178,12 @@ def compare_grabs(found):
     print(f"      at the end {sum(i[1] for i in hal['items'].values())} of {len(hal['items'])} are there, {len(lying)} of them dropped")
     for name in ("Ann", "Ben", "Cid"):
         check(found[name]["items"] == hal["items"], f"{name} sees the same weapons on the map" + (", though he came late" if name == "Cid" else ""))
+    healed = hal.get("healed", [])
+    check(ann.get("health_seen") == 2 and ben.get("health_seen") == 2, "both saw the health on the ground")
+    check(len(healed) == 1 and sorted([ann.get("health_now"), ben.get("health_now")]) == [40, 80], f"one of them has it, 40 more: Ann {ann.get('health_now')}, Ben {ben.get('health_now')}")
+    print(f"      by the host {healed}, taken back {ann.get('refused', 0) + ben.get('refused', 0)} times")
+    for name in ("Ann", "Ben", "Cid"):
+        check(found[name].get("health") == hal["health"] and len(hal["health"]) == 1, f"{name} sees the same health on the map" + (", though he came late" if name == "Cid" else ""))
     check(ben.get("thrown", 0) > 2, f"her hammer threw Ben {ben.get('thrown', 0):.1f} m in half a second")
     check([k[:3] for k in hal["kills"]] == [["Ann", "Ben", "hammer"]] * 2, f"his fall into the sea is her kill, and so is the blow: {hal['kills']}")
     check(ann["kills"] == hal["kills"] and ann["table"] == hal["table"], "the same on her machine")
@@ -211,6 +224,16 @@ def compare_with_bots(map_name, found):
     check(is_end_of(ann["hits"], hal["hits"]), f"the same hits ({len(ann['hits'])})")
     check(ann["table"] == hal["table"], "the same score, table and winner")
     check(ann.get("items") == hal.get("items") and len(hal.get("items", {})) > 5, f"the same {len(hal.get('items', {}))} weapons on the map")
+    healed, told = hal.get("healed", []), ann.get("healed", [])
+    seats = {who[0]: int(seat) for seat, who in ann["all"].items()}
+    own = sum(h[0] == seats.get(names[1]) for h in told)
+    check(is_end_of(told, healed), f"Ann was told of the same health picked up ({len(told)} of {len(healed)}, from her first moment on)")
+    check("not_healed" not in ann, f"and showed it {ann.get('not_healed', '')}")
+    if own == 0:  # The host sees to it (`_lay_health_under_friends`), but bots may be quicker. Two clients at one drop: `compare_grabs`.
+        not_tried(f"Ann picked up no health herself on the {map_name}")
+    else:
+        print(f"      she took {own} of them herself")
+    check(ann.get("health") == hal.get("health"), f"the same {len(hal.get('health', {}))} health drops on the map")
     missed = [float(x) for x in re.findall(r"missed ([0-9.]+) %", ann["stats"])]
     check(len(missed) == 15 and sum(missed) / 15 < 5, f"news of all 15 others in time ({sum(missed) / max(1, len(missed)):.1f} % of the ticks without)")
     people = set(names)
@@ -269,8 +292,8 @@ if len(reports) == 4:
         check(events(name).count("new match") == 2, f"{name} was taken along into the second match")
     check(reports["Ann"]["ended"] == "main", "Ann is back in the main menu")
     check("left Ann" in events("Host") and "left Ann" in events("Bob"), "the host and Bob saw Ann leave")
-    check("closed Host left" in events("Bob") and reports["Bob"]["ended"] == "main", "the host quit: Bob is told and back in the main menu")
-    check(any(e.startswith("closed Different game versions") for e in events("Old")), "another build is refused, with the reason")
+    check(any(e.startswith("closed The host has left") for e in events("Bob")) and reports["Bob"]["ended"] == "disconnected", "the host quit: Bob is told, on a screen of its own")
+    check(any(e.startswith("closed Your game is newer") for e in events("Old")), "another build is refused, with the reason")
 
 print("\nThe fight")
 reports = run(fight, LIMIT_SEC)
@@ -318,6 +341,8 @@ check(subprocess.call([sys.executable, str(ROOT / "tools" / "lan_test.py")]) == 
 
 print("\n%s in %.0f s%s" % ("%d problems" % len(problems) if problems else "all good", time.time() - began,
                             f", files in {out}" if problems or "--keep" in sys.argv else ""))
+if untried:
+    print("not tried: " + "; ".join(untried))
 if not problems and "--keep" not in sys.argv:
     shutil.rmtree(out)
 sys.exit(1 if problems else 0)

@@ -1,0 +1,20 @@
+{
+	"title": "A spent hammer stays",
+	"notes": [
+		"Smash the dummies: that was the last charge. The machine gun comes up; 3 and a click bring the hammer back, red and with 0 / 5. A click with it only clicks.",
+		"Behind you: E at the katana (left) leaves the spent hammer there. After 1 s E takes it back, still empty.",
+		"Walk over the full hammer (right) with the spent one: it has 5 charges again. Nothing ever leaves your slots by itself."
+	],
+	"player": {"at": [0, 0, 0], "yaw": 0, "weapons": ["smg", "pistol", {"id": "hammer", "magazine": 1}], "hold": "hammer"},
+	"bots": [
+		{"name": "Near", "at": [0, 0, -1.9], "directives": {"dummy": true}},
+		{"name": "Left", "at": [-2.5, 0, -4], "avatar": "female", "directives": {"dummy": true}},
+		{"name": "Right", "at": [2.5, 0, -4], "directives": {"dummy": true}}
+	],
+	"pickups": [
+		{"weapon": "katana", "at": [-2.5, 0, 4]},
+		{"weapon": "hammer", "at": [2.5, 0, 4], "respawn_sec": 10}
+	],
+	"world": {"respawn_delay_sec": 4},
+	"overlays": {"show_reach": true}
+}

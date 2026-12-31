@@ -3,7 +3,7 @@ extends TestBase
 
 const MAP: String = "res://game/maps/rooftops/rooftops.tscn"
 const BODIES: Array[String] = ["RoofsBody", "FrontsBody", "BridgesBody", "HutsBody", "WallsBody", "PlantBody", "ParapetsBody",
-		"TowersBody", "SiteBody", "CraneBody"]
+		"TowersBody", "SiteBody", "CraneBody", "BelowBody"]
 const SPOTS: Array[String] = ["water_tower_0", "water_tower_1", "tower_walk_0", "billboard_0", "catwalk_1", "stair_house_0", "corner_tower_1",
 		"rotor", "radio_hut", "hotel_roof", "hotel_sign", "site_floor_0", "crane_jib", "crane_cab", "crane_load"]
 const PICKUPS: Dictionary[String, StringName] = {"pickup_07": &"sniper", "pickup_08": &"sniper", "pickup_09": &"hammer",
@@ -11,6 +11,9 @@ const PICKUPS: Dictionary[String, StringName] = {"pickup_07": &"sniper", "pickup
 ## The lowest roof, and what lies beyond the outermost walls (a crane's jib reaches out over the south).
 const LOWEST_ROOF: float = 4.0
 const EDGE: Vector2 = Vector2(54.6, 39.0)
+## The lowest thing drawn, and as far out from the middle as a fall can end: nobody goes farther sideways on the way down.
+const STREET: float = -46.0
+const FALL_REACH: Vector2 = Vector2(110.0, 95.0)
 const TIME_SCALE: int = 8
 ## Name -> where a bot starts, and the way over the edge.
 const RIMS: Dictionary[String, Array] = {
@@ -189,6 +192,15 @@ func test_nothing_to_stand_on_below_or_outside() -> void:
 	check(gaps > 1000, "looked into %d gaps" % gaps)
 
 
+## Nothing above the kill zone under this place, with the room that a body needs around it.
+func _is_open(at: Vector3) -> bool:
+	for by: Vector2 in [Vector2.ZERO, Vector2(0.6, 0), Vector2(-0.6, 0), Vector2(0, 0.6), Vector2(0, -0.6)]:
+		var floors: Array[Vector3] = _floors(at.x + by.x, at.z + by.y)
+		if not floors.is_empty() and floors[0].y > Rooftops.KILL_TOP:
+			return false
+	return true
+
+
 func test_the_fall_kills_everywhere() -> void:
 	var fallen: Array[Array] = []
 	var record: Callable = func(k: Character, v: Character, id: StringName, _h: bool) -> void: fallen.append([k, v, id])
@@ -198,11 +210,7 @@ func test_the_fall_kills_everywhere() -> void:
 	for x: int in range(-64, 65, 8):
 		for z: int in range(-48, 49, 8):
 			# Between the roofs too, but not over one. A body needs some room around it.
-			var open: bool = true
-			for by: Vector2 in [Vector2.ZERO, Vector2(0.6, 0), Vector2(-0.6, 0), Vector2(0, 0.6), Vector2(0, -0.6)]:
-				var floors: Array[Vector3] = _floors(x + 1.5 + by.x, z + 3.0 + by.y)
-				open = open and (floors.is_empty() or floors[0].y < Rooftops.KILL_TOP)
-			if open:
+			if _is_open(Vector3(x + 1.5, 0.0, z + 3.0)):
 				jumpers.append(_live(Vector3(x + 1.5, 9.0, z + 3.0), jumpers.size() % 2))
 	await _frames(seconds(2.0))
 	Game.kill_reported.disconnect(record)
@@ -211,6 +219,53 @@ func test_the_fall_kills_everywhere() -> void:
 		check(not c.alive, "dead: %s" % c.global_position)
 	check(fallen.size() == jumpers.size() and fallen.all(func(f: Array) -> bool: return f[0] == null and f[2] == &"world"), "by their own fault")
 	check(Game.scores[0] == 0 and Game.scores[1] == 0, "nobody scores")
+
+
+## The dead do not fall out of the world: over any edge, the body ends up lying on the street far below, with its camera above it.
+func test_the_fallen_rest_on_the_street() -> void:
+	Game.start_match()
+	var fallen: Dictionary[String, Character] = {}
+	for rim: String in RIMS:
+		var out: Vector3 = RIMS[rim][1]
+		var c: Character = _live(RIMS[rim][0], fallen.size() % 2)
+		c.rotation.y = atan2(-out.x, -out.z)
+		c.intent.yaw = c.rotation.y
+		# Thrown clear of the buildings, so that a lower roof does not catch those who start high up.
+		c.global_position = RIMS[rim][0] + out * 3.0 + Vector3.UP * 0.5
+		if not _is_open(c.global_position):
+			c.global_position = Vector3(-64.0 - fallen.size() * 1.5, 9.0, 0.0)
+		fallen[rim] = c
+	await _frames(seconds(4.5))
+	for rim: String in fallen:
+		var c: Character = fallen[rim]
+		check(not c.alive and c.is_on_floor() and c.global_position.y > STREET - 0.05 and c.global_position.y < Rooftops.KILL_TOP,
+				"%s: lies at %s" % [rim, c.global_position])
+		check(c.get_eye_position().y > c.global_position.y + 0.3, "%s: the camera is above what it lies on" % rim)
+	check(WeaponPickup.get_drops().is_empty(), "their guns are gone, not laid out on the street")
+	# Who dies far down, shot in mid-air, leaves nothing down there either.
+	var falling: Character = fallen.values()[0]
+	check(not WeaponPickup.find_ground(falling, Vector3(-64.0, -12.0, 0.0)).is_finite(), "no ground for a gun below the drop")
+
+
+## Wherever a fall can end there is something solid: nowhere a hole, and every roof drawn below holds a body.
+func test_no_way_out_of_the_world() -> void:
+	for x: int in range(int(-FALL_REACH.x), int(FALL_REACH.x) + 1, 5):
+		for z: int in range(int(-FALL_REACH.y), int(FALL_REACH.y) + 1, 5):
+			var floors: Array[Vector3] = _floors(x + 0.13, z + 0.17)
+			check(not floors.is_empty() and floors.back().y > STREET - 0.05, "nothing under %d, %d" % [x, z])
+	var faces: PackedVector3Array = (map.get_node("Map/Backdrop") as MeshInstance3D).mesh.get_faces()
+	var roofs: int = 0
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	for i: int in range(0, faces.size(), 3):
+		var a: Vector3 = faces[i]
+		var at: Vector3 = (a + faces[i + 1] + faces[i + 2]) / 3.0
+		var level: bool = is_equal_approx(a.y, faces[i + 1].y) and is_equal_approx(a.y, faces[i + 2].y)
+		if level and at.y < Rooftops.KILL_TOP and absf(at.x) < FALL_REACH.x and absf(at.z) < FALL_REACH.y:
+			roofs += 1
+			var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * 0.5,
+					Layers.WORLD)
+			check(not space.intersect_ray(query).is_empty(), "drawn but not solid at %s" % at)
+	check(roofs > 20, "%d roofs and the street below" % roofs)
 
 
 func test_a_throw_over_the_edge_is_a_kill() -> void:

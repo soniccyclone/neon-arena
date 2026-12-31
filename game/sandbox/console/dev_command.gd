@@ -44,7 +44,8 @@ class Arg:
 
 var name: String
 var args: Array[Arg] = []
-var help: String
+## Keys in it are named like "{dodge}".
+var help: String: get = get_help
 ## Refused in a normal match without `cheats 1`.
 var cheat: bool = false
 ## Needs a running match or sandbox.
@@ -58,6 +59,10 @@ var section: String = ""
 var state: Callable
 ## `func(args: Array) -> Variant`: the text to print, or a DevConsole.Result. Missing optional arguments are not in the array.
 var run: Callable
+
+
+func get_help() -> String:
+	return InputDevice.fill_keys(help)
 
 
 func get_usage() -> String:

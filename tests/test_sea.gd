@@ -117,6 +117,40 @@ func test_walking_off_long_after_a_throw() -> void:
 	check(reports == [[null, c, &"sea"]], "its own fault: %s" % [reports])
 
 
+## There is nothing to see under the water, so the camera of the dead never gets there, from however high the body comes down.
+func test_the_camera_stays_above_the_water() -> void:
+	for height: float in [3.0, 10.0, 25.0]:
+		var c: Character = spawn(Vector3(150, height, 150))
+		c.set_physics_process(true)
+		c.kill()
+		var lowest: float = INF
+		for i: int in seconds(4.0):
+			await get_tree().physics_frame
+			lowest = minf(lowest, c.get_eye_position().y)
+		check(c.in_sea and lowest > 0.05, "from %s m: the eye gets down to %.2f" % [height, lowest])
+		check_near(c.global_position.y, 0.1, 0.1, "from %s m: and floats" % height)
+		c.free()
+
+
+## The third-person camera hangs behind the eye, and looking up it would swing below the surface.
+func test_the_third_person_camera_stays_above_the_water() -> void:
+	var rig: PlayerController = PLAYER_RIG.instantiate() as PlayerController
+	var c: Character = spawn(Vector3(150, 2, 150))
+	c.add_child(rig)
+	rig.set_third_person(true)
+	rig.set_view(Vector2(0.0, 1.2))
+	c.pitch = 1.2
+	c.set_physics_process(true)
+	c.kill()
+	var lowest: float = INF
+	for i: int in seconds(2.0):
+		await get_tree().physics_frame
+		await get_tree().process_frame
+		lowest = minf(lowest, rig.camera.global_position.y)
+	check(c.in_sea and lowest > 0.1, "the camera gets down to %.2f" % lowest)
+	c.free()
+
+
 ## Dropped from above all along the shore, 0.5 to 4 m out: into the water, or onto something drawn that is well above it.
 func test_nothing_to_stand_on_in_the_water() -> void:
 	var c: Character = spawn(Vector3(0, 30, 0))

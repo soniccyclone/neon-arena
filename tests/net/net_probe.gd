@@ -15,6 +15,7 @@ extends Node
 ##   --probe-cost=SEC       time the scripts of every tick of a match, with or without friends, print it and end after so many seconds
 ##   --probe-browse         open JOIN and join the match of the host called Host from the list (with --scripted)
 ##   --probe-watch          stay on JOIN, write down the list, and end once Host's match has been on it and is gone (with --scripted)
+##   --probe-tracks         write down on every tick where everybody is, those moved here and the puppets, and count claims and weapons taken back
 ##   --probe-menu           open the pause menu at once and leave it open (with --scripted instead of --autotest: nobody plays)
 
 const GIVE_UP_SEC: float = 45.0
@@ -36,10 +37,13 @@ var _restarted: bool = false
 var _last_screen: StringName = &""
 var _last_session: int = 0
 var _on_results: float = 0.0
-var _claimed_at: float = -1.0
+## Hits claimed and not answered yet: victim, when (ms).
+var _claimed: Array[Array] = []
 ## Physics ticks with another number of characters than 16, since all were there once.
 var _was_full: bool = false
 var _visit_left: float = VISIT_SEC
+## --probe-bots, host: the friends who have picked up health. Until then some is laid under their feet with every visit.
+var _healed_friends: Dictionary[Character, bool] = {}
 var _bot_killed_friend: bool = false
 var _friend_killed_bot: bool = false
 var _tick_began: int = 0
@@ -75,8 +79,11 @@ func _ready() -> void:
 				var bots: Array = _bots(_app.session)
 				_bot_killed_friend = _bot_killed_friend or (killer in bots and victim.puppet != null)
 				_friend_killed_bot = _friend_killed_bot or (killer.puppet != null and victim in bots))
-		Game.damage_claimed.connect(func(_v: Character, _a: float, _by: Character, _w: StringName, _h: bool) -> void:
-			_claimed_at = Time.get_ticks_usec() / 1000.0)
+		Game.damage_claimed.connect(func(v: Character, _a: float, _by: Character, _w: StringName, _h: bool) -> void:
+			if v.alive and not v.is_spawn_protected(): # Else there will be no answer.
+				_claimed.append([v, Time.get_ticks_usec() / 1000.0]))
+	if CmdArgs.extra.has("probe-tracks"):
+		_count_words()
 	Game.match_ended.connect(func(_w: int) -> void: _write_down_items())
 	_app = (load("res://game/match/app.tscn") as PackedScene).instantiate() as App
 	add_child(_app)
@@ -88,6 +95,31 @@ func _arg(key: String, fallback: float) -> float:
 	return CmdArgs.extra["probe-" + key].to_float() if CmdArgs.extra.has("probe-" + key) else fallback
 
 
+## --probe-tracks: what goes over the wire and must arrive exactly once: hits claimed by this machine, and by whom on the host.
+func _count_words() -> void:
+	_report.merge({"tracks": {}, "views": {}, "claims_sent": 0, "claims_got": {}, "taken_back": 0, "overtaken": 0})
+	Game.damage_claimed.connect(func(_v: Character, _a: float, _by: Character, _w: StringName, _h: bool) -> void: _report.claims_sent += 1)
+	Net.match_message_received.connect(func(seat: int, bytes: PackedByteArray) -> void:
+		if NetCodec.get_kind(bytes) == NetCodec.Kind.DEATH and _app.session is NetSession: # The session hears it after this.
+			var dead: NetMessages.Death = NetMessages.Death.unpack(bytes)
+			var c: Character = (_app.session as NetSession).by_seat.get(dead.victim)
+			_report.overtaken += int(c != null and c.life == dead.life and not c.alive)
+		if NetCodec.get_kind(bytes) == NetCodec.Kind.CLAIM and Net.roster.has(seat):
+			var who: String = Net.roster[seat].name
+			_report.claims_got[who] = _report.claims_got.get(who, 0) + 1)
+	Game.character_registered.connect(func(c: Character) -> void: c.weapon_refused.connect(func(_w: WeaponInstance) -> void: _report.taken_back += 1))
+
+
+## Tick, time, place, whether alive, life; of a puppet also how far back it is shown.
+func _write_down_tracks(session: NetSession, now: float) -> void:
+	for c: Character in session.by_seat.values():
+		var at: Vector3 = c.global_position
+		var row: Array = [Engine.get_physics_frames(), now, snappedf(at.x, 0.001), snappedf(at.y, 0.001), snappedf(at.z, 0.001), int(c.alive), c.life]
+		if c.puppet != null:
+			row.append(snappedf(c.puppet.buffer.delay, 0.0001))
+		(_report.tracks if c.puppet == null else _report.views).get_or_add(c.display_name, []).append(row)
+
+
 func _listen(c: Character) -> void:
 	if not is_instance_valid(c):
 		return
@@ -95,15 +127,48 @@ func _listen(c: Character) -> void:
 		if Game.state == Game.MatchState.ENDED:
 			return
 		_report.hits.append([c.display_name, by.display_name if by != null else "", snappedf(amount, 0.01), snappedf(c.health, 0.01), headshot]))
+	if Net.is_host():
+		c.healed.connect(func(_amount: float) -> void: _write_down_heal(c.seat, c.life, c.health))
+	c.heal_refused.connect(func() -> void: _report.refused = _report.get("refused", 0) + 1)
 	c.fired.connect(func(_w: WeaponInstance, _s: ShotResult) -> void:
 		_report.shots[c.display_name] = _report.shots.get(c.display_name, 0) + 1)
 	c.died.connect(func(_k: Character, _w: StringName, _h: bool) -> void:
 		if c.puppet == null:
 			_report.own_deaths.append([c.life, _app.screen]))
-	c.hit_landed.connect(func(_v: Character, _a: float, _h: bool, _k: bool) -> void:
-		if c.puppet == null and _claimed_at >= 0.0:
-			_report.confirmed_ms.append(Time.get_ticks_usec() / 1000.0 - _claimed_at)
-			_claimed_at = -1.0)
+	c.hit_landed.connect(func(v: Character, _a: float, _h: bool, _k: bool) -> void:
+		if c.puppet == null:
+			_confirm(v))
+
+
+## The answers come in the order of the claims. Claims before this one about the same victim were refused, or this one is quicker than it was.
+func _confirm(victim: Character) -> void:
+	var now: float = Time.get_ticks_usec() / 1000.0
+	_claimed = _claimed.filter(func(claim: Array) -> bool: return now - claim[1] < 1500.0)
+	for i: int in _claimed.size():
+		if is_same(_claimed[i][0], victim):
+			_report.confirmed_ms.append(now - _claimed[i][1])
+			_claimed.remove_at(i)
+			return
+
+
+## In the precision it is sent with, so that both sides write the same.
+func _write_down_heal(seat: int, life: int, health: float) -> void:
+	if Game.state != Game.MatchState.ENDED:
+		_report.get_or_add("healed", []).append([seat, life, PackedFloat32Array([health])[0]])
+
+
+## Client: every heal the host tells of, taken from the message itself. A character's own signal is not enough: somebody new can be healed in the
+## moment they appear, before `_listen`. Runs after `NetHealth`, so whoever is healed must have that health now.
+func _on_match_message(_from: int, bytes: PackedByteArray) -> void:
+	if NetCodec.get_kind(bytes) != NetCodec.Kind.HEAL:
+		return
+	var h: NetHealth.Heal = NetHealth.Heal.unpack(bytes)
+	if h.amount <= 0.0:
+		return
+	_write_down_heal(h.seat, h.life, h.health_now)
+	var c: Character = (_app.session as NetSession).by_seat.get(h.seat)
+	if c != null and c.alive and c.life == h.life and c.health != h.health_now:
+		_report.get_or_add("not_healed", []).append([c.display_name, c.health, h.health_now])
 
 
 ## Shoots at the nearest enemy it sees, always. The real bots would first have to find each other.
@@ -136,6 +201,8 @@ class Gladiator extends Node:
 class Grabber extends Node:
 	const FIRST_SEC: float = 8.0
 	const EACH_SEC: float = 0.5
+	## Before the weapons: the host hurts Ann and Ben and lays health down between them.
+	const HEALTH_SEC: float = 6.0
 	const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
 	const HAMMER: WeaponDef = preload("res://game/weapons/defs/hammer.tres")
 
@@ -179,7 +246,10 @@ class Grabber extends Node:
 		if _asked_at >= 0.0 and not session.items.is_waiting():
 			report.answer_ms.append(Time.get_ticks_usec() / 1000.0 - _asked_at)
 			_asked_at = -1.0
-		if Game.state != Game.MatchState.PLAYING or _me.display_name not in ["Ann", "Ben"]:
+		if Game.state != Game.MatchState.PLAYING:
+			return
+		_share_health()
+		if _me.display_name not in ["Ann", "Ben"]:
 			return
 		var ann: bool = _me.display_name == "Ann"
 		for i: int in _pads.size():
@@ -196,6 +266,28 @@ class Grabber extends Node:
 			if _at(now + 0.4):
 				report.grabs[-1][2] = _me.weapons.get_weapon(pad.def.id) != null
 		_fight(ann, FIRST_SEC + EACH_SEC * _pads.size() + 0.5)
+
+	## Both step onto the same health in the same moment.
+	func _share_health() -> void:
+		var spot: Vector3 = _pads[0].global_position + Vector3.UP * 0.1
+		if Net.is_host():
+			if _at(HEALTH_SEC):
+				for c: Character in session.by_seat.values():
+					c.end_spawn_protection()
+					if c != _me:
+						c.take_damage(60.0, null, &"world")
+				HealthDrop.lay(session, HealthDrop.Tier.MEDIUM, spot, HealthDrop.tuning.life_sec)
+				HealthDrop.lay(session, HealthDrop.Tier.LARGE, spot + Vector3.UP * 30.0, 60.0) # Stays, for whoever comes late.
+			return
+		if _me.display_name not in ["Ann", "Ben"]:
+			return
+		var side: float = 0.4 if _me.display_name == "Ann" else -0.4
+		if _at(HEALTH_SEC + 0.3): # Well before they step onto it: the other one may be some milliseconds ahead.
+			report.health_seen = HealthDrop.all.size()
+		if _at(HEALTH_SEC + 0.65):
+			_put(spot + Vector3(side, 0, 0), spot)
+		if _at(HEALTH_SEC + 1.3):
+			report.health_now = snappedf(_me.health, 0.01)
 
 	func _fight(ann: bool, from: float) -> void:
 		var ahead: Vector3 = -_home.basis.z
@@ -228,12 +320,18 @@ class Grabber extends Node:
 
 
 ## What lies on the map, by number: weapon, there now, dropped, rounds. Taken in the moment when the match ends: whatever the host has said until then has come.
+## Of health only what and where: whether a client has just asked for one when the match ends is a matter of milliseconds.
 func _write_down_items() -> void:
 	var all: Dictionary = {}
 	for id: int in (_app.session as NetSession).items.by_id:
 		var p: WeaponPickup = (_app.session as NetSession).items.by_id[id]
 		all[id] = [p.def.id, p.available, p.dropped, p.magazine, p.reserve, snapped(p.global_position, Vector3.ONE * 0.01)]
 	_report.items = all
+	var health: Dictionary = {}
+	for id: int in (_app.session as NetSession).health.by_id:
+		var drop: HealthDrop = (_app.session as NetSession).health.by_id[id]
+		health[id] = [drop.tier, snapped(drop.global_position, Vector3.ONE * 0.01)]
+	_report.health = health
 
 
 ## Both teams start within sight of each other, at places of the first one.
@@ -291,6 +389,25 @@ func _send_visitor(session: NetSession) -> void:
 				break
 
 
+## The host's order that nobody has more than `LESS_HEALTH` is not told to anybody, so a friend knows of no wound until a real one comes.
+func _lay_health_under_friends(session: NetSession) -> void:
+	for c: Character in session.by_seat.values():
+		if _healed_friends.has(c) or c.puppet == null or not c.alive or c.is_spawn_protected() or c.health <= 2.0:
+			continue
+		var ground: Vector3 = WeaponPickup.find_ground(c, c.global_position)
+		if not ground.is_finite():
+			continue
+		var note: Callable = _on_friend_healed.bind(c)
+		if not c.healed.is_connected(note):
+			c.healed.connect(note)
+		c.take_damage(1.0, null, &"world")
+		HealthDrop.lay(session, HealthDrop.Tier.SMALL, ground, HealthDrop.tuning.life_sec)
+
+
+func _on_friend_healed(_amount: float, c: Character) -> void:
+	_healed_friends[c] = true
+
+
 ## Who is in the match on this machine, by seat, and which of them think here.
 func _write_down_all(session: NetSession) -> void:
 	var full: bool = session.by_seat.size() == 16 and Game.get_team(0).size() == 8 and Net.roster.size() == 16
@@ -344,7 +461,7 @@ func _physics_process(delta: float) -> void:
 		_finish("gave up")
 	elif CmdArgs.extra.has("probe-watch") or (CmdArgs.extra.has("probe-browse") and not _picked):
 		_browse()
-	elif _app.screen in [&"main", &"join"]:
+	elif _app.screen in [&"main", &"join", &"disconnected"]:
 		_in_menu += delta
 		if _in_menu > LINGER_SEC:
 			_finish(String(_app.screen))
@@ -364,6 +481,10 @@ func _watch(session: NetSession, delta: float) -> void:
 	if session.get_instance_id() != _last_session: # The loading screen between two matches can be shorter than a tick.
 		_last_session = session.get_instance_id()
 		_note("new match")
+		if Net.is_host(): # With --probe-grab only what it lays down itself, so that it is known who should have it.
+			HealthDrop.mode = HealthDrop.Mode.OFF if CmdArgs.extra.has("probe-grab") else HealthDrop.Mode.ALWAYS
+		elif CmdArgs.extra.has("probe-fight"):
+			Net.match_message_received.connect(_on_match_message)
 		if CmdArgs.extra.has("probe-grab"):
 			Game.config.respawn_delay_sec = 1.0
 		elif CmdArgs.extra.has("probe-fight") and Net.is_host():
@@ -385,6 +506,9 @@ func _watch(session: NetSession, delta: float) -> void:
 		if _visit_left <= 0.0:
 			_visit_left = VISIT_SEC
 			_send_visitor(session)
+			_lay_health_under_friends(session)
+	if CmdArgs.extra.has("probe-tracks"):
+		_write_down_tracks(session, now)
 	_report.own.append(_row(now, session.player))
 	for c: Character in session.by_seat.values():
 		if c.puppet == null:

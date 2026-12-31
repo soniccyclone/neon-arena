@@ -24,9 +24,9 @@
  "23": {"title": "Agent harness: build tickets in parallel, review each from its own playable preview", "state": "closed"},
  "24": {"title": "Implement proper third person mode", "state": "closed"},
  "25": {"title": "Increase pickup range", "state": "closed"},
- "26": {"title": "Stop deleting power weapons once they are spent", "state": "open"},
+ "26": {"title": "Stop deleting power weapons once they are spent", "state": "closed"},
  "27": {"title": "Controller support", "state": "closed"},
- "29": {"title": "Let players rebind keys and pad buttons", "state": "open"},
+ "29": {"title": "Let players rebind keys and pad buttons", "state": "closed"},
  "32": {"title": "Make shock hammer radius wider", "state": "closed"},
  "33": {"title": "Iron sights: remove the cut-out effect from the SMG, pistol and heavy pistol", "state": "closed"},
  "35": {"title": "Make breaker sound stronger", "state": "closed"},
@@ -44,7 +44,7 @@
  "63": {"title": "Make the chance-dependent bot tests robust", "state": "closed"},
  "64": {"title": "Performance: cut the cost of a game tick (the laptop's limit is the processor)", "state": "closed"},
  "65": {"title": "HOST A MATCH: a row to turn bots off", "state": "closed"},
- "68": {"title": "Falling off map should not fall out of world", "state": "open"},
+ "68": {"title": "Falling off map should not fall out of world", "state": "closed"},
  "70": {"title": "LAN multiplayer, stage 4: weapons on the map, drops and the hammer over the network", "state": "closed"},
  "71": {"title": "Performance, round 2: research prior art first, then make 16 characters cheap", "state": "closed"},
  "72": {"title": "Add Grenades", "state": "open"},
@@ -55,5 +55,8 @@
  "80": {"title": "Bots seem less sharp since the performance work: find out why", "state": "open"},
  "81": {"title": "Ledger: readable in the browser, an index by ticket, and tokens per subagent", "state": "closed"},
  "82": {"title": "An FPS counter in the top left corner, switched on from the settings page", "state": "closed"},
- "83": {"title": "Shotgun", "state": "open"}
+ "83": {"title": "Shotgun", "state": "open"},
+ "86": {"title": "Hosting over the internet: a button that asks the router to open the port (UPnP)", "state": "open"},
+ "89": {"title": "Empty weapon burnout sounds", "state": "open"},
+ "91": {"title": "Practice range", "state": "open"}
 }

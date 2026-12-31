@@ -5,6 +5,8 @@ extends RefCounted
 
 ## In place of a seat.
 const NOBODY: int = 255
+## No throw is faster than this, m/s. The hammer's are 12.
+const FASTEST_THROW: float = 60.0
 
 
 ## Something that others see or hear a character do with its weapon.
@@ -77,7 +79,7 @@ class Action:
 			a.end = NetMessages.get_vector(from)
 			a.normal = Vector3(from.get_8(), from.get_8(), from.get_8()).normalized()
 			a.victim = from.get_u8()
-			if not a.end.is_finite():
+			if not NetCodec.is_place(a.end):
 				return null
 			if a.normal == Vector3.ZERO:
 				a.normal = Vector3.UP
@@ -145,7 +147,10 @@ class Knock:
 		k.by = from.get_u8()
 		k.weapon = NetCodec.unpack_weapon(from.get_u8())
 		k.impulse = NetMessages.get_vector(from)
-		return k if k.impulse.is_finite() else null
+		if not k.impulse.is_finite():
+			return null
+		k.impulse = k.impulse.limit_length(FASTEST_THROW)
+		return k
 
 
 ## A client to the host: my character fell into the sea or a pit. `by`: who had thrown it there, by the clock of the machine that moved it.
@@ -171,7 +176,7 @@ class WorldDeath:
 		d.life = from.get_u8()
 		d.by = from.get_u8()
 		d.weapon = NetCodec.unpack_weapon(from.get_u8())
-		d.cause = StringName(NetCodec.get_text(from))
+		d.cause = NetCodec.get_id(from, &"world")
 		return d
 
 
@@ -205,7 +210,7 @@ class Damage:
 		d.amount = from.get_float()
 		d.health_left = from.get_float()
 		d.headshot = from.get_u8() != 0
-		return d
+		return d if is_finite(d.amount) and is_finite(d.health_left) else null
 
 
 ## The host to everybody. `killer` is NOBODY for a death by the world; `scores` are those after it.
@@ -243,7 +248,7 @@ class Death:
 		d.headshot = flags & 1 != 0
 		d.fell = flags & 2 != 0
 		d.scores = [from.get_u16(), from.get_u16()]
-		d.cause = StringName(NetCodec.get_text(from))
+		d.cause = NetCodec.get_id(from, &"world")
 		return d
 
 
@@ -274,7 +279,7 @@ class Respawn:
 		r.position = NetMessages.get_vector(from)
 		r.yaw = from.get_float()
 		r.protection_sec = from.get_float()
-		return r if r.position.is_finite() and is_finite(r.yaw) else null
+		return r if NetCodec.is_place(r.position) and is_finite(r.yaw) and is_finite(r.protection_sec) else null
 
 
 ## The host: how the match stands. To somebody who has just joined, and to everybody when it is over.
@@ -302,7 +307,7 @@ class MatchNews:
 		m.time_left = from.get_float()
 		m.time_elapsed = from.get_float()
 		m.scores = [from.get_u16(), from.get_u16()]
-		return m if m.phase < Game.MatchState.size() else null
+		return m if m.phase < Game.MatchState.size() and is_finite(m.time_left) and is_finite(m.time_elapsed) else null
 
 
 static func put_vector(out: StreamPeerBuffer, v: Vector3) -> void:
