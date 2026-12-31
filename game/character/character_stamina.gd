@@ -8,6 +8,8 @@ signal exhausted_changed(exhausted: bool)
 
 var value: float = 0.0
 var exhausted: bool = false
+## The motor in C++ (`CharacterMotor.choose`), which does the ticks and keeps the wait for the refill. Null: `tick` below does.
+var fast: RefCounted = null
 
 var _tuning: MovementTuning
 var _refill_wait: float = 0.0
@@ -22,6 +24,8 @@ func _init(tuning: MovementTuning) -> void:
 func reset() -> void:
 	_refill_wait = 0.0
 	value = _tuning.stamina_max
+	if fast != null:
+		fast.set_refill_wait(0.0)
 	_set_exhausted(false)
 
 
@@ -58,6 +62,8 @@ func tick(sprinting: bool, delta: float) -> void:
 func _drain(amount: float) -> void:
 	value = maxf(0.0, value - amount)
 	_refill_wait = _tuning.stamina_refill_delay
+	if fast != null:
+		fast.set_refill_wait(_refill_wait)
 	if value <= 0.0:
 		_set_exhausted(true)
 

@@ -32,6 +32,10 @@ func get_label() -> String:
 	return "roam"
 
 
+func is_calm() -> bool:
+	return true
+
+
 func score() -> float:
 	return 1.0
 
@@ -66,7 +70,8 @@ func think() -> void:
 			brain.world.bad_points[_point] = true
 		_point = -1
 	if _point < 0:
-		_pick_point()
+		if brain.may_search():
+			_pick_point()
 		return
 	if brain.nav.has_arrived() and not _arrived:
 		_arrived = true
@@ -76,7 +81,7 @@ func think() -> void:
 		if _flanking:
 			_ambush = brain.rng.randf() < brain.tuning.ambush_chance
 			_linger_until = brain.now + (brain.rng.randf_range(0.5, 1.0) * brain.tuning.ambush_sec if _ambush else 0.0)
-	if _arrived and (brain.now >= _linger_until or (_flanking and brain.was_hurt_recently(0.5))):
+	if _arrived and (brain.now >= _linger_until or (_flanking and brain.was_hurt_recently(0.5))) and brain.may_search():
 		_pick_point()
 
 
@@ -100,7 +105,7 @@ func tick(_delta: float) -> void:
 func _keep_watch() -> void:
 	var front: Vector3 = brain.world.get_front(brain.character.team)
 	if _flanking:
-		var me: Vector3 = brain.character.global_position
+		var me: Vector3 = brain.character.get_global_position()
 		var seen: BotWorld.Sighting = brain.world.get_sighting_ahead(brain.character.team, me, front, brain.tuning.sighting_sec)
 		brain.aim.look_along(brain.flat_direction_to(seen.position) if seen != null else front.rotated(Vector3.UP, _glance * 0.45))
 		brain.crouch = _ambush
@@ -125,7 +130,7 @@ func _keep_watch() -> void:
 func _pick_point() -> void:
 	var world: BotWorld = brain.world
 	var tuning: BotTuning = brain.tuning
-	var me: Vector3 = brain.character.global_position
+	var me: Vector3 = brain.character.get_global_position()
 	var team: int = brain.character.team
 	var friends: Vector3 = brain.get_friends_centre()
 	# Contested ground: from midfield into the enemy half, but not into the enemy spawn.
@@ -146,29 +151,46 @@ func _pick_point() -> void:
 	for s: BotWorld.Sighting in world.get_sightings(team):
 		if Game.time_elapsed - s.time < tuning.sighting_sec and (_turned_in or world.get_lane_at(s.position) == brain.lane):
 			fresh.append(s)
-	for i: int in world.points.size():
-		if not world.is_free(i, brain.id) or _recent.has(i):
-			continue
-		var p: Vector3 = world.points[i]
+	# Read once: there are some hundred points on a map.
+	var id: int = brain.id
+	var lane: int = brain.lane
+	var rng: RandomNumberGenerator = brain.rng
+	var points: PackedVector3Array = world.points
+	var depths: PackedFloat32Array = world.depth_of
+	var nearest: float = tuning.roam_min_distance
+	var farthest: float = tuning.roam_max_distance
+	var lane_discipline: float = tuning.lane_discipline
+	var flank_discipline: float = tuning.flank_discipline
+	var pull: float = tuning.sighting_pull
+	var company: float = 1.0 - brain.personality.aggression
+	var depth_weight: float = 8.0 if flanking else 4.0
+	var seen_at: PackedVector3Array = []
+	var freshness: Array[float] = []
+	for s: BotWorld.Sighting in fresh:
+		seen_at.append(s.position)
+		freshness.append(1.0 - (Game.time_elapsed - s.time) / tuning.sighting_sec)
+	var claims: Dictionary[int, int] = world.claims
+	var bad_points: Dictionary[int, bool] = world.bad_points
+	for i: int in points.size():
+		var p: Vector3 = points[i]
 		var distance: float = me.distance_to(p)
-		if distance < tuning.roam_min_distance * 0.4:
+		if distance < nearest * 0.4 or claims.get(i, id) != id or bad_points.has(i) or _recent.has(i):
 			continue
-		var depth: float = world.depth_of[i] if team == 0 else 1.0 - world.depth_of[i]
-		var value: float = brain.rng.randf() * 1.2
+		var depth: float = depths[i] if team == 0 else 1.0 - depths[i]
+		var value: float = rng.randf() * 1.2
 		if not flanking:
-			value -= absf(world.lane_of[i] - brain.lane) * tuning.lane_discipline
+			value -= absf(world.lane_of[i] - lane) * lane_discipline
 		elif not _turned_in:
-			value -= absf(world.across_of[i] - edge) * tuning.flank_discipline
-		value -= absf(depth - wanted_depth) * (8.0 if flanking else 4.0)
+			value -= absf(world.across_of[i] - edge) * flank_discipline
+		value -= absf(depth - wanted_depth) * depth_weight
 		if depth > 0.85:
 			value -= 3.0
-		value -= maxf(0.0, distance - tuning.roam_max_distance) * 0.05
-		value -= maxf(0.0, tuning.roam_min_distance - distance) * 0.15
-		for s: BotWorld.Sighting in fresh:
-			value += tuning.sighting_pull * maxf(0.0, 1.0 - s.position.distance_to(p) / 18.0) \
-					* (1.0 - (Game.time_elapsed - s.time) / tuning.sighting_sec)
+		value -= maxf(0.0, distance - farthest) * 0.05
+		value -= maxf(0.0, nearest - distance) * 0.15
+		for k: int in freshness.size():
+			value += pull * maxf(0.0, 1.0 - seen_at[k].distance_to(p) / 18.0) * freshness[k]
 		if not flanking:
-			value += (1.0 - brain.personality.aggression) * maxf(0.0, 1.0 - friends.distance_to(p) / 20.0)
+			value += company * maxf(0.0, 1.0 - friends.distance_to(p) / 20.0)
 		if value > best_score:
 			best_score = value
 			best = i
@@ -187,7 +209,7 @@ func _pick_point() -> void:
 ## The next step of the way round; once past the enemy's line, back towards the middle through the ground where they hold, then the
 ## other side.
 func _get_flank_depth() -> float:
-	var depth: float = brain.get_depth(brain.character.global_position)
+	var depth: float = brain.get_depth(brain.character.get_global_position())
 	if _turned_in:
 		if depth < FLANK_TO - FLANK_STEP:
 			_turned_in = false

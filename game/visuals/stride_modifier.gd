@@ -13,6 +13,10 @@ var stride: float = 1.0
 ## Travel direction in skeleton space (the model faces +Z).
 var direction: Vector3 = Vector3.BACK
 
+## `NeonStride`, the same sums in C++ (`PerfSwitches.native_stride`), one for all.
+static var _fast: RefCounted = null
+static var _asked: bool = false
+
 ## Thigh, calf and foot, left then right, and where the feet are at rest.
 var _bones: PackedInt32Array = []
 var _rests: PackedVector3Array = []
@@ -27,6 +31,13 @@ func _process_modification_with_delta(_delta: float) -> void:
 			for bone: StringName in leg:
 				_bones.append(skeleton.find_bone(bone))
 			_rests.append(skeleton.get_bone_global_rest(_bones[-1]).origin)
+	if PerfSwitches.native_stride:
+		if not _asked:
+			_asked = true
+			_fast = Native.make(&"NeonStride")
+		if _fast != null:
+			_fast.stretch(skeleton, _bones, _rests, direction, stride)
+			return
 	_stretch(skeleton, _bones[0], _bones[1], _bones[2], _rests[0])
 	_stretch(skeleton, _bones[3], _bones[4], _bones[5], _rests[1])
 

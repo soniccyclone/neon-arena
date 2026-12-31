@@ -6,6 +6,9 @@ extends SceneTree
 ##                           2: every function in FILES and the engine calls in `tick_probe.gd`, with their number per tick, and who
 ##                              asks the engine what, how far and with which collision mask
 ##       [--top=45]          rows of the table
+##       [--view]            a camera in the head of the first bot, as a player has one: what is out of view then costs what it costs in a game
+##       [--perf-on=NAME,.. --perf-off=NAME,..]    see game/perf/perf_switches.gd
+## "a frame, without its tick" is what is left on the processor per frame without a window: poses, shadows on the ground, smoothing between ticks.
 ## Each map also gets a fingerprint: a hash over the place, view, health and rounds of everybody after every single tick. Two versions of the game
 ## with the same one have played the very same match, to the last bit: that is how a change that must lose nothing is checked.
 ## The game's scripts hold nothing for this, so it costs a match nothing: before the match starts this rewrites their source in
@@ -38,6 +41,15 @@ class Marker extends Node:
 
 	func _physics_process(_delta: float) -> void:
 		tool._stamps[stamp] = Time.get_ticks_usec()
+
+
+## What `--view` looks through.
+class Eye extends Camera3D:
+	var of: Node3D
+
+	func _process(_delta: float) -> void:
+		global_transform = Transform3D(Basis.from_euler(Vector3(of.pitch, of.yaw, 0.0)),
+				of.get_global_transform_interpolated().origin + Vector3.UP * of.get_interpolated_view_height())
 
 
 func _initialize() -> void:
@@ -134,7 +146,17 @@ func _measure(map: String, level: int, args: Dictionary) -> void:
 	sim.base_seed = args.get("seed", "1").to_int()
 	sim.start(8)
 	var markers: Array[Node] = []
-	for row: Array in [[&"bots", -1], [&"end", (1 << 31) - 1]]:
+	if args.has("view"):
+		var eye: Eye = Eye.new()
+		eye.of = game.characters[0]
+		eye.fov = 74.0
+		eye.far = 600.0
+		eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		root.add_child(eye)
+		eye.make_current()
+		eye.of.visual.set_first_person(true)
+		markers.append(eye)
+	for row: Array in [[&"start", -(1 << 31)], [&"bots", -1], [&"end", (1 << 31) - 1]]:
 		var marker: Marker = Marker.new()
 		marker.tool = self
 		marker.stamp = row[0]
@@ -147,7 +169,8 @@ func _measure(map: String, level: int, args: Dictionary) -> void:
 	var brains_before: int = sim.brain_usec
 	var ticks: int = int(args.get("seconds", "40").to_float() * 64.0)
 	var fingerprint: int = 0
-	var parts: Array[PackedFloat64Array] = [[], [], [], []]
+	var parts: Array[PackedFloat64Array] = [[], [], [], [], []]
+	var frame_began: int = Time.get_ticks_usec()
 	for i: int in ticks:
 		var before: int = Engine.get_physics_frames()
 		await process_frame
@@ -161,17 +184,19 @@ func _measure(map: String, level: int, args: Dictionary) -> void:
 		parts[1].append(_stamps[&"end"] - _stamps[&"bots"])
 		parts[2].append(now - _stamps[&"end"])
 		parts[3].append(brains + now - _stamps[&"bots"])
+		parts[4].append(_stamps[&"start"] - frame_began)
 		fingerprint = _add_to(fingerprint, game.characters)
+		frame_began = Time.get_ticks_usec()
 	print("\n%s: %d ticks, seed %d, %d kills, fingerprint %08x" % [map, ticks, sim.base_seed, sim.kills, fingerprint & 0xffffffff])
-	print("  ms per tick                          mean  median     95%")
-	for i: int in 4:
+	print("  ms per tick                          mean  median     95%     99%    most")
+	for i: int in parts.size():
 		var list: PackedFloat64Array = parts[i]
 		var sum: float = 0.0
 		for value: float in list:
 			sum += value
 		list.sort()
-		print("  %-34s %6.3f  %6.3f  %6.3f" % [["bot brains", "characters, weapons, pickups", "physics engine, navigation", "whole tick"][i],
-				sum / ticks / 1000.0, list[ticks / 2] / 1000.0, list[int(ticks * 0.95)] / 1000.0])
+		print("  %-34s %6.3f  %6.3f  %6.3f  %6.3f  %6.3f" % [["bot brains", "characters, weapons, pickups", "physics engine, navigation", "whole tick", "a frame, without its tick"][i],
+				sum / ticks / 1000.0, list[ticks / 2] / 1000.0, list[int(ticks * 0.95)] / 1000.0, list[int(ticks * 0.99)] / 1000.0, list[-1] / 1000.0])
 	if level > 0:
 		_print_functions(ticks, args.get("top", "45").to_int())
 	for marker: Node in markers:

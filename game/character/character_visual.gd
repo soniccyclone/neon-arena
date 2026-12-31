@@ -28,7 +28,7 @@ func get_muzzle_position() -> Vector3:
 
 ## The same where it is drawn in this frame, between two physics ticks.
 func get_drawn_muzzle_position() -> Vector3:
-	return character.get_global_transform_interpolated() * character.global_transform.affine_inverse() * get_muzzle_position()
+	return character.get_global_transform_interpolated() * character.get_global_transform().affine_inverse() * get_muzzle_position()
 
 
 ## Override: build or connect here. Team and avatar can change later; see `Character.identity_changed`.

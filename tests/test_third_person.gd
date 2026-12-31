@@ -65,7 +65,10 @@ func test_shots_start_at_the_muzzle_and_land_in_the_same_place() -> void:
 			me.weapons.recoil = Vector2.ZERO
 			rig._fire_latch = true
 			await me.fired
-			await me.visual.posed
+			if outside:
+				await me.visual.posed
+			else:
+				await _frames(1) # Nobody sees the own body then, so it has no pose either (`PerfSwitches.pose_only_seen`).
 			var start: Vector3
 			if me.weapons.current.def.lightning:
 				start = Fx._bolts[posmod(Fx._next_bolt - 1, Fx.LIGHTNING_POOL)].from

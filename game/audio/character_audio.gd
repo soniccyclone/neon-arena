@@ -66,7 +66,7 @@ func _physics_process(delta: float) -> void:
 	if _character.crouching:
 		_tick_crouch_steps()
 	else:
-		_last_position = _character.global_position
+		_last_position = _character.get_global_position()
 	if _fx.is_local:
 		_tick_heartbeat(delta)
 
@@ -139,7 +139,7 @@ func _on_footstep() -> void:
 
 ## The motor emits no footstep while crouched, so count those strides here, much quieter.
 func _tick_crouch_steps() -> void:
-	var at: Vector3 = _character.global_position
+	var at: Vector3 = _character.get_global_position()
 	var moved: float = Vector2(at.x - _last_position.x, at.z - _last_position.z).length()
 	_last_position = at
 	# A large jump is a teleport.
@@ -158,9 +158,8 @@ func _step(offset_db: float) -> void:
 
 ## The arena's "Ground" mesh is grass and earth; everything else counts as hard.
 func _on_soft_ground() -> bool:
-	var from: Vector3 = _character.global_position + Vector3.UP * 0.3
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 0.8, Layers.WORLD)
-	var hit: Dictionary = _character.get_world_3d().direct_space_state.intersect_ray(query)
+	var from: Vector3 = _character.get_global_position() + Vector3.UP * 0.3
+	var hit: Dictionary = Hitscan.cast_world(_character, from, from + Vector3.DOWN * 0.8)
 	if hit.is_empty():
 		return false
 	var body: Node = hit.collider as Node
@@ -198,7 +197,7 @@ func _on_damaged(_amount: float, _attacker: Character, _from: Vector3, _headshot
 func _on_respawned() -> void:
 	_mid_played = true
 	_heartbeat_left = 0.0
-	_last_position = _character.global_position
+	_last_position = _character.get_global_position()
 	_play(SoundBank.RESPAWN, -10.0)
 
 
@@ -218,5 +217,5 @@ func _play(stream: AudioStream, volume_db: float, source: Callable = Callable())
 	if _fx.is_local:
 		Fx.play_flat(stream, volume_db, &"SFX", 0.04)
 	else:
-		var at: Vector3 = source.call() if source.is_valid() else _character.global_position + Vector3.UP * 1.3
+		var at: Vector3 = source.call() if source.is_valid() else _character.get_global_position() + Vector3.UP * 1.3
 		Fx.play_at(stream, at, volume_db, 0.05)

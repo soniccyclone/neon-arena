@@ -34,7 +34,7 @@ func score() -> float:
 	if brain.target == null:
 		return 0.0
 	# A flanker keeps going past enemies too far off to rush, all the faster when they shoot at it.
-	if brain.is_flanking() and brain.target.position.distance_to(brain.character.global_position) > brain.tuning.flank_ignore_range:
+	if brain.is_flanking() and brain.target.position.distance_to(brain.character.get_global_position()) > brain.tuning.flank_ignore_range:
 		return 0.0
 	return 3.0
 
@@ -49,7 +49,7 @@ func think() -> void:
 	var target: BotContact = brain.target
 	if target == null:
 		return
-	var distance: float = brain.character.global_position.distance_to(target.position)
+	var distance: float = brain.character.get_global_position().distance_to(target.position)
 	var wanted: float = brain.tuning.rifle_preferred_range if brain.gun.is_on_rifle() else brain.tuning.preferred_range
 	wanted *= brain.personality.range_scale
 	wanted *= 1.35 - 0.7 * brain.personality.aggression
@@ -107,7 +107,7 @@ func tick(_delta: float) -> void:
 		if brain.nav.is_walkable(away, 0.9):
 			direction += away
 	elif _is_perched():
-		var back: Vector3 = brain.perch.get_place() - brain.character.global_position
+		var back: Vector3 = brain.perch.get_place() - brain.character.get_global_position()
 		back.y = 0.0
 		if back.length() > PERCH_RADIUS:
 			direction = direction * 0.3 + back.normalized()
@@ -127,11 +127,11 @@ func _is_unnoticed(target: BotContact, distance: float) -> bool:
 
 
 func _charge(target: BotContact) -> void:
-	var distance: float = brain.character.global_position.distance_to(target.position)
+	var distance: float = brain.character.get_global_position().distance_to(target.position)
 	var ahead: Vector3 = brain.flat_direction_to(target.position)
 	var knee: Vector3 = Vector3.UP * 0.6
-	if distance < 5.0 and absf(target.position.y - brain.character.global_position.y) < 0.6 \
-			and not brain.senses.is_blocked(brain.character.global_position + knee, target.position + knee):
+	if distance < 5.0 and absf(target.position.y - brain.character.get_global_position().y) < 0.6 \
+			and not brain.senses.is_blocked(brain.character.get_global_position() + knee, target.position + knee):
 		# Close enough to run straight at them; stop before running into them.
 		brain.move = ahead if distance > 1.1 else _get_side_direction()
 	else:

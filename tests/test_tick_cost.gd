@@ -4,7 +4,7 @@ extends TestBase
 ## tick what it could ask now and then: `tools/tick_profile.gd` tells what (see "Where the time of a tick goes" in docs/ARCHITECTURE.md).
 
 const PROFILE: Array[String] = ["--headless", "--fixed-fps", "64", "-s", "tools/tick_profile.gd", "--", "--map=arena", "--seconds=15", "--level=2",
-		"--top=1000"]
+		"--top=1000", "--perf-off=native_motor,native_bots"] # What C++ asks cannot be counted here; the scripts go the same way.
 ## About half as many again as in ticket #64.
 const LIMITS: Dictionary[String, float] = {
 	"engine: move_and_slide": 16.5,

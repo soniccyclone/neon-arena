@@ -34,6 +34,10 @@ func get_label() -> String:
 	return "perch"
 
 
+func is_calm() -> bool:
+	return true
+
+
 func reset() -> void:
 	_drop()
 	_next_search = 0.0
@@ -108,7 +112,7 @@ func tick(_delta: float) -> void:
 
 ## Not a floor below it either.
 func _is_on_point() -> bool:
-	var off: Vector3 = brain.character.global_position - get_place()
+	var off: Vector3 = brain.character.get_global_position() - get_place()
 	return absf(off.y) < 1.2 and Vector2(off.x, off.z).length() < ON_POINT
 
 
@@ -128,7 +132,7 @@ func _check() -> void:
 	if _point < 0:
 		return
 	var tuning: BotTuning = brain.tuning
-	var me: Vector3 = brain.character.global_position
+	var me: Vector3 = brain.character.get_global_position()
 	if _since < 0.0:
 		if me.distance_to(get_place()) < 1.0:
 			_since = brain.now
@@ -157,7 +161,7 @@ func _pick() -> void:
 	var spots: BotVantages = world.vantages
 	var tuning: BotTuning = brain.tuning
 	var team: int = brain.character.team
-	var me: Vector3 = brain.character.global_position
+	var me: Vector3 = brain.character.get_global_position()
 	var front: Vector3 = world.get_front(team)
 	# With nothing better than the machine gun it stays farther back.
 	var line: float = tuning.vantage_depth if BotRole.is_armed_for(brain.role, brain.character.weapons) else tuning.vantage_depth - 0.12
@@ -194,13 +198,13 @@ func _watch() -> void:
 	if brain.now >= _next_glance:
 		_next_glance = brain.now + brain.rng.randf_range(0.9, 2.2)
 		_glance = brain.rng.randf_range(-0.8, 0.8)
-		var seen: BotWorld.Sighting = brain.world.get_sighting_ahead(brain.character.team, brain.character.global_position, facing, 5.0)
+		var seen: BotWorld.Sighting = brain.world.get_sighting_ahead(brain.character.team, brain.character.get_global_position(), facing, 5.0)
 		if seen != null:
 			_glance = facing.signed_angle_to(brain.flat_direction_to(seen.position), Vector3.UP) + brain.rng.randf_range(-0.1, 0.1)
 	brain.aim.look_along(facing.rotated(Vector3.UP, _glance))
 	if brain.now >= _next_shift:
 		_next_shift = brain.now + brain.rng.randf_range(1.4, 3.0)
-		var back: Vector3 = get_place() - brain.character.global_position
+		var back: Vector3 = get_place() - brain.character.get_global_position()
 		back.y = 0.0
 		_shift = back.normalized() if back.length() > 0.8 else facing.rotated(Vector3.UP, PI * (0.5 if brain.rng.randf() < 0.5 else -0.5))
 		if not brain.nav.is_walkable(_shift, 1.0):

@@ -31,11 +31,68 @@ env:
   GODOT_BASE: https://github.com/godotengine/godot/releases/download
 
 jobs:
+  # The C++ part of the game (native/) for macOS, which only a Mac can build. The job below does the others.
+  native-macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: 3.x
+
+      - name: Cache the C++ object files
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/neon-arena-native
+          key: native-macos-${{ hashFiles('native/**', 'tools/native_build.sh') }}
+          restore-keys: native-macos-
+
+      - name: Build the C++ part for macOS
+        run: |
+          python -m pip install scons==4.9.1
+          tools/native_build.sh macos release
+          lipo game/native/bin/libneon_native.macos.template_release.universal.dylib -verify_arch arm64 x86_64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-macos
+          path: game/native/bin/*.dylib
+          if-no-files-found: error
+
   release:
+    needs: native-macos
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+
+      # Before the import, which is where Godot learns of the library.
+      - name: Cache the C++ object files
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/neon-arena-native
+          key: native-linux-${{ hashFiles('native/**', 'tools/native_build.sh') }}
+          restore-keys: native-linux-
+
+      - name: Build the C++ part for Linux and Windows
+        env:
+          NATIVE_CONTAINER: 1
+        run: |
+          tools/native_build.sh linux debug
+          tools/native_build.sh all release
+
+      - name: Fetch the C++ part for macOS
+        uses: actions/download-artifact@v4
+        with:
+          name: native-macos
+          path: game/native/bin
+
+      - name: List the C++ libraries
+        run: |
+          tools/native_build.sh list
+          for entry in linux.debug linux.release windows.release macos.release; do grep "^$entry" game/native/bin/neon_native.gdextension; done
 
       - name: Cache Godot and its export templates
         id: cache
@@ -91,7 +148,15 @@ jobs:
           mkdir -p build/linux build/windows build/macos dist
           godot --headless --path . --export-release Linux build/linux/neon-arena.x86_64
           godot --headless --path . --export-release Windows build/windows/neon-arena.exe
-          godot --headless --path . --export-release macOS build/macos/neon-arena-macos.zip
+          godot --headless --path . --export-release macOS build/macos/neon-arena-macos.zip 2>&1 | tee macos.log
+          # The C++ part is with each of them, runs in the one that can run here, and is signed where it has to be.
+          test -s build/linux/libneon_native.linux.template_release.x86_64.so
+          test -s build/windows/libneon_native.windows.template_release.x86_64.dll
+          unzip -l build/macos/neon-arena-macos.zip | grep 'Frameworks/libneon_native.macos'
+          if grep "CodeSign failed" macos.log; then exit 1; fi
+          chmod +x build/linux/neon-arena.x86_64
+          timeout 60 build/linux/neon-arena.x86_64 --headless -- --autotest --frames=60 | tee linux.log
+          grep "C++ part: linux release, works" linux.log
           test -s build/linux/neon-arena.x86_64
           test -s build/windows/neon-arena.exe
           test -s build/macos/neon-arena-macos.zip

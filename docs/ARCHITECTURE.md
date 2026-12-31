@@ -23,6 +23,8 @@ game/levels/              greybox.* (code-built test level), test_range.* (weapo
 game/net/                 net.gd (autoload Net) and the rest of LAN multiplayer. See Networking
 game/bots, match, maps, visuals, ui, audio, debug    see the sections below
 game/sandbox/             developer tools: test map, bot directives, recipes, console, menu, overlays. See Sandbox
+game/native/              native.gd, the way to the C++ part; bin/ holds its libraries (built, not committed)
+native/                   the C++ part itself. See The C++ part
 sandbox/recipes/          saved test situations, one JSON file each
 assets/audio, assets/fonts   sounds (tools/gen_audio.py), music, , PT Sans (OFL)
 tests/                    run_tests.gd, test_base.gd (helpers), test_*.gd, e2e/ (scripted playthrough), net/ (one machine of tools/net_test.py)
@@ -74,6 +76,22 @@ a proportionally slower walk on the ground. Set `yaw` before calling `move_towar
 acceleration with a 0.76 m/s wish cap (air-strafing works), a landing-tick jump skips friction, crouching in
 the air lifts the feet, 0.45 m step up and down, sprint only with forward input. The hull is a cylinder with zero
 margin; do not swap in a capsule, stepping depends on the sharp rim. There is no fall damage.
+
+*Who moves the body.* The rules exist twice, in script (`CharacterMotor`, `CharacterDodge`, `CharacterSlide`, `CharacterStamina`) and in C++ (`NeonMotor`), and give the same to the last
+bit. Where the library is there the C++ runs (`native_motor`): one call per tick, then the script side has only the signals and what others read (`sprinting`, `crouching`, `stamina.value`,
+`dodge_direction`, ...). **Change a rule in both**; `tests/test_native_motor.gd` compares them. To look at the motor's own variables use `motor.show()`, which fetches them.
+With `native_characters` the rest of the tick is in that call too (`NeonMotor.run`, neon_motor_run.cpp): the view, eye height, a weapon that is only held, the sea. The script is called for what is rare: a trigger, a
+reload, a change of weapon, sights, taking something from the ground.
+With `native_mover` (on; off, `perf_switch native_mover 0`, is the engine's mover) the body is not moved by `move_and_slide` either, as long as nothing is in the way (`NeonMover`):
+
+1. The straight move is tried once, 2 mm above the floor it stands on, along that floor. In the air that is all.
+2. A ray asks whether the floor goes on in the same plane; if not, one contact test finds the next. The hull is put down onto it, at the distance `move_and_slide` keeps.
+3. If something is in the way it is tried once more 15 mm higher, for the bumps of a meadow.
+4. Anything else is left to `move_and_slide` and the step rules, as ever: a wall, a step, an edge, a landing, a take-off, a steep place, somebody's head, a body put somewhere.
+
+A step-up that fails is tried once more 5 mm lower, but not at a plain wall. Whoever skips a try to save time: play some hundred matches that make it all the same and see that it never leads anywhere. On slopes and at round edges it does.
+
+The questions are asked with `body_test_motion`, not `cast_motion`: that one ignores whatever the hull already touches, and a map is a few large bodies.
 A jump is 1.5 m high (`jump_height`) and lasts 0.77 s on level ground. So a plain jump gets over or onto anything up to 1.5 m, which includes the
 low cover of the arena (1.35 to 1.5 m), and a crouch-jump, which pulls the feet up by another 0.55 m, up to 2.05 m. That is on purpose, also at
 bunny-hopping speed: clearing cover costs no speed (`test_vault.gd`).
@@ -424,7 +442,7 @@ material name are in `CheapMaterials.FINISH`. Sun and ambient are the global sha
 the light baked into the map. In this renderer shaders see display (sRGB) colours, while glTF `COLOR_0` is linear, so
 the shaders convert it. Culling is forced on because the GLBs mark everything double-sided.
 
-- `BlobShadow` (child of every `AvatarVisual`): one ray down per frame, a disc on the ground's slope, faded by height.
+- `BlobShadow` (child of every `AvatarVisual`): one ray down per frame while it is in the picture and the feet move, a disc on the ground's slope, faded by height.
 - `Fx.make_halo(size, color)`: additive camera-facing glow (`halo.gdshader`), used by the lighthouse lamp in `beacon.gd`.
 - `Fx.shockwave(at, radius, color)`: a flash and a ring that runs out to `radius` (`shockwave.gdshader`; the height of its wall and the size of the flash grow with the radius), from a pool of four, without lights.
 - `Fx.splash(at)`: a burst of drops and a ring on the water (`splash.gd`), from a pool of three, two draw calls each.
@@ -579,20 +597,35 @@ card made no difference that could be told from noise at 550 fps.
 64 times a second everything of a match is worked out: 16 bodies, 15 bots, weapons, pickups. On a slow processor that is what the frame rate hangs on, so it is
 kept cheap. Bots-only match of 16, milliseconds per tick, headless on a desktop processor, mean of three seeds (dearest 5 % of the ticks behind the stroke):
 
-| | arena, before #64 | arena, now | rooftops, before #64 | rooftops, now |
+| | arena, before #64 | arena, before #71 | rooftops, before #64 | rooftops, before #71 |
 |---|---|---|---|---|
 | bot brains | 0.50 / 0.93 | 0.41 / 0.69 | 0.53 / 1.09 | 0.42 / 0.77 |
 | characters, weapons, pickups | 1.11 / 1.46 | 0.88 / 1.13 | 0.94 / 1.26 | 0.72 / 0.96 |
 | physics engine, navigation | 0.19 / 0.23 | 0.07 / 0.08 | 0.20 / 0.23 | 0.07 / 0.08 |
 | whole tick | 1.80 / 2.35 | 1.35 / 1.75 | 1.66 / 2.31 | 1.21 / 1.63 |
 
-A small laptop on battery takes about four and a half times as long.
+Since the first two stages of #71 the whole tick is 1.22 / 1.60 on the arena and 1.10 / 1.46 on the rooftops (measured against 1.38 / 1.78 and 1.23 / 1.66 on the same day).
+With moving in C++ (stage 4 of #71, `native_motor` and `native_mover`) it is 0.82 / 1.20 and 0.85 / 1.25 (against 1.28 / 1.67 and 1.16 / 1.55 on that day); characters, weapons and pickups are 0.38 and 0.39 of it, the bots' brains as much again.
+With the rest of the tick in C++ (stage 5, against 0.75 / 1.06 on both maps on that day) it is 0.63 / 0.91 and 0.62 / 0.92: bots 0.25, characters, weapons and pickups 0.31, the physics engine 0.07.
 
-**What is left.** `move_and_slide` costs 25 to 40 µs a body, by far the most of anything, and most of it is the engine trying the hull against the map. A ray
-or an overlap test costs 1 to 2 µs, a function call in GDScript 0.1 µs, a path 50 to 150 µs. The dearest single calls are bots measuring a jump
-over cover (up to about 1.5 ms) and picking a place to go (up to 1 ms); each comes a few times a second, and they make the dearest ticks.
+A small laptop on battery takes about five times as long.
+
+**What is left.** `move_and_slide` costs 25 to 40 µs a body on the maps, most of it the engine trying the hull against the map; with `native_mover` on 96 to 97 of 100 moves do without it (see Movement). A ray
+or an overlap test costs 1 to 2 µs, a function call in GDScript 0.1 µs, a path 50 to 150 µs. The dearest single calls of bots are measuring a jump
+over cover (up to about 0.5 ms, cut into pieces) and picking a place to go (up to 0.4 ms); no two of them come in the same tick (`BotTurns`).
+
+**Switches.** Whatever was done for speed and somebody might see or feel has a switch in `game/perf/perf_switches.gd`: `-- --perf-off=NAME,NAME --perf-on=NAME` (or `all`) on the
+command line, `perf_switch NAME 0|1` in the console, at any time and without a restart. The performance report names those that are not as they come. What each does, saves and changes, and what was
+done without a switch because it changes nothing: [research/performance/CHANGELOG.md](research/performance/CHANGELOG.md).
 
 **What keeps it cheap.**
+
+- In code that runs per tick or frame, engine properties are read through their getters (`get_global_position()`, `get_velocity()`) and once per function. By name (`global_position`) a read costs two to four times as much.
+- A body that stands still is not tried against the map again (`CharacterMotor._is_at_rest`): after two moves that left it exactly as it was, with no enemy within 1.6 m, and for at most
+  half a second, then it is tried once more. Any speed, a new place, another hull (`wake()`) ends it. Dead bodies too.
+- A body out of the picture, or the own one in first person, is not animated (`AvatarVisual._is_seen`, `InView`). What happens to it meanwhile is kept (`_request`) and caught up with in the
+  frame that shows it again. So whatever starts something in the animation tree has to go through `_request`, `visual.posed` is not emitted for a body nobody sees, and code that asks `InView` runs after the camera
+  (`process_priority` of at least `InView.AFTER_CAMERA`).
 
 - Bots think and look at random moments (`BotBrain._activate`), so that they do not all do it in the same tick. Anything new that is dear goes there, not into `tick()`.
 - Ask first whether anybody wants the answer, then work it out: `BotVault.is_due`, `BotGrab._find`, `WeaponPickup._physics_process`.
@@ -614,9 +647,84 @@ godot --headless --path . --fixed-fps 64 -s tools/tick_profile.gd -- --level=0|1
 godot --headless --path . -s tools/lag_trace.gd -- --slow=4.4 --frame-ms=11 --hitch-ms=100 --limit=3
 ```
 
+`tools/match_fingerprint.gd` plays seeded matches and prints hashes over everything that happens, sounds and looks in them; `tools/move_compare.gd` compares every move of a player and
+`tools/ledge_compare.gd` steps, ledges, gaps and seams, with other switches or another version. Use them to prove that a change changes nothing. `--view` gives the profile a camera in the head of a bot.
+
 The first says what each part, script or function costs per tick (more with a higher level; level 2 also who asks the engine what, how often and how far) and prints a fingerprint of the match: a change that is to lose nothing must
 leave it as it is, for several seeds and on both maps. The second pretends to be a slow processor, holds up a frame now and then and shows the frames that follow.
+For the mover in C++: `tools/mover_proof.gd` plays the same inputs with both movers and sets everything a player could notice side by side, `tools/mover_soak.gd` lets a crowd do anything at
+all for as long as asked and looks for whoever is in or through the map, `tools/move_bench.gd` gives time and questions to the engine per situation.
 `tests/test_tick_cost.gd` counts what the bots ask of the engine, `tests/test_movement_record.gd` compares every move of a player with a recording.
+
+## The C++ part
+
+`native/` holds C++ classes that the scripts use through Godot's extension interface (GDExtension). It is for what runs for everybody in every tick.
+The engine is the official one and is not rebuilt.
+
+```
+tools/native_build.sh                    # linux, debug and release: to play and test here
+tools/native_build.sh windows release    # or all, macos (only on a Mac), clean (back to the scripts alone)
+godot --headless --path . -s tools/native_bench.gd
+```
+
+| where | what |
+|---|---|
+| `native/src/` | the classes; `register_types.cpp` lists them |
+| `native/godot-cpp.version` | the C++ bindings (godot-cpp), pinned to a commit. Fetched into the cache, not a submodule: every worktree and clone would have to fetch it again |
+| `native/build_profile.json` | the engine classes that C++ may use. Few of them keep a first build at seconds |
+| `native/Containerfile` | compilers for a machine without them, and for the release |
+| `game/native/native.gd` | `Native`: the only way from the scripts to the classes |
+| `game/native/bin/` | the libraries and the list of them for Godot. Ignored by git |
+| `~/.cache/neon-arena-native/` | what is downloaded and compiled, shared by all worktrees. May be deleted |
+
+**The game runs without it.** The library is missing in a fresh clone, or where nobody built it. So no script names a C++ class, which would not
+compile then; it calls `Native.make(&"NeonThing")` once, keeps the object, and does the work itself when that is null. `--no-native` turns the library off,
+to compare. The build writes `neon_native.gdextension` with only the libraries that are there, because Godot logs an error for one that is listed and missing;
+without a build there is no such file and no error. The first line of the game's log and the performance report say what runs: `C++ part: linux release, works`.
+
+**Libraries are built, not committed.** Every change would add some 1.5 MB to the history, two tickets with C++ would conflict in files that cannot be merged, and the
+one for macOS cannot be made here. `ticket.sh start`, `play` and `merge` build (nothing changed: 0.05 s); in the main folder run the script after a pull. A library left over from
+before a pull is not used if `INTERFACE` has gone up.
+
+**A new class**
+
+1. `native/src/neon_thing.h/.cpp`, `GDCLASS(NeonThing, godot::RefCounted)`, methods bound in `_bind_methods`; one line in `register_types.cpp`.
+2. An include `godot_cpp/classes/x.hpp` that is not found: add the class to `native/build_profile.json`.
+3. Methods added, removed or changed: `INTERFACE` up by one, in `neon_native.h` and `native.gd`.
+4. In script `Native.make(&"NeonThing")` and the same thing in script for null.
+5. A test that compares both (`tests/test_native.gd`, `tests/test_native_motor.gd`, `tests/test_native_match.gd`). A script's `float` is a `double`, the parts of a `Vector3` are single: keep that in C++ and the results are the
+   same to the last bit, as the profile's fingerprint wants them. `-ffp-contract=off` is set for that reason.
+6. `tools/native_build.sh`, then the tests, also after `tools/native_build.sh clean`.
+
+**What it gains** (desktop, release build; the same to the last bit; `tools/native_bench.gd`)
+
+| | script | C++ |
+|---|---|---|
+| friction, acceleration, limit for 16 characters | 1.94 µs | 0.19 µs |
+| a ray, `intersect_ray` | 1.10 µs | 1.09 µs |
+| the same with a `RayCast3D` | 0.67 µs | 0.65 µs |
+| a hull tried against the map, `body_test_motion` | 0.91 µs | 0.89 µs |
+
+A call from a script into C++ costs 0.05 µs (0.1 in `godot` itself), one from C++ to the engine under 0.01. So sums gain ten times and questions to the engine nothing: C++ pays
+where it saves questions or does much between them, with one call for everybody instead of one each.
+
+**What runs in C++.** The state stays in the scripts, so that everybody finds it where it always was; C++ reads and writes it by name (`NeonNames` holds the names ready made) and calls the script for what is rare,
+before it has changed anything. So each can be turned over in the middle of a match (`PerfSwitches`). A name that changes in a script has to change in `neon_names.h`.
+
+| class | does | instead of | switch |
+|---|---|---|---|
+| `NeonMotor` | moving; with `run` the whole tick of a living character | `CharacterMotor` and its parts; `Character._physics_process` | `native_motor`, `native_characters` |
+| `NeonMover` | moves a body that meets nothing new | the engine's `move_and_slide` | `native_mover` |
+| `NeonBot` | the ordinary tick of a bot: roaming, following its way, turning its view, keeping off edges and team mates, which enemies are worth a look | `BotBrain._physics_process`, `BotRoam.tick`, `BotNav.follow`, `adjust` and `keep_ashore`, `BotAim.tick`, the loop of `BotSenses.tick` | `native_bots` |
+| `NeonPickupWatch` | a node in each `WeaponPickup`: its clocks, and whether anybody is near | `WeaponPickup._physics_process` | `native_pickups` |
+| `NeonStride` | longer steps for runners, per drawn frame | `StrideModifier` | `native_stride` |
+
+**Change one, change the other.** `tests/test_native_match.gd` plays the same match in C++, in script, and changing over all the time, and wants the same to the last bit; `tools/match_fingerprint.gd` does it for longer
+(`--perf-off=native_bots`, `--flip=native_bots`). Decisions of bots (`_think`, `score`, all behaviours but roaming) are in script alone. A bot's skill and tuning are read at the start of a life and once a second.
+Two traps: `[]` on a packed array that is not `const` makes a copy of it, so read with `ptr()`; and random numbers have to be drawn in the same order, which C++ does not promise within one expression.
+
+**The release workflow** builds Linux and Windows in the container (an old system, so that the library runs on others: one built here wants a glibc as new as here), macOS on a Mac in a job of
+its own, and puts all three into `game/native/bin` before the import. It stops if one is missing from a download or was not signed.
 
 ## Networking
 
@@ -902,6 +1010,7 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `pickup <weapon> [place]`, `pad <weapon> <respawn_sec> [place]`, `pickup_clear` | C |
 | *`timescale`* `x`, `pause [0/1]`, `step [ticks]` | C |
 | `net_stats` | in a net match: ping and how smoothly the others' states arrive; no cheat |
+| `perf_switch [name] [0/1]` | what was done for speed and might show, one by one (`PerfSwitches`); alone it lists them; no cheat |
 | `third_person [0/1]` | the view over the shoulder, like P; no cheat |
 | `freecam [0/1]` | C; the movement keys fly, Space up, Ctrl down, Shift faster |
 | `show <hitboxes/reach/damage/speed/distance/roles> [0/1]`, `damage_reset` | C |
@@ -929,7 +1038,15 @@ game calls `App.take_mouse()`.
 ## Bots
 
 `game/bots/`. `BotBrain` (child of a Character, `difficulty` set before adding) owns the helpers and runs a
-utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins, and its `tick()` steers each physics tick.
+utility selector: at every decision the `BotBehaviour` with the highest `score()` wins, and its `tick()` steers each physics tick.
+
+- **When a bot thinks.** Aiming, steering, pressing keys and shooting run in every tick; looking about every 0.11 s (`sense_interval`); decisions (`_think`) every 0.2 s (`think_interval`). A target that dies or
+  goes out of sight makes it think in the same tick. With the switch `bots_think_when_due` (off) behaviours that say `is_calm()` decide every 0.4 s (`calm_think_interval`), and whatever happens to a bot calls
+  `BotBrain.think_soon()`: an enemy noticed or heard, a hit, the goal reached or out of reach. A new kind of event has to call it too, or calm bots notice it up to 0.4 s late.
+- **Turns** (`BotTurns`, one in `BotWorld`). At most 2 decisions per tick, and one dear search: a place to go to, cover, a jump over cover (24 hull tries per tick, so measuring a long line takes several ticks), a review of a squad. Whoever finds no
+  room waits for the next tick, first come, first served. Only the answer to an enemy who has been noticed or lost waits for nobody (`BotBrain.react`), so reactions do not depend on how much the others think. It counts thoughts and not time, so a seeded match stays the same on every machine. Ask `brain.may_search()` before a new dear search and
+  return if it says no: the brain decides again when it is its turn. Do not have a refused bot ask again only at its next ordinary decision: it loses its place in the queue, and with many waiting nobody gets anywhere.
+- Switches: `bots_take_turns` (on), `bots_think_when_due` and `bots_share_sight` (off). `tools/bot_compare.gd` plays sets of seeded matches and compares how bots do in them: kills, hits, reactions, roles, weapons, stuck and still time.
 
 | behaviour | score | when |
 |---|---|---|
@@ -987,7 +1104,7 @@ utility selector: every 0.2 s the `BotBehaviour` with the highest `score()` wins
   Only bots on the way somewhere do it, never those that hold a position. They do not crouch-jump.
 - Edges: `BotNav.keep_ashore` has the last word on every step, on maps with a `KillZone.drop_level` (the sea of the arena, the street below the rooftops). It looks where the bot is about
   to be (0.22 s ahead, or where a jump comes down) and, with no ground above that level, turns it back or along the edge. A run-up to a jump over cover that strays towards an edge is given up. Not while the bot
-  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. One or two rays per bot and tick. Players are never held back.
+  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. `BotGround`, a chart of the ground in half-metre squares, made once per map on a worker thread from the navmesh and from the faces of the map that a ray from above meets, answers nearly everywhere; only at edges it takes a ray or two, and where there is floor for 3.5 m all around, the bot looks only every 0.1 s. Players are never held back.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.

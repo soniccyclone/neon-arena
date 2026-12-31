@@ -32,6 +32,7 @@ static func get_rows() -> Array[Array]:
 		["screen", _get_screen()],
 		["game", "Neon Arena %s, %s" % [get_version(), "debug build" if OS.is_debug_build() else "release build"]],
 		["engine", "Godot %s, %s" % [version.string, RenderingServer.get_current_rendering_method()]],
+		["C++ part", Native.describe()],
 	]
 	return rows
 
@@ -51,6 +52,7 @@ static func get_settings(window: Window, vsync_mode: int, max_fps: int) -> Array
 		["field of view", "%.0f" % UserSettings.fov],
 		["antialiasing (MSAA)", ["off", "2x", "4x", "8x"][window.msaa_3d]],
 		["ticks", "%d a second, at most %d per frame" % [Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame]],
+		["speed switches", "as they come" if PerfSwitches.get_changed().is_empty() else PerfSwitches.get_changed()],
 	]
 
 

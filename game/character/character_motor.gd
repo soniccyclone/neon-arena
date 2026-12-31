@@ -3,6 +3,9 @@ extends RefCounted
 ## Source-style movement for a Character: friction with stop speed, wish-speed acceleration,
 ## capped air acceleration (air-strafing), buffered jump, crouch hull, step up/down. Slides and dodge
 ## rolls take over the horizontal part while they last.
+##
+## The same rules exist twice: here with CharacterDodge, CharacterSlide and CharacterStamina, and in C++ (`NeonMotor`, native/src/neon_motor*.cpp), which
+## runs where the library is there (`PerfSwitches.native_motor`). Change one, change the other: tests/test_native_motor.gd holds them against each other.
 
 const WALKABLE_SNAP_MARGIN: float = 0.05
 ## A step-up moves at least this far forward. The hull's bottom rim is slightly rounded, so a
@@ -15,6 +18,11 @@ const SPRINT_MARGIN: float = 0.1
 const FLOAT_DRAG: float = 10.0
 const FLOAT_LIFT: float = 45.0
 const FLOAT_HEIGHT: float = 0.12
+## A body that stands still is not tried against the map again (`_is_at_rest`) before anything can have changed: after so many moves in a row
+## that left everything exactly as it was, with no enemy this near, and for so many ticks (in a sandbox the floor itself may go).
+const REST_AFTER: int = 2
+const REST_ALONE: float = 1.6
+const REST_TICKS: int = 32
 
 var dodge: CharacterDodge
 
@@ -33,6 +41,13 @@ var _thrown_limit: float = 0.0
 var _throw_dir: Vector3 = Vector3.ZERO
 var _throw_speed: float = 0.0
 var _throw_left: float = 0.0
+## Moves in a row that changed nothing, where, and the ticks since that were spared.
+var _still_moves: int = 0
+var _still_at: Transform3D = Transform3D.IDENTITY
+var _still_normal: Vector3 = Vector3.ZERO
+var _rested: int = 0
+## `NeonMotor`, or null: then the scripts do it. While there is one it holds the state, and the variables above are out of date until `show`.
+var _fast: RefCounted = null
 
 
 func _init(body: Character) -> void:
@@ -42,29 +57,118 @@ func _init(body: Character) -> void:
 	dodge = CharacterDodge.new(body)
 	body.floor_max_angle = deg_to_rad(_tuning.max_slope_deg)
 	body.floor_snap_length = _tuning.step_height
+	choose()
+
+
+## C++ or script, as the switches say; also in the middle of a match. A roll, a throw or a held key goes on.
+func choose() -> void:
+	var wanted: bool = PerfSwitches.native_motor and Native.is_available()
+	if wanted and _fast == null:
+		_fast = Native.make(&"NeonMotor")
+		_fast.setup(_body, _body.weapons, dodge, _body.stamina, _tuning, _body._hull, _body.floor_max_angle)
+		_fast.set_side(_body.team, _body.alive)
+		_fast.set_state(_get_state())
+		_fast.setup_run(_body.intent, _body.weapons.aim, KillZone)
+	elif not wanted and _fast != null:
+		show()
+		leave()
+		_fast = null
+	if _fast != null:
+		_fast.set_switches(PerfSwitches.native_mover, PerfSwitches.rest_while_turning)
+	_body.stamina.fast = _fast
+	_body.fast = _fast if PerfSwitches.native_characters else null
+
+
+## Another team, or dead, or alive again.
+func note_side() -> void:
+	wake()
+	if _fast != null:
+		_fast.set_side(_body.team, _body.alive)
+
+
+## The body leaves the match.
+func leave() -> void:
+	if _fast != null:
+		_fast.leave()
+
+
+## Everything that lasts from tick to tick, in the order of `NeonMotor::get_state`.
+func _get_state() -> PackedFloat64Array:
+	var way: Vector3 = _body.dodge_direction
+	var stamina: CharacterStamina = _body.stamina
+	return [_jump_was_held, _jump_buffer, _step_distance, _launched, _thrown_limit, _throw_dir.x, _throw_dir.y, _throw_dir.z, _throw_speed, _throw_left,
+			_still_moves, _rested, stamina.value, stamina._refill_wait, stamina.exhausted,
+			_slide.active, _slide._time, _slide._cooldown, _slide._requested, _slide._crouch_was_held,
+			dodge.active, dodge.progress, dodge._since_end, dodge._entry_speed, dodge._exit_speed, dodge._speed, dodge._flew, dodge._ticks, dodge._tick,
+			way.x, way.y, way.z, _body.dodge_cut_short, _body.wants_sprint]
+
+
+## Brings the variables of the scripts up to date, for tests and for changing over. Returns itself.
+func show() -> CharacterMotor:
+	if _fast == null:
+		return self
+	var state: PackedFloat64Array = _fast.get_state()
+	_jump_was_held = state[0] != 0.0
+	_jump_buffer = state[1]
+	_step_distance = state[2]
+	_launched = state[3] != 0.0
+	_thrown_limit = state[4]
+	_throw_dir = Vector3(state[5], state[6], state[7])
+	_throw_speed = state[8]
+	_throw_left = state[9]
+	_still_moves = 0
+	_rested = int(state[11])
+	_body.stamina._refill_wait = state[13]
+	_slide.active = state[15] != 0.0
+	_slide._time = state[16]
+	_slide._cooldown = state[17]
+	_slide._requested = state[18] != 0.0
+	_slide._crouch_was_held = state[19] != 0.0
+	dodge._since_end = state[22]
+	dodge._entry_speed = state[23]
+	dodge._exit_speed = state[24]
+	dodge._speed = state[25]
+	dodge._flew = state[26] != 0.0
+	dodge._ticks = int(state[27])
+	dodge._tick = int(state[28])
+	return self
 
 
 func reset() -> void:
+	if _fast != null:
+		_fast.reset()
+		return
 	_jump_buffer = 0.0
 	_jump_was_held = false
 	_step_distance = 0.0
 	_launched = false
 	_thrown_limit = 0.0
 	_throw_left = 0.0
+	_still_moves = 0
 	_slide.reset()
 	dodge.reset()
+
+
+## The next tick tries the body against the world again, however still it stands.
+func wake() -> void:
+	_still_moves = 0
+	if _fast != null:
+		_fast.wake()
 
 
 ## Takes the body off the ground. From there on it has its normal air control, dodges included, which for a moment
 ## can bend and speed up the throw but not brake it.
 func knock_back(impulse: Vector3) -> void:
+	if _fast != null:
+		_fast.knock_back(impulse)
+		return
 	_slide.cancel()
 	dodge.cancel(_tuning.run_speed)
-	var flat: Vector3 = Vector3(_body.velocity.x, 0.0, _body.velocity.z)
+	var flat: Vector3 = Vector3(_body.get_velocity().x, 0.0, _body.get_velocity().z)
 	var push: Vector3 = Vector3(impulse.x, 0.0, impulse.z)
 	flat += push - push.normalized() * minf(0.0, flat.dot(push.normalized()))
 	flat = flat.limit_length(_tuning.knockback_max_speed)
-	_body.velocity = flat + Vector3.UP * maxf(_body.velocity.y, impulse.y)
+	_body.velocity = flat + Vector3.UP * maxf(_body.get_velocity().y, impulse.y)
 	_thrown_limit = flat.length()
 	_launched = impulse.y > 0.0
 	_throw_dir = push.normalized()
@@ -75,6 +179,11 @@ func knock_back(impulse: Vector3) -> void:
 
 
 func tick(intent: CharacterIntent, delta: float) -> void:
+	if _fast != null:
+		var stamina: CharacterStamina = _body.stamina
+		stamina.value = _fast.tick(intent.move, intent.yaw, intent.jump, intent.crouch, intent.sprint, intent.dodge, _body.weapons.aim.progress, delta,
+				stamina.value, stamina.exhausted, _body.crouching, _body.sprinting)
+		return
 	var grounded: bool = _body.is_on_floor() and not _launched
 	_launched = false
 	if grounded:
@@ -100,12 +209,12 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	if was_dodging and not dodge.active:
 		# It neither costs the speed brought in nor adds any beyond the normal limit, except by a jump out of it.
 		var speed: float = dodge.take_exit_speed(max_speed)
-		var rolled: Vector3 = _body.velocity
-		_body.velocity = _body.dodge_direction * speed + Vector3.UP * _body.velocity.y
+		var rolled: Vector3 = body.get_velocity()
+		body.set_velocity(body.dodge_direction * speed + Vector3.UP * rolled.y)
 		if not _tuning.knockback_dodge_escapes:
-			_keep_throw(rolled)
+			body.set_velocity(_keep_throw(rolled, body.get_velocity()))
 		# At sprint pace: a slide can start out of it.
-		_body.sprinting = true
+		body.sprinting = true
 	# Jumping skips this tick's friction, so a well-timed landing or a jump out of a slide keeps its speed.
 	if jumping:
 		_jump_buffer = 0.0
@@ -116,21 +225,23 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	# False on the ticks of a landing and a jump, so the sights stay up through a bunny hop with sprint held.
 	body.wants_sprint = grounded and may_sprint and not dodge.active and not _slide.active
 	if dodge.active:
-		var before: Vector3 = body.velocity
+		var before: Vector3 = body.get_velocity()
 		dodge.apply(delta)
 		if not tuning.knockback_dodge_escapes:
-			_keep_throw(before)
-		body.velocity.y = 0.0 if grounded else body.velocity.y - tuning.gravity * delta * 0.5
+			body.set_velocity(_keep_throw(before, body.get_velocity()))
+		body.velocity.y = 0.0 if grounded else body.get_velocity().y - tuning.gravity * delta * 0.5
 	elif _slide.active:
 		_slide.apply(intent, delta)
 	else:
+		var velocity: Vector3 = body.get_velocity()
 		if grounded:
-			body.velocity.y = 0.0
-			_apply_friction(delta)
+			velocity.y = 0.0
+			velocity = _get_slowed(velocity, delta)
 		else:
-			body.velocity.y -= tuning.gravity * delta * 0.5
+			velocity.y -= tuning.gravity * delta * 0.5
 		if intent.move != Vector2.ZERO:
-			_walk(intent, grounded, max_speed, delta)
+			velocity = _get_walked(velocity, intent, grounded, max_speed, delta)
+		body.set_velocity(velocity)
 	if _throw_left > 0.0:
 		_throw_left = maxf(0.0, _throw_left - delta)
 	_clamp_velocity()
@@ -142,38 +253,46 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	body.stamina.tick(body.sprinting and grounded, delta)
 
 
-## Acceleration towards where the controller wants to go.
-func _walk(intent: CharacterIntent, grounded: bool, max_speed: float, delta: float) -> void:
+## `velocity` with the acceleration towards where the controller wants to go.
+func _get_walked(velocity: Vector3, intent: CharacterIntent, grounded: bool, max_speed: float, delta: float) -> Vector3:
 	var input: Vector2 = intent.move.limit_length(1.0)
 	var wish: Vector3 = Basis(Vector3.UP, intent.yaw) * Vector3(input.x, 0.0, -input.y)
 	var amount: float = wish.length()
 	var wish_speed: float = amount * max_speed
 	if not grounded:
-		_accelerate(wish.normalized(), minf(wish_speed, _tuning.air_wish_speed_cap), wish_speed, _tuning.air_accelerate, delta)
-		return
+		return _get_accelerated(velocity, wish.normalized(), minf(wish_speed, _tuning.air_wish_speed_cap), wish_speed, _tuning.air_accelerate, delta)
 	if not _body.wants_sprint and _body.weapons.aim.weapon != null:
 		# Iron sights limit walking only: never the air, a slide, a roll or speed carried along.
 		wish_speed = amount * _body.weapons.get_aimed_speed(max_speed)
 	# A stick tilted a little asks for less speed, not for less grip, or friction would win at small tilts.
 	var full_speed: float = wish_speed / amount if amount > 0.0 else 0.0
-	_accelerate(wish.normalized(), wish_speed, full_speed, _tuning.ground_accelerate, delta)
+	return _get_accelerated(velocity, wish.normalized(), wish_speed, full_speed, _tuning.ground_accelerate, delta)
 
 
 ## Gravity and friction only, for corpses.
 func tick_dead(delta: float) -> void:
+	if _fast != null:
+		_fast.tick_dead(delta)
+		return
+	var velocity: Vector3 = _body.get_velocity()
 	if _body.is_on_floor():
-		_body.velocity.y = 0.0
-		_apply_friction(delta)
+		velocity.y = 0.0
+		velocity = _get_slowed(velocity, delta)
 	else:
-		_body.velocity.y -= _tuning.gravity * delta
+		velocity.y -= _tuning.gravity * delta
+	_body.set_velocity(velocity)
 	_clamp_velocity()
+	if _is_at_rest():
+		return
+	var before: Transform3D = _body.get_global_transform()
 	_body.move_and_slide()
+	_note_rest(before, velocity)
 
 
 ## A body in the sea: it dives a little, comes up and drifts to a stop, so the camera of the dead stays above the water.
 func tick_afloat(surface: float, delta: float) -> void:
 	_body.velocity *= exp(-FLOAT_DRAG * delta)
-	_body.velocity.y += (surface + FLOAT_HEIGHT - _body.global_position.y) * FLOAT_LIFT * delta
+	_body.velocity.y += (surface + FLOAT_HEIGHT - _body.get_global_position().y) * FLOAT_LIFT * delta
 	_body.move_and_slide()
 
 
@@ -182,46 +301,45 @@ func _may_sprint(intent: CharacterIntent) -> bool:
 	return intent.sprint and intent.move.y > 0.1 and not _body.crouching and not _body.stamina.exhausted
 
 
-func _apply_friction(delta: float) -> void:
-	var velocity: Vector3 = _body.velocity
+## `velocity` with the friction of the ground.
+func _get_slowed(velocity: Vector3, delta: float) -> Vector3:
 	var speed: float = Vector2(velocity.x, velocity.z).length()
 	if speed < 0.01:
-		_body.velocity = Vector3(0.0, velocity.y, 0.0)
-		return
+		return Vector3(0.0, velocity.y, 0.0)
 	var drop: float = maxf(speed, _tuning.stop_speed) * _tuning.friction * delta
 	var scale: float = maxf(0.0, speed - drop) / speed
-	_body.velocity = Vector3(velocity.x * scale, velocity.y, velocity.z * scale)
+	return Vector3(velocity.x * scale, velocity.y, velocity.z * scale)
 
 
-## Adds speed along `dir` until the velocity's projection on it reaches `target_speed`.
-func _accelerate(dir: Vector3, target_speed: float, wish_speed: float, accel: float, delta: float) -> void:
-	var before: Vector3 = _body.velocity
+## `before` with speed added along `dir` until its projection on that reaches `target_speed`.
+func _get_accelerated(before: Vector3, dir: Vector3, target_speed: float, wish_speed: float, accel: float, delta: float) -> Vector3:
 	var missing: float = target_speed - before.dot(dir)
-	if missing > 0.0:
-		_body.velocity = before + dir * minf(missing, accel * wish_speed * delta)
-		if _throw_left > 0.0:
-			_keep_throw(before)
+	if missing <= 0.0:
+		return before
+	var velocity: Vector3 = before + dir * minf(missing, accel * wish_speed * delta)
+	return _keep_throw(before, velocity) if _throw_left > 0.0 else velocity
 
 
 ## Gives back what the body's own movement (walking, steering, a dodge, never friction or a wall) has just taken from the speed
 ## along the throw, all of it during `knockback_hold_sec` and less and less during `knockback_fade_sec`. Movement across or
 ## along the throw stays, as long as the sum is not faster than the body was or would have been: resisting gains nothing.
-func _keep_throw(before: Vector3) -> void:
+## `velocity` is what the movement made of `before`; returns what it is to be.
+func _keep_throw(before: Vector3, velocity: Vector3) -> Vector3:
 	if _throw_left <= 0.0:
-		return
+		return velocity
 	_throw_speed = minf(_throw_speed, before.dot(_throw_dir))
-	var now: float = _body.velocity.dot(_throw_dir)
+	var now: float = velocity.dot(_throw_dir)
 	if _throw_speed <= 0.0 or now >= _throw_speed:
-		return # Stopped already (by the ground, by a wall), or not resisting.
+		return velocity # Stopped already (by the ground, by a wall), or not resisting.
 	var kept: float = lerpf(now, _throw_speed, minf(1.0, _throw_left / maxf(_tuning.knockback_fade_sec, 0.001)))
-	var flat: Vector3 = Vector3(_body.velocity.x, 0.0, _body.velocity.z)
+	var flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
 	var fastest: float = maxf(flat.length(), Vector2(before.x, before.z).length())
 	var across: Vector3 = (flat - _throw_dir * now).limit_length(sqrt(maxf(0.0, fastest * fastest - kept * kept)))
-	_body.velocity = _throw_dir * kept + across + Vector3.UP * _body.velocity.y
+	return _throw_dir * kept + across + Vector3.UP * velocity.y
 
 
 func _clamp_velocity() -> void:
-	var velocity: Vector3 = _body.velocity
+	var velocity: Vector3 = _body.get_velocity()
 	if velocity.y < -_tuning.max_fall_speed:
 		velocity.y = -_tuning.max_fall_speed
 		_body.velocity = velocity
@@ -239,22 +357,71 @@ func _clamp_velocity() -> void:
 
 
 func _move(grounded: bool, delta: float) -> void:
-	var start: Vector3 = _body.global_position
-	var velocity_before: Vector3 = _body.velocity
-	_body.move_and_slide()
-	if grounded:
-		if _body.is_on_wall():
-			_try_step_up(start, velocity_before, delta)
-		if not _body.is_on_floor():
-			_try_step_down()
-		if _body.is_on_floor():
-			_smooth_step(start, delta)
-			_track_footsteps(start)
+	var body: Character = _body
+	var velocity_before: Vector3 = body.get_velocity()
+	if velocity_before == Vector3.ZERO and _is_at_rest():
 		return
-	if _body.is_on_floor():
-		_body.landed.emit(-velocity_before.y)
+	var before: Transform3D = body.get_global_transform()
+	var start: Vector3 = before.origin
+	body.move_and_slide()
+	_note_rest(before, velocity_before)
+	if grounded:
+		if body.is_on_wall():
+			_try_step_up(start, velocity_before, delta)
+		if not body.is_on_floor():
+			_try_step_down()
+		if body.is_on_floor():
+			var at: Vector3 = body.get_global_position()
+			if absf((at - start).y) > 0.04:
+				_smooth_step(at - start)
+			if not body.crouching:
+				_track_footsteps(start, at)
+		return
+	if body.is_on_floor():
+		body.landed.emit(-velocity_before.y)
 	else:
-		_body.velocity.y -= _tuning.gravity * delta * 0.5
+		body.velocity.y -= _tuning.gravity * delta * 0.5
+
+
+## The last moves left the body exactly where it was, without speed and on the same floor, and nothing has changed since: another one would do so again.
+func _is_at_rest() -> bool:
+	if _still_moves < REST_AFTER or _rested >= REST_TICKS or _body.get_velocity() != Vector3.ZERO:
+		_rested = 0
+		return false
+	var at: Transform3D = _body.get_global_transform()
+	if at.origin != _still_at.origin or (at.basis != _still_at.basis and not PerfSwitches.rest_while_turning) or not _is_alone():
+		_rested = 0
+		return false
+	_rested += 1
+	return true
+
+
+## After a move that began at `before` with `velocity`.
+func _note_rest(before: Transform3D, velocity: Vector3) -> void:
+	if velocity != Vector3.ZERO or not _body.is_on_floor():
+		_still_moves = 0
+		return
+	var at: Transform3D = _body.get_global_transform()
+	var normal: Vector3 = _body.get_floor_normal()
+	var same: bool = normal.is_equal_approx(_still_normal) if PerfSwitches.rest_while_turning else normal == _still_normal and at.basis == _still_at.basis
+	if at != before or not same or _body.get_velocity() != Vector3.ZERO or not _is_alone():
+		_still_moves = 0
+	_still_moves += 1
+	_still_at = at
+	_still_normal = normal
+
+
+## No enemy near enough to touch. The dead lie on the ground alone; teammates and the dead go through each other anyway.
+func _is_alone() -> bool:
+	if not _body.alive:
+		return true
+	var here: Vector3 = _body.get_global_position()
+	for c: Character in Game.characters:
+		if c.team != _body.team:
+			var at: Vector3 = c.get_global_position()
+			if absf(at.x - here.x) < REST_ALONE and absf(at.z - here.z) < REST_ALONE:
+				return false
+	return true
 
 
 ## Repeats a blocked ground move raised by the step height; keeps it only if it gets farther and
@@ -265,7 +432,7 @@ func _try_step_up(start: Vector3, velocity_before: Vector3, delta: float) -> voi
 		return
 	motion = motion.normalized() * maxf(motion.length(), MIN_STEP_ADVANCE)
 	var hit: KinematicCollision3D = KinematicCollision3D.new()
-	var xf: Transform3D = Transform3D(_body.global_basis, start)
+	var xf: Transform3D = Transform3D(_body.get_global_basis(), start)
 	var up: Vector3 = Vector3.UP * _tuning.step_height
 	if _body.test_move(xf, up, hit):
 		up = hit.get_travel()
@@ -285,7 +452,7 @@ func _try_step_up(start: Vector3, velocity_before: Vector3, delta: float) -> voi
 	if hit.get_normal().angle_to(Vector3.UP) > _body.floor_max_angle:
 		return
 	xf.origin += hit.get_travel()
-	var gained: float = _flat_distance(start, xf.origin) - _flat_distance(start, _body.global_position)
+	var gained: float = _flat_distance(start, xf.origin) - _flat_distance(start, _body.get_global_position())
 	if gained < 0.0001 or xf.origin.y - start.y < 0.01:
 		return
 	_body.global_position = xf.origin
@@ -295,8 +462,8 @@ func _try_step_up(start: Vector3, velocity_before: Vector3, delta: float) -> voi
 ## Backup for Godot's floor snap, which fails on the tick the hull grazes the face of the step it
 ## just left. Probes from slightly farther along instead.
 func _try_step_down() -> void:
-	var ahead: Vector3 = Vector3(_body.velocity.x, 0.0, _body.velocity.z).normalized() * STEP_DOWN_NUDGE
-	var xf: Transform3D = _body.global_transform.translated(ahead)
+	var ahead: Vector3 = Vector3(_body.get_velocity().x, 0.0, _body.get_velocity().z).normalized() * STEP_DOWN_NUDGE
+	var xf: Transform3D = _body.get_global_transform().translated(ahead)
 	var hit: KinematicCollision3D = KinematicCollision3D.new()
 	if not _body.test_move(xf, Vector3.DOWN * _tuning.step_height, hit):
 		return
@@ -308,20 +475,14 @@ func _try_step_down() -> void:
 
 
 ## Hides instant height changes (steps, not slopes) from the camera.
-func _smooth_step(start: Vector3, _delta: float) -> void:
-	var moved: Vector3 = _body.global_position - start
-	if absf(moved.y) <= 0.04:
-		return
+func _smooth_step(moved: Vector3) -> void:
 	var slope: float = tan(_body.get_floor_angle())
 	var expected: float = Vector2(moved.x, moved.z).length() * slope + 0.04
 	if absf(moved.y) > expected:
 		_body.view_step_offset -= moved.y
 
 
-func _track_footsteps(start: Vector3) -> void:
-	if _body.crouching:
-		return
-	var at: Vector3 = _body.global_position
+func _track_footsteps(start: Vector3, at: Vector3) -> void:
 	_step_distance += Vector2(at.x - start.x, at.z - start.z).length()
 	if _step_distance >= _tuning.footstep_distance:
 		_step_distance = 0.0
@@ -337,6 +498,7 @@ func _flat_distance(a: Vector3, b: Vector3) -> float:
 func _update_crouch(wanted: bool) -> void:
 	if wanted == _body.crouching:
 		return
+	_still_moves = 0
 	var shift: float = _tuning.stand_height - _tuning.crouch_height
 	var airborne: bool = not _body.is_on_floor()
 	if wanted:
@@ -344,7 +506,7 @@ func _update_crouch(wanted: bool) -> void:
 		if airborne:
 			_shift_feet(shift)
 		return
-	if airborne and not _body.test_move(_body.global_transform, Vector3.DOWN * shift):
+	if airborne and not _body.test_move(_body.get_global_transform(), Vector3.DOWN * shift):
 		_shift_feet(-shift)
 		_body.set_crouching(false)
 	elif _body.can_stand():

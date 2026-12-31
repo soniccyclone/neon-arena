@@ -103,6 +103,7 @@ func test_parts_add_up_to_the_frame() -> void:
 
 func test_recording_reserves_nothing_per_frame() -> void:
 	await _play(4)
+	BotWorld.acquire().ground.is_ready(true) # Else its worker thread is still reserving memory.
 	var perf: PerfRecorder = app.perf
 	perf._sample()
 	var objects: float = Performance.get_monitor(Performance.OBJECT_COUNT)

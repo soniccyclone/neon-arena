@@ -29,6 +29,10 @@ var depth_of: PackedFloat32Array = []
 ## Across the map: 0 at the outer edge of lane 0, 1 at that of the last lane.
 var across_of: PackedFloat32Array = []
 var vantages: BotVantages = BotVantages.new()
+## Where the floor goes on in every direction.
+var ground: BotGround = BotGround.new()
+## Whose turn it is to think.
+var turns: BotTurns = BotTurns.new()
 var squads: Array[BotSquad] = [BotSquad.new(0), BotSquad.new(1)]
 ## Point index -> instance id of the bot using it.
 var claims: Dictionary[int, int] = {}
@@ -38,6 +42,8 @@ var bad_points: Dictionary[int, bool] = {}
 ## Which bot is on its way to a pickup, one per team: see `_pickup_key`.
 var _pickup_claims: Dictionary[int, int] = {}
 var _noise: Dictionary[int, Ear] = {}
+## Two characters -> the tick in which one of them looked and saw nothing of the other (`PerfSwitches.bots_share_sight`).
+var _unseen: Dictionary[Vector2i, int] = {}
 var _sightings: Array[Array] = [[], []]
 var _across: Vector3 = Vector3.FORWARD
 var _axis: Vector3 = Vector3.RIGHT
@@ -78,7 +84,7 @@ func prepare(tree: SceneTree, map: RID) -> bool:
 	var found: PackedVector3Array = []
 	var markers: Array[Node] = tree.get_nodes_in_group(&"cover_point")
 	for node: Node in markers:
-		var at: Vector3 = (node as Node3D).global_position
+		var at: Vector3 = (node as Node3D).get_global_position()
 		var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(map, at)
 		if on_mesh.distance_to(at) < 1.5:
 			found.append(on_mesh)
@@ -87,15 +93,39 @@ func prepare(tree: SceneTree, map: RID) -> bool:
 	if found.size() < MIN_POINTS:
 		_add_random_points(map, found, home[0])
 	_classify(found, home)
+	var regions: Array[Node] = tree.root.find_children("*", "NavigationRegion3D", true, false).filter(func(r: NavigationRegion3D) -> bool:
+		return r.navigation_mesh != null and r.get_navigation_map() == map)
+	if regions.size() == 1: # With more of them bots ask the engine every time.
+		ground.survey(regions[0])
 	_add_vantages(tree, map)
 	return not points.is_empty()
 
 
 func noise_of(c: Character) -> Ear:
-	var id: int = c.get_instance_id()
-	if not _noise.has(id):
+	var ear: Ear = _noise.get(c.get_instance_id())
+	if ear == null:
 		_listen(c)
-	return _noise[id]
+		ear = _noise[c.get_instance_id()]
+	return ear
+
+
+# --- Sight that two share ------------------------------------------------------------------------
+
+## `a` has looked for `b` along clear and covered lines and seen nothing.
+func note_unseen(a: Character, b: Character) -> void:
+	_unseen[_pair_key(a, b)] = Engine.get_physics_frames()
+
+
+## One of the two has looked for the other within the last `ticks` and seen nothing, and neither has been put somewhere else since.
+func is_unseen(a: Character, b: Character, ticks: int) -> bool:
+	var at: int = _unseen.get(_pair_key(a, b), -1000)
+	return Engine.get_physics_frames() - at <= ticks and a.placed_at_frame < at and b.placed_at_frame < at
+
+
+func _pair_key(a: Character, b: Character) -> Vector2i:
+	var i: int = Game.characters.find(a)
+	var k: int = Game.characters.find(b)
+	return Vector2i(mini(i, k), maxi(i, k))
 
 
 # --- Points -------------------------------------------------------------------------------------
@@ -152,6 +182,7 @@ func _pickup_key(pickup: WeaponPickup, team: int) -> int:
 func leave(bot: int) -> void:
 	release(bot)
 	release_pickups(bot)
+	turns.leave(bot)
 	for team: int in Game.TEAM_COUNT:
 		vantages.release(team, bot, BotBrain.TUNING.vantage_rest_sec)
 		squads[team].leave(bot)
@@ -231,16 +262,16 @@ func _on_match_state_changed(_state: Game.MatchState) -> void:
 func _add_vantages(tree: SceneTree, map: RID) -> void:
 	for node: Node in tree.get_nodes_in_group(&"vantage_point"):
 		var marker: Node3D = node as Node3D
-		var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(map, marker.global_position)
-		if on_mesh.distance_to(marker.global_position) < BotVantages.OFF_MESH:
-			vantages.add(on_mesh, -marker.global_basis.z, marker.name)
+		var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(map, marker.get_global_position())
+		if on_mesh.distance_to(marker.get_global_position()) < BotVantages.OFF_MESH:
+			vantages.add(on_mesh, -marker.get_global_basis().z, marker.name)
 
 
 func _centroid(tree: SceneTree, group: StringName) -> Vector3:
 	var sum: Vector3 = Vector3.ZERO
 	var nodes: Array[Node] = tree.get_nodes_in_group(group)
 	for node: Node in nodes:
-		sum += (node as Node3D).global_position
+		sum += (node as Node3D).get_global_position()
 	return sum / maxf(1.0, nodes.size())
 
 

@@ -29,8 +29,9 @@ the commands). Run the tools from the main folder. They never change its files o
 
 After a merge the main session does what the tool does not:
 
-1. `git pull --ff-only` in both main folders, then `godot --headless --path . --import` in the game folder: without it the game
-   does not start there when the ticket added scripts, because Godot's list of classes is still the old one.
+1. `git pull --ff-only` in both main folders, then `tools/native_build.sh` and `godot --headless --path . --import` in the game folder:
+   without the import the game does not start there when the ticket added scripts, because Godot's list of classes is still the old one,
+   and without the build it runs without its C++ part, or with an old one.
 2. Update the ledger in the main folder, commit it and push. The ledger is only ever changed on `master`; `pr` and `merge` refuse a branch that touches it.
 3. Only when the owner wants a release: `gh workflow run release.yml`.
 
@@ -52,7 +53,9 @@ Read docs/BRIEF.md, docs/ARCHITECTURE.md and `gh issue view N` first. Never touc
     cd <Blender worktree> && <game worktree>/tools/heavy.sh blender -b --python-exit-code 1 --python scenes/arena.py -- --no-render
   It waits for a free slot, sets NEON_ARENA_DIR to your game worktree so that Blender exports land there, and gives the tests a user folder
   of their own. If you ever run a Blender script without it: export NEON_ARENA_DIR=<game worktree> first.
-- Never open a game window. heavy.sh hides the desktop from what it runs;
+- Never open a game window. heavy.sh hides the desktop from what it runs.
+- The C++ part (native/) is built by tools/native_build.sh, and `start` has done that. Run it again after every change in native/; the
+  libraries are never committed.
 - Generated files (assets/**/*.glb, *_navmesh.tres, *.blend, exports/) only ever change by running their script. Commit script and result
   together. A new generator script gets a line in tools/generators.txt.
 - Things that must be unique, such as pickup markers: tools/ticket.sh reserve N pickup [count]. Do not pick numbers yourself.

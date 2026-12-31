@@ -12,6 +12,8 @@ extends RefCounted
 
 ## Time for all bots of a fresh match to join before the roles are handed out.
 const SETTLE_SEC: float = 0.3
+## A review may wait this long for a tick in which nobody searches for anything.
+const LATEST_SEC: float = 0.3
 ## How much a bot of each role counts as company in its lane.
 const PRESENCE: Array[float] = [1.0, 0.5, 0.5]
 ## An enemy seen lately in a lane calls for this much of a teammate more, up to `MAX_CALLED`.
@@ -69,9 +71,11 @@ func reset() -> void:
 
 
 ## Call it as often as you like.
-func review_when_due(tuning: BotTuning) -> void:
+func review_when_due(tuning: BotTuning, turns: BotTurns) -> void:
 	if Game.time_elapsed < _next_review:
 		return
+	if PerfSwitches.bots_take_turns and Game.time_elapsed < _next_review + LATEST_SEC and not turns.may_tidy_up():
+		return # Whoever thinks next sees to it.
 	_next_review = Game.time_elapsed + tuning.squad_review_sec
 	review(tuning)
 
@@ -235,6 +239,6 @@ func _get_load(lane: int, but: Member) -> float:
 		if member != but and member.brain.lane == lane:
 			sum += PRESENCE[member.brain.role]
 	for c: Character in _people:
-		if but.brain.world.get_lane_at(c.global_position) == lane:
+		if but.brain.world.get_lane_at(c.get_global_position()) == lane:
 			sum += PRESENCE[_get_role_of(c)]
 	return sum - minf(MAX_CALLED, CALL * but.brain.world.count_sightings(team, lane))

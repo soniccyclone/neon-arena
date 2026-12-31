@@ -4,3 +4,4 @@ build/
 .ledger-scrub
 __pycache__/
 .ticket/
+game/native/bin/

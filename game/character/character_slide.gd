@@ -64,7 +64,7 @@ func update(intent: CharacterIntent, grounded: bool, jumping: bool, delta: float
 
 ## Replaces walking friction and acceleration: friction, slope and a little steering.
 func apply(intent: CharacterIntent, delta: float) -> void:
-	var flat: Vector2 = Vector2(_body.velocity.x, _body.velocity.z)
+	var flat: Vector2 = Vector2(_body.get_velocity().x, _body.get_velocity().z)
 	var speed: float = flat.length()
 	if speed < 0.01:
 		return

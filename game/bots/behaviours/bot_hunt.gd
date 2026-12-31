@@ -19,7 +19,7 @@ func score() -> float:
 	if lead == null:
 		return 0.0
 	# From a vantage point, or on the way to one, only whoever is close is worth it.
-	if brain.perch.get_point() >= 0 and lead.position.distance_to(brain.character.global_position) > brain.tuning.vantage_flank_range:
+	if brain.perch.get_point() >= 0 and lead.position.distance_to(brain.character.get_global_position()) > brain.tuning.vantage_flank_range:
 		return 0.0
 	# Those who hold the line let go of whoever has gone back over it, unless it has just hit them.
 	if brain.now - lead.last_hurt_me > 3.0 and brain.get_depth(lead.position) > brain.tuning.hold_line \

@@ -101,6 +101,10 @@ var in_sea: bool = false
 ## Physics frame of the last `respawn`.
 var placed_at_frame: int = -100
 
+## `NeonMotor` while it does the whole tick of a living character (`PerfSwitches.native_characters`), else null. `_physics_process` below is the same in
+## script: change one, change the other (native/src/neon_motor_run.cpp).
+var fast: RefCounted = null
+
 var _motor: CharacterMotor
 var _hull: CylinderShape3D = CylinderShape3D.new()
 var _protection_left: float = 0.0
@@ -122,8 +126,8 @@ func _ready() -> void:
 	stamina = CharacterStamina.new(tuning)
 	_motor = CharacterMotor.new(self)
 	_hull.radius = tuning.hull_radius
-	# Jolt rounds hull edges by the margin; a sharp rim is needed for clean step-ups and snapping.
-	_hull.margin = 0.0
+	add_to_group(&"characters")
+	update_hull_rim()
 	_collision.shape = _hull
 	weapons.character = self
 	head_hitbox.character = self
@@ -139,10 +143,17 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_motor.leave()
 	Game.unregister_character(self)
 
 
 func _physics_process(delta: float) -> void:
+	if fast != null and alive and puppet == null:
+		var spent: int = fast.run(delta, TickCost.on)
+		if TickCost.on:
+			TickCost.usec[TickCost.Part.MOVEMENT] += spent >> 32
+			TickCost.usec[TickCost.Part.WEAPONS] += spent & 0xffffffff
+		return
 	_previous_view_height = eye_height + view_step_offset
 	_previous_recoil = weapons.recoil
 	_previous_aim = weapons.aim.progress
@@ -170,7 +181,7 @@ func _physics_process(delta: float) -> void:
 		elif dodge_cut_short and not dodging:
 			_previous_dodge = 1.0 # The rest is skipped, not hurried through.
 		if intent.use:
-			WeaponPickup.use(self)
+			_take_from_ground()
 		began = Time.get_ticks_usec() if TickCost.on else 0
 		weapons.tick(intent, delta)
 		if TickCost.on:
@@ -324,7 +335,7 @@ func show_dodge(rolling: bool, direction: Vector3, progress: float) -> void:
 
 ## Where shots start; equals the camera position on physics ticks.
 func get_eye_position() -> Vector3:
-	return global_position + Vector3.UP * get_view_height()
+	return get_global_position() + Vector3.UP * (eye_height + view_step_offset)
 
 
 func get_view_height() -> float:
@@ -342,11 +353,11 @@ func get_aim_direction() -> Vector3:
 
 ## Centre of the chest: the default thing for others to aim at.
 func get_aim_point() -> Vector3:
-	return global_position + Vector3.UP * get_hull_height() * 0.65
+	return get_global_position() + Vector3.UP * (tuning.crouch_height if crouching else tuning.stand_height) * 0.65
 
 
 func get_head_position() -> Vector3:
-	return head_hitbox.global_position
+	return head_hitbox.get_global_position()
 
 
 func get_hull_height() -> float:
@@ -359,14 +370,13 @@ func can_stand() -> bool:
 
 
 func get_horizontal_speed() -> float:
-	return Vector2(velocity.x, velocity.z).length()
+	var now: Vector3 = get_velocity()
+	return Vector2(now.x, now.z).length()
 
 
 ## True when no level geometry blocks the line from this character's eye to `point`.
 func has_line_of_sight(point: Vector3) -> bool:
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-			get_eye_position(), point, Layers.WORLD)
-	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+	return Hitscan.cast_world(self, get_eye_position(), point).is_empty()
 
 
 func get_hitbox_rids() -> Array[RID]:
@@ -416,6 +426,17 @@ func set_avatar_id(value: StringName) -> void:
 	identity_changed.emit()
 
 
+## Jolt rounds hull edges by the margin. A sharp rim is what the step-ups and the floor snap were made with; a round one is cheaper to try
+## against the map (`PerfSwitches`). The size stays the same.
+func update_hull_rim() -> void:
+	_hull.margin = 0.04 if PerfSwitches.hull_margin else 0.0
+
+
+## C++ or script, by the switches (`PerfSwitches`).
+func update_motor() -> void:
+	_motor.choose()
+
+
 ## Resizes the hull and hitboxes. Call through the motor; it checks for headroom.
 func set_crouching(value: bool) -> void:
 	var changed: bool = crouching != value
@@ -430,11 +451,15 @@ func set_crouching(value: bool) -> void:
 		crouch_changed.emit(crouching)
 
 
+func _take_from_ground() -> void:
+	WeaponPickup.use(self)
+
+
 func _update_sea() -> void:
 	var was_in: bool = in_sea
-	if not was_in and velocity.y > 0.0:
+	if not was_in and get_velocity().y > 0.0:
 		return
-	in_sea = global_position.y < KillZone.sea_level + KillZone.SPLASH_HEIGHT and (in_sea or velocity.y <= 0.0)
+	in_sea = get_global_position().y < KillZone.sea_level + KillZone.SPLASH_HEIGHT
 	if in_sea and not was_in:
 		splashed.emit(Vector3(global_position.x, KillZone.sea_level, global_position.z))
 
@@ -491,6 +516,7 @@ func _update_collision_layers() -> void:
 	collision_layer = Layers.body_layer(team) if alive and puppet == null else 0
 	collision_mask = Layers.body_mask(team) if alive else Layers.WORLD
 	if is_node_ready():
+		_motor.note_side()
 		head_hitbox.collision_layer = Layers.HITBOXES if alive else 0
 		body_hitbox.collision_layer = Layers.HITBOXES if alive else 0
 

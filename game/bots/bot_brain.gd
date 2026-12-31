@@ -9,6 +9,9 @@ extends Node
 const TUNING: BotTuning = preload("res://game/bots/bot_tuning.tres")
 const JUMP_HOLD_SEC: float = 0.05
 
+## Whether a dear search has to wait for its turn (`BotTurns`).
+enum Search { NONE, WAITING, GRANTED }
+
 ## Set by the user arg `--bot-debug`: state labels over heads, path lines, state changes printed.
 static var debug: bool = CmdArgs.extra.has("bot-debug")
 
@@ -49,7 +52,14 @@ var _behaviours: Array[BotBehaviour] = []
 var _cover: BotCover
 var _roam: BotRoam
 var _grab: BotGrab
+## `NeonBot` (native/src/neon_bot.cpp), which does the ordinary ticks in C++ and calls the functions here for all that is not (`PerfSwitches.native_bots`).
+## Null: the scripts do it. Change one, change the other.
+var fast: RefCounted = null
+
 var _next_think: float = 0.0
+var _search: Search = Search.NONE
+## The next decision answers something that has happened, and waits for nobody.
+var _urgent: bool = false
 var _jump_until: float = 0.0
 ## World direction of a roll to make this tick, or zero.
 var _roll: Vector3 = Vector3.ZERO
@@ -71,6 +81,7 @@ func _enter_tree() -> void:
 		set_physics_process(false)
 		return
 	id = character.get_instance_id()
+	add_to_group(&"bot_brains")
 	character.damaged.connect(_on_damaged)
 	character.respawned.connect(_on_respawned)
 	character.knocked_back.connect(_on_knocked_back)
@@ -94,6 +105,7 @@ func _exit_tree() -> void:
 		world.leave(id)
 	if _label != null:
 		_label.queue_free()
+	fast = null
 	nav = null
 	target = null
 	behaviour = null
@@ -115,32 +127,73 @@ func _physics_process(delta: float) -> void:
 		return
 	if nav == null:
 		_set_up()
-	if world.points.is_empty() and not world.prepare(get_tree(), nav.agent.get_navigation_map()):
-		return
 	if not _active:
+		if world.points.is_empty() and not world.prepare(get_tree(), nav.agent.get_navigation_map()):
+			return
 		_activate()
+	if fast != null:
+		fast.tick(now, delta, Net.is_active())
+		return
+	if now >= senses.due:
+		_sense()
+	if target != null:
+		_check_target()
+	if now >= _next_think:
+		_decide()
+	move = Vector3.ZERO
+	sprint = false
+	crouch = false
+	var intent: CharacterIntent = character.intent
+	intent.fire = false
+	intent.aim = false
+	behaviour.tick(delta)
+	if target == null and now >= gun.next_blade_check:
+		gun.pick_up_blade()
+	aim.tick(delta)
+	# What all of it comes to for the body.
+	var direction: Vector3 = nav.adjust(move)
+	if Net.is_active():
+		direction = nav.keep_apart(direction)
+	direction = nav.keep_ashore(direction)
+	if _roll != Vector3.ZERO:
+		intent.dodge = true
+		direction = _roll
+		_roll = Vector3.ZERO
+	else:
+		intent.dodge = false
+	# Small pushes would only fight friction.
+	if direction.length_squared() < 0.09:
+		intent.move = Vector2.ZERO
+	else:
+		intent.move_towards(direction)
+	intent.sprint = sprint
+	intent.crouch = crouch
+	intent.jump = now < _jump_until
+
+
+func _sense() -> void:
 	var began: int = Time.get_ticks_usec() if TickCost.on else 0
 	senses.tick()
 	if TickCost.on:
 		TickCost.usec[TickCost.Part.SENSES] += Time.get_ticks_usec() - began
-	if target != null and not (target.is_engageable() and senses.contacts.has(target.who.get_instance_id())):
+
+
+## Whether the enemy being fought is still there to be fought.
+func _check_target() -> void:
+	if not (target.is_engageable() and senses.contacts.has(target.who.get_instance_id())):
 		target = null
 		_next_think = minf(_next_think, now)
-	if now >= _next_think:
-		began = Time.get_ticks_usec() if TickCost.on else 0
-		_think()
-		if TickCost.on:
-			TickCost.usec[TickCost.Part.DECISIONS] += Time.get_ticks_usec() - began
-	move = Vector3.ZERO
-	sprint = false
-	crouch = false
-	character.intent.fire = false
-	character.intent.aim = false
-	behaviour.tick(delta)
-	if target == null:
-		gun.pick_up_blade()
-	aim.tick(delta)
-	_write_movement()
+		_urgent = true
+
+
+## A decision is due.
+func _decide() -> void:
+	if not _has_turn():
+		return
+	var began: int = Time.get_ticks_usec() if TickCost.on else 0
+	_think()
+	if TickCost.on:
+		TickCost.usec[TickCost.Part.DECISIONS] += Time.get_ticks_usec() - began
 
 
 # --- For behaviours -----------------------------------------------------------------------------
@@ -158,7 +211,7 @@ func roll(direction: Vector3) -> bool:
 	for share: float in [0.25, 0.5, 0.75, 1.0]:
 		if not nav.is_walkable(direction, distance * share):
 			return false
-	var raised: Transform3D = character.global_transform.translated(Vector3.UP * character.tuning.step_height)
+	var raised: Transform3D = character.get_global_transform().translated(Vector3.UP * character.tuning.step_height)
 	if character.test_move(raised, direction * distance):
 		return false
 	_roll = direction
@@ -193,12 +246,36 @@ func set_role(kind: BotRole.Kind) -> void:
 	_next_think = minf(_next_think, now)
 
 
+## Something has happened that calls for a decision: as soon as it would come if the bot decided all the time at `think_interval`.
+func think_soon() -> void:
+	if PerfSwitches.bots_think_when_due and _next_think > now + tuning.think_interval:
+		_next_think = now + rng.randf() * tuning.think_interval
+
+
+## An enemy has been noticed: the same, and then without waiting for its turn (`BotTurns`).
+func react() -> void:
+	think_soon()
+	_urgent = true
+
+
+## Whether it may make one of the dear searches in this tick. If not, it decides again when it is its turn to search, a few ticks later at most.
+func may_search() -> bool:
+	if not PerfSwitches.bots_take_turns:
+		return true
+	if _search == Search.GRANTED or world.turns.may_search(id):
+		_search = Search.NONE
+		return true
+	_search = Search.WAITING
+	_next_think = now
+	return false
+
+
 func was_hurt_recently(seconds: float) -> bool:
 	return now - _last_hurt < seconds
 
 
 func flat_direction_to(point: Vector3) -> Vector3:
-	var to: Vector3 = point - character.global_position
+	var to: Vector3 = point - character.get_global_position()
 	to.y = 0.0
 	return to.normalized()
 
@@ -227,9 +304,9 @@ func get_friends_centre() -> Vector3:
 	var count: int = 0
 	for c: Character in Game.characters:
 		if c != character and c.team == character.team and c.alive:
-			sum += c.global_position
+			sum += c.get_global_position()
 			count += 1
-	return sum / count if count > 0 else character.global_position
+	return sum / count if count > 0 else character.get_global_position()
 
 
 func get_state_name() -> String:
@@ -261,13 +338,32 @@ func _set_up() -> void:
 		_label.no_depth_test = true
 		_label.position.y = 2.2
 		character.add_child(_label)
+	update_fast()
+
+
+## C++ or script, by the switches (`PerfSwitches`). All that lasts is in the scripts, so it can change in the middle of anything.
+func update_fast() -> void:
+	if nav == null:
+		return
+	if not PerfSwitches.native_bots:
+		fast = null
+	elif fast == null:
+		fast = Native.make(&"NeonBot")
+		if fast != null:
+			fast.setup(self, Game, KillZone, WeaponDef.Slot.MELEE)
+	if fast != null:
+		fast.set_switches(PerfSwitches.bots_think_when_due)
 
 
 ## Start of a life or a match.
 func _activate() -> void:
+	if fast != null:
+		fast.refresh()
 	_active = true
 	target = null
 	_roll = Vector3.ZERO
+	_search = Search.NONE
+	_urgent = false
 	senses.reset()
 	aim.reset()
 	gun.reset()
@@ -293,8 +389,10 @@ func _deactivate() -> void:
 
 
 func _think() -> void:
-	_next_think = now + tuning.think_interval * rng.randf_range(0.9, 1.1)
-	world.squads[character.team].review_when_due(tuning)
+	var wobble: float = rng.randf_range(0.9, 1.1)
+	_next_think = INF
+	_urgent = false
+	world.squads[character.team].review_when_due(tuning, world.turns)
 	target = senses.pick_target(target)
 	var best: BotBehaviour = _roam
 	var best_score: float = 0.0
@@ -306,6 +404,26 @@ func _think() -> void:
 	if best != behaviour:
 		_switch(best)
 	behaviour.think()
+	if _search == Search.GRANTED: # It has thought better of it.
+		_search = Search.NONE
+	if _next_think == INF: # Else it could not finish, and goes on in the next tick.
+		var calm: bool = PerfSwitches.bots_think_when_due and target == null and behaviour.is_calm()
+		_next_think = now + (tuning.calm_think_interval if calm else tuning.think_interval) * wobble
+
+
+## `PerfSwitches.bots_take_turns`: whether it is this bot's turn to decide.
+func _has_turn() -> bool:
+	if not PerfSwitches.bots_take_turns:
+		return true
+	if _urgent:
+		world.turns.think_at_once(id)
+		return true
+	if _search != Search.WAITING:
+		return world.turns.may_think(id)
+	if not world.turns.may_search(id):
+		return false
+	_search = Search.GRANTED
+	return true
 
 
 func _switch(next: BotBehaviour) -> void:
@@ -319,27 +437,11 @@ func _switch(next: BotBehaviour) -> void:
 		print("[bot] %6.1f %s -> %s" % [now, character.display_name, get_state_name()])
 
 
-func _write_movement() -> void:
-	var intent: CharacterIntent = character.intent
-	var direction: Vector3 = nav.keep_ashore(nav.keep_apart(nav.adjust(move)))
-	intent.dodge = _roll != Vector3.ZERO
-	if intent.dodge:
-		direction = _roll
-		_roll = Vector3.ZERO
-	# Small pushes would only fight friction.
-	if direction.length_squared() < 0.09:
-		intent.move = Vector2.ZERO
-	else:
-		intent.move_towards(direction)
-	intent.sprint = sprint
-	intent.crouch = crouch
-	intent.jump = now < _jump_until
-
-
 func _on_damaged(_amount: float, attacker: Character, from: Vector3, _headshot: bool) -> void:
 	_last_hurt = now
 	if not _active:
 		return
+	think_soon()
 	senses.on_damaged(attacker, from)
 	var contact: BotContact = senses.contacts.get(attacker.get_instance_id()) if attacker != null else null
 	if contact != null and not contact.visible:

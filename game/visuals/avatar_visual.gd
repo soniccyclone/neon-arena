@@ -15,6 +15,8 @@ const ATTACH_KATANA: Basis = Basis(Vector3(0, 0, -1), Vector3(-0.939693, 0.34202
 const SLIDE_LEAN: float = 14.0
 ## A dodge roll that cuts another short tumbles on for at least this much of a turn.
 const MIN_TUMBLE: float = 0.6
+## Of the ball round the middle of the body that has to be in the picture.
+const SEEN_RADIUS: float = 2.2
 
 @export_group("Authored ground speeds (male), m/s")
 @export var run_anim_speed: float = 2.9
@@ -67,9 +69,15 @@ var _air_time: float = 0.0
 var _dead_time: float = 0.0
 var _height_ease: float = 0.0
 var _hit_from: Vector3 = Vector3.ZERO
+## Out of the picture: not animated (`PerfSwitches.pose_only_seen`).
+var _asleep: bool = false
+## Seconds since the last pose, and what was asked of the animation tree since: path -> [when, value].
+var _missed: float = 0.0
+var _late: Dictionary[StringName, Array] = {}
 
 
 func _on_bound() -> void:
+	process_priority = InView.AFTER_CAMERA
 	character.identity_changed.connect(_on_identity_changed)
 	character.weapon_changed.connect(_on_weapon_changed)
 	character.fired.connect(_on_fired)
@@ -94,25 +102,73 @@ func set_first_person(enabled: bool) -> void:
 
 
 func get_muzzle_position() -> Vector3:
-	if _muzzle != null and _muzzle.is_inside_tree():
-		return _muzzle.global_position
+	if _muzzle != null and not _asleep and _muzzle.is_inside_tree():
+		return _muzzle.get_global_position()
 	return super.get_muzzle_position()
 
 
 func _process(delta: float) -> void:
 	if model == null:
 		return
+	if PerfSwitches.pose_only_seen and not _is_seen():
+		_missed += delta
+		if not _asleep:
+			_asleep = true
+			model.process_mode = Node.PROCESS_MODE_DISABLED
+		return
+	if _asleep:
+		_catch_up(delta)
+	else:
+		_update_state(delta)
+	if not character.alive and _dead_time >= death_settle_sec and animation_tree.active:
+		animation_tree.active = false
+		skeleton.process_mode = Node.PROCESS_MODE_DISABLED # Nothing moves it any more.
+
+
+## The ball holds the whole body with its gun, wherever it lies or rolls.
+func _is_seen() -> bool:
+	return not _first_person and InView.has_ball(get_viewport(), character.get_global_transform_interpolated().origin + Vector3.UP * 0.9, SEEN_RADIUS)
+
+
+## Back in the picture: everything that happened meanwhile, at its time, so that this very frame shows the pose of now.
+func _catch_up(delta: float) -> void:
+	_asleep = false
+	model.process_mode = Node.PROCESS_MODE_INHERIT
+	var missed: float = _missed
+	_missed = 0.0
+	_update_state(missed + delta)
+	var at: float = 0.0
+	for path: StringName in _late:
+		var late: Array = _late[path]
+		animation_tree.advance(late[0] - at)
+		at = late[0]
+		animation_tree[path] = late[1]
+		animation_tree.advance(0.0)
+	_late.clear()
+	animation_tree.advance(missed - at)
+	animation_tree.advance(delta) # On its own: a long step over the end of a cross-fade overshoots, but only in what it shows itself.
+	skeleton.advance(delta)
+
+
+## For what starts something in the animation tree. While nobody sees the body it is kept, the newest of each kind.
+func _request(path: StringName, value: Variant) -> void:
+	if not _asleep:
+		animation_tree[path] = value
+		return
+	_late.erase(path) # The order is that of the times.
+	_late[path] = [_missed, value]
+
+
+func _update_state(delta: float) -> void:
 	_height_ease = move_toward(_height_ease, 0.0, 4.0 * delta)
 	model.position.y = _height_ease
 	if not character.alive:
 		_dead_time += delta
 		_stride.stride = 1.0
-		if _dead_time >= death_settle_sec:
-			animation_tree.active = false
 		return
 	_update_rounds()
 	var weight: float = 1.0 - exp(-blend_rate * delta)
-	var local: Vector3 = character.global_basis.inverse() * character.velocity
+	var local: Vector3 = character.get_global_basis().inverse() * character.get_velocity()
 	var planar: Vector2 = Vector2(local.x, -local.z)
 	var speed: float = planar.length()
 	var scale_factor: float = female_speed_scale if _model_id == &"female" else 1.0
@@ -155,7 +211,7 @@ func _process(delta: float) -> void:
 func _pose_dodge(delta: float) -> void:
 	if character.dodging:
 		var progress: float = character.get_interpolated_dodge_progress()
-		var local: Vector3 = character.global_basis.inverse() * character.dodge_direction
+		var local: Vector3 = character.get_global_basis().inverse() * character.dodge_direction
 		if _roll_backwards:
 			local = -local
 		_roll_turn = lerpf(_roll_turn_from, atan2(-local.x, -local.z), smoothstep(0.0, 0.15, progress))
@@ -176,7 +232,7 @@ func _pose_dodge(delta: float) -> void:
 func _on_dodge_changed(dodging: bool) -> void:
 	if not dodging:
 		return
-	_roll_backwards = (character.global_basis.inverse() * character.dodge_direction).z > 0.1
+	_roll_backwards = (character.get_global_basis().inverse() * character.dodge_direction).z > 0.1
 	_roll_to = 0.0 if _roll_backwards else 1.0
 	_roll_from = fposmod(_roll_at, 1.0) if _dodge_weight > 0.1 else 1.0 - _roll_to
 	if absf(_roll_to - _roll_from) < MIN_TUMBLE:
@@ -204,6 +260,12 @@ func _build_model() -> void:
 	animation_player.add_sibling(animation_tree)
 	animation_tree.anim_player = animation_tree.get_path_to(animation_player)
 	animation_tree.active = true
+	# After this node, which tells them what to do.
+	animation_tree.process_priority = process_priority + 1
+	skeleton.process_priority = process_priority + 1
+	_asleep = false
+	_missed = 0.0
+	_late.clear()
 	_aim = AimPitchModifier.new()
 	skeleton.add_child(_aim)
 	_stride = StrideModifier.new()
@@ -231,7 +293,7 @@ func _show_weapon(def: WeaponDef) -> void:
 	CheapMaterials.apply_lit(weapon_model, Game.team_color(character.team), true)
 	_muzzle = weapon_model.find_child(def.muzzle_node, true, false) as Node3D
 	_find_rounds(def)
-	animation_tree[&"parameters/hold/transition_request"] = def.get_hold_pose()
+	_request(&"parameters/hold/transition_request", def.get_hold_pose())
 
 
 func _find_rounds(def: WeaponDef) -> void:
@@ -251,14 +313,14 @@ func _update_rounds() -> void:
 func _on_round_ejected(_weapon: WeaponInstance, slot: int) -> void:
 	if _rack == null or _first_person or not _rack.rounds[slot].is_inside_tree():
 		return
-	var right: Vector3 = character.global_basis.x
-	Fx.eject_cell(_rack.rounds[slot], _rack.rounds[slot].global_transform,
-			character.velocity * 0.5 - right * randf_range(1.2, 2.0) + Vector3.UP * randf_range(2.0, 2.8), Game.team_color(character.team))
+	var right: Vector3 = character.get_global_basis().x
+	Fx.eject_cell(_rack.rounds[slot], _rack.rounds[slot].get_global_transform(),
+			character.get_velocity() * 0.5 - right * randf_range(1.2, 2.0) + Vector3.UP * randf_range(2.0, 2.8), Game.team_color(character.team))
 
 
 func _one_shot(clip: String, speed: float = 1.0) -> void:
 	animation_tree["parameters/speed_%s/scale" % clip] = speed
-	animation_tree["parameters/%s/request" % clip] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
+	_request("parameters/%s/request" % clip, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 func _abort_one_shots() -> void:
@@ -266,12 +328,12 @@ func _abort_one_shots() -> void:
 	for clip: String in AvatarAnimTree.SWINGS:
 		clips.append(clip + AvatarAnimTree.OVER_ROLL)
 	for clip: String in clips:
-		animation_tree["parameters/%s/request" % clip] = AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT
+		_request("parameters/%s/request" % clip, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 
 
 func _on_fired(weapon: WeaponInstance, _shot: ShotResult) -> void:
 	if weapon.def.reload_per_round:
-		animation_tree["parameters/reload/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT
+		_request(&"parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 	_one_shot("fire_pistol" if weapon.def.slot == 2 else "fire_rifle")
 
 
@@ -302,20 +364,23 @@ func _on_identity_changed() -> void:
 
 func _on_died(_killer: Character, _weapon_id: StringName, _headshot: bool) -> void:
 	# Shot from the front: fall backwards. Shot from behind: fall forwards.
-	var to_source: Vector3 = _hit_from - character.global_position
-	var from_behind: bool = _hit_from != Vector3.ZERO and to_source.dot(-character.global_basis.z) < 0.0
-	_dead_time = 0.0
+	var to_source: Vector3 = _hit_from - character.get_global_position()
+	var from_behind: bool = _hit_from != Vector3.ZERO and to_source.dot(-character.get_global_basis().z) < 0.0
+	_dead_time = -_missed # That is added when the body is seen again.
 	_aim.pitch = 0.0
 	model.rotation.y = PI
 	_abort_one_shots()
 	# It lies on the ground now (`WeaponPickup.drop_all`).
 	weapon_model.visible = not character.weapons.death_drops.has(character.weapons.current)
 	animation_tree.active = true
-	animation_tree[&"parameters/life/transition_request"] = "death_forward" if from_behind else "death_back"
+	skeleton.process_mode = Node.PROCESS_MODE_INHERIT
+	_request(&"parameters/life/transition_request", "death_forward" if from_behind else "death_back")
 
 
 func _on_respawned() -> void:
 	_dead_time = 0.0
+	_missed = 0.0
+	_late.clear()
 	_hit_from = Vector3.ZERO
 	_move = Vector2.ZERO
 	_move_weight = 0.0
@@ -329,7 +394,8 @@ func _on_respawned() -> void:
 	# Restarting the tree drops any leftover death pose or one-shot.
 	animation_tree.active = false
 	animation_tree.active = true
-	animation_tree[&"parameters/life/transition_request"] = "alive"
+	skeleton.process_mode = Node.PROCESS_MODE_INHERIT
+	_request(&"parameters/life/transition_request", "alive")
 	if character.weapons.current != null:
 		_show_weapon(character.weapons.current.def)
 
