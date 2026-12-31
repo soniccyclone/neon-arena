@@ -47,7 +47,7 @@ Ten matches per map with all three off and all three on: kills 18.1 ±0.9 and 18
 
 ## Switches that are off
 
-These make moving a body cheaper but not exactly the same. The bar for "on" was: never more than 1 mm from the recording of all moves. None passes, so all are off until somebody has felt them. All numbers here are from before stage 4: with `native_mover` on most moves no longer go
+These make moving a body cheaper but not exactly the same. The bar for "on" was: never more than 1 mm from the recording of all moves. None passes, so all are off until somebody has felt them. All numbers here are from before stage 4: with `native_mover`, which is on now, most moves no longer go
 through what these switches change, so they will save less. That was not measured.
 
 | switch | what is different inside | saves per tick, arena / rooftops | one body's move, arena / rooftops (31 / 32 µs as it is) | commit |
@@ -166,12 +166,12 @@ Both need the C++ library (`tools/native_build.sh`). Without it the scripts do t
 | the dearest 5 % of the ticks begin at | 1.672 | 1.204 | 1.547 | 1.254 |
 | characters, weapons, pickups | 0.835 | 0.375 | 0.699 | 0.387 |
 
-"Before" is this version (without stage 3) with both switches off, "now" with both on, though `native_mover` is off as the game comes; 8 pairs in turns, on a machine that had other work as well.
+"Before" is this version (without stage 3) with both switches off, "now" with both on, as the game comes; 8 pairs in turns, on a machine that had other work as well.
 
 | switch | kind | what is different inside | a player could notice | saves per tick, arena / rooftops | default | commit |
 |---|---|---|---|---|---|---|
 | `native_motor` | no-loss, but with a switch | All rules of moving (friction, acceleration, air control, jumps, steps, slides, rolls, throws, stamina) are one call into C++ per character and tick instead of some hundred lines of script. The scripts stay, for whoever has no library. | nothing: 90 s of every move on three levels, every signal on the way, and six seeded matches are the same to the last bit | 0.094 ±0.001 / 0.098 ±0.002 ms | on | 7137a45 |
-| `native_mover` | changes places by fractions of a millimetre | A body that meets nothing new is not moved by the engine's `move_and_slide` (two to three tests of the hull against the map, each with up to four rounds of pushing out) but by one plain sweep and one ray. Walls, steps, edges, landings, take-offs and heads are left to the engine and the old rules. | see below; nothing found that is worse | 0.36 / 0.21 ms, on top of `native_motor` (the difference of two series, 8 pairs each) | **off** until the owner has felt it: one new snag in a gap exactly as high as the hull, and on the arena a little less often the same as the engine's mover is with itself | 7137a45, 4ab4acb |
+| `native_mover` | changes places by fractions of a millimetre | A body that meets nothing new is not moved by the engine's `move_and_slide` (two to three tests of the hull against the map, each with up to four rounds of pushing out) but by one plain sweep and one ray. Walls, steps, edges, landings, take-offs and heads are left to the engine and the old rules. | see below; nothing found that is worse | 0.36 / 0.21 ms, on top of `native_motor` (the difference of two series, 8 pairs each) | **on**, by the owner's decision after playing a full match with it on 2026-12-30. Until then it was off, for one new snag in a gap exactly as high as the hull, and because on the arena it is a little less often the same as the engine's mover is with itself. `perf_switch native_mover 0` or `--perf-off=native_mover` brings the engine's mover back | 7137a45, 4ab4acb |
 
 **What `native_mover` changes, in numbers.** The same inputs with both movers, 20 runs of 90 s per level (`tools/mover_proof.gd`), begun anew from a fixed place every 6 s ("stretch"):
 
@@ -215,9 +215,9 @@ In a match, per move: 1.00 sweep, 0.85 rays, 0.20 contacts on the arena, 0.97, 0
 
 # Stages 1 to 4 together
 
-As the game comes, and the same with `--perf-on=native_mover`; 6 pairs of runs of 30 s per map in turns, nothing else running. In brackets the range of the runs; "±" is the standard error of the difference.
+As the game came then, with `native_mover` off, and the same with it on, which is how it comes now; 6 pairs of runs of 30 s per map in turns, nothing else running. In brackets the range of the runs; "±" is the standard error of the difference.
 
-| ms per tick | arena, as it comes | arena, `native_mover` | rooftops, as it comes | rooftops, `native_mover` |
+| ms per tick | arena, without `native_mover` | arena, with it | rooftops, without | rooftops, with it |
 |---|---|---|---|---|
 | whole tick, mean | 1.098 (1.046 to 1.128) | 0.752 (0.718 to 0.791), -0.346 ±0.013 | 0.964 (0.934 to 1.006) | 0.748 (0.725 to 0.762), -0.215 ±0.014 |
 | the dearest 5 % begin at | 1.434 | 1.058 | 1.277 | 1.073 |
@@ -225,7 +225,7 @@ As the game comes, and the same with `--perf-on=native_mover`; 6 pairs of runs o
 | dearest tick of a run | 2.156 | 1.910, -0.25 ±0.26 | 1.925 | **2.327, +0.40 ±0.10** |
 | bot brains, mean | 0.315 | 0.325, +0.010 ±0.004 | 0.326 | 0.326, 0.000 ±0.005 |
 
-With `native_mover` the single dearest tick of a run is dearer on the rooftops, not cheaper. It comes from "characters, weapons, pickups"; why was not looked into.
+With `native_mover` the single dearest tick of a run is dearer on the rooftops, not cheaper. It comes from "characters, weapons, pickups"; why, and what was done about it, is under stage 5.
 
-With the three bot switches off the merged version plays six seeded matches exactly as the game did before stage 3, with `native_motor` and with the scripts. As it comes it plays them exactly as stage 3 does without stage 4. With `native_mover` on there is
+With the three bot switches off the merged version plays six seeded matches exactly as the game did before stage 3, with `native_motor` and with the scripts. With stage 3's switches as they come and `native_mover` off it plays them exactly as stage 3 does without stage 4. With `native_mover` on there is
 nothing to compare with bit by bit: it moves bodies by fractions of a millimetre differently, and the matches part ways.

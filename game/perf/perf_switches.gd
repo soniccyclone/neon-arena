@@ -15,7 +15,7 @@ const LIST: Dictionary[String, Array] = {
 	"native_motor": [true, "the rules of moving (walking, jumps, rolls, slides, throws, stamina) run in C++, if its library is there"],
 	"native_characters": [true, "the whole tick of a living character (view, eye, a weapon that is only held) runs in C++; needs native_motor"],
 	"native_pickups": [true, "whether anybody is near a weapon on the ground is watched in C++; needs native_motor"],
-	"native_mover": [false, "a body that meets nothing new is moved by one or two questions to the engine instead of its whole move; needs native_motor"],
+	"native_mover": [true, "a body that meets nothing new is moved by one or two questions to the engine instead of its whole move; needs native_motor"],
 	"hull_margin": [false, "the rim of the hull is rounded by 4 cm: cheaper to try against the map"],
 	"fewer_pushouts": [false, "the engine pushes a body out of walls in up to 2 rounds per move, not 4"],
 	"no_edge_removal": [false, "the engine does not smooth over the seams between triangles"],
