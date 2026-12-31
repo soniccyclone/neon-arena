@@ -7,16 +7,16 @@ What delegating cost. Tokens are counted from each subagent's own transcript. To
 
 **Cost is an estimate at API list prices, not a bill.** It is worked out request by request from the
 [price list](https://platform.claude.com/docs/en/about-claude/pricing) as read on 2026-12-30.
-As a check, the same sum over all sessions, main conversations included, gives $532.28; the `ccusage` tool gives $532.28, a difference of 0.0 %.
+As a check, the same sum over all sessions, main conversations included, gives $543.02; the `ccusage` tool gives $543.02, a difference of 0.0 %.
 
 ## By model
 
 | Model | Subagents | Input | Cache write | Cache read | Output | Est. cost | Tool calls | Time |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| opus-5-6 | 58 | 5,038 | 37,624,353 | 467,726,267 | 4,750,953 | $376.71 | 4,465 | 41 h 50 min |
+| opus-5-6 | 59 | 5,144 | 38,416,850 | 476,553,175 | 4,850,159 | $384.42 | 4,567 | 43 h 10 min |
 | sonnet-5-6 | 14 | 578 | 2,163,627 | 33,040,445 | 461,362 | $13.33 | 419 | 3 h 31 min |
 | haiku-5-5 | 9 | 40 | 157,333 | 87,485 | 39,131 | $0.04 | 19 | 3 min |
-| **All** | **81** | **5,656** | **39,945,313** | **500,854,197** | **5,251,446** | **$390.07** | **4,903** | **45 h 24 min** |
+| **All** | **82** | **5,762** | **40,737,810** | **509,681,105** | **5,350,652** | **$397.79** | **5,005** | **46 h 44 min** |
 
 ## By kind of work
 
@@ -24,7 +24,7 @@ The kind is guessed from the subagent's type and words in its short description 
 
 | Kind of work | Subagents | Input | Cache write | Cache read | Output | Est. cost | Tool calls | Time |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Gameplay, controls and menus | 25 | 2,112 | 17,715,475 | 187,490,191 | 1,908,039 | $158.80 | 1,840 | 17 h 47 min |
+| Gameplay, controls and menus | 26 | 2,218 | 18,507,972 | 196,317,099 | 2,007,245 | $166.51 | 1,942 | 19 h 07 min |
 | Performance | 9 | 1,390 | 7,961,748 | 137,336,680 | 1,068,828 | $88.66 | 1,051 | 12 h 18 min |
 | Models, animation and maps | 15 | 764 | 3,702,834 | 57,340,494 | 743,225 | $41.68 | 738 | 4 h 07 min |
 | Tools, tests and docs | 6 | 394 | 3,804,775 | 36,254,256 | 501,357 | $35.55 | 350 | 4 h 03 min |
@@ -33,7 +33,7 @@ The kind is guessed from the subagent's type and words in its short description 
 | Research and planning | 5 | 226 | 1,868,712 | 16,767,154 | 185,399 | $16.41 | 328 | 1 h 01 min |
 | Sound | 2 | 74 | 276,836 | 3,535,853 | 84,836 | $1.89 | 45 | 23 min |
 | Reading web pages | 9 | 40 | 157,333 | 87,485 | 39,131 | $0.04 | 19 | 3 min |
-| **All** | **81** | **5,656** | **39,945,313** | **500,854,197** | **5,251,446** | **$390.07** | **4,903** | **45 h 24 min** |
+| **All** | **82** | **5,762** | **40,737,810** | **509,681,105** | **5,350,652** | **$397.79** | **5,005** | **46 h 44 min** |
 
 ## By ticket
 
@@ -44,7 +44,7 @@ A subagent belongs to the ticket named in its description, or else to the first 
 | [71](TICKETS.md#ticket-71) Performance, round 2: research prior art first, then make 16 characters cheap | 10 | 1,252 | 7,743,666 | 117,365,132 | 933,630 | $80.87 | 1,083 | 10 h 53 min |
 | [19](TICKETS.md#ticket-19) Bolt-action rifle: an iron-sighted precision primary pickup | 1 | 352 | 4,207,130 | 33,391,264 | 272,733 | $33.17 | 315 | 2 h 13 min |
 | no ticket | 21 | 604 | 2,610,383 | 40,296,430 | 760,473 | $29.63 | 480 | 3 h 06 min |
-| [73](TICKETS.md#ticket-73) Running animation | 1 | 186 | 2,196,296 | 16,677,062 | 103,470 | $16.39 | 152 | 1 h 40 min |
+| [73](TICKETS.md#ticket-73) Running animation | 1 | 194 | 2,463,307 | 16,944,639 | 106,781 | $17.84 | 159 | 2 h 29 min |
 | [64](TICKETS.md#ticket-64) Performance: cut the cost of a game tick (the laptop's limit is the processor) | 1 | 224 | 1,185,996 | 25,778,576 | 160,688 | $14.30 | 164 | 1 h 48 min |
 | [16](TICKETS.md#ticket-16) Players should drop health on kills | 1 | 116 | 1,961,100 | 11,208,119 | 93,424 | $13.92 | 125 | 1 h 52 min |
 | [9](TICKETS.md#ticket-9) Online multiplayer (peer-to-peer) | 2 | 148 | 1,699,341 | 14,515,845 | 123,423 | $13.87 | 151 | 1 h 42 min |
@@ -60,6 +60,7 @@ A subagent belongs to the ticket named in its description, or else to the first 
 | [55](TICKETS.md#ticket-55) Bot tactics: roles, vantage points and team spread | 1 | 80 | 714,851 | 9,602,223 | 98,797 | $7.47 | 62 | 1 h 06 min |
 | [22](TICKETS.md#ticket-22) Lighthouse map: open the edges so players can fall into the sea | 1 | 86 | 649,796 | 10,080,610 | 66,775 | $6.60 | 71 | 50 min |
 | [27](TICKETS.md#ticket-27) Controller support | 1 | 68 | 620,624 | 7,394,974 | 94,533 | $6.47 | 63 | 31 min |
+| [79](TICKETS.md#ticket-79) Performance, round 3: map collision from convex blocks, and the body's shape | 1 | 98 | 525,486 | 8,559,331 | 95,895 | $6.26 | 95 | 31 min |
 | [50](TICKETS.md#ticket-50) Performance report: match stats and hardware the owner can send back | 1 | 70 | 546,226 | 6,910,752 | 101,763 | $6.15 | 57 | 35 min |
 | [81](TICKETS.md#ticket-81) Ledger: readable in the browser, an index by ticket, and tokens per subagent | 1 | 68 | 646,945 | 5,020,394 | 88,875 | $6.02 | 59 | 34 min |
 | [23](TICKETS.md#ticket-23) Agent harness: build tickets in parallel, review each from its own playable preview | 1 | 82 | 282,226 | 8,617,150 | 116,423 | $5.46 | 62 | 51 min |
@@ -86,7 +87,7 @@ A subagent belongs to the ticket named in its description, or else to the first 
 | [76](TICKETS.md#ticket-76) Drop the browser build and GitHub Pages for now | 1 | 34 | 144,083 | 1,909,944 | 20,368 | $0.75 | 26 | 15 min |
 | [35](TICKETS.md#ticket-35) Make breaker sound stronger | 1 | 42 | 106,421 | 1,727,231 | 19,258 | $0.63 | 25 | 15 min |
 | [36](TICKETS.md#ticket-36) Put two breakers on lighthouse map near volt rifle spawners | 1 | 26 | 98,499 | 929,445 | 13,264 | $0.47 | 18 | 8 min |
-| **All** | **81** | **5,656** | **39,945,313** | **500,854,197** | **5,251,446** | **$390.07** | **4,903** | **45 h 24 min** |
+| **All** | **82** | **5,762** | **40,737,810** | **509,681,105** | **5,350,652** | **$397.79** | **5,005** | **46 h 44 min** |
 
 ## Every subagent
 
@@ -168,8 +169,9 @@ with a note.
 | [232](session-1-2026-12-31.md#prompt-232) | Ticket 16 health drops (resumed once) | general-purpose | opus-5-6 | [16](TICKETS.md#ticket-16) | 116 | 1,961,100 | 11,208,119 | 93,424 | $13.92 | 125 | 1 h 52 min |
 | [232](session-1-2026-12-31.md#prompt-232) | Ticket 68 fall floor | general-purpose | sonnet-5-6 | [68](TICKETS.md#ticket-68) | 88 | 209,889 | 7,348,108 | 39,286 | $1.65 | 54 | 41 min |
 | [232](session-1-2026-12-31.md#prompt-232) | Ticket 26 spent weapons stay | general-purpose | opus-5-6 | [26](TICKETS.md#ticket-26) | 64 | 696,189 | 4,665,966 | 34,210 | $5.10 | 38 | 58 min |
-| [232](session-1-2026-12-31.md#prompt-232) | Ticket 73 sprint animation | general-purpose | opus-5-6 | [73](TICKETS.md#ticket-73) | 186 | 2,196,296 | 16,677,062 | 103,470 | $16.39 | 152 | 1 h 40 min |
+| [232](session-1-2026-12-31.md#prompt-232) | Ticket 73 sprint animation (resumed once) | general-purpose | opus-5-6 | [73](TICKETS.md#ticket-73) | 194 | 2,463,307 | 16,944,639 | 106,781 | $17.84 | 159 | 2 h 29 min |
 | [234](session-1-2026-12-31.md#prompt-234) | Ticket 9 internet play | general-purpose | opus-5-6 | [9](TICKETS.md#ticket-9) | 136 | 1,523,488 | 14,095,084 | 104,121 | $12.52 | 129 | 1 h 39 min |
+| [246](session-1-2026-12-31.md#prompt-246) | Ticket 79 research phase | general-purpose | opus-5-6 | [79](TICKETS.md#ticket-79) | 98 | 525,486 | 8,559,331 | 95,895 | $6.26 | 95 | 31 min |
 | [215](session-2-2026-12-27.md#prompt-215) | Fetch GameCraft-Bench site | web-fetch | haiku-5-5 | – | 4 | 17,546 | 4,408 | 6,408 | $0.01 | 2 | under 1 min |
 | [215](session-2-2026-12-27.md#prompt-215) | Fetch AA 3D article | web-fetch | haiku-5-5 | – | 4 | 16,683 | 4,343 | 3,204 | $0.00 | 2 | under 1 min |
 | [215](session-2-2026-12-27.md#prompt-215) | Fetch wccftech article | web-fetch | haiku-5-5 | – | 4 | 16,023 | 4,499 | 6,096 | $0.01 | 2 | under 1 min |
@@ -177,4 +179,4 @@ with a note.
 | [216](session-2-2026-12-27.md#prompt-216) | Fetch GameDevBench arXiv | web-fetch | haiku-5-5 | – | 4 | 21,429 | 7,172 | 4,982 | $0.01 | 2 | 1 min |
 | [216](session-2-2026-12-27.md#prompt-216) | Fetch AAAWorld listing | web-fetch | haiku-5-5 | – | 4 | 5,269 | 7,129 | 534 | $0.00 | 2 | under 1 min |
 | [216](session-2-2026-12-27.md#prompt-216) | Fetch AA-3D live leaderboard | web-fetch | haiku-5-5 | – | 4 | 21,636 | 7,171 | 4,050 | $0.00 | 2 | under 1 min |
-| **All** |  |  |  |  | **5,656** | **39,945,313** | **500,854,197** | **5,251,446** | **$390.07** | **4,903** | **45 h 24 min** |
+| **All** |  |  |  |  | **5,762** | **40,737,810** | **509,681,105** | **5,350,652** | **$397.79** | **5,005** | **46 h 44 min** |

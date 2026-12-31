@@ -1,10 +1,10 @@
 {
- "next": 242,
+ "next": 247,
  "sessions": [
   {
    "key": "dc87ae32454b",
    "started": "2026-12-26T17:36:33.196Z",
-   "prompts": 233,
+   "prompts": 238,
    "parts": [
     {"file": "session-1-2026-12-26", "day": "2026-12-26", "first": 1, "pages": 1},
     {"file": "session-1-2026-12-27", "day": "2026-12-27", "first": 9, "pages": 1},
@@ -90,8 +90,9 @@
     {"id": "b5e3685231", "prompt": 224, "what": "Ticket 16 health drops", "type": "general-purpose", "usage": [["claude-opus-5-6", 116, 1961100, 11208119, 93424, 13.916067800000002]], "tools": 125, "seconds": 6729, "runs": 2, "stopped": false, "ticket": 16},
     {"id": "b828dc5f03", "prompt": 224, "what": "Ticket 68 fall floor", "type": "general-purpose", "usage": [["claude-sonnet-5-6", 88, 209889, 7348108, 39286, 1.6525693000000006]], "tools": 54, "seconds": 2444, "runs": 1, "stopped": false, "ticket": 68},
     {"id": "a1a3605ec0", "prompt": 224, "what": "Ticket 26 spent weapons stay", "type": "general-purpose", "usage": [["claude-opus-5-6", 64, 696189, 4665966, 34210, 5.098594200000001]], "tools": 38, "seconds": 3501, "runs": 1, "stopped": false, "ticket": 26},
-    {"id": "5c0c8553e4", "prompt": 224, "what": "Ticket 73 sprint animation", "type": "general-purpose", "usage": [["claude-opus-5-6", 186, 2196296, 16677062, 103470, 16.387036400000003]], "tools": 152, "seconds": 6015, "runs": 1, "stopped": false, "ticket": 73},
-    {"id": "db0f12fc05", "prompt": 226, "what": "Ticket 9 internet play", "type": "general-purpose", "usage": [["claude-opus-5-6", 136, 1523488, 14095084, 104121, 12.519420799999999]], "tools": 129, "seconds": 5920, "runs": 1, "stopped": false, "ticket": 9}
+    {"id": "5c0c8553e4", "prompt": 224, "what": "Ticket 73 sprint animation", "type": "general-purpose", "usage": [["claude-opus-5-6", 194, 2463307, 16944639, 106781, 17.841858800000004]], "tools": 159, "seconds": 8952, "runs": 2, "stopped": false, "ticket": 73},
+    {"id": "db0f12fc05", "prompt": 226, "what": "Ticket 9 internet play", "type": "general-purpose", "usage": [["claude-opus-5-6", 136, 1523488, 14095084, 104121, 12.519420799999999]], "tools": 129, "seconds": 5920, "runs": 1, "stopped": false, "ticket": 9},
+    {"id": "22ae7fc882", "prompt": 238, "what": "Ticket 79 research phase", "type": "general-purpose", "usage": [["claude-opus-5-6", 98, 525486, 8559331, 95895, 6.257588200000001]], "tools": 95, "seconds": 1868, "runs": 1, "stopped": false, "ticket": 79}
    ],
    "events": [
     [34, "close", 1],
@@ -254,17 +255,25 @@
     [233, "merge", 68],
     [233, "merge", 29],
     [230, "tell", 16],
-    [233, "tell", 73]
+    [233, "tell", 73],
+    [234, "pr", 16],
+    [234, "merge", 16],
+    [235, "pr", 9],
+    [236, "pr", 73],
+    [238, "start", 79],
+    [238, "merge", 9],
+    [238, "merge", 73],
+    [238, "tell", 79]
    ],
-   "numbers": [[1, 214], [223, 241]],
+   "numbers": [[1, 214], [223, 246]],
    "usage": [
-    ["claude-opus-5-6", "subagents", 5038, 37624353, 467726267, 4750953, 376.7062303999997, 376.7062303999999],
-    ["claude-fable-5-2", "main", 3030, 3066283, 237462593, 1006478, 136.8364066, 136.83640660000012],
+    ["claude-opus-5-6", "subagents", 5144, 38416850, 476553175, 4850159, 384.4186409999997, 384.4186409999999],
+    ["claude-fable-5-2", "main", 3144, 3103669, 246288208, 1023103, 139.86561760000004, 139.86561760000012],
     ["claude-sonnet-5-6", "subagents", 578, 2163627, 33040445, 461362, 13.327887999999994, 13.327887999999998],
     ["claude-haiku-5-5", "subagents", 12, 43819, 45518, 10706, 0.011286755, 0.011286754999999999]
    ],
    "n": 1,
-   "placed": 233
+   "placed": 238
   },
   {
    "key": "04197b3d9f17",
