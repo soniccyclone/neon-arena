@@ -6,6 +6,8 @@ extends Node
 ## seat and the match, loads the map, says LOADED, and is in. The host sends a WELCOME again to start another match.
 ## Protocol and layout of all messages: `NetCodec`.
 ##
+## Everything that comes in may come from anybody: `NetGate` limits how much, `NetCodec` and the messages check what.
+##
 ## User args: --host, --join=ADDRESS, --port=N, --name=NAME, --team=cyan|amber, --net-stats (prints ping and buffer misses). A host is
 ## listed on the local network (`LanBeacon`) unless --no-announce.
 
@@ -29,7 +31,14 @@ signal match_message_received(from_seat: int, bytes: PackedByteArray)
 const DEFAULT_PORT: int = 24680
 const HOST_PEER: int = 1
 const MAX_CLIENTS: int = NetSeats.COUNT - 1
-const CONNECT_SEC: float = 10.0
+## More than there are seats, so that somebody can still be told that the match is full.
+const SPARE_CONNECTIONS: int = 4
+## Until a host that does not answer is given up. ENet asks again after 0.5, 1.5 and 3.5 s, so some lost packets are no reason to.
+const CONNECT_SEC: float = 6.0
+## Once it has answered: it may be loading, but some time it has to call us in.
+const WELCOME_SEC: float = 30.0
+## Nothing heard for so long before the end: the line was cut. Otherwise the host has gone on purpose.
+const SILENCE_SEC: float = 3.0
 ## Milliseconds without an answer until a player counts as gone: [at least, at most]. Loading a map blocks a slow machine for long.
 const TIMEOUT_PLAYING: Array[int] = [5000, 10000]
 const TIMEOUT_LOADING: Array[int] = [40000, 60000]
@@ -70,6 +79,15 @@ var _config: MatchConfig
 ## Client: what `flush` will send to the host.
 var _outbox: Array[PackedByteArray] = []
 var _connect_left: float = 0.0
+## Client: the name lookup under way, or -1, and the addresses that are still to be tried.
+var _lookup: int = -1
+var _targets: PackedStringArray = []
+var _wanted: NetAddress
+## Client: when anything last came from the host, by the clock of this machine.
+var _heard_at: float = 0.0
+## Host.
+var _gate: NetGate = NetGate.new()
+var _counted_at: float = 0.0
 var _received: NetState = NetState.new()
 
 
@@ -78,10 +96,11 @@ func _ready() -> void:
 	process_physics_priority = -20 # Before anybody moves.
 	_set_active(false)
 	(multiplayer as SceneMultiplayer).server_relay = false # The clients talk to the host only.
+	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(func() -> void: _fail("No answer from the host"))
-	multiplayer.server_disconnected.connect(func() -> void: _fail("Host left"))
+	multiplayer.connection_failed.connect(func() -> void: _give_up_target.call_deferred(multiplayer.multiplayer_peer)) # Not from inside the poll.
+	multiplayer.server_disconnected.connect(func() -> void: _fail(_get_end_reason()))
 
 
 func _exit_tree() -> void:
@@ -94,10 +113,16 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if mode == Mode.HOST:
+		for peer: int in _gate.tick(delta):
+			_kick(peer, "it did not go on")
+		return
+	if _lookup >= 0:
+		_look_up()
 	if _connect_left > 0.0:
 		_connect_left -= delta
 		if _connect_left <= 0.0:
-			_fail("No answer from the host")
+			_give_up_target(multiplayer.multiplayer_peer)
 
 
 func is_active() -> bool:
@@ -117,7 +142,7 @@ func _create_peer(address: String, on_port: int) -> MultiplayerPeer:
 	if not is_available():
 		return null
 	var peer: MultiplayerPeer = ClassDB.instantiate(&"ENetMultiplayerPeer") as MultiplayerPeer
-	var error: Error = peer.call(&"create_server", on_port, MAX_CLIENTS) if address.is_empty() \
+	var error: Error = peer.call(&"create_server", on_port, MAX_CLIENTS + SPARE_CONNECTIONS) if address.is_empty() \
 			else peer.call(&"create_client", address, on_port)
 	return peer if error == OK else null
 
@@ -148,24 +173,81 @@ func host(on_port: int = DEFAULT_PORT) -> String:
 	return ""
 
 
-## `address` may end in `:port`. Returns what went wrong, or "". `welcomed` or `closed` follows.
+## `address`: see `NetAddress`. Returns what is wrong with it, or "". `welcomed` or `closed` follows.
 func join(address: String, on_port: int = DEFAULT_PORT) -> String:
 	close()
-	var target: String = address.strip_edges()
-	port = on_port
-	if target.count(":") == 1:
-		port = target.get_slice(":", 1).to_int()
-		target = target.get_slice(":", 0)
-	var peer: MultiplayerPeer = null
-	if not target.is_empty() and port > 0 and port < 65536:
-		peer = _create_peer(target, port)
-	if peer == null:
-		return "Cannot connect to \"%s\"" % address
+	_wanted = NetAddress.parse(address, on_port)
+	if _wanted == null:
+		return "\"%s\" is not an address. It looks like 192.168.1.20 or play.example.org" % address.strip_edges().left(60)
+	port = _wanted.port
 	mode = Mode.CLIENT
-	multiplayer.multiplayer_peer = peer
-	_connect_left = CONNECT_SEC
 	_set_active(true)
+	if _wanted.is_ip():
+		_targets = [_wanted.host]
+		if not _try_next():
+			close()
+			return "Cannot connect to %s" % _wanted.get_text()
+	else: # Not in one go: that would stop the game until the answer is here.
+		_connect_left = CONNECT_SEC
+		_lookup = IP.resolve_hostname_queue_item(_wanted.host)
 	return ""
+
+
+func _look_up() -> void:
+	var status: IP.ResolverStatus = IP.get_resolve_item_status(_lookup)
+	if status == IP.RESOLVER_STATUS_WAITING:
+		return
+	var found: Array = IP.get_resolve_item_addresses(_lookup) if status == IP.RESOLVER_STATUS_DONE else []
+	_end_lookup()
+	# One of each kind, the older one first: a port forward on a router at home is nearly always one of IPv4.
+	for v6: bool in [false, true]:
+		for ip: String in found:
+			if ip.is_valid_ip_address() and ip.contains(":") == v6:
+				_targets.append(ip)
+				break
+	if _targets.is_empty():
+		_fail("There is no computer called \"%s\". Check the spelling, or the internet connection" % _wanted.host)
+	elif not _try_next():
+		_give_up_target(multiplayer.multiplayer_peer)
+
+
+func _end_lookup() -> void:
+	if _lookup >= 0:
+		IP.erase_resolve_item(_lookup)
+		_lookup = -1
+
+
+## Connects to the next one of `_targets`. False if there is none that works.
+func _try_next() -> bool:
+	while not _targets.is_empty():
+		var peer: MultiplayerPeer = _create_peer(_targets[0], port)
+		_targets.remove_at(0)
+		if peer != null:
+			var before: MultiplayerPeer = multiplayer.multiplayer_peer
+			multiplayer.multiplayer_peer = peer
+			if before != null:
+				before.close()
+			_connect_left = CONNECT_SEC
+			return true
+	return false
+
+
+func _give_up_target(of: MultiplayerPeer) -> void:
+	if mode != Mode.CLIENT or of != multiplayer.multiplayer_peer:
+		return
+	if _targets.is_empty() or not _try_next():
+		_fail("No answer from %s\nIs the match running, and is UDP port %d open there?" % [_wanted.get_text(), port])
+
+
+func _get_end_reason() -> String:
+	if seat == NetSeats.NONE:
+		return "The host has closed the connection"
+	return "The connection to the host was lost" if get_silence_sec() > SILENCE_SEC else "The host has left, and the match with them"
+
+
+## Client: seconds since anything came from the host.
+func get_silence_sec() -> float:
+	return Time.get_ticks_usec() / 1000000.0 - _heard_at
 
 
 ## Leaves or ends the match. The others are told.
@@ -179,6 +261,9 @@ func close() -> void:
 	_outbox.clear()
 	_config = null
 	_connect_left = 0.0
+	_end_lookup()
+	_targets.clear()
+	_gate = NetGate.new()
 	_set_active(false)
 	if beacon != null:
 		beacon.free() # At once: the next `host` wants its port.
@@ -240,10 +325,13 @@ func broadcast_snapshot(bytes: PackedByteArray) -> void:
 
 
 func _on_hello(peer: int, hello: NetCodec.Hello) -> void:
-	if hello == null or _clients.has(peer):
+	if _clients.has(peer):
+		return
+	if hello == null:
+		_kick(peer, "no sensible greeting")
 		return
 	if hello.protocol != NetCodec.PROTOCOL:
-		_refuse(peer, "Different game versions (yours %d, host %d). Both need the same build" % [hello.protocol, NetCodec.PROTOCOL])
+		_refuse(peer, get_version_text(hello.protocol, NetCodec.PROTOCOL))
 		return
 	if seats.take(peer, hello.team, seat_rank) == NetSeats.NONE:
 		_refuse(peer, "The match is full")
@@ -251,17 +339,46 @@ func _on_hello(peer: int, hello: NetCodec.Hello) -> void:
 	var client: Client = Client.new()
 	client.hello = hello
 	_clients[peer] = client
+	_gate.expect(peer, INF) # Between two matches it waits for us.
 	if _config != null:
 		_welcome(peer)
 
 
+## For the one who joins. The numbers are those of the protocol, which not every release changes.
+static func get_version_text(theirs: int, ours: int) -> String:
+	return "Your game is %s than the host's (version %d, the host has %d)\nYou both need the same one: %s" % ["older" if theirs < ours else "newer",
+			theirs, ours, "get the latest" if theirs < ours else "the host has to get the latest"]
+
+
 func _refuse(peer: int, reason: String) -> void:
-	print("Net: refused a player: ", reason)
+	print("Net: refused a player: ", reason.replace("\n", ". "))
 	_send(peer, NetCodec.pack_refused(reason))
+	_gate.expect(peer, NetGate.REFUSED_SEC)
+
+
+## Lets go of a connection. Not from inside the poll that brought its message.
+func _kick(peer: int, why: String) -> void:
+	if _gate.is_out(peer):
+		return
+	_gate.shut_out(peer)
+	print("Net: closed a connection: ", why)
+	(func() -> void:
+		if mode == Mode.HOST and peer in multiplayer.get_peers():
+			multiplayer.multiplayer_peer.disconnect_peer(peer)
+			_free_seat_of(peer)).call_deferred() # At once, whether it answers or not.
+
+
+## Whether that message is to be read. If not, its sender is out.
+func _lets_in(peer: int, size: int) -> bool:
+	if _gate.may_send(peer, size):
+		return true
+	_kick(peer, "too much data")
+	return false
 
 
 func _welcome(peer: int) -> void:
 	_set_timeout(peer, TIMEOUT_LOADING)
+	_gate.expect(peer, NetGate.LOADING_SEC)
 	var welcome: NetCodec.Welcome = NetCodec.Welcome.new()
 	welcome.seat = seats.find(peer)
 	welcome.config = _config
@@ -274,6 +391,7 @@ func _on_loaded(peer: int) -> void:
 	if client == null or client.playing or _config == null:
 		return
 	client.playing = true
+	_gate.expect(peer, INF)
 	_set_timeout(peer, TIMEOUT_PLAYING)
 	var own_seat: int = seats.find(peer)
 	if not roster.has(own_seat) or roster[own_seat].bot: # A bot has kept the seat warm.
@@ -316,9 +434,18 @@ func _make_player(in_seat: int, hello: NetCodec.Hello) -> PlayerInfo:
 	return PlayerInfo.new(in_seat, chosen, hello.avatar)
 
 
+func _on_peer_connected(peer: int) -> void:
+	if mode == Mode.HOST:
+		_gate.let_in(peer)
+
+
 func _on_peer_disconnected(peer: int) -> void:
-	if mode != Mode.HOST:
-		return
+	if mode == Mode.HOST:
+		_gate.forget(peer)
+		_free_seat_of(peer)
+
+
+func _free_seat_of(peer: int) -> void:
 	_clients.erase(peer)
 	var free_seat: int = seats.release(peer)
 	if free_seat == NetSeats.NONE:
@@ -358,14 +485,15 @@ func _is_connected() -> bool:
 
 func _on_connected() -> void:
 	_set_timeout(HOST_PEER, TIMEOUT_LOADING)
-	_connect_left = CONNECT_SEC * 3.0 # The host may be loading, but somebody has to answer some time.
+	_targets.clear()
+	_connect_left = WELCOME_SEC
 	_send(HOST_PEER, NetCodec.pack_hello(me))
 
 
 func _on_welcome(welcome: NetCodec.Welcome) -> void:
 	_outbox.clear() # About a match that is over.
 	if welcome == null:
-		_fail("The host's match cannot be read. Both need the same build")
+		_fail("The host's match cannot be read\nYou both need the same version of the game")
 		return
 	_connect_left = 0.0
 	_set_timeout(HOST_PEER, TIMEOUT_LOADING)
@@ -439,13 +567,19 @@ func _send(peer: int, bytes: PackedByteArray) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _message(bytes: PackedByteArray) -> void:
-	_read(multiplayer.get_remote_sender_id(), bytes)
+	var from: int = multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and not _lets_in(from, bytes.size()):
+		return
+	_heard_at = Time.get_ticks_usec() / 1000000.0
+	_read(from, bytes)
 
 
 func _read(from: int, bytes: PackedByteArray) -> void:
 	var kind: int = NetCodec.get_kind(bytes)
 	if kind == NetCodec.Kind.BATCH:
 		for message: PackedByteArray in NetCodec.unpack_batch(bytes):
+			if mode == Mode.HOST and not _lets_in(from, message.size()):
+				return
 			if NetCodec.get_kind(message) != NetCodec.Kind.BATCH:
 				_read(from, message)
 	elif kind > NetCodec.Kind.BATCH:
@@ -467,16 +601,18 @@ func _read(from: int, bytes: PackedByteArray) -> void:
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", OWN_STATE_CHANNEL)
 func _own_state(bytes: PackedByteArray) -> void:
-	var client: Client = _clients.get(multiplayer.get_remote_sender_id())
-	if mode != Mode.HOST or client == null or not client.playing or not NetCodec.read_state(bytes, 0, _received):
+	var from: int = multiplayer.get_remote_sender_id()
+	var client: Client = _clients.get(from)
+	if mode != Mode.HOST or not _lets_in(from, bytes.size()) or client == null or not client.playing or not NetCodec.read_state(bytes, 0, _received):
 		return
-	_received.seat = seats.find(multiplayer.get_remote_sender_id())
+	_received.seat = seats.find(from)
 	own_state_received.emit(_received.seat, _received)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", SNAPSHOT_CHANNEL)
 func _snapshot(bytes: PackedByteArray) -> void:
 	if mode == Mode.CLIENT:
+		_heard_at = Time.get_ticks_usec() / 1000000.0
 		snapshot_received.emit(bytes)
 
 
@@ -502,7 +638,7 @@ func _set_timeout(peer: int, limits: Array[int]) -> void:
 	if link != null:
 		link.call(&"set_timeout", 32, limits[0], limits[1])
 		# ENet holds back unreliable packets, up to all of them for seconds, when answers get slower, as they do while somebody loads the map. Never
-		# here: 20 kB a second for each friend are nothing to a LAN, and a missing state shows. (Interval in ms, steps up, steps down.)
+		# here: 23 kB a second for each friend are little to a line at home too, and a missing state shows. (Interval in ms, steps up, steps down.)
 		link.call(&"throttle_configure", 5000, 32, 0)
 
 
@@ -510,6 +646,17 @@ func _set_timeout(peer: int, limits: Array[int]) -> void:
 func get_ping_ms(of_seat: int = NetSeats.NONE) -> int:
 	var link: PacketPeer = _get_link(seats.get_peer(of_seat) if mode == Mode.HOST else HOST_PEER)
 	return int(link.call(&"get_statistic", 3)) if link != null else -1 # ENetPacketPeer.PEER_ROUND_TRIP_TIME
+
+
+## Everything sent and received since the last call, in kB a second, without the 28 bytes that the network puts around each packet.
+func get_traffic() -> Vector2:
+	var link: Object = multiplayer.multiplayer_peer.get(&"host")
+	var now: float = Time.get_ticks_usec() / 1000000.0
+	var span: float = maxf(0.001, now - _counted_at) * 1000.0
+	_counted_at = now
+	if link == null:
+		return Vector2.ZERO
+	return Vector2(float(link.call(&"pop_statistic", 0)), float(link.call(&"pop_statistic", 2))) / span # ENetConnection.HOST_TOTAL_SENT_DATA, _RECEIVED_DATA
 
 
 ## Where friends can reach this machine: its IPv4 addresses, home networks first, with the port if it is not the usual one.

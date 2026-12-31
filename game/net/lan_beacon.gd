@@ -276,7 +276,7 @@ static func pack_reply(entry: Entry) -> PackedByteArray:
 	out.put_u8(entry.humans)
 	out.put_u8(entry.seats)
 	out.put_u8(entry.phase)
-	for text: PackedByteArray in [clean(entry.name).to_utf8_buffer(), String(entry.map).to_utf8_buffer().slice(0, MAX_MAP_BYTES)]:
+	for text: PackedByteArray in [NetCodec.clean_name(entry.name).to_utf8_buffer(), String(entry.map).to_utf8_buffer().slice(0, MAX_MAP_BYTES)]:
 		out.put_u8(text.size())
 		if not text.is_empty():
 			out.put_data(text)
@@ -303,41 +303,11 @@ static func unpack_reply(bytes: PackedByteArray) -> Entry:
 		return null
 	var name_bytes: PackedByteArray = bytes.slice(12, map_at)
 	var map_bytes: PackedByteArray = bytes.slice(map_at + 1)
-	if not _is_utf8(name_bytes) or not Array(map_bytes).all(func(c: int) -> bool: return c == 95 or (c >= 48 and c <= 57) or (c >= 97 and c <= 122)):
+	if not NetCodec.is_utf8(name_bytes) or not Array(map_bytes).all(func(c: int) -> bool: return c == 95 or (c >= 48 and c <= 57) or (c >= 97 and c <= 122)):
 		return null
-	entry.name = clean(name_bytes.get_string_from_utf8())
+	entry.name = NetCodec.clean_name(name_bytes.get_string_from_utf8())
 	entry.map = StringName(map_bytes.get_string_from_ascii())
 	return entry
-
-
-## A name as it may be shown: `NetCodec.clean_name`, and nothing that turns the text around or breaks the line.
-static func clean(text: String) -> String:
-	var kept: String = ""
-	for i: int in text.length():
-		var c: int = text.unicode_at(i)
-		if not (c < 32 or (c >= 127 and c < 160) or (c >= 0x200b and c <= 0x200f) or (c >= 0x2028 and c <= 0x202e) or (c >= 0x2060 and c <= 0x206f)):
-			kept += text[i]
-	return NetCodec.clean_name(kept)
-
-
-## Checked by hand, because the engine prints an error for every broken character it is given. No zero byte either.
-static func _is_utf8(bytes: PackedByteArray) -> bool:
-	var i: int = 0
-	while i < bytes.size():
-		var first: int = bytes[i]
-		var more: int = 0 if first < 0x80 else 1 if first >= 0xc2 and first < 0xe0 else 2 if first >= 0xe0 and first < 0xf0 \
-				else 3 if first >= 0xf0 and first < 0xf5 else -1
-		if first == 0 or more < 0 or i + more >= bytes.size():
-			return false
-		var code: int = first & (0x7f if more == 0 else 0x3f >> more)
-		for k: int in range(1, more + 1):
-			if bytes[i + k] & 0xc0 != 0x80:
-				return false
-			code = code << 6 | (bytes[i + k] & 0x3f)
-		if code < [0, 0x80, 0x800, 0x10000][more] or code > 0x10ffff or (code >= 0xd800 and code < 0xe000):
-			return false
-		i += more + 1
-	return true
 
 
 ## IPv4 of this computer, of a home or office network, or of a VPN of the usual kinds. A host answers nobody else.

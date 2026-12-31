@@ -8,6 +8,11 @@ extends RefCounted
 const BOUNCE_SPEED: float = 3.0
 ## Moved farther than this in one tick: put there, without the engine drawing the way.
 const JUMP_CUT: float = 2.0
+## On a client the states may say that somebody is dead before the host's word on how has come: it was lost on the way and is sent again.
+## So long the body stands still for it, then it just lies there.
+const DEATH_WAIT_SEC: float = 0.6
+## Actions waiting for their moment. More than anybody can do in the longest delay.
+const MOST_ACTIONS: int = 128
 
 var buffer: SnapshotBuffer
 var on_ground: bool = true
@@ -23,6 +28,7 @@ var _actions: Array[NetMessages.Action] = []
 ## Vertical speed of the last state reached, not blended.
 var _vertical: float = 0.0
 var _stamp: int = -1
+var _dead_for: float = 0.0
 var _step_distance: float = 0.0
 ## What it has taken from the ground and not held yet: magazine and reserve by weapon.
 var _found: Dictionary[StringName, Vector2i] = {}
@@ -35,6 +41,7 @@ func _init(c: Character, first: NetState, delay: float) -> void:
 	buffer.crouch_shift = c.tuning.stand_height - c.tuning.crouch_height
 	if first != null:
 		c.life = first.life
+		_dead_for = 0.0 if first.has(NetState.ALIVE) else DEATH_WAIT_SEC # Dead before we came.
 		buffer.push(first, 0.0)
 
 
@@ -46,7 +53,8 @@ func push(state: NetState) -> void:
 
 ## To be shown when the puppet is where its owner was when it did this.
 func push_action(action: NetMessages.Action) -> void:
-	_actions.append(action)
+	if _actions.size() < MOST_ACTIONS:
+		_actions.append(action)
 
 
 ## A new life begins, by order of the host: nothing of the old one is shown any more.
@@ -79,7 +87,13 @@ func tick(delta: float) -> void:
 		c.reset_physics_interpolation()
 		before = shown.position
 	c.velocity = shown.velocity
-	if c.alive and not on_host and not shown.has(NetState.ALIVE):
+	if shown.has(NetState.ALIVE):
+		_dead_for = 0.0
+	elif c.alive and not on_host:
+		_dead_for += delta
+		if _dead_for < DEATH_WAIT_SEC:
+			c.velocity = Vector3.ZERO
+			return
 		c.sliding = false
 		c.dodging = false
 		c.lie_dead()
@@ -159,6 +173,8 @@ func _play(action: NetMessages.Action) -> void:
 		return
 	_hold(c, action.weapon)
 	var weapon: WeaponInstance = c.weapons.current
+	if weapon == null or action.slot * weapon.def.rounds_per_cell >= maxi(1, weapon.def.magazine_size):
+		return # Nothing that this weapon can do.
 	weapon.magazine = action.magazine
 	weapon.reserve = action.reserve
 	c.weapons.show_reload(action.reloading)

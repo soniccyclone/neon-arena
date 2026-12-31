@@ -21,7 +21,7 @@ var options: Dictionary[StringName, Variant] = {
 	&"team": -1, &"avatar": &"male", &"map": MapList.DEFAULT, &"bots": true}
 ## What the menus lead to: a match alone (""), or a net match as its &"host" or to &"join" one.
 var net_role: StringName = &""
-## main, setup, join, settings, character, connecting, loading, match, pause, pause_settings, results
+## main, setup, join, settings, character, connecting, disconnected, loading, match, pause, pause_settings, results
 var screen: StringName = &""
 var session: MatchSession
 ## The command layer of the developer tools. Null while they are off.
@@ -40,6 +40,8 @@ var _in_sandbox: bool = false
 var _perf_from: StringName = &""
 ## Client: the match that the host has called us into.
 var _welcome: NetCodec.Welcome
+## The address used last to join.
+var _joined: String = ""
 
 
 func _ready() -> void:
@@ -130,6 +132,7 @@ func do_action(action: StringName) -> void:
 			resume()
 		&"perf": show_perf()
 		&"menu": show_main()
+		&"rejoin": _rejoin()
 		&"back": _back()
 		_: push_warning("App: unknown action %s" % action)
 
@@ -138,6 +141,9 @@ func set_option(key: StringName, value: Variant) -> void:
 	if key == &"address":
 		UserSettings.set_value(&"join_address", value)
 		UserSettings.save_settings()
+		return
+	if key == &"player_name": # Saved when it is used, not with every letter.
+		UserSettings.set_value(&"player_name", NetCodec.clean_name(value))
 		return
 	options[key] = value
 	if key == &"bots":
@@ -153,6 +159,7 @@ func _back() -> void:
 			show_main()
 		&"join": show_main()
 		&"connecting": show_join()
+		&"disconnected": show_main()
 		&"character" when net_role == &"join": show_join()
 		&"character": show_setup()
 		&"match": pause()
@@ -427,8 +434,9 @@ func _on_perf_run_ended() -> void:
 # --- Net matches --------------------------------------------------------------------------------
 
 func _introduce_ourselves() -> void:
+	UserSettings.save_settings() # The name may be new.
 	Net.me = NetCodec.Hello.new()
-	Net.me.name = NetCodec.clean_name(CmdArgs.extra.get("name", ""))
+	Net.me.name = NetCodec.clean_name(CmdArgs.extra.get("name", UserSettings.player_name))
 	Net.me.team = _team if net_role == &"host" else options[&"team"]
 	Net.me.avatar = options[&"avatar"]
 
@@ -443,7 +451,14 @@ func _connect() -> void:
 	_join(address)
 
 
+## The same host once more, after the connection was lost.
+func _rejoin() -> void:
+	net_role = &"join"
+	_join(_joined)
+
+
 func _join(address: String) -> void:
+	_joined = address
 	_introduce_ourselves()
 	var error: String = Net.join(address, CmdArgs.extra.get("port", str(Net.DEFAULT_PORT)).to_int())
 	if not error.is_empty():
@@ -480,7 +495,8 @@ func _on_net_closed(reason: String) -> void:
 	if screen == &"connecting":
 		show_join(reason)
 	else:
-		show_main(reason)
+		_leave_for_menu()
+		_show(&"disconnected", DisconnectedScreen.new(reason))
 
 
 # --- Config and scripted runs -------------------------------------------------------------------
