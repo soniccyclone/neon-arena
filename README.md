@@ -297,12 +297,15 @@ clients without windows on this machine and compares what they saw of each other
 
 ## Builds and releases
 
-Downloads for Windows, Linux and macOS are attached to the GitHub releases. They are made by the
-`Release` workflow (`.github/workflows/release.yml`), which only runs when started by hand: the
-"Run workflow" button on the Actions page, or `gh workflow run release.yml`. It runs the tests and
-creates a release with a normal and a dev build for each of the three systems; its options switch each part off (`-f tests=false`,
-`-f downloads=false`) or name the release (`-f tag=v0.2`). The macOS build is not signed with an
-Apple developer account.
+Downloads are attached to the GitHub releases, each as a normal and a dev build. There are two ways to make a release, both started by hand only:
+
+- **The `Release` workflow** (`.github/workflows/release.yml`), for full releases with Windows, Linux and macOS: the "Run workflow" button on the Actions page, or
+  `gh workflow run release.yml`. It runs the tests and creates the release; its options switch each part off (`-f tests=false`, `-f downloads=false`) or name the
+  release (`-f tag=v0.2`). The macOS build is not signed with an Apple developer account.
+- **`tools/release_local.sh`**, for quick Windows and Linux builds: the same steps in a podman container on the own machine, from a commit that is on GitHub. It leaves the zips in
+  `build/release-local/`; only with `--publish` does it create the release. There is no macOS download in those.
+
+[docs/HARNESS.md](docs/HARNESS.md#releases) has the details.
 
 ## Several changes at once
 

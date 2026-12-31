@@ -33,7 +33,7 @@ After a merge the main session does what the tool does not:
    without the import the game does not start there when the ticket added scripts, because Godot's list of classes is still the old one,
    and without the build it runs without its C++ part, or with an old one.
 2. Update the ledger in the main folder, commit it and push. The ledger is only ever changed on `master`; `pr` and `merge` refuse a branch that touches it.
-3. Only when the owner wants a release: `gh workflow run release.yml`.
+3. Only when the owner wants a release: see Releases.
 
 ## Text for an agent's brief
 
@@ -117,6 +117,29 @@ Good neighbours: separate weapons, a new map, sounds, menus. Expect conflicts in
 
 - `tools/heavy.sh` also hides gamepads from what it runs, so that playing meanwhile does not steer the tests.
 - `tools/heavy.sh` lets 3 heavy jobs run at once on this machine, over all worktrees (`HEAVY_SLOTS` changes that; use the same value everywhere). `ticket.sh` uses it too.
+
+## Releases
+
+Two ways, both only when the owner asks for a release, and both only by the main session. An agent never starts the workflow and never uses `--publish`
+without `--dry-run`.
+
+| | command | makes | for |
+|---|---|---|---|
+| on GitHub | `gh workflow run release.yml` | Linux, Windows and macOS | full releases, and as proof that the game builds from a clean checkout on a neutral machine |
+| here | `tools/release_local.sh`, with `--publish` to upload | Linux and Windows | a quick build, for example for measuring on another computer |
+
+Both make a normal and a dev build with the same names, and go through the same steps, `tools/release_steps.sh`. **Change a step there**, not in the workflow.
+
+`tools/release_local.sh` takes the commit that is on GitHub (`origin/master`, or `--commit=NAME`), never the working folder. It compiles, imports, tests (`--no-tests` leaves
+that out) and exports in the container of the C++ part (`native/Containerfile`), which sees the checkout as `/src`, has no network and a home of its own. Then it opens the zips again, starts the Linux
+games, lets the dev one measure a short match, and searches every file for this machine's home path, user name and host name (`tools/release_scan.py`); a hit stops it. Without
+`--publish` the zips and the notes stay in `build/release-local/TAG/`, and it prints the command that would publish them.
+
+- The next tag has the number after the highest one there is, whichever way that was made. The workflow does the same, so its numbers can be higher than those of its runs.
+- What it fetches: Godot itself, once, from the address in the workflow, into `~/.cache/neon-arena-release`; the export templates too if this machine has none. The container is made
+  once, with Ubuntu's packages, if `tools/native_build.sh` has not done so.
+- It takes one slot of `tools/heavy.sh`, and two cannot run at once. If a step fails, what it said is in `~/.cache/neon-arena-release/failed.log`.
+- The zips are not removed by themselves: delete `build/release-local/` now and then.
 
 ## Trying the tools
 
