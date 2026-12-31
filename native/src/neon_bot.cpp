@@ -131,7 +131,10 @@ void NeonBot::tick(double p_now, double delta, bool net) {
 	if (now >= number(gun, n.next_blade_check) && brain->get(n.target).operator Object *() == nullptr) {
 		const Array carried = weapons->get(n.weapons);
 		const Object *last = carried.is_empty() ? nullptr : carried[carried.size() - 1].operator Object *();
-		if (think_when_due || last == nullptr || int64_t(last->get(n.def).operator Object *()->get(n.slot)) != blade_slot) {
+		const Object *def = last == nullptr ? nullptr : last->get(n.def).operator Object *();
+		// Without a melee weapon to use: none, or a spent one (which `pick_up_blade` looks at more closely).
+		if (think_when_due || def == nullptr || int64_t(def->get(n.slot)) != blade_slot ||
+				(int64_t(last->get(n.magazine)) <= 0 && int64_t(def->get(n.magazine_size)) > 0)) {
 			gun->call(n.pick_up_blade);
 		}
 	}
