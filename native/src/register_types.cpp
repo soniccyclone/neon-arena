@@ -4,6 +4,7 @@
 #include "neon_names.h"
 #include "neon_pickup_watch.h"
 #include "neon_stride.h"
+#include "neon_trial.h"
 #include "neon_native.h"
 
 #include <godot_cpp/core/class_db.hpp>
@@ -25,6 +26,7 @@ static void initialize(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(NeonPickupWatch);
 	GDREGISTER_CLASS(NeonBot);
 	GDREGISTER_CLASS(NeonStride);
+	GDREGISTER_CLASS(NeonTrial);
 }
 
 static void terminate(ModuleInitializationLevel level) {
