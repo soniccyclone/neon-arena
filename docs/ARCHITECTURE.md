@@ -14,7 +14,7 @@ game/character/           character.tscn/.gd, character_motor.gd (movement), cha
                           hitbox.gd, character_visual.gd (base class), placeholder_visual.*
 game/weapons/             weapon_def.gd, defs/*.tres, loadout_def.gd, default_loadout.tres,
                           weapon_instance.gd (ammo), weapon_handler.gd (runtime), weapon_aim.gd (iron sights), hitscan.gd, shot_result.gd
-game/pickups/             weapon_pickup.gd, pickup_tuning.gd/.tres (weapons lying on the map)
+game/pickups/             weapon_pickup.gd, pickup_tuning.gd/.tres (weapons lying on the map), health_drop.gd, health_drop_tuning.gd/.tres (health left by the killed)
 game/player/              player_rig.tscn = player_controller.gd + camera + viewmodel.gd + HUD,
                           first_person_arms.gd + two_bone_ik.gd (the player's arms), weapon_selector.gd (state machine), placeholder_weapons.gd
 game/ui/hud/              hud.tscn and one script per widget, hud_style.gd (colours, panel, text)
@@ -295,6 +295,20 @@ weapons (`pickups` in `arena.tscn`) and calls `WeaponPickup.place(marker, def)`.
 - *Lifetime*: drops go after `dropped_life_sec`, and the oldest goes when there are more than `max_drops`. A pad is full again `respawn_sec` (or its own time from
   `pickup_respawn_sec` in `arena.tscn`: 45 s for the hammer, 30 s for the heavy pistol) after its weapon was
   taken, or after the first of its rounds were.
+
+**Health on the ground** (`HealthDrop`, `game/pickups/`; every number in `health_drop_tuning.tres`). The only way to get health back in a life. There are no health pads.
+
+- *When*: `Character._die` calls `HealthDrop.on_death(victim, killer)` once the kill is counted. Only an enemy's kill leaves anything: no fall without somebody who threw them, no own doing.
+  `tuning.pick(kills, deaths, draw)` turns one number from `HealthDrop.dice` into a tier or nothing. `dice` is a stream of its own; seed it with the others (`TestBase.seed_chance`, `BotSim`).
+- *Odds*: 30, 15 and 5 % for a victim with as many kills as deaths. The victim's score of this match (`Character.kills`, `deaths`, this death included) shifts them: ratio = (kills + 3) / (deaths + 3),
+  held between 1/3 and 3; medium counts times ratio ^ 0.5, large times ratio, and the three are scaled back to the same sum. So every second kill leaves something whoever dies; who does well leaves
+  better health. At ratio 3 it is 21, 18, 11 %, at 1/3 37, 11, 2 %.
+- *Where*: `find_place`: on the ground below, 0.7 m in front of the body if that is the same floor. Nothing over the sea, below `KillZone.drop_level` or where there is no ground.
+- *Who*: anybody hurt, of either team, by walking over it: the cylinder of `is_underfoot` above (`PickupTuning.walk_over_reach`, `walk_over_height`). Nobody at full health, and never above it. `Character.heal(amount)`, signal `healed(amount)`.
+- *How long*: `life_sec` (20 s). More than `max_drops` (32), and the oldest goes; a match has one or two at a time, seven at most in 8 of 4 minutes.
+- *Look*: a neon cross in a dark one, made in code (48 triangles), and a halo: green, white and pink, 0.32, 0.48 and 0.7 m.
+- *Off*: `enabled = false`. In the sandbox `drop_health` (`HealthDrop.mode`).
+- *Watched* by the same `NeonPickupWatch` as weapons, which needs `time_left`, `available`, `_retake_left`, `_tick_clocks` and `_look_underfoot` of its parent and nothing else, or by `_physics_process`.
 
 **Add a weapon**: copy a file in `game/weapons/defs/`, give it a new `id`, `slot` and `slot_order`, and
 add it to `default_loadout.tres`. Several weapons per slot work. For a slot number above 3, also add an input
@@ -740,7 +754,7 @@ before it has changed anything. So each can be turned over in the middle of a ma
 | `NeonMotor` | moving; with `run` the whole tick of a living character | `CharacterMotor` and its parts; `Character._physics_process` | `native_motor`, `native_characters` |
 | `NeonMover` | moves a body that meets nothing new | the engine's `move_and_slide` | `native_mover` |
 | `NeonBot` | the ordinary tick of a bot: roaming, following its way, turning its view, keeping off edges and team mates, which enemies are worth a look | `BotBrain._physics_process`, `BotRoam.tick`, `BotNav.follow`, `adjust` and `keep_ashore`, `BotAim.tick`, the loop of `BotSenses.tick` | `native_bots` |
-| `NeonPickupWatch` | a node in each `WeaponPickup`: its clocks, and whether anybody is near | `WeaponPickup._physics_process` | `native_pickups` |
+| `NeonPickupWatch` | a node in each `WeaponPickup` and `HealthDrop`: its clocks, and whether anybody is near | `_physics_process` of both | `native_pickups` |
 | `NeonStride` | longer steps for runners, per drawn frame | `StrideModifier` | `native_stride` |
 
 **Change one, change the other.** `tests/test_native_match.gd` plays the same match in C++, in script, and changing over all the time, and wants the same to the last bit; `tools/match_fingerprint.gd` does it for longer
@@ -765,6 +779,7 @@ owner's machine reported a moment ago. Nothing is protected against cheating.
 | whether that hit counts (team, protection, dead already, earlier life), health, death, a lethal blow | host |
 | having fallen into the sea or a pit, and who had thrown them there | the machine of that player reports it, the host makes it a death |
 | the weapons on the map: pads, their timers, what lies on the ground, who gets one | host |
+| health on the ground: whether a kill leaves some, which size, who gets it | host |
 | what the dead leave, and with how many rounds | the machine of that player says it, the host lays it down |
 | a throw by the hammer: whom and how hard | the machine of the wielder; the host checks it as a hit; the machine of the thrown one flies |
 | respawn: when, where, how long protected | host |
@@ -785,6 +800,7 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 | `net_messages.gd` (`NetMessages`) | the reliable messages about the fight, one class each |
 | `net_combat.gd` (`NetCombat`) | sends and acts on them: actions, claims, throws, damage, deaths, respawns, end of the match |
 | `net_item_messages.gd` (`NetItemMessages`), `net_items.gd` (`NetItems`) | the same for the weapons on the map |
+| `net_health.gd` (`NetHealth`) | the same for the health that the killed leave, messages included |
 | `net_session.gd` (`NetSession extends MatchSession`) | the match: makes puppets and the host's bots, sends and takes in states, begins lives |
 | `lan_beacon.gd` (`LanBeacon`) | finding matches on the local network: see Discovery |
 
@@ -811,6 +827,10 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 | `ASK` | client, host | `use`, or standing on rounds that fit | number of the question, life, pickup, rounds wanted; for a weapon what is left in its place and where (23 bytes, rounds 7) |
 | `ANSWER` | host, who asked | always | number of the question, granted or not, the rounds in it (7 bytes) |
 | `DROPS` | client, host | own character died | life, weapons with rounds and places (3 bytes and 16 each) |
+| `HEALTH_DROP` | host, clients | a kill has left health; all of them to who has just joined | number, tier, clock, place (18 bytes) |
+| `HEALTH_GONE` | host, clients | it was taken or its time is over | number (3 bytes) |
+| `HEALTH_ASK` | client, host | own character is hurt and stands on it | number, life (4 bytes) |
+| `HEAL` | host, clients; a no only to who asked | somebody has taken it | number, seat, life, how much (0 = no), health after it (13 bytes) |
 | own state | client, host | every tick (64 Hz) | one `NetState`, 36 bytes |
 | snapshot | host, clients | every 2nd tick | tick, phase, clock, a `NetState` for everybody (590 bytes with 16), with health, alive and protected as the host has them |
 
@@ -882,6 +902,10 @@ Snapshots do not carry any of it. Joining costs one message per pickup, about 15
 - *Leaving*: whoever leaves alive leaves the weapon in their hands, unless everybody starts with one (Quake 3 does the same). A bot that makes room for a human leaves nothing.
 - *What others see*: the weapon in hand comes with the states. TOOK_WEAPON brings its rounds, the sound, and what is not in the hands (`BotSquad` counts the rifles of people). That a hammer is spent they know from its last SHOCKWAVE, which says 0 charges; it stays on the back of the puppet.
 
+**Health on the ground.** `HealthDrop.net` (`NetHealth`) does for it what `NetItems` does for weapons: drops on a client are pictures of the host's. Whoever is hurt and walks over one sees it taken and gets the health
+on that tick (`ask_for`), and HEALTH_ASK goes out. The host gives it to the first who asks, is alive in that life and is hurt there; HEAL tells everybody, with the health after it, which is final. On a no the drop is back,
+the health is what the host says, and `heal_refused` takes the notice off the HUD. Damage and healing are on the same channel, so everybody sees them in the host's order.
+
 **The hammer.** The wielder's machine finds whom the wave reaches, on what it sees, as with a shot. `apply_knockback` on a puppet only emits `Game.knock_claimed`; `NetCombat` sends KNOCK. The host refuses it for team-mates, the protected and earlier lives, throws its own people itself and passes the
 others on; there `apply_knockback` runs on the tick on which it arrives, before the character moves, so hold and fade are those of `movement.tres`. The damage is a CLAIM as for any hit. Everybody shows the wave at the wielder's moment (`ACTION`), so the thrown one flies up to `CLIENT_DELAY` before seeing it.
 A fall into the sea is credited by the thrown one's machine, which knows whether the throw is over; DEATH then says `fell`, and the one who threw gets the hit marker that no DAMAGE has brought.
@@ -944,7 +968,7 @@ reason in `last_error`.
   ground, "start" or a place), `cheats.god / infinite_ammo / infinite_stamina / noclip`. God mode takes hits, throws and reports as usual, but no health; the pit still kills.
 - Bots: `bots.spawn(spec)` with the fields of a recipe's bot, `bots.remove(bot)`, `remove_all()`, `find(name)`, `get_all()`, `set_directives(bot, {...})`, `get_directives(bot)`, `set_god(bot, on)`.
   They return to their own spot after dying.
-- World: `place_pickup(weapon, place, respawn_sec)` (0 = once), `remove_pickups()`, `clock.time_scale`, `clock.frozen`, `clock.step(ticks)`, `set_overlay(flag, on)`, signal `overlay_changed`.
+- World: `place_pickup(weapon, place, respawn_sec)` (0 = once), `place_health(tier, place)`, `remove_pickups()`, `clock.time_scale`, `clock.frozen`, `clock.step(ticks)`, `set_overlay(flag, on)`, signal `overlay_changed`.
 - Overlay data: `log.damage_events`, `log.get_damage_taken(c)`, `log.last_shots`, `log.last_shockwave`, signals `damage_recorded`, `shockwave_recorded`, `cleared`.
 - Free camera: `freecam.active`. It works in a frozen game (a paused tree) and at any time scale, moves only while the game has the mouse, and draws the player's body meanwhile.
   `get_look_origin()` / `get_look_direction()`, and so "crosshair", are then those of that camera.
@@ -1032,6 +1056,9 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `bot_do <name/all> <directive...>` | C; `still`, `walk lane_0 lane_10`, `strafe`, `crouch`, `jump_every=2`, `melee`, `attack=player`; adds to earlier orders, `key=off` drops one, `clear` all. A place `crosshair` means where it is now |
 | `bot_god <name/all> [0/1]` | C; hits cost it no health |
 | `pickup <weapon> [place]`, `pad <weapon> <respawn_sec> [place]`, `pickup_clear` | C |
+| `lay_health <small/medium/large> [place]` | C; stays until somebody hurt takes it |
+| `drop_health [usual/off/always/small/medium/large]` | C; what the killed leave: by the odds, nothing, always something, or always that size |
+| `score <me/name/all> [kills deaths]` | C; shows or sets them, and shows the odds of the health they leave |
 | *`timescale`* `x`, `pause [0/1]`, `step [ticks]` | C |
 | `net_stats` | in a net match: ping and how smoothly the others' states arrive; no cheat |
 | *`perf`* `0/1`, *`fps`* `0/1` | the live numbers; the FPS counter; no cheat |
@@ -1108,6 +1135,8 @@ utility selector: at every decision the `BotBehaviour` with the highest `score()
   default weapon for one that is not in the loadout, or an empty one for any with rounds (a spent hammer not for a katana, see below); never a rifle with rounds for a machine gun.
   Each time a pad fills up a bot decides once whether it cares (`pickup_interest`), then goes from within `pickup_range`, or
   `dropped_pickup_range` for a dropped one. `BotWorld` claims allow one bot per team.
+- Health on the ground (`BotHeal`): with less than `heal_below` (0.7) of its health, nobody to fight and no hit for 2 s, a bot fetches the nearest drop within `heal_range` (12 m). One bot per team, by the same claims as
+  weapons. It takes it by walking over it, as people do. With no drop on the map this is one look at an empty list per decision.
 - Scoped weapon: used beyond `scope_min_range`, put away under `scope_give_up_range`; the bot backs off inside `scope_preferred_range`. Single
   shots after `scope_settle_sec` of aiming, `scope_pause_sec` apart, with the usual reaction and aim error times `scope_error_scale`.
 - Volt rifle (`bots_aim`): used beyond `rifle_min_range`, put away under `rifle_give_up_range`, from around `rifle_preferred_range`. Single aimed shots like

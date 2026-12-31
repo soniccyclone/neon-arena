@@ -191,6 +191,8 @@ func _ready() -> void:
 static func update_watches() -> void:
 	for pickup: WeaponPickup in all:
 		pickup._choose_watch()
+	for drop: HealthDrop in HealthDrop.all:
+		drop.choose_watch()
 
 
 func _choose_watch() -> void:
@@ -215,7 +217,7 @@ func _physics_process(delta: float) -> void:
 		return # Whoever comes first may come from anywhere: no telling how long that takes.
 	if _travelled < _alone_until:
 		return # Nobody can be here yet.
-	_alone_until = _travelled + _get_nearest() - TUNING.walk_over_reach - ALONE_MARGIN
+	_alone_until = _travelled + get_nearest_to(global_position) - TUNING.walk_over_reach - ALONE_MARGIN
 	if _travelled >= _alone_until:
 		_look_underfoot()
 
@@ -269,9 +271,8 @@ static func _measure_travel() -> void:
 	_travelled += sqrt(most)
 
 
-## Metres to the nearest character, dead or alive, across the ground.
-func _get_nearest() -> float:
-	var here: Vector3 = global_position
+## Metres from a place to the nearest character, dead or alive, across the ground.
+static func get_nearest_to(here: Vector3) -> float:
 	var nearest: float = INF
 	for at: Vector3 in _places:
 		nearest = minf(nearest, Vector2(at.x - here.x, at.z - here.z).length_squared())

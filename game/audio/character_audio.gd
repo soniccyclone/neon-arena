@@ -37,6 +37,7 @@ func _ready() -> void:
 	_character.weapon_changed.connect(_on_weapon_changed)
 	_character.weapon_picked_up.connect(func(_w: WeaponInstance) -> void: _play(SoundBank.PICKUP, -5.0))
 	_character.ammo_picked_up.connect(func(_w: WeaponInstance, _n: int) -> void: _play(SoundBank.PICKUP, -7.0))
+	_character.healed.connect(func(_amount: float) -> void: _play(SoundBank.PICKUP, -5.0))
 	_character.reload_started.connect(_on_reload_started)
 	_character.reload_finished.connect(func(w: WeaponInstance) -> void:
 		if not w.def.reload_per_round:

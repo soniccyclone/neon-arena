@@ -24,6 +24,7 @@ func seed_chance(value: int) -> void:
 	_seed = value
 	seed(value)
 	SpawnSelector.rng.seed = value
+	HealthDrop.dice.seed = value
 	get_tree().node_added.connect(_seed_node)
 
 
