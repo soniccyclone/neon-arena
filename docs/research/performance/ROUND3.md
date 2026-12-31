@@ -1,7 +1,15 @@
 # Performance, round 3: what the map is made of, and the shape of the body (ticket #79)
 
-Status: a proposal. Nothing in the game has changed: no default, no map file, no line of the mover. New are this file, five measuring tools (`tools/blocks_*.gd`), a trial class in the C++ library that nothing
-of the game loads (`NeonTrial`), and `tools/blocks_dump.py` in the Blender repo. The owner decides what is built.
+## Outcome: not built
+
+The issue was closed on 2026-12-31 because the ceiling for both levers is about 17 % of a tick (arena) and the recommended changes would save an estimated 8 to 14 %. The next step is instrumentation (issue #96).
+
+What follows is the proposal as it was written, kept for its findings. Nothing in the game has changed. Corrected since: the laptop figures, which were estimates and are now the owner's measured runs. The measuring tools are `tools/blocks_*.gd`, and
+`tools/blocks_dump.py` in the Blender repo.
+
+**Not everything here can be repeated as it stands.** Two things were measured with C++ code that is not in the repo. A trial class, `NeonTrial`, gave the "step" column of the table of single questions (and the figures for a step in the dearest places), and
+everything under "The old idea: asking the blocks ourselves": the cost of our own test and how often the filter was right. A scratch copy of the library with timers around its engine calls gave the table "What the time goes into now", and so the 17 and 14 %.
+The class was removed because nothing used it. All other figures come from the tools that are here.
 
 ## In short
 
@@ -13,7 +21,7 @@ of the game loads (`NeonTrial`), and `tools/blocks_dump.py` in the Blender repo.
   mover they hardly save anything in the mean.
 - **What the old shooters really had was their own quick question to the map.** Tried here: 19 to 37 times cheaper than the engine's test on today's map. Used only as a filter ("nothing is near, so do not ask the engine") it was never wrong in 4955
   recorded moves, and 93 to 94 % of them needed nothing more.
-- **Recommended:** first cut the triangle meshes into pieces, then the filter. Together perhaps 8 to 14 % of a tick (estimate). **That does not bring the laptop under 2 ms.** The laptop run with the clock line should come first.
+- **Recommended:** first cut the triangle meshes into pieces, then the filter. Together perhaps 8 to 14 % of a tick (estimate). **That does not bring the laptop under 2 ms.** The laptop has since been measured (below): most of its gap is the power state.
 
 ## How it was measured
 
@@ -150,7 +158,7 @@ The game's own mover knows the cylinder only, so the other bodies walked with th
 
 ### The old idea: asking the blocks ourselves
 
-`NeonTrial` keeps all blocks and the remaining triangles in one tree and moves a point through blocks grown by our cylinder (`tools/blocks_tracer.gd`):
+`NeonTrial` keeps all blocks and the remaining triangles in one tree and moves a point through blocks grown by our cylinder (the class and its tool are no longer in the repo):
 
 | | arena | rooftops |
 |---|---|---|
@@ -172,14 +180,14 @@ fall out of step with the map, because it is made from the very triangles the en
 Each stage is a switch of its own in `game/perf/perf_switches.gd`, off until the owner has played it, and is measured alone. Today's collision stays in the game behind the switch. Bots go through the same code as players in every stage.
 The savings overlap: the cheaper the engine's test, the less the filter saves.
 
-### Stage 0: the laptop run (no code)
+### Stage 0: the laptop run (no code), largely answered
 
-See "Also worth checking". It decides how much is left to win on that machine by any means.
+The owner has made the runs on battery and plugged in; see "The laptop, measured". Only the comparison with everything switched off is missing.
 
 ### Stage 1: the map in pieces (`map_pieces`)
 
 - **What changes.** The same triangles in about 520 bodies on the arena and 360 on the rooftops, one per piece of the map script, the ground in squares of 12 m. The map scripts write which triangle belongs to which piece.
-- **Saves.** 3 to 4 % of the arena's tick, 7 % of the rooftops' (measured). On the laptop about 0.1 and 0.25 ms of an estimated 3.3 and 3.4 (estimate).
+- **Saves.** 3 to 4 % of the arena's tick, 7 % of the rooftops' (measured). On the laptop the arena's share would be about 0.2 ms of the measured 5.17 on battery (estimate).
 - **Risk to the feel.** The smallest of all: the surfaces are the same. Only the smoothing over seams stops at the border of a piece.
 - **Proof before the owner plays.** The ledge tries end the same in every case; `mover_proof` no worse than its own 1 mm yardstick; the ground check finds every place to stand; an hour of `mover_soak` with nobody in or through a wall; the movement recording
   within its tolerance; the same navmesh.
@@ -196,8 +204,8 @@ See "Also worth checking". It decides how much is left to win on that machine by
 
 ### Stage 3, only if wanted: walls and steps in our own mover
 
-- The 3 to 4 % of moves handed to the engine cost 0.035 to 0.04 ms, about 6 % of a tick, and sit in the dearest ticks. Doing them ourselves means our own sliding along walls and our own steps. **This is where the feel lives, and so by far the riskiest item.** I would not start it before the laptop
-  run says that it matters.
+- The 3 to 4 % of moves handed to the engine cost 0.035 to 0.04 ms, about 6 % of a tick, and sit in the dearest ticks. Doing them ourselves means our own sliding along walls and our own steps. **This is where the feel lives, and so by far the riskiest item.** I would not start it unless
+  measurements on the laptop say that it matters.
 
 ### Not recommended
 
@@ -206,7 +214,7 @@ See "Also worth checking". It decides how much is left to win on that machine by
 
 ### What this does not do
 
-If walking bodies asked the engine nothing at all, a sixth of the tick would be gone. I expect 8 to 14 % from the first two stages, the upper end with the floor: on the laptop about 2.9 to 3.1 ms where 3.3 to 3.4 are estimated now. **Under 2 ms is not to be had from collision.** The larger parts are the bots' brains (about 40 % of a tick)
+If walking bodies asked the engine nothing at all, a sixth of the tick would be gone. I expect 8 to 14 % from the first two stages, the upper end with the floor: on the laptop about 4.4 to 4.8 ms where 5.17 are measured on battery, and 2.4 to 2.6 where 2.79 are measured plugged in (estimates). **Under 2 ms is not to be had from collision.** The larger parts are the bots' brains (about 40 % of a tick)
 and the rest of the characters' tick (about 35 %).
 
 ## Decisions for the owner
@@ -214,23 +222,24 @@ and the rest of the characters' tick (about 35 %).
 1. **What to build.** (a) Stage 1, then stage 2 (recommended). (b) Stage 1 only: the least risk, about half the gain. (c) Nothing: collision is no longer where the time is, and the work goes to bots and characters instead.
 2. **The body.** (a) Keep the cylinder (recommended). (b) Try the capsule or the box behind a switch anyway, knowing what the tries above show.
 3. **How strict "the same feel" is.** (a) No worse than today's map begun 1 mm aside (recommended). (b) Stricter: identical to the last bit. That rules out stage 1.
-4. **The target.** Keep "under 2 ms on the laptop on battery", or set it anew once the clock is known.
+4. **The target.** Keep "under 2 ms on the laptop on battery", or set it anew now that the clock is known: 1.1 GHz.
 
-## Also worth checking: the laptop
+## The laptop, measured
 
-The laptop took 5.2 to 5.5 times as long per tick as the desktop, and its processor should need about twice as long. Our guess is a low clock on battery. The report now has a line "speed while playing" with the real clock.
+The owner's runs with release v2026.12.30-10, a bot match of 30 s on the arena (the map with the lighthouse), from the comment on issue #79:
 
-In the folder of the unpacked Linux release, once on battery and once plugged in:
+| | on battery | plugged in |
+|---|---|---|
+| one tick | **5.17 ms** | **2.79 ms** |
+| of that, movement | 1.05 ms | 0.60 ms |
+| clock of the game's core while playing | 1.10 GHz (0.70 to 2.38) | 1.88 GHz (1.10 to 3.40) |
+| frame rate, 1 % low | 51.8 fps, 19.3 | 59.6 fps, 34.4 |
 
-    ./neon-arena.x86_64 -- --perf-run=30
-
-and on battery once more without the speed work, for comparison:
-
-    ./neon-arena.x86_64 -- --perf-run=30 --perf-off=all --no-native
-
-- **If the clock on battery is about 1.2 to 1.5 GHz**, the power profile explains most of the gap. Another profile then gives more than all stages here together, and 2 ms on battery is a very hard target.
-- **If it is 3 GHz or more**, the guess is wrong. Something else slows the laptop, memory perhaps, and the next step is a profile on the laptop itself.
-- The first and third run together show whether round 2 halved the tick there too. If "whole tick" is far from 3.3 ms, every laptop figure in this file has to be scaled again.
+- This file first used an estimate of 3.3 to 3.4 ms on battery, by multiplying the desktop's tick by the old factor of 5.2 to 5.5. **That was wrong:** the factor is now about 8.
+- The rule written here before the runs was: if the clock on battery is about 1.2 to 1.5 GHz, the power state explains most of the gap. It is lower still, on a processor that can reach 4.2 GHz. From battery to plugged in the clock rises 1.7 times
+  and the tick gets 1.9 times faster, so the two go together. The power state alone is worth far more than all stages here.
+- 2 ms on battery is a very hard target at that clock: it asks for 2.6 times less work.
+- Still open: whether the system lowers the clock further the less the game has to do, which would hide savings. One run on battery with everything switched off would show it: `./neon-arena.x86_64 -- --perf-run=30 --perf-off=all --no-native`
 
 ## Corrections to earlier notes
 
@@ -240,7 +249,7 @@ and on battery once more without the speed work, for comparison:
 
 ## Not measured, not verified
 
-- Nothing on the laptop. Every laptop figure is the desktop's share times the old factor of 5.2 to 5.5.
+- Nothing of the variants here on the laptop. What they would save there is the desktop's share of the laptop's measured tick.
 - The exported release build; all figures are from the debug library, and its shares may differ a little.
 - Memory. Matches over the network. How anything here feels to a person.
 - The filter inside a real match: its saving is calculated from shares, not measured.
@@ -249,7 +258,7 @@ and on battery once more without the speed work, for comparison:
 ## Repeating it
 
 In the Blender repo: `blender -b --python tools/blocks_dump.py -- --out=<game repo>/.ticket/blocks`. Then in the game repo, each with `godot --headless --path . --fixed-fps 64 -s`: `tools/blocks_record.gd` first (the recorded match),
-`tools/blocks_bench.gd` (single questions), `tools/blocks_match.gd` (whole ticks), `tools/blocks_ledges.gd` and `tools/blocks_walk.gd` (moving the same), `tools/blocks_ground.gd` (solid in the same places), `tools/blocks_tracer.gd` (our own test and the filter).
+`tools/blocks_bench.gd` (single questions), `tools/blocks_match.gd` (whole ticks), `tools/blocks_ledges.gd` and `tools/blocks_walk.gd` (moving the same), `tools/blocks_ground.gd` (solid in the same places). `blocks_bench.gd` no longer has the column "step", for which it needed the trial class.
 
 ## Sources
 

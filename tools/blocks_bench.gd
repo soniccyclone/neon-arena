@@ -4,8 +4,7 @@ extends SceneTree
 ## Needs .ticket/blocks/ (tools/blocks_dump.py in the Blender repo, tools/blocks_record.gd here).
 ## The questions are those of a real match: places and speeds of its bodies. Every way of building the map has a physics space of its own; for each state all
 ## of them are asked one right after another, in an order that moves on by one each time, so that whatever else the machine does hits all alike.
-## step: one move as the game makes it (its own mover, and move_and_slide where that gives up; without the step rules). engine: move_and_slide for the same move.
-## test: one body_test_motion along it. ray: a shot of 60 m from the eye.
+## engine: move_and_slide for one tick's move. test: one body_test_motion along it. ray: a shot of 60 m from the eye.
 ## Per state the median of the rounds, then the mean over the states; in brackets the ratio to today's map and body, with the spread (standard deviation) of
 ## that ratio over the rounds. "dear" are the 5 % of the states that cost most today, picked by a round that is not counted.
 
@@ -89,7 +88,7 @@ func _measure(map: String, args: Dictionary) -> void:
 	var calls: int = args.get("calls", "4").to_int()
 	var rounds: int = args.get("rounds", "7").to_int()
 	# [question][combo][state] -> the rounds
-	var questions: Array[String] = ["step", "engine", "test", "ray"]
+	var questions: Array[String] = ["engine", "test", "ray"]
 	var spent: Array = []
 	for q: int in questions.size():
 		spent.append([])
@@ -97,8 +96,6 @@ func _measure(map: String, args: Dictionary) -> void:
 			spent[q].append([])
 			for s: int in states.size():
 				spent[q][c].append(PackedFloat64Array())
-	var moved: PackedInt32Array = []
-	moved.resize(combos.size())
 	var first: PackedFloat64Array = []
 	for turn: int in rounds + 1:
 		for s: int in states.size():
@@ -111,17 +108,16 @@ func _measure(map: String, args: Dictionary) -> void:
 					continue
 				for q: int in questions.size():
 					spent[q][c][s].append(got[q])
-				moved[c] += int(got[4])
 	var order: Array = range(states.size())
 	order.sort_custom(func(a: int, b: int) -> bool: return first[a] > first[b])
 	for group: Array in [["all %d states" % states.size(), order], ["the dear ones, %d" % int(states.size() * DEAR), order.slice(0, int(states.size() * DEAR))]]:
 		print("\n%s, %s: microseconds (ratio to the first row ± spread over %d rounds)" % [map, group[0], rounds])
-		print("  %-20s %-18s %-26s %-26s %-26s %-26s %s" % (["map", "body"] + questions + ["own mover did"]))
+		print("  %-20s %-18s %-26s %-26s %s" % (["map", "body"] + questions))
 		for c: int in combos.size():
 			var cells: PackedStringArray = []
 			for q: int in questions.size():
 				cells.append("%-26s" % _sum_up(spent[q], c, group[1], rounds))
-			print("  %-20s %-18s %s %.0f %%" % [combos[c].kind, combos[c].what, " ".join(cells), 100.0 * moved[c] / (rounds * states.size())])
+			print("  %-20s %-18s %s" % [combos[c].kind, combos[c].what, " ".join(cells)])
 	for combo: Dictionary in combos:
 		if is_instance_valid(combo.view):
 			combo.view.free()
@@ -157,7 +153,7 @@ static func _median(of: PackedFloat64Array) -> float:
 	return list[list.size() / 2]
 
 
-## [step, engine, test, ray, whether the own mover did it]
+## [engine, test, ray]
 func _ask(combo: Dictionary, state: Array, calls: int) -> PackedFloat64Array:
 	var body: CharacterBody3D = combo.body
 	body.global_position = state[0]
@@ -171,9 +167,18 @@ func _ask(combo: Dictionary, state: Array, calls: int) -> PackedFloat64Array:
 	var velocity: Vector3 = state[1]
 	if grounded:
 		velocity.y = 0.0
-	var normal: Vector3 = body.get_floor_normal() if grounded else Vector3.UP
-	var step: PackedFloat64Array = ClassDB.class_call_static(&"NeonTrial", &"steps", 1, body, combo.shape, RADIUS, 1.8, body.floor_max_angle, from, velocity, grounded, normal, calls)
-	var engine: PackedFloat64Array = ClassDB.class_call_static(&"NeonTrial", &"steps", 2, body, combo.shape, RADIUS, 1.8, body.floor_max_angle, from, velocity, grounded, normal, calls)
+	var engine: float = 0.0
+	for call: int in calls:
+		body.velocity = velocity
+		var start: int = Time.get_ticks_usec()
+		body.move_and_slide()
+		engine += float(Time.get_ticks_usec() - start) / calls
+		# Back to where it was, on the floor or not as it was: the next one is to be the same move.
+		body.global_position = from
+		if grounded and not body.is_on_floor():
+			body.velocity = Vector3.ZERO
+			body.move_and_slide()
+			body.global_position = from
 	var motion: PhysicsTestMotionParameters3D = PhysicsTestMotionParameters3D.new()
 	motion.from = Transform3D(Basis.IDENTITY, from)
 	motion.motion = velocity * DT
@@ -186,4 +191,4 @@ func _ask(combo: Dictionary, state: Array, calls: int) -> PackedFloat64Array:
 	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, eye + Vector3(state[1].x, -0.5, state[1].z).normalized() * 60.0, 1)
 	began = Time.get_ticks_usec()
 	_bench.rays(body.get_world_3d().direct_space_state, ray, calls * 8)
-	return [step[0], engine[0], test, float(Time.get_ticks_usec() - began) / (calls * 8), step[1]]
+	return [engine, test, float(Time.get_ticks_usec() - began) / (calls * 8)]

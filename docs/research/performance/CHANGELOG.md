@@ -1,5 +1,7 @@
 # What was changed for speed (ticket #71, stages 1 to 5)
 
+Afterwards: [ROUND3.md](ROUND3.md), research on the map's collision and the shape of the body (ticket #79). Not built. It also has the laptop's measured ticks, which replace the estimates below.
+
 ## Where the ticket stands
 
 Milliseconds per tick, mean, 8 against 8 bots, no window, on a desktop processor. Each row was measured in turns on its own day, so a row's "before" is not quite the "after" of the row above.
