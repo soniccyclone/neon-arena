@@ -6,6 +6,7 @@ overtaken packets. It talks to nobody but the host it is told, by default on 127
 
     --ping MS       added round trip, half of it each way (default 100)
     --jitter MS     each packet takes up to so much longer; without --swap they still arrive in order (default 10)
+    --spike MS      now and then, on average once a second, nothing gets through for up to so long, and then all of it at once, as on a busy Wi-Fi
     --loss PCT      packets that never arrive, each way on its own (default 0)
     --double PCT    packets that arrive twice
     --swap PCT      packets that are held back for 30 ms, so that later ones overtake them
@@ -38,6 +39,7 @@ class Way:
     def __init__(self):
         self.bytes = self.packets = self.lost = 0
         self.last_out = 0.0
+        self.next_spike = self.spike_end = 0.0
         self.first = self.last = 0.0
         self.biggest = 0
 
@@ -79,6 +81,10 @@ class Proxy:
             way.lost += 1
             return
         at = max(now + args.ping / 2000 + self.dice.random() * args.jitter / 1000, way.last_out)
+        if args.spike and now > way.next_spike:
+            way.spike_end = now + (args.ping / 2 + self.dice.uniform(0.5, 1) * args.spike) / 1000 if way.next_spike else 0.0
+            way.next_spike = now + self.dice.expovariate(1.0)
+        at = max(at, way.spike_end)
         if self.dice.random() * 100 < args.swap:
             at += HOLD_BACK_SEC
         else:
@@ -125,7 +131,7 @@ class Proxy:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name, kind, value in (("ping", float, 100), ("jitter", float, 10), ("loss", float, 0), ("double", float, 0), ("swap", float, 0), ("cut", float, 0),
+    for name, kind, value in (("ping", float, 100), ("jitter", float, 10), ("loss", float, 0), ("double", float, 0), ("swap", float, 0), ("cut", float, 0), ("spike", float, 0),
                               ("listen", int, 24690), ("to", str, "127.0.0.1:24680"), ("seed", int, None), ("report", str, "")):
         parser.add_argument("--" + name, type=kind, default=value)
     args = parser.parse_args()

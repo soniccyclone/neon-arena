@@ -2,11 +2,11 @@
 """A net match over a bad connection, in numbers: a headless host and headless friends on 127.0.0.1, with tools/bad_net.py between them.
 
     tools/heavy.sh python3 tools/net_link_test.py                 one connection, 100 ms and 2 % loss, about 40 s
-    tools/heavy.sh python3 tools/net_link_test.py --all           40, 100 and 200 ms with 0, 2 and 5 % loss each, and two with uneven delay, about 7 min
+    tools/heavy.sh python3 tools/net_link_test.py --all           40, 100 and 200 ms with 0, 2 and 5 % loss each, and three with uneven delay (+: jitter, ^: spikes), about 7 min
     tools/heavy.sh python3 tools/net_link_test.py --friends       how much a host with 1 and with 7 friends sends and receives
     tools/heavy.sh python3 tools/net_link_test.py --cut           the line goes dead in the middle of a match
 
-    --ping N --loss N --jitter N     another connection than the usual one      --keep     keep logs and reports
+    --ping N --loss N --jitter N --spike N     another connection than the usual one      --keep     keep logs and reports
 
 Three matches run at once for each connection. In the first two friends and the bots play as usual, all over the map; it shows how well others are
 seen. In the second they fight at close range, and all machines must tell the same story. In the third two of them reach for every weapon on
@@ -47,7 +47,7 @@ def check(ok, what):
 class Match:
     """A host, a proxy in front of it, and those who join through it."""
 
-    def __init__(self, name, ping, loss, jitter, *more):
+    def __init__(self, name, ping, loss, jitter, spike, *more):
         self.name = name
         self.dir = out / name
         self.dir.mkdir()
@@ -55,7 +55,7 @@ class Match:
         self.port = random.randint(30000, 58000)
         self.proxy = subprocess.Popen([sys.executable, str(ROOT / "tools" / "bad_net.py"), f"--ping={ping}", f"--loss={loss}", f"--jitter={jitter}",
                                        "--double=0.5", "--swap=0.5", "--seed=9", f"--to=127.0.0.1:{self.port}", f"--listen={self.port + 1}",
-                                       f"--report={self.dir / 'proxy.report'}", *more], stdout=subprocess.DEVNULL)
+                                       f"--spike={spike}", f"--report={self.dir / 'proxy.report'}", *more], stdout=subprocess.DEVNULL)
 
     def start(self, name, *args, player="--autotest"):
         log = open(self.dir / f"{name}.log", "w")
@@ -119,7 +119,7 @@ def look(own, seen):
 
     def usable(t):
         i = bisect.bisect_left(cuts, t - 1.2)
-        return i == len(cuts) or cuts[i] > t + 0.1
+        return i == len(cuts) or cuts[i] > t + 0.8 # The host knows of a death or a new life, and shows it, before the one it happens to.
 
     def place(t):
         i = bisect.bisect_left(times, t)
@@ -173,9 +173,9 @@ def count_missing(part, whole):
     return len(whole) - first - sum(b.size for b in blocks)
 
 
-def try_connection(ping, loss, jitter):
-    name = f"{ping:g} ms, {loss:g} %" + (f", +{jitter:g} ms" if jitter != 10 else "")
-    roam, fight, grab = (Match(f"{what}-{ping:g}-{loss:g}-{jitter:g}", ping, loss, jitter) for what in ("roam", "fight", "grab"))
+def try_connection(ping, loss, jitter, spike):
+    name = f"{ping:g} ms, {loss:g} %" + (f", +{jitter:g} ms" if jitter != 10 else "") + (f", ^{spike:g} ms" if spike else "")
+    roam, fight, grab = (Match(f"{what}-{ping:g}-{loss:g}-{jitter:g}-{spike:g}", ping, loss, jitter, spike) for what in ("roam", "fight", "grab"))
     roam.host("--difficulty=hard", "--probe-quit=20")
     fight.host("--difficulty=hard", "--probe-fight", "--probe-bots", "--time-limit=22", "--kill-limit=500", player="--scripted")
     grab.host("--no-bots", "--probe-fight", "--probe-grab", "--time-limit=24", "--kill-limit=100")
@@ -216,7 +216,8 @@ def try_connection(ping, loss, jitter):
     row["up"] = sum(p["up"]["bytes_per_sec"] for p in fight.traffic) / len(fight.traffic) / 1000
     row["down"] = sum(p["down"]["bytes_per_sec"] for p in fight.traffic) / len(fight.traffic) / 1000
     check(same, f"{name}: the same deaths ({len(hal['kills'])}), table and weapons on all three machines")
-    check(row["missing"] <= 4, f"{name}: {row['missing']} of {len(ann['hits']) + len(ben['hits'])} hits not shown, {row['overtaken']} of {len(ann['kills']) + len(ben['kills'])} dead lay there before the news of it")
+    # On the worst lines the news of a hit may be sent three times and come after the death has been shown.
+    check(row["missing"] <= max(4, 0.03 * (len(ann["hits"]) + len(ben["hits"]))), f"{name}: {row['missing']} of {len(ann['hits']) + len(ben['hits'])} hits not shown, {row['overtaken']} of {len(ann['kills']) + len(ben['kills'])} dead lay there before the news of it")
     check(same_grab, f"{name}: the same in the match for the weapons")
     open_still = sum(a[2] and b[2] for a, b in pairs)
     check(all(a[2] or b[2] for a, b in pairs), f"{name}: of {len(pairs)} weapons reached for at once none went to nobody, {row['grabs'][1]} were shown and taken back, "
@@ -234,8 +235,8 @@ def show(rows):
         print("%-19s | %s | %5.0f %5.0f | %6.0f %8.0f | %6.0f %6.0f" % (r["name"], " | ".join(cells), r["shown"], r["shown_host"], *r["marker"], *r["grabs"][2:]))
 
 
-def try_friends(count, ping, loss, jitter):
-    match = Match(f"friends-{count}", ping, loss, jitter)
+def try_friends(count, *connection):
+    match = Match(f"friends-{count}", *connection)
     match.host("--probe-quit=20", "--difficulty=hard")
     for i in range(count):
         match.join(f"Friend{i + 1}")
@@ -246,8 +247,8 @@ def try_friends(count, ping, loss, jitter):
           f"= {sum(down) * 8 / 1000:.2f} Mbit/s and gets {sum(up):.0f} kB/s. Biggest packet {biggest} bytes")
 
 
-def try_cut(ping, loss, jitter):
-    match = Match("cut", ping, loss, jitter, "--cut=12")
+def try_cut(*connection):
+    match = Match("cut", *connection, "--cut=12")
     match.host("--probe-quit=30")
     match.join("Ann")
     reports = match.finish()
@@ -258,14 +259,14 @@ def try_cut(ping, loss, jitter):
 
 
 began = time.time()
-usual = (option("--ping", 100.0), option("--loss", 2.0), option("--jitter", 10.0))
+usual = (option("--ping", 100.0), option("--loss", 2.0), option("--jitter", 10.0), option("--spike", 0.0))
 if "--friends" in sys.argv:
     try_friends(1, *usual)
     try_friends(7, *usual)
 elif "--cut" in sys.argv:
     try_cut(*usual)
 else:
-    table = [(p, l, usual[2]) for p in (40.0, 100.0, 200.0) for l in (0.0, 2.0, 5.0)] + [(60.0, 1.0, 40.0), (100.0, 2.0, 60.0)] if "--all" in sys.argv else [usual]
+    table = [(p, l, 10.0, 0.0) for p in (40.0, 100.0, 200.0) for l in (0.0, 2.0, 5.0)] + [(60.0, 1.0, 40.0, 0.0), (60.0, 1.0, 10.0, 100.0), (100.0, 2.0, 10.0, 200.0)] if "--all" in sys.argv else [usual]
     show([row for row in (try_connection(*c) for c in table) if row])
 print("\n%s in %.0f s%s" % ("%d problems" % len(problems) if problems else "all good", time.time() - began, f", files in {out}" if problems or "--keep" in sys.argv else ""))
 if not problems and "--keep" not in sys.argv:
