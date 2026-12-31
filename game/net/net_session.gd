@@ -13,6 +13,8 @@ const CLIENT_DELAY: float = 0.08
 const HOST_DELAY: float = 0.04
 const SNAPSHOT_TICKS: int = 2
 const STATS_SEC: float = 2.0
+## Where the host reads what to type, but under the FPS counter when that shows.
+const ADDRESS_PLACE: Vector2 = Vector2(16, 12)
 
 ## Characters by seat, our own included.
 var by_seat: Dictionary[int, Character] = {}
@@ -76,6 +78,8 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _address_line != null: # Under the FPS counter, which has the corner.
+		_address_line.position.y = maxf(ADDRESS_PLACE.y, HudStyle.corner_taken + 4.0)
 	super(delta)
 	_own.capture(player, player.life, Engine.get_physics_frames())
 	if not Net.is_active():
@@ -382,7 +386,7 @@ func _add_address_line() -> void:
 	add_child(layer)
 	_address_line = MenuStyle.label("FRIENDS JOIN AT  %s" % get_address_text(), 18, HudStyle.TEXT)
 	_address_line.add_theme_font_override("font", HudStyle.FONT)
-	_address_line.position = Vector2(16, 12)
+	_address_line.position = ADDRESS_PLACE
 	_address_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_address_line)
 
