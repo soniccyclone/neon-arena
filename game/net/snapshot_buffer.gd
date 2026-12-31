@@ -6,7 +6,7 @@ extends RefCounted
 ## States carry the clock of their sender. How far that is from ours is the average over the packets, so nobody has to agree on a time.
 ## Nothing is allocated after `_init`.
 ##
-## The delay grows by itself on a bad connection, as far as it has to so that 99 of 100 states are there when they are needed, and goes back
+## The delay grows by itself on a bad connection, as far as it has to so that 97 of 100 states are there when they are needed, and goes back
 ## when the connection gets better. On a good one it stays at what it was made with.
 
 const CAPACITY: int = 32
@@ -19,10 +19,11 @@ const EXTRAPOLATE_SEC: float = 0.06
 ## And after this long it stands still, instead of running on the spot.
 const STALL_SEC: float = 0.25
 ## TUNABLE. How much a bad connection may add to the delay, seconds. 0: nothing, others stutter instead.
-const MOST_EXTRA: float = 0.12
-## One state that was needed earlier than it came raises the delay by nearly this, one that came in time lowers it by a hundredth of it.
-const EXTRA_STEP: float = 0.008
-const IN_TIME: float = 0.99
+const MOST_EXTRA: float = 0.1
+## One state that was needed earlier than it came raises the delay by nearly this, one that came in time lowers it by 3 % of it. So the few that
+## are lost on an ordinary line raise nothing: `EXTRAPOLATE_SEC` covers those.
+const EXTRA_STEP: float = 0.004
+const IN_TIME: float = 0.97
 ## Kept in hand beyond what is needed.
 const EXTRA_MARGIN: float = 0.004
 ## The delay shown changes by so many seconds a second: others move 5 % slower or faster meanwhile, which nobody sees.

@@ -21,6 +21,8 @@ class Guest:
 	var patience: float = HELLO_SEC
 	## Let go already: whatever still comes from it is thrown away.
 	var out: bool = false
+	## Has been told no. Asking again does not give it more time.
+	var refused: bool = false
 
 
 var _guests: Dictionary[int, Guest] = {}
@@ -38,6 +40,15 @@ func forget(peer: int) -> void:
 func expect(peer: int, within_sec: float) -> void:
 	if _guests.has(peer):
 		_guests[peer].patience = within_sec
+
+
+## False if it has been told already.
+func refuse(peer: int) -> bool:
+	if not _guests.has(peer) or _guests[peer].refused:
+		return false
+	_guests[peer].refused = true
+	_guests[peer].patience = REFUSED_SEC
+	return true
 
 
 func shut_out(peer: int) -> void:

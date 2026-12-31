@@ -351,9 +351,10 @@ static func get_version_text(theirs: int, ours: int) -> String:
 
 
 func _refuse(peer: int, reason: String) -> void:
+	if not _gate.refuse(peer):
+		return
 	print("Net: refused a player: ", reason.replace("\n", ". "))
 	_send(peer, NetCodec.pack_refused(reason))
-	_gate.expect(peer, NetGate.REFUSED_SEC)
 
 
 ## Lets go of a connection. Not from inside the poll that brought its message.
@@ -470,6 +471,7 @@ func _forget(of_seat: int) -> void:
 
 ## The map is loaded and the character stands on it.
 func report_loaded() -> void:
+	_heard_at = Time.get_ticks_usec() / 1000000.0 # Nobody has listened while the map was loading.
 	_set_timeout(HOST_PEER, TIMEOUT_HOST)
 	_send(HOST_PEER, NetCodec.pack_loaded())
 
@@ -650,7 +652,10 @@ func get_ping_ms(of_seat: int = NetSeats.NONE) -> int:
 
 ## Everything sent and received since the last call, in kB a second, without the 28 bytes that the network puts around each packet.
 func get_traffic() -> Vector2:
-	var link: Object = multiplayer.multiplayer_peer.get(&"host")
+	var all: MultiplayerPeer = multiplayer.multiplayer_peer
+	var link: Object = null
+	if all != null and all.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: # Else ENet complains: the host may just have left.
+		link = all.get(&"host")
 	var now: float = Time.get_ticks_usec() / 1000000.0
 	var span: float = maxf(0.001, now - _counted_at) * 1000.0
 	_counted_at = now

@@ -416,7 +416,7 @@ func _show_silence() -> void:
 	_silence_line.visible = silent > SILENCE_SEC and not _over
 	if _silence_line.visible:
 		_silence_line.position.y = maxf(ADDRESS_PLACE.y, HudStyle.corner_taken + 4.0)
-		_silence_line.text = "NO CONNECTION TO THE HOST   %d s" % floori(silent)
+		_silence_line.text = "NOTHING HEARD FROM THE HOST FOR %d s" % floori(silent)
 
 
 static func get_address_text() -> String:

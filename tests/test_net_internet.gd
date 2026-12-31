@@ -86,8 +86,9 @@ func test_a_silent_host_is_given_up() -> void:
 
 # --- What the others look like ------------------------------------------------------------------
 
-## A run at 10 m/s, seen with news every `every` ticks that take 50 ms and up to `jitter_sec` more, some lost. Returns [ticks missed in the second half, delay].
-func _watch(buffer: SnapshotBuffer, every: int, jitter_sec: float, loss: float, sec: float, from_tick: int = 0) -> Array:
+## A run at 10 m/s, seen with news every `every` ticks that take 50 ms and up to 4 ms more, some lost. Once a second nothing gets through for
+## `spike_sec`, and then all of it. Returns [ticks missed in the second half, delay].
+func _watch(buffer: SnapshotBuffer, every: int, spike_sec: float, loss: float, sec: float, from_tick: int = 0) -> Array:
 	var dice: RandomNumberGenerator = RandomNumberGenerator.new()
 	dice.seed = 9
 	var under_way: Array = []
@@ -98,7 +99,9 @@ func _watch(buffer: SnapshotBuffer, every: int, jitter_sec: float, loss: float, 
 		if tick % every == 0 and dice.randf() >= loss:
 			var s: NetState = _state(BEN, tick, 1, Vector3(tick * DT * 10.0, 0, 0))
 			s.velocity = Vector3(10, 0, 0)
-			under_way.append([tick * DT + 0.05 + dice.randf() * jitter_sec, s])
+			var arrives: float = tick * DT + 0.05 + dice.randf() * 0.004
+			var into: float = fposmod(arrives, 1.0)
+			under_way.append([arrives - into + spike_sec if into < spike_sec else arrives, s])
 		for packet: Array in under_way.filter(func(p: Array) -> bool: return p[0] <= tick * DT):
 			buffer.push(packet[1], tick * DT)
 			under_way.erase(packet)
@@ -116,13 +119,15 @@ func test_the_delay_follows_the_connection() -> void:
 		var base: float = NetSession.HOST_DELAY if host else NetSession.CLIENT_DELAY
 		var every: int = 1 if host else NetSession.SNAPSHOT_TICKS
 		var buffer: SnapshotBuffer = SnapshotBuffer.new(base)
-		var lan: Array = _watch(buffer, every, 0.004, 0.0, 10.0)
+		var lan: Array = _watch(buffer, every, 0.0, 0.0, 10.0)
 		check(lan[0] == 0 and is_equal_approx(lan[1], base), "%s, on a LAN: exactly as before, %s" % [who, lan])
-		var bad: Array = _watch(buffer, every, 0.06, 0.05, 40.0, seconds(10.0))
+		var usual: Array = _watch(buffer, every, 0.0, 0.02, 20.0, seconds(10.0))
+		check(is_equal_approx(usual[1], base), "%s, 2 %% lost: no farther back, %.0f ms" % [who, usual[1] * 1000.0])
+		var bad: Array = _watch(buffer, every, 0.2, 0.02, 40.0, seconds(30.0))
 		var ticks: int = seconds(20.0)
-		check(bad[1] > base + 0.002 and bad[1] <= base + SnapshotBuffer.MOST_EXTRA + 0.001, "%s, bad: farther back, %.0f ms" % [who, bad[1] * 1000.0])
-		check(bad[0] < ticks * 0.03, "%s, bad: missed %d of %d ticks" % [who, bad[0], ticks])
-		var good: Array = _watch(buffer, every, 0.004, 0.0, 60.0, seconds(50.0))
+		check(bad[1] > base + 0.03 and bad[1] <= base + SnapshotBuffer.MOST_EXTRA + 0.001, "%s, bad: farther back, %.0f ms" % [who, bad[1] * 1000.0])
+		check(bad[0] < ticks * 0.08, "%s, bad: missed %d of %d ticks" % [who, bad[0], ticks])
+		var good: Array = _watch(buffer, every, 0.0, 0.0, 90.0, seconds(70.0))
 		check(is_equal_approx(good[1], base), "%s, good again: back to %.0f ms" % [who, good[1] * 1000.0])
 
 
