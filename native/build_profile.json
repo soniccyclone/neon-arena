@@ -23,6 +23,7 @@
 		"PhysicsTestMotionResult3D",
 		"ProjectSettings",
 		"RandomNumberGenerator",
+		"Skeleton3D",
 		"RayCast3D",
 		"SceneTree",
 		"ShapeCast3D",
