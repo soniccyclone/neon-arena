@@ -8,13 +8,13 @@ This describes the code as it is. `BRIEF.md` is the original brief.
 project.godot             input map, layers, autoloads, Jolt, 64 ticks/s, physics interpolation on
 game/core/                cmd_args.gd (autoload CmdArgs), game.gd (autoload Game), match_config.gd,
                           layers.gd, spawn_points.gd, kill_zone.gd, mouse_capture.gd (the only code that captures the mouse),
-                          input_device.gd (autoload InputDevice), pad_layout.gd (the gamepad's buttons). See Input
+                          input_device.gd (autoload InputDevice), pad_layout.gd (the gamepad's buttons), bindings.gd (what the player rebinds). See Input
 game/tuning/              movement.tres, view.tres and their scripts (all documented numbers)
 game/character/           character.tscn/.gd, character_motor.gd (movement), character_stamina.gd, character_slide.gd, character_intent.gd,
                           hitbox.gd, character_visual.gd (base class), placeholder_visual.*
 game/weapons/             weapon_def.gd, defs/*.tres, loadout_def.gd, default_loadout.tres,
                           weapon_instance.gd (ammo), weapon_handler.gd (runtime), weapon_aim.gd (iron sights), hitscan.gd, shot_result.gd
-game/pickups/             weapon_pickup.gd, pickup_tuning.gd/.tres (weapons lying on the map)
+game/pickups/             weapon_pickup.gd, pickup_tuning.gd/.tres (weapons lying on the map), health_drop.gd, health_drop_tuning.gd/.tres (health left by the killed)
 game/player/              player_rig.tscn = player_controller.gd + camera + viewmodel.gd + HUD,
                           first_person_arms.gd + two_bone_ik.gd (the player's arms), weapon_selector.gd (state machine), placeholder_weapons.gd
 game/ui/hud/              hud.tscn and one script per widget, hud_style.gd (colours, panel, text)
@@ -70,7 +70,7 @@ a proportionally slower walk on the ground. Set `yaw` before calling `move_towar
 `respawned`, `health_changed(health)`, `identity_changed`, `hit_landed(victim, amount, headshot, killed)`,
 `weapon_changed(weapon, previous)`, `fired(weapon, shot)`, `dry_fired(weapon)`, `melee_swung(weapon)`,
 `melee_landed(weapon, shot)`, `weapon_picked_up(weapon)`, `ammo_picked_up(weapon, rounds)`, `reload_started(weapon)`, `reload_finished(weapon)`, `crouch_changed(crouching)`, `slide_changed(sliding)`, `dodge_changed(dodging)`,
-`jumped`, `landed(fall_speed)`, `footstep`, `shockwave_released(weapon, centre, victims)`, `weapon_discarded(weapon)`, `knocked_back(by)`. `killer` / `attacker` may be null; `weapon` is a `WeaponInstance`.
+`jumped`, `landed(fall_speed)`, `footstep`, `shockwave_released(weapon, centre, victims)`, `knocked_back(by)`. `killer` / `attacker` may be null; `weapon` is a `WeaponInstance`.
 
 **Movement** (`CharacterMotor`): friction with stop speed, acceleration towards wish speed, air
 acceleration with a 0.76 m/s wish cap (air-strafing works), a landing-tick jump skips friction, crouching in
@@ -126,8 +126,9 @@ jumping, walking and running never delay the refill. Refill starts `stamina_refi
 
 **The sea.** The arena has no walls at its edges. Its `KillZone` (`is_sea`) kills on the first touch, up to 0.3 m above the surface, with the cause `sea`: a kill for
 whoever threw the victim, else a suicide (waves in the feed, one death more, no score). `KillZone.sea_level` is the height of the surface, or -INF on maps without one.
-Going below it sets `character.in_sea` and emits `splashed(at)`, also for the dead (`Fx.splash`, `SoundBank.SPLASH`); bodies float (`CharacterMotor.tick_afloat`), weapons
-dropped into it are gone. A zone ignores what the physics server still reports about the place a character has just been moved away from (`placed_at_frame`): without that,
+Going below it sets `character.in_sea` and emits `splashed(at)`, also for the dead (`Fx.splash`, `SoundBank.SPLASH`); bodies float (`CharacterMotor.tick_afloat`, never more than `MAX_DIVE` deep:
+nothing is drawn under the water, so no camera goes there, the third-person one included), weapons
+dropped into it are gone, as are those dropped below the `drop_level` of a map without water. A zone ignores what the physics server still reports about the place a character has just been moved away from (`placed_at_frame`): without that,
 everybody whose body was still inside a zone (always in the sea, for 1.2 s below the roofs) died once more on respawning (`test_falls.gd`). The map script guarantees that nothing between the shore and the open sea can be stood on (`shore_check` in `arena.py`, `test_sea.gd`).
 
 **Crouch slide** (`CharacterSlide`, owned by the motor; `character.sliding`; the same for player and bots; numbers in the Slide group
@@ -221,10 +222,14 @@ height of the wielder's feet. `Hitscan.blast()` finds the enemies in radius and 
 and are thrown away from the centre with `knockback_speed` and `knockback_lift`, falling to `knockback_at_edge` at the rim. Teammates are never
 touched, nor the wielder unless `shockwave_self_push` is set.
 One swing per press. The charge leaves the magazine at the hit, whether anyone is there or not; a swing stopped before that (weapon switch, swap,
-death) costs nothing. `discard_when_empty`: when the last swing is over (or at a weapon switch after its hit) the weapon is removed, `weapon_discarded` is
-emitted and the first other weapon by slot that can attack comes up. Its slot stays empty.
+death) costs nothing. Without a charge it is what an empty gun is: when the last swing is over the first other weapon by slot that can attack comes up, the hammer
+stays in its slot, and a press with it in hand only clicks (`dry_fired`). Putting it away spent sounds like burning out (`spent_sound`, in place of `holster_sound`).
+Another hammer on the ground or a pad fills it up by walking over it.
 
-**Empty slot**: only the melee slot can become empty. `get_in_slot(3)` is then null, so check it. Its number key does nothing, the wheel passes it, the
+**Spent weapons** (`WeaponInstance.is_depleted()`, on the ground `WeaponPickup.is_spent()`). No weapon ever leaves the inventory by itself. A spent one stays until its owner swaps
+it for one on the ground (where it is left like any other, and the prompt says "(EMPTY)" behind its name), dies (then it is gone) or starts a new life.
+
+**Empty slot**: happens only with a loadout that has nothing for a slot (sandbox). `get_in_slot()` is then null, so check it. Its number key does nothing, the wheel passes it, the
 selector shows a dim box with only the number, Q leads to another weapon still carried, and `use` takes a weapon for it without leaving one. A respawn brings the whole loadout back.
 
 **Iron sights** (`WeaponAim`, `character.weapons.aim`: `active`, `progress` 0..1, `weapon`; numbers per weapon in `WeaponDef`, group
@@ -279,17 +284,31 @@ weapons (`pickups` in `arena.tscn`) and calls `WeaponPickup.place(marker, def)`.
   `reserve_ammo` if that is 0: machine gun 200, pistol 60, rifle 8). A weapon without any reserve takes them into the magazine (hammer: 5 charges). What does not fit stays. A weapon with an endless reserve (none at present) takes none. Signal `ammo_picked_up(weapon, rounds)`.
 - *Swapping*: only by `intent.use` (E), on its tick, with no buffer: `WeaponPickup.use(character)` takes `find_usable(character)`, the weapon in reach of another kind
   than the one carried that is nearest to the centre of the view, and leaves the old one at the feet with its rounds.
-  A default melee weapon in place of a better one is only offered if nothing else is in reach. Signal `weapon_picked_up(weapon)`.
+  A default melee weapon in place of a better one that is not spent is only offered if nothing else is in reach. Signal `weapon_picked_up(weapon)`.
 - *No juggling*: the one who left a weapon in a swap cannot take that same one back for `retake_delay_sec` (1 s; 0 turns it off). `is_held_back(character)` says so;
   `find_usable` skips it, and with it E, the prompt and the bots, and `BotGrab` does not go for it. Another weapon in reach can be taken meanwhile, and everybody
   else can take the one left at once. Weapons of the dead are never held back. For the local player the weapon lies still and without its glow until the wait is over.
   With E on every tick two weapons get ahead at about `reach / retake_delay_sec`, far below running speed; without the wait it is full sprinting speed.
 - *Death*: `WeaponPickup.drop_all(character)` lays out `weapons.death_drops`, which `roll_death_drops()` decides once per death: every weapon
   with something left in it, with the chance `WeaponDef.death_drop_chance` (katana 0.35, all others 1). Weapons left in a swap always drop.
-- An empty gun is never dropped, in a swap or by the dead: it vanishes.
+- *Spent weapons*: left in a swap like any other, wait and lifetime included. The dead leave none, nor does somebody who leaves a net match. Bots never fetch one.
 - *Lifetime*: drops go after `dropped_life_sec`, and the oldest goes when there are more than `max_drops`. A pad is full again `respawn_sec` (or its own time from
   `pickup_respawn_sec` in `arena.tscn`: 45 s for the hammer, 30 s for the heavy pistol) after its weapon was
   taken, or after the first of its rounds were.
+
+**Health on the ground** (`HealthDrop`, `game/pickups/`; every number in `health_drop_tuning.tres`). The only way to get health back in a life. There are no health pads.
+
+- *When*: `Character._die` calls `HealthDrop.on_death(victim, killer)` once the kill is counted. Only an enemy's kill leaves anything: no fall without somebody who threw them, no own doing.
+  `tuning.pick(kills, deaths, draw)` turns one number from `HealthDrop.dice` into a tier or nothing. `dice` is a stream of its own; seed it with the others (`TestBase.seed_chance`, `BotSim`).
+- *Odds*: 30, 15 and 5 % for a victim with as many kills as deaths. The victim's score of this match (`Character.kills`, `deaths`, this death included) shifts them: ratio = (kills + 3) / (deaths + 3),
+  held between 1/3 and 3; medium counts times ratio ^ 0.5, large times ratio, and the three are scaled back to the same sum. So every second kill leaves something whoever dies; who does well leaves
+  better health. At ratio 3 it is 21, 18, 11 %, at 1/3 37, 11, 2 %.
+- *Where*: `find_place`: on the ground below, 0.7 m in front of the body if that is the same floor. Nothing over the sea, below `KillZone.drop_level` or where there is no ground.
+- *Who*: anybody hurt, of either team, by walking over it: the cylinder of `is_underfoot` above (`PickupTuning.walk_over_reach`, `walk_over_height`). Nobody at full health, and never above it. `Character.heal(amount)`, signal `healed(amount)`.
+- *How long*: `life_sec` (20 s). More than `max_drops` (32), and the oldest goes; a match has one or two at a time, seven at most in 8 of 4 minutes.
+- *Look*: a neon cross in a dark one, made in code (48 triangles), and a halo: green, white and pink, 0.32, 0.48 and 0.7 m.
+- *Off*: `enabled = false`. In the sandbox `drop_health` (`HealthDrop.mode`).
+- *Watched* by the same `NeonPickupWatch` as weapons, which needs `time_left`, `available`, `_retake_left`, `_tick_clocks` and `_look_underfoot` of its parent and nothing else, or by `_physics_process`.
 
 **Add a weapon**: copy a file in `game/weapons/defs/`, give it a new `id`, `slot` and `slot_order`, and
 add it to `default_loadout.tres`. Several weapons per slot work. For a slot number above 3, also add an input
@@ -364,9 +383,11 @@ does not shoot), it closes after `WeaponSelector.timeout_sec` (1.6), Q swaps to 
 Keys and mouse are in the input map of `project.godot`. The gamepad is one table, `PadLayout` (`game/core/pad_layout.gd`), which `InputDevice` adds to the input map
 at startup: where a button means the same as a key it is another event of the same action, so everything behind it is shared. Buttons go by position, with the letters of an Xbox pad.
 
+Both are the defaults; what the player changes goes through `Bindings` (below).
+
 | pad | action | |
 |---|---|---|
-| left / right stick | | `PadInput.get_move()` / `get_turn()`; the sticks are read directly, not through actions |
+| left / right stick (swapped with `pad_southpaw`) | | `PadInput.get_move()` / `get_turn()`; the sticks are read directly, not through actions |
 | RT / LT | `fire` / `aim` | `PadLayout.TRIGGERS` |
 | A, B, Y, LB | `jump`, `crouch_toggle`, `last_weapon`, `dodge` | the same as Space, C, Q, V |
 | X | `pad_use_or_reload` | takes the weapon if `WeaponPickup.find_usable` has one, which is what the prompt asks too; else reloads |
@@ -375,11 +396,19 @@ at startup: where a button means the same as a key it is another event of the sa
 | Start, Back | `pause`, `scoreboard` | |
 | A, B | `ui_accept`, `ui_cancel` | Godot moves the focus with D-pad and left stick |
 
-- **`InputDevice`** (autoload) has `using_pad`, `pad_id`, `get_prompt(action)` ("E" or "X") and the signals `changed` and `pad_lost`. A pressed button, a pulled trigger or a stick
-  beyond `STICK_WAKE` makes the pad the device in use; a key, a click or `MOUSE_WAKE` counts of mouse travel within 0.3 s take it back. It only decides what is *shown* (prompts, list of
+- **`Bindings`** (`game/core/bindings.gd`) is the only code that changes the input map after the start. A binding is a text: `key:86` (physical position), `mouse:4`, `button:2`, `axis:5` (a trigger), `""` for none; one per action and
+  device. `read_defaults()` takes them from the input map at startup, `apply(keys, pad)` brings the map to the defaults plus `UserSettings.key_bindings` / `pad_bindings`, which hold only what differs, and touches only actions whose binding
+  becomes another: without saved bindings the map is exactly that of `project.godot` and `PadLayout`. Unknown actions in the file are ignored, nonsense falls back to the default. `InputDevice` applies them on `UserSettings.changed`.
+  `why_not` has the rules: Escape, F11 and Start are never given away, the wheel not to what must be held, and the developer keys not to a key that works the menus. `pause` and the `ui_*` actions are not in `ACTIONS`, so they cannot be rebound.
+- **`ControlsPage`** waits for the key in `_input` (`Bindings.capturing` keeps `DevUi` out meanwhile) and binds it when it is *let go*: Godot remembers held actions by the place of the event in the map, so changing the map under a held key would
+  leave its old action pressed. That is only in the menu; in play a binding is an ordinary event of the input map and nothing is delayed.
+- **X on the pad** is one action, `pad_use_or_reload`, and moves as one. `use` and `reload` can each have a pad button as well, or instead, which splits them. `PadLayout.get_label` prefers the button of its own.
+- **Texts** that name keys: `InputDevice.get_prompt(action)`, read again on `changed`. In recipe notes and console help write `{dodge}` for the player's own key or button, `{pad:dodge}` for the button (`InputDevice.fill_keys`).
+- **`InputDevice`** (autoload) has `using_pad`, `pad_id`, `get_prompt(action)` ("E" or "X") and the signals `changed` (another device, or another binding) and `pad_lost`. A pressed button, a pulled trigger or a stick
+  beyond `STICK_WAKE` makes the pad the device in use; a key, a click or `MOUSE_WAKE` counts of mouse travel within 0.3 s take it back. It only decides what is *shown* (prompts, heading of the list of
   controls) and whether the pad vibrates; the focus frame in menus always shows: both devices always work. Unplugging the pad in use pauses the match.
 - **Triggers** send a stream of positions, and `is_action_pressed` would be true for each. `InputDevice` sends one `InputEventAction` when a trigger crosses `trigger_press` and one below
-  `trigger_release`, within the same flush of events, so it counts on the tick of the crossing. Do not bind trigger axes in the input map.
+  `trigger_release`, within the same flush of events, so it counts on the tick of the crossing. Do not bind trigger axes in the input map; which action a trigger presses is in `Bindings.triggers`. What only a pad has therefore also comes as an `InputEventAction` (`PlayerController._press_pad`).
 - **Walking**: round dead zone, the rest is spread evenly over 0..1. Keys win if both ask. `CharacterMotor` lowers the wished speed by the tilt, but not the grip; keys always ask for 1.
 - **Looking**: a speed in degrees per second at full tilt, applied every rendered frame by real time (the time scale of the sandbox does not count), after dead zone and curve (`tilt ^ pad_curve`), divided by the zoom
   of the sights as the mouse is.
@@ -396,7 +425,7 @@ at startup: where a button means the same as a key it is another event of the sa
   or the environment variable `SDL_GAMECONTROLLERCONFIG` teaches it one.
 
 **Add an action to both devices**: the action with its key in `project.godot`; a line in `PadLayout.BUTTONS`; its handling in `PlayerController._unhandled_input` (or its polling in `_physics_process`), which
-sees no difference; a row in `ControlsPage.ROWS`. If the pad must do something else, name it `pad_...`, add it to `PAD_VERSIONS` for the prompts and handle it in `PlayerController._press_pad`.
+sees no difference; a line in `Bindings.ACTIONS` for each device and a row in `ControlsPage.ROWS`, which make it rebindable (`test_bindings.gd` checks that every action has a row). If the pad must do something else, name it `pad_...`, add it to `PAD_VERSIONS` for the prompts and handle it in `PlayerController._press_pad`.
 
 **Tests** make real pad events: `ControllerTestBase`, `test_controller*.gd`, and `tests/e2e/pad_session.gd` for a whole match. `tools/heavy.sh` hides real pads, or whoever plays meanwhile would steer the tests.
 
@@ -476,7 +505,8 @@ frames after loading. After changing the GLB or movement hull, run `godot --head
 
 **Rooftops** (`game/maps/rooftops/`, layout and numbers in `assets/maps/README.md`). `rooftops.gd` does the same for its GLB, makes markers of the `spot_*` empties
 (places worth climbing to, e.g. `tp spot_crane_jib`), hangs blinking halos on the `halo_*` ones and sets the moonlight. One `KillZone` lies under the whole city, its top at
-`Rooftops.KILL_TOP`: nothing outside the roofs can be stood on. It is an `is_drop` zone: bots look out for it, but there is no water, and the cause is `world`. `night_sky.gd` is its `SkyDome`. After changing the GLB run `tools/bake_rooftops_nav.gd`. Pictures and draw calls:
+`Rooftops.KILL_TOP`: nothing outside the roofs can be stood on above it. Far below, the street and the neighbours' roofs are solid (`City/BelowBody`,
+left out by `bake_rooftops_nav.gd`): the dead come to rest there. It is an `is_drop` zone: bots look out for it, but there is no water, and the cause is `world`. `night_sky.gd` is its `SkyDome`. After changing the GLB run `tools/bake_rooftops_nav.gd`. Pictures and draw calls:
 `godot --path . res://game/maps/rooftops/rooftops_shots.tscn --resolution 1280x720 -- --autotest` (writes `docs/shots/rooftops_*.png`; `--shot=NAME`, `--empty`, `--shot-dir=DIR`).
 
 **Which map a match is on** is `MatchConfig.map`, a name in `MapList.SCENES` (`game/maps/map_list.gd`); the MAP row of the match setup sets it, or `--map=rooftops` on the command line.
@@ -514,7 +544,7 @@ firing, reloading, swinging and switching; `--shot-dir=/tmp/x` keeps trial shots
 | `match/match_session.gd` (`MatchSession`) | level, 16 characters, player rig, bots, warm-up, respawns, headshot stats, rows |
 | `match/spawn_selector.gd` | spawn choice (free, unseen, far from enemies); used instead of `SpawnPoints` |
 | `match/callsigns.gd`, `match/audio_hook.gd` | bot names; safe calls into the optional `Audio` autoload |
-| `ui/menus/*` | `MenuScreen` base, main, setup, character select (`AvatarPreview`), settings (tabs; `ControlsPage` lists the controls), loading, `MenuStyle` |
+| `ui/menus/*` | `MenuScreen` base, main, setup, character select (`AvatarPreview`), settings (tabs; `ControlsPage` lists and changes the controls), loading, `MenuStyle` |
 | `ui/match/*` | `MatchHud` = `ScoreBar` (score, clock, notices, countdown), `TeammateMarkers`, `DeathOverlay`, `Scoreboard`; `PauseMenu`, `ResultsScreen` |
 
 **Signals.** `MenuScreen.action(name)` and `option_chosen(key, value)` go to `App`. `MatchSession.finished(winning_team)`
@@ -724,7 +754,7 @@ before it has changed anything. So each can be turned over in the middle of a ma
 | `NeonMotor` | moving; with `run` the whole tick of a living character | `CharacterMotor` and its parts; `Character._physics_process` | `native_motor`, `native_characters` |
 | `NeonMover` | moves a body that meets nothing new | the engine's `move_and_slide` | `native_mover` |
 | `NeonBot` | the ordinary tick of a bot: roaming, following its way, turning its view, keeping off edges and team mates, which enemies are worth a look | `BotBrain._physics_process`, `BotRoam.tick`, `BotNav.follow`, `adjust` and `keep_ashore`, `BotAim.tick`, the loop of `BotSenses.tick` | `native_bots` |
-| `NeonPickupWatch` | a node in each `WeaponPickup`: its clocks, and whether anybody is near | `WeaponPickup._physics_process` | `native_pickups` |
+| `NeonPickupWatch` | a node in each `WeaponPickup` and `HealthDrop`: its clocks, and whether anybody is near | `_physics_process` of both | `native_pickups` |
 | `NeonStride` | longer steps for runners, per drawn frame | `StrideModifier` | `native_stride` |
 
 **Change one, change the other.** `tests/test_native_match.gd` plays the same match in C++, in script, and changing over all the time, and wants the same to the last bit; `tools/match_fingerprint.gd` does it for longer
@@ -749,6 +779,7 @@ owner's machine reported a moment ago. Nothing is protected against cheating.
 | whether that hit counts (team, protection, dead already, earlier life), health, death, a lethal blow | host |
 | having fallen into the sea or a pit, and who had thrown them there | the machine of that player reports it, the host makes it a death |
 | the weapons on the map: pads, their timers, what lies on the ground, who gets one | host |
+| health on the ground: whether a kill leaves some, which size, who gets it | host |
 | what the dead leave, and with how many rounds | the machine of that player says it, the host lays it down |
 | a throw by the hammer: whom and how hard | the machine of the wielder; the host checks it as a hit; the machine of the thrown one flies |
 | respawn: when, where, how long protected | host |
@@ -771,6 +802,7 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 | `net_messages.gd` (`NetMessages`) | the reliable messages about the fight, one class each |
 | `net_combat.gd` (`NetCombat`) | sends and acts on them: actions, claims, throws, damage, deaths, respawns, end of the match |
 | `net_item_messages.gd` (`NetItemMessages`), `net_items.gd` (`NetItems`) | the same for the weapons on the map |
+| `net_health.gd` (`NetHealth`) | the same for the health that the killed leave, messages included |
 | `net_session.gd` (`NetSession extends MatchSession`) | the match: makes puppets and the host's bots, sends and takes in states, begins lives |
 | `lan_beacon.gd` (`LanBeacon`) | finding matches on the local network: see Discovery |
 
@@ -797,6 +829,10 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 | `ASK` | client, host | `use`, or standing on rounds that fit | number of the question, life, pickup, rounds wanted; for a weapon what is left in its place and where (23 bytes, rounds 7) |
 | `ANSWER` | host, who asked | always | number of the question, granted or not, the rounds in it (7 bytes) |
 | `DROPS` | client, host | own character died | life, weapons with rounds and places (3 bytes and 16 each) |
+| `HEALTH_DROP` | host, clients | a kill has left health; all of them to who has just joined | number, tier, clock, place (18 bytes) |
+| `HEALTH_GONE` | host, clients | it was taken or its time is over | number (3 bytes) |
+| `HEALTH_ASK` | client, host | own character is hurt and stands on it | number, life (4 bytes) |
+| `HEAL` | host, clients; a no only to who asked | somebody has taken it | number, seat, life, how much (0 = no), health after it (13 bytes) |
 | own state | client, host | every tick (64 Hz) | one `NetState`, 36 bytes |
 | snapshot | host, clients | every 2nd tick | tick, phase, clock, a `NetState` for everybody (590 bytes with 16), with health, alive and protected as the host has them |
 
@@ -886,7 +922,11 @@ Snapshots do not carry any of it. Joining costs one message per pickup, about 15
 - *Retake delay*: the host refuses the one who left it for `retake_delay_sec`, their own machine does not offer it for that long after the news.
 - *Death*: only the machine of the dead knows the rounds, so it sends DROPS, after an open question has been answered, or a weapon could lie there twice. The host takes one per life. Whether a katana falls is drawn from seat and life, alike on all machines, since the others hide it from the hand of the body.
 - *Leaving*: whoever leaves alive leaves the weapon in their hands, unless everybody starts with one (Quake 3 does the same). A bot that makes room for a human leaves nothing.
-- *What others see*: the weapon in hand comes with the states. TOOK_WEAPON brings its rounds, the sound, and what is not in the hands (`BotSquad` counts the rifles of people). A spent hammer vanishes from a puppet when its last SHOCKWAVE has said 0 charges and the next state shows another weapon.
+- *What others see*: the weapon in hand comes with the states. TOOK_WEAPON brings its rounds, the sound, and what is not in the hands (`BotSquad` counts the rifles of people). That a hammer is spent they know from its last SHOCKWAVE, which says 0 charges; it stays on the back of the puppet.
+
+**Health on the ground.** `HealthDrop.net` (`NetHealth`) does for it what `NetItems` does for weapons: drops on a client are pictures of the host's. Whoever is hurt and walks over one sees it taken and gets the health
+on that tick (`ask_for`), and HEALTH_ASK goes out. The host gives it to the first who asks, is alive in that life and is hurt there; HEAL tells everybody, with the health after it, which is final. On a no the drop is back,
+the health is what the host says, and `heal_refused` takes the notice off the HUD. Damage and healing are on the same channel, so everybody sees them in the host's order.
 
 **The hammer.** The wielder's machine finds whom the wave reaches, on what it sees, as with a shot. `apply_knockback` on a puppet only emits `Game.knock_claimed`; `NetCombat` sends KNOCK. The host refuses it for team-mates, the protected and earlier lives, throws its own people itself and passes the
 others on; there `apply_knockback` runs on the tick on which it arrives, before the character moves, so hold and fade are those of `movement.tres`. The damage is a CLAIM as for any hit. Everybody shows the wave at the wielder's moment (`ACTION`), so the thrown one flies up to `CLIENT_DELAY` before seeing it.
@@ -950,7 +990,7 @@ reason in `last_error`.
   ground, "start" or a place), `cheats.god / infinite_ammo / infinite_stamina / noclip`. God mode takes hits, throws and reports as usual, but no health; the pit still kills.
 - Bots: `bots.spawn(spec)` with the fields of a recipe's bot, `bots.remove(bot)`, `remove_all()`, `find(name)`, `get_all()`, `set_directives(bot, {...})`, `get_directives(bot)`, `set_god(bot, on)`.
   They return to their own spot after dying.
-- World: `place_pickup(weapon, place, respawn_sec)` (0 = once), `remove_pickups()`, `clock.time_scale`, `clock.frozen`, `clock.step(ticks)`, `set_overlay(flag, on)`, signal `overlay_changed`.
+- World: `place_pickup(weapon, place, respawn_sec)` (0 = once), `place_health(tier, place)`, `remove_pickups()`, `clock.time_scale`, `clock.frozen`, `clock.step(ticks)`, `set_overlay(flag, on)`, signal `overlay_changed`.
 - Overlay data: `log.damage_events`, `log.get_damage_taken(c)`, `log.last_shots`, `log.last_shockwave`, signals `damage_recorded`, `shockwave_recorded`, `cleared`.
 - Free camera: `freecam.active`. It works in a frozen game (a paused tree) and at any time scale, moves only while the game has the mouse, and draws the player's body meanwhile.
   `get_look_origin()` / `get_look_direction()`, and so "crosshair", are then those of that camera.
@@ -1018,7 +1058,7 @@ recipe and the field, and nothing is set up. The complete list of fields is `FIE
 folder, to `user://sandbox/recipes/` in an export, and returns the path. Tests can use recipes: see `SandboxTestBase`.
 
 To write one: set the situation up with the menu and save it on the RECIPES tab, or copy a file and edit it (START OVER reads it again). `notes`: one sentence a line, first what to do with which
-key, then what should happen, in plain words and with the numbers to look for; at most three lines or so, since they have to end above the crosshair. Switch on the overlays that show it.
+key (written `{dodge}`, so that it names the player's own), then what should happen, in plain words and with the numbers to look for; at most three lines or so, since they have to end above the crosshair. Switch on the overlays that show it.
 `test_shipped_recipes_set_up_what_they_say` and `test_notes_hide_and_return` check every file. In a file `"paused": true` runs 6 ticks first, so that everybody stands properly.
 
 **Console** (`App.console`, a `DevConsole`). `execute(line) -> Result {ok, text}` runs a line, `complete(line)` lists what its last word can become, `complete_line(line)` completes it as far as
@@ -1038,6 +1078,9 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `bot_do <name/all> <directive...>` | C; `still`, `walk lane_0 lane_10`, `strafe`, `crouch`, `jump_every=2`, `melee`, `attack=player`; adds to earlier orders, `key=off` drops one, `clear` all. A place `crosshair` means where it is now |
 | `bot_god <name/all> [0/1]` | C; hits cost it no health |
 | `pickup <weapon> [place]`, `pad <weapon> <respawn_sec> [place]`, `pickup_clear` | C |
+| `lay_health <small/medium/large> [place]` | C; stays until somebody hurt takes it |
+| `drop_health [usual/off/always/small/medium/large]` | C; what the killed leave: by the odds, nothing, always something, or always that size |
+| `score <me/name/all> [kills deaths]` | C; shows or sets them, and shows the odds of the health they leave |
 | *`timescale`* `x`, `pause [0/1]`, `step [ticks]` | C |
 | `net_stats` | in a net match: ping and how smoothly the others' states arrive; no cheat |
 | *`perf`* `0/1`, *`fps`* `0/1` | the live numbers; the FPS counter; no cheat |
@@ -1111,9 +1154,11 @@ utility selector: at every decision the `BotBehaviour` with the highest `score()
 - Numbers: `game/bots/bot_tuning.tres` (easy / normal / hard, plus shared values), documented in `bot_skill.gd` and
   `bot_tuning.gd`. `BotPersonality` varies each bot, seeded from its display name or `seed_value`.
 - Weapons on the ground: bots take rounds by walking over them, and go out of their way only below `restock_below`. They swap, by `intent.use`, a
-  default weapon for one that is not in the loadout, or an empty one for any with rounds; never a rifle with rounds for a machine gun.
+  default weapon for one that is not in the loadout, or an empty one for any with rounds (a spent hammer not for a katana, see below); never a rifle with rounds for a machine gun.
   Each time a pad fills up a bot decides once whether it cares (`pickup_interest`), then goes from within `pickup_range`, or
   `dropped_pickup_range` for a dropped one. `BotWorld` claims allow one bot per team.
+- Health on the ground (`BotHeal`): with less than `heal_below` (0.7) of its health, nobody to fight and no hit for 2 s, a bot fetches the nearest drop within `heal_range` (12 m). One bot per team, by the same claims as
+  weapons. It takes it by walking over it, as people do. With no drop on the map this is one look at an empty list per decision.
 - Scoped weapon: used beyond `scope_min_range`, put away under `scope_give_up_range`; the bot backs off inside `scope_preferred_range`. Single
   shots after `scope_settle_sec` of aiming, `scope_pause_sec` apart, with the usual reaction and aim error times `scope_error_scale`.
 - Volt rifle (`bots_aim`): used beyond `rifle_min_range`, put away under `rifle_give_up_range`, from around `rifle_preferred_range`. Single aimed shots like
@@ -1121,7 +1166,7 @@ utility selector: at every decision the `BotBehaviour` with the highest `score()
 - Sidearm from the map (any that is not in the loadout): comes before the machine gun for enemies between `sidearm_min_range` and `sidearm_max_range`, until its magazine is
   empty or the enemy is nearer than `sidearm_give_up_range`; out of a fight it is reloaded first. Shots are never closer together than its `fire_interval`. Aim error and
   `head_aim_chance` are those of every gun: about 3 % of the shots are head hits, as with the default pistol.
-- Without a melee weapon bots fight with their guns. Out of a fight they take one that is in reach (`BotGun.pick_up_blade`), but make no detour for a katana.
+- Without a melee weapon, or with a spent one, bots fight with their guns. Out of a fight they take one that is in reach (`BotGun.pick_up_blade`), but make no detour for a katana.
 - Hammer: drawn with the chance `hammer_use`, for an enemy within `hammer_range` or one within `hammer_ambush_range` who looks elsewhere. The bot runs in and swings when both will be
   in reach at the hit; after `hammer_patience_sec` the shockwave will do, then the guns are back. Enemies holding one are kept
   (`shockwave_ahead` + `shockwave_radius` + `hammer_fear_margin`) x `hammer_caution` away, so that follows the weapon's data. Thrown bots plan a new path once they land; they press on towards their goal in the air, which the motor overrules. They hear the impact like a gunshot.

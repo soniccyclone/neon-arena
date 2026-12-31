@@ -52,6 +52,7 @@ var _behaviours: Array[BotBehaviour] = []
 var _cover: BotCover
 var _roam: BotRoam
 var _grab: BotGrab
+var _heal: BotHeal
 ## `NeonBot` (native/src/neon_bot.cpp), which does the ordinary ticks in C++ and calls the functions here for all that is not (`PerfSwitches.native_bots`).
 ## Null: the scripts do it. Change one, change the other.
 var fast: RefCounted = null
@@ -330,8 +331,9 @@ func _set_up() -> void:
 	_roam = BotRoam.new(self)
 	_cover = BotCover.new(self)
 	_grab = BotGrab.new(self)
+	_heal = BotHeal.new(self)
 	perch = BotPerch.new(self)
-	_behaviours = [_roam, perch, _grab, BotHunt.new(self), BotFight.new(self), _cover]
+	_behaviours = [_roam, perch, _grab, _heal, BotHunt.new(self), BotFight.new(self), _cover]
 	if debug:
 		_label = Label3D.new()
 		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -370,6 +372,7 @@ func _activate() -> void:
 	nav.reset()
 	_cover.reset()
 	_grab.reset()
+	_heal.reset()
 	perch.reset()
 	world.squads[character.team].join(self)
 	# Random phases keep the expensive work of many bots on different ticks.

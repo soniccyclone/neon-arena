@@ -4,7 +4,7 @@ Every conversation that produced this game, exported from the Claude Code sessio
 with setting up the Blender MCP server and modelling the lighthouse and avatars (kept in a separate repo),
 then covers building the game itself.
 
-**228 prompts** in 3 sessions, 75 subagents, 52 tickets. Three ways in:
+**241 prompts** in 3 sessions, 81 subagents, 58 tickets. Three ways in:
 
 - **[By ticket](ledger/TICKETS.md):** every GitHub issue with the prompts that started, corrected and approved it, the subagents that built it and what they cost.
 - **[By subagent](ledger/USAGE.md):** tokens, cost and time of every subagent, and totals per ticket, model and kind of work.
@@ -29,14 +29,14 @@ Cost is the `ccusage` tool's estimate at API list prices, not an amount billed.
 
 | Session | Model | Used by | Input | Cache write | Cache read | Output | Est. cost |
 |---|---|---|---:|---:|---:|---:|---:|
-| 1 | claude-opus-5-6 | subagents | 4,468 | 30,983,166 | 414,229,381 | 4,337,033 | $324.52 |
-| 1 | claude-fable-5-2 | main | 2,806 | 2,843,743 | 226,049,541 | 953,623 | $128.88 |
-| 1 | claude-sonnet-5-6 | subagents | 490 | 1,953,738 | 25,692,337 | 422,076 | $11.68 |
+| 1 | claude-opus-5-6 | subagents | 5,038 | 37,624,353 | 467,726,267 | 4,750,953 | $376.71 |
+| 1 | claude-fable-5-2 | main | 3,030 | 3,066,283 | 237,462,593 | 1,006,478 | $136.84 |
+| 1 | claude-sonnet-5-6 | subagents | 578 | 2,163,627 | 33,040,445 | 461,362 | $13.33 |
 | 1 | claude-haiku-5-5 | subagents | 12 | 43,819 | 45,518 | 10,706 | $0.01 |
 | 2 | claude-haiku-5-5 | subagents | 28 | 113,514 | 41,967 | 28,425 | $0.03 |
 | 2 | claude-fable-5-2 | main | 54 | 127,572 | 1,477,255 | 19,899 | $3.13 |
 | 3 | claude-fable-5-2 | main | 8 | 135,884 | 218,052 | 539 | $2.24 |
-| **All** |  |  | **7,866** | **36,201,436** | **667,754,051** | **5,772,301** | **$470.49** |
+| **All** |  |  | **8,748** | **43,275,052** | **740,012,097** | **6,278,362** | **$532.28** |
 
 ## The parts
 
@@ -44,7 +44,7 @@ Days are in UTC. The tickets listed are the ones the prompts of a part name, or 
 
 ### Session 1
 
-Began on 2026-12-26, 220 prompts.
+Began on 2026-12-26, 233 prompts.
 
 | Part | Prompts | Tickets | One of its first prompts |
 |---|---|---|---|
@@ -57,7 +57,7 @@ Began on 2026-12-26, 220 prompts.
 | [2026-12-30](ledger/session-1-2026-12-30.md) | 172–194 | [44](ledger/TICKETS.md#ticket-44), [45](ledger/TICKETS.md#ticket-45), [48](ledger/TICKETS.md#ticket-48), [49](ledger/TICKETS.md#ticket-49), [50](ledger/TICKETS.md#ticket-50), [53](ledger/TICKETS.md#ticket-53), [55](ledger/TICKETS.md#ticket-55), [58](ledger/TICKETS.md#ticket-58), [59](ledger/TICKETS.md#ticket-59), [60](ledger/TICKETS.md#ticket-60), [63](ledger/TICKETS.md#ticket-63), [64](ledger/TICKETS.md#ticket-64), [65](ledger/TICKETS.md#ticket-65) | “Um on the breaker pads and the pickup range, maybe you just made the range too big? I …” |
 | [2026-12-30, part 2](ledger/session-1-2026-12-30-2.md) | 195–208 | [10](ledger/TICKETS.md#ticket-10), [63](ledger/TICKETS.md#ticket-63), [64](ledger/TICKETS.md#ticket-64), [70](ledger/TICKETS.md#ticket-70), [71](ledger/TICKETS.md#ticket-71), [76](ledger/TICKETS.md#ticket-76) | “Mannnn address this flakey test that continually wastes our time!” |
 | [2026-12-30, part 3](ledger/session-1-2026-12-30-3.md) | 209 | [71](ledger/TICKETS.md#ticket-71) | “I missed a bunch of your convo turns since you started the current optimization …” |
-| [2026-12-31](ledger/session-1-2026-12-31.md) | 210–214, 223–228 | [10](ledger/TICKETS.md#ticket-10), [71](ledger/TICKETS.md#ticket-71), [79](ledger/TICKETS.md#ticket-79), [80](ledger/TICKETS.md#ticket-80), [81](ledger/TICKETS.md#ticket-81), [82](ledger/TICKETS.md#ticket-82) | “I ran \> cd \~/code-stuff/godot/neon-arena-wt/71 && godot --path . -- …” |
+| [2026-12-31](ledger/session-1-2026-12-31.md) | 210–214, 223–241 | [9](ledger/TICKETS.md#ticket-9), [10](ledger/TICKETS.md#ticket-10), [16](ledger/TICKETS.md#ticket-16), [26](ledger/TICKETS.md#ticket-26), [29](ledger/TICKETS.md#ticket-29), [68](ledger/TICKETS.md#ticket-68), [71](ledger/TICKETS.md#ticket-71), [73](ledger/TICKETS.md#ticket-73), [79](ledger/TICKETS.md#ticket-79), [80](ledger/TICKETS.md#ticket-80), [81](ledger/TICKETS.md#ticket-81), [82](ledger/TICKETS.md#ticket-82), [86](ledger/TICKETS.md#ticket-86) | “I ran \> cd \~/code-stuff/godot/neon-arena-wt/71 && godot --path . -- …” |
 
 ### Session 2
 

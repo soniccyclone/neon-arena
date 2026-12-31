@@ -1,13 +1,14 @@
 extends SandboxTestBase
 ## One fall is one death: over the edge of a roof and into the sea, in a match and in the sandbox, however soon the player returns.
-## The body keeps falling after death. If it is still inside the kill zone when it is put on a spawn, the zone may report it once more.
+## The body keeps falling after death, and comes to rest at the bottom of the kill zone. If it is still inside the zone when it is put on a
+## spawn, the zone may report it once more.
 
 ## Map -> where the player starts and the kind of death. They walk south (yaw 180), over the edge.
 const EDGES: Dictionary[StringName, Array] = {
 	&"rooftops": [Vector3(-26.0, 4.05, 30.0), &"world"],
 	&"arena": [Vector3(16.0, 1.1, 34.5), &"sea"],
 }
-## While the body is on its way through the zone below the roofs (it leaves it after 1.2 s), and after that.
+## While the body is on its way through the zone below the roofs, and once it lies on the street (after about 1.2 s).
 const DELAYS: Array[float] = [0.0, 0.5, 1.0, 3.0]
 
 var reports: Array[Array] = []
@@ -54,7 +55,7 @@ func test_one_death_in_a_match() -> void:
 	check(not player.alive and reports == [[null, player, &"world"]], "its own fault: %s" % [reports])
 	check(feed._rows.size() == 1 and not feed._rows[0].sea, "one line in the feed, without waves")
 	await _ticks(seconds(Game.config.respawn_delay_sec) - 8)
-	check(not player.alive and player.global_position.y < -100.0, "still falling: %s" % player.global_position)
+	check(not player.alive and player.is_on_floor() and absf(player.global_position.y + 46.0) < 0.1, "on the street: %s" % player.global_position)
 	check(KillZone.sea_level == -INF and not player.in_sea and splashes.is_empty(), "no water under a street")
 	await _ticks(16)
 	check(player.alive, "back after %s s" % Game.config.respawn_delay_sec)
@@ -87,6 +88,16 @@ func test_a_falling_body_does_not_die_again() -> void:
 			player.kill()
 			await _ticks(seconds(delay + 2.0))
 			check(reports.size() == 1 and player.alive and player.deaths == 1, "%s, back after %s s: %s" % [map, delay, reports])
+	await _close()
+
+
+## The pit of the test map has a floor of its own, below the kill zone.
+func test_the_pit_of_the_test_map_has_a_floor() -> void:
+	var tools: SandboxTools = await _open({"map": "sandbox", "player": {"at": [24, 0.5, -54]}, "world": {"respawn_delay_sec": 30}})
+	app.session.controller.spectate = true
+	await _ticks(seconds(3.0))
+	var player: Character = tools.player
+	check(not player.alive and player.is_on_floor() and player.global_position.y > -SandboxMap.DEPTH, "lies in the pit at %s" % player.global_position)
 	await _close()
 
 

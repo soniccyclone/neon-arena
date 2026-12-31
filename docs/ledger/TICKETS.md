@@ -168,12 +168,18 @@ Also mentioned: [31](session-1-2026-12-27.md#prompt-31), [51](session-1-2026-12-
 The owner's prompts:
 
 - [Prompt 170](session-1-2026-12-29-2.md#prompt-170) · work on it began: “I approve everything. Put a bow on it all. Once you've finished house keeping (e.g. ledger, release, etc.) …”
+- [Prompt 233](session-1-2026-12-31.md#prompt-233) · named it: “Tack on #9 as well.”
+- [Prompt 234](session-1-2026-12-31.md#prompt-234) · named it: “Do all parts of #9 except the router button. Write that up as a separate gh issue and defer working on it for …”
 
-Also mentioned: [31](session-1-2026-12-27.md#prompt-31), [51](session-1-2026-12-27.md#prompt-51), [69](session-1-2026-12-28.md#prompt-69), [74](session-1-2026-12-28.md#prompt-74), [78](session-1-2026-12-28.md#prompt-78), [87](session-1-2026-12-28.md#prompt-87), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [163](session-1-2026-12-29-2.md#prompt-163), [193](session-1-2026-12-30.md#prompt-193).
+Steps, by prompt: work started [233](session-1-2026-12-31.md#prompt-233).
+
+Also mentioned: [31](session-1-2026-12-27.md#prompt-31), [51](session-1-2026-12-27.md#prompt-51), [69](session-1-2026-12-28.md#prompt-69), [74](session-1-2026-12-28.md#prompt-74), [78](session-1-2026-12-28.md#prompt-78), [87](session-1-2026-12-28.md#prompt-87), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [163](session-1-2026-12-29-2.md#prompt-163), [193](session-1-2026-12-30.md#prompt-193), [231](session-1-2026-12-31.md#prompt-231), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
 | Plan LAN multiplayer stages | opus-5-6 | 19,302 | 615,928 | $1.35 | 3 min |
+| Ticket 9 internet play | opus-5-6 | 104,121 | 15,722,829 | $12.52 | 1 h 39 min |
+| **Together** |  | **123,423** | **16,338,757** | **$13.87** | **1 h 42 min** |
 
 ## Ticket 10
 
@@ -269,7 +275,16 @@ Also mentioned: [56](session-1-2026-12-27.md#prompt-56).
 
 **Players should drop health on kills** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/16)
 
-Also mentioned: [163](session-1-2026-12-29-2.md#prompt-163).
+The owner's prompts:
+
+- [Prompt 232](session-1-2026-12-31.md#prompt-232) · work on it began: “Start #68, #29, #26, #16 and #73 in parallel. Let's see if you can do five at once.”
+- [Prompt 238](session-1-2026-12-31.md#prompt-238) · passed on to its subagent: “Anything else waiting on my review?”
+
+Also mentioned: [163](session-1-2026-12-29-2.md#prompt-163), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241).
+
+| Subagent | Model | Output tokens | All tokens | Est. cost | Time |
+|---|---|---:|---:|---:|---:|
+| Ticket 16 health drops | opus-5-6 | 93,424 | 13,262,759 | $13.92 | 1 h 52 min |
 
 ## Ticket 17
 
@@ -461,9 +476,21 @@ Also mentioned: [165](session-1-2026-12-29-2.md#prompt-165), [168](session-1-202
 
 ## Ticket 26
 
-**Stop deleting power weapons once they are spent** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/26)
+**Stop deleting power weapons once they are spent** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/26)
 
-Also mentioned: [163](session-1-2026-12-29-2.md#prompt-163).
+*Built by one agent alongside five other tickets and merged as built. The agent also found that any empty weapon vanished when swapped for one on the ground, and fixed that too.*
+
+The owner's prompts:
+
+- [Prompt 232](session-1-2026-12-31.md#prompt-232) · work on it began: “Start #68, #29, #26, #16 and #73 in parallel. Let's see if you can do five at once.”
+
+Steps, by prompt: pull request [236](session-1-2026-12-31.md#prompt-236) · merge run [238](session-1-2026-12-31.md#prompt-238).
+
+Also mentioned: [163](session-1-2026-12-29-2.md#prompt-163), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [236](session-1-2026-12-31.md#prompt-236), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241).
+
+| Subagent | Model | Output tokens | All tokens | Est. cost | Time |
+|---|---|---:|---:|---:|---:|
+| Ticket 26 spent weapons stay | opus-5-6 | 34,210 | 5,396,429 | $5.10 | 58 min |
 
 ## Ticket 27
 
@@ -485,16 +512,23 @@ Also mentioned: [130](session-1-2026-12-29.md#prompt-130), [137](session-1-2026-
 
 ## Ticket 29
 
-**Let players rebind keys and pad buttons** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/29)
+**Let players rebind keys and pad buttons** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/29)
+
+*Built by one agent and approved after one look. Its first merge stopped on a LAN check that fails by timing when the machine is busy (six tickets were being tested at once); the retry passed.*
 
 The owner's prompts:
 
 - [Prompt 136](session-1-2026-12-29.md#prompt-136) · had it written up: “write up another ticket for enabling players to rebind bindings. We won't work on it yet but we should do …”
 - [Prompt 163](session-1-2026-12-29-2.md#prompt-163) · answered a question about it: “Um you did NOT check gh issues”
+- [Prompt 232](session-1-2026-12-31.md#prompt-232) · work on it began: “Start #68, #29, #26, #16 and #73 in parallel. Let's see if you can do five at once.”
 
-Steps, by prompt: written up [136](session-1-2026-12-29.md#prompt-136).
+Steps, by prompt: written up [136](session-1-2026-12-29.md#prompt-136) · pull request [235](session-1-2026-12-31.md#prompt-235) · merge run [235](session-1-2026-12-31.md#prompt-235), [241](session-1-2026-12-31.md#prompt-241).
 
-Also mentioned: [137](session-1-2026-12-29.md#prompt-137), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162).
+Also mentioned: [137](session-1-2026-12-29.md#prompt-137), [159](session-1-2026-12-29.md#prompt-159), [162](session-1-2026-12-29.md#prompt-162), [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [236](session-1-2026-12-31.md#prompt-236), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241).
+
+| Subagent | Model | Output tokens | All tokens | Est. cost | Time |
+|---|---|---:|---:|---:|---:|
+| Ticket 29 rebinding | opus-5-6 | 78,695 | 7,193,532 | $4.26 | 40 min |
 
 ## Ticket 32
 
@@ -710,6 +744,8 @@ The owner's prompts:
 
 Steps, by prompt: written up [185](session-1-2026-12-30.md#prompt-185).
 
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231).
+
 ## Ticket 59
 
 **LAN multiplayer, stage 3: bots fill the seats** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/59)
@@ -765,7 +801,7 @@ The owner's prompts:
 
 Steps, by prompt: written up [188](session-1-2026-12-30.md#prompt-188) · work started [195](session-1-2026-12-30-2.md#prompt-195) · pull request [198](session-1-2026-12-30-2.md#prompt-198) · merge run [198](session-1-2026-12-30-2.md#prompt-198).
 
-Also mentioned: [189](session-1-2026-12-30.md#prompt-189), [193](session-1-2026-12-30.md#prompt-193), [194](session-1-2026-12-30.md#prompt-194), [196](session-1-2026-12-30-2.md#prompt-196), [197](session-1-2026-12-30-2.md#prompt-197).
+Also mentioned: [189](session-1-2026-12-30.md#prompt-189), [193](session-1-2026-12-30.md#prompt-193), [194](session-1-2026-12-30.md#prompt-194), [196](session-1-2026-12-30-2.md#prompt-196), [197](session-1-2026-12-30-2.md#prompt-197), [238](session-1-2026-12-31.md#prompt-238).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -811,6 +847,25 @@ Also mentioned: [193](session-1-2026-12-30.md#prompt-193), [195](session-1-2026-
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
 | Ticket 65 bots off row | sonnet-5-6 | 20,915 | 2,455,599 | $0.84 | 14 min |
+
+## Ticket 68
+
+**Falling off map should not fall out of world** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/68)
+
+*The street under the rooftops was drawn but not solid; it is now. The assistant's own network test failed twice on the busy machine and passed on a quieter one, without the failing check being captured the first times. The merge needed one comment line reconciled with #26.*
+
+The owner's prompts:
+
+- [Prompt 232](session-1-2026-12-31.md#prompt-232) · work on it began: “Start #68, #29, #26, #16 and #73 in parallel. Let's see if you can do five at once.”
+- [Prompt 237](session-1-2026-12-31.md#prompt-237) · approved, merged or closed it: “I approve 68 too”
+
+Steps, by prompt: pull request [237](session-1-2026-12-31.md#prompt-237) · merge run [238](session-1-2026-12-31.md#prompt-238), [241](session-1-2026-12-31.md#prompt-241).
+
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239), [240](session-1-2026-12-31.md#prompt-240), [241](session-1-2026-12-31.md#prompt-241).
+
+| Subagent | Model | Output tokens | All tokens | Est. cost | Time |
+|---|---|---:|---:|---:|---:|
+| Ticket 68 fall floor | sonnet-5-6 | 39,286 | 7,597,371 | $1.65 | 41 min |
 
 ## Ticket 70
 
@@ -864,6 +919,36 @@ Also mentioned: [203](session-1-2026-12-30-2.md#prompt-203), [204](session-1-202
 | Perf stage 5: remaining script to C++ (#71) | opus-5-6 | 137,876 | 18,438,470 | $11.36 | 1 h 41 min |
 | **Together** |  | **933,630** | **126,043,680** | **$80.87** | **10 h 53 min** |
 
+## Ticket 72
+
+**Add Grenades** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/72)
+
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231).
+
+## Ticket 73
+
+**Running animation** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/73)
+
+The owner's prompts:
+
+- [Prompt 232](session-1-2026-12-31.md#prompt-232) · work on it began: “Start #68, #29, #26, #16 and #73 in parallel. Let's see if you can do five at once.”
+- [Prompt 240](session-1-2026-12-31.md#prompt-240) · approved, merged or closed it: “I approve 73”
+- [Prompt 241](session-1-2026-12-31.md#prompt-241) · passed on to its subagent: “Hmm on two handed weapons they should hold it two handed rifle sprint style actually when they sprint. same …”
+
+Steps, by prompt: pull request [240](session-1-2026-12-31.md#prompt-240).
+
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [233](session-1-2026-12-31.md#prompt-233), [234](session-1-2026-12-31.md#prompt-234), [235](session-1-2026-12-31.md#prompt-235), [238](session-1-2026-12-31.md#prompt-238), [239](session-1-2026-12-31.md#prompt-239).
+
+| Subagent | Model | Output tokens | All tokens | Est. cost | Time |
+|---|---|---:|---:|---:|---:|
+| Ticket 73 sprint animation | opus-5-6 | 103,470 | 18,977,014 | $16.39 | 1 h 40 min |
+
+## Ticket 75
+
+**Vehicles** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/75)
+
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231).
+
 ## Ticket 76
 
 **Drop the browser build and GitHub Pages for now** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/76)
@@ -892,7 +977,7 @@ The owner's prompts:
 
 Steps, by prompt: written up [214](session-1-2026-12-31.md#prompt-214).
 
-Also mentioned: [227](session-1-2026-12-31.md#prompt-227).
+Also mentioned: [227](session-1-2026-12-31.md#prompt-227), [231](session-1-2026-12-31.md#prompt-231).
 
 ## Ticket 80
 
@@ -903,6 +988,8 @@ The owner's prompts:
 - [Prompt 214](session-1-2026-12-31.md#prompt-214) · had it written up: “Also write up another ticket about bot intelligence since we definitely noticed it dropped after these …”
 
 Steps, by prompt: written up [214](session-1-2026-12-31.md#prompt-214).
+
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231).
 
 ## Ticket 81
 
@@ -940,6 +1027,24 @@ Also mentioned: [227](session-1-2026-12-31.md#prompt-227), [228](session-1-2026-
 |---|---|---:|---:|---:|---:|
 | FPS counter setting (#82) | sonnet-5-6 | 28,376 | 2,713,399 | $0.97 | 16 min |
 
+## Ticket 83
+
+**Shotgun** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/83)
+
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231).
+
+## Ticket 86
+
+**Hosting over the internet: a button that asks the router to open the port (UPnP)** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/86)
+
+The owner's prompts:
+
+- [Prompt 234](session-1-2026-12-31.md#prompt-234) · had it written up: “Do all parts of #9 except the router button. Write that up as a separate gh issue and defer working on it for …”
+
+Steps, by prompt: written up [234](session-1-2026-12-31.md#prompt-234).
+
+Also mentioned: [239](session-1-2026-12-31.md#prompt-239), [241](session-1-2026-12-31.md#prompt-241).
+
 ## By cost
 
 Subagents only, dearest first.
@@ -948,7 +1053,10 @@ Subagents only, dearest first.
 |---|---|---:|---:|---:|
 | [71](#ticket-71) | Performance, round 2: research prior art first, then make 16 characters cheap | 10 | 126,043,680 | $80.87 |
 | [19](#ticket-19) | Bolt-action rifle: an iron-sighted precision primary pickup | 1 | 37,871,479 | $33.17 |
+| [73](#ticket-73) | Running animation | 1 | 18,977,014 | $16.39 |
 | [64](#ticket-64) | Performance: cut the cost of a game tick (the laptop's limit is the processor) | 1 | 27,125,484 | $14.30 |
+| [16](#ticket-16) | Players should drop health on kills | 1 | 13,262,759 | $13.92 |
+| [9](#ticket-9) | Online multiplayer (peer-to-peer) | 2 | 16,338,757 | $13.87 |
 | [63](#ticket-63) | Make the chance-dependent bot tests robust | 1 | 9,897,499 | $12.52 |
 | [10](#ticket-10) | Performance: run on very low-end hardware, with a deliberate GameCube-era look | 4 | 15,405,222 | $11.15 |
 | [6](#ticket-6) | Dodge roll | 1 | 12,724,966 | $11.04 |
@@ -964,19 +1072,21 @@ Subagents only, dearest first.
 | [50](#ticket-50) | Performance report: match stats and hardware the owner can send back | 1 | 7,558,811 | $6.15 |
 | [81](#ticket-81) | Ledger: readable in the browser, an index by ticket, and tokens per subagent | 1 | 5,756,282 | $6.02 |
 | [23](#ticket-23) | Agent harness: build tickets in parallel, review each from its own playable preview | 1 | 9,015,881 | $5.46 |
+| [26](#ticket-26) | Stop deleting power weapons once they are spent | 1 | 5,396,429 | $5.10 |
 | [18](#ticket-18) | Heavy pistol: a high-damage sidearm pickup | 1 | 11,284,290 | $5.02 |
 | [3](#ticket-3) | Iron sights (aim down sights) on all non-melee weapons | 1 | 5,143,495 | $4.99 |
 | [53](#ticket-53) | LAN multiplayer, stage 2: shooting, death, respawn and score between players | 1 | 7,402,872 | $4.86 |
 | [70](#ticket-70) | LAN multiplayer, stage 4: weapons on the map, drops and the hammer over the network | 1 | 7,052,446 | $4.71 |
 | [24](#ticket-24) | Implement proper third person mode | 1 | 7,701,756 | $4.51 |
+| [29](#ticket-29) | Let players rebind keys and pad buttons | 1 | 7,193,532 | $4.26 |
 | [44](#ticket-44) | Rooftops: bots keep away from the roof edges, one death per fall | 1 | 4,373,940 | $3.40 |
 | [8](#ticket-8) | Crouch slide out of a sprint | 1 | 4,530,492 | $3.29 |
 | [33](#ticket-33) | Iron sights: remove the cut-out effect from the SMG, pistol and heavy pistol | 1 | 5,400,183 | $3.19 |
 | [48](#ticket-48) | Hammer shockwave: the throw wins over the victim's movement | 1 | 2,675,524 | $2.06 |
 | [17](#ticket-17) | Katana swing does not show in third person | 1 | 2,008,766 | $1.74 |
+| [68](#ticket-68) | Falling off map should not fall out of world | 1 | 7,597,371 | $1.65 |
 | [7](#ticket-7) | Stamina for sprinting | 1 | 1,173,799 | $1.52 |
 | [49](#ticket-49) | A weapon you just dropped cannot be taken back at once | 1 | 2,066,488 | $1.40 |
-| [9](#ticket-9) | Online multiplayer (peer-to-peer) | 1 | 615,928 | $1.35 |
 | [60](#ticket-60) | LAN server browser: hosts on the network show up in JOIN | 1 | 3,666,137 | $1.23 |
 | [82](#ticket-82) | An FPS counter in the top left corner, switched on from the settings page | 1 | 2,713,399 | $0.97 |
 | [65](#ticket-65) | HOST A MATCH: a row to turn bots off | 1 | 2,455,599 | $0.84 |

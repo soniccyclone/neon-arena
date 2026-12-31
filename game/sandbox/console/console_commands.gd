@@ -160,6 +160,8 @@ func _add_bots() -> void:
 		for bot: Character in chosen:
 			_tools().bots.set_god(bot, args[1] if args.size() > 1 else not bot.invulnerable)
 		return ", ".join(chosen.map(func(c: Character) -> String: return "%s = %d" % [c.display_name, int(c.invulnerable)])))
+	_console.add("score", [_arg("name", _everybody), _arg("[kills:int]"), _arg("[deaths:int]")],
+			"kills and deaths of a bot, of all bots, or of `me`: shows or sets them", CHEAT, _score)
 	_console.add("directives", [], "explains the orders for bot_do and recipes", NONE, func(_args: Array) -> String:
 		var lines: PackedStringArray = []
 		for key: String in SandboxDirectives.TYPES:
@@ -183,9 +185,30 @@ func _add_pickups() -> void:
 	_console.add("pad", [_arg("weapon", SandboxKit.get_weapon_ids), _arg("respawn_sec:float"), _arg("[place:rest", _places)],
 			"makes a pad where the weapon comes back; by default at the crosshair", CHEAT, func(args: Array) -> Variant:
 				return _lay(args, 2, args[1]) if args[1] > 0.0 else DevConsole.fail("<respawn_sec> must be above 0"))
-	_console.add("pickup_clear", [], "removes the weapons and pads placed here, and all dropped ones", CHEAT, func(_args: Array) -> String:
+	_console.add("lay_health", [_arg("size", _health_sizes), _arg("[place:rest", _places)],
+			"lays health down, until somebody hurt takes it; by default at the crosshair", CHEAT, func(args: Array) -> Variant:
+				var place: Variant = _read_place(args.slice(1))
+				if place is DevConsole.Result:
+					return place
+				var drop: HealthDrop = _tools().place_health(_health_sizes().find(args[0]) as HealthDrop.Tier, place)
+				return "laid down %d health" % roundi(drop.get_heal()) if drop != null else DevConsole.fail(_tools().last_error))
+	_console.add("drop_health", [_arg("[what]", _health_modes)],
+			"what the killed leave: usual (by chance), off, always (some size by the odds), or always that size", CHEAT, func(args: Array) -> String:
+				if not args.is_empty():
+					_tools() # They end it when the match or the cheats end.
+					HealthDrop.mode = _health_modes().find(args[0]) as HealthDrop.Mode
+				return "drop_health = %s" % _health_modes()[HealthDrop.mode])
+	_console.add("pickup_clear", [], "removes the weapons and pads placed here, and all dropped weapons and health", CHEAT, func(_args: Array) -> String:
 		_tools().remove_pickups()
 		return "removed")
+
+
+func _health_sizes() -> PackedStringArray:
+	return PackedStringArray(HealthDrop.Tier.keys().map(func(key: String) -> String: return key.to_lower()))
+
+
+func _health_modes() -> PackedStringArray:
+	return PackedStringArray(HealthDrop.Mode.keys().map(func(key: String) -> String: return key.to_lower()))
 
 
 func _bot_add(args: Array) -> Variant:
@@ -210,6 +233,32 @@ func _bot_add(args: Array) -> Variant:
 		return place
 	spec["at"] = place
 	return _spawned(spec)
+
+
+func _everybody() -> PackedStringArray:
+	return PackedStringArray(["me"]) + _bot_names()
+
+
+func _score(args: Array) -> Variant:
+	var chosen: Array[Character] = []
+	if args[0] == "me":
+		chosen.append(_tools().player)
+	else:
+		chosen = _chosen_bots(args[0])
+	if args.size() == 2:
+		return DevConsole.fail("needs both <kills> and <deaths>, or neither")
+	if args.size() > 2:
+		if args[1] < 0 or args[2] < 0:
+			return DevConsole.fail("<kills> and <deaths> must be 0 or more")
+		for c: Character in chosen:
+			c.kills = args[1]
+			c.deaths = args[2]
+	var lines: PackedStringArray = []
+	for c: Character in chosen:
+		var chances: PackedFloat64Array = HealthDrop.tuning.get_chances(c.kills, c.deaths + 1) # The next death counts.
+		lines.append("%s  %d kills  %d deaths  leaves health when killed: small %.0f %%, medium %.0f %%, large %.0f %%" % [c.display_name, c.kills, c.deaths,
+				chances[0] * 100.0, chances[1] * 100.0, chances[2] * 100.0])
+	return "\n".join(lines) if not lines.is_empty() else "nobody"
 
 
 func _spawned(spec: Dictionary) -> Variant:
@@ -277,12 +326,12 @@ func _add_world() -> void:
 					return DevConsole.fail("<ticks> must be above 0")
 				_tools().clock.step(ticks)
 				return "stepping %d" % ticks)
-	_console.add("freecam", [_arg("[on:bool]")], "flies a camera about while you stay where you are, also in a frozen game; moves like you, Space and Ctrl for up and down, Shift for faster",
+	_console.add("freecam", [_arg("[on:bool]")], "flies a camera about while you stay where you are, also in a frozen game; moves like you, {jump} and {crouch} for up and down, {sprint} for faster",
 			CHEAT, func(args: Array) -> String:
 				var camera: SandboxFreecam = _tools().freecam
 				camera.active = args[0] if not args.is_empty() else not camera.active
 				return "freecam = %d" % int(camera.active)).state = func(_choice: String) -> bool: return _tools().freecam.active
-	_console.add("third_person", [_arg("[on:bool]")], "looks at yourself from over the shoulder, or through your eyes again; the same as the key %s" % InputDevice.get_key_name(&"toggle_third_person"),
+	_console.add("third_person", [_arg("[on:bool]")], "looks at yourself from over the shoulder, or through your eyes again; the same as the key {toggle_third_person}",
 			["game"], func(args: Array) -> String:
 				var controller: PlayerController = _console.session.controller
 				controller.third_person = args[0] if not args.is_empty() else not controller.third_person

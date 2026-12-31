@@ -1,7 +1,7 @@
 {
 	"title": "Katana out of a roll",
 	"notes": [
-		"Hold W, press V to roll at the dummy 6 m away and cut during the roll.",
+		"Hold {move_forward}, press {dodge} to roll at the dummy 6 m away and cut during the roll.",
 		"The cut should start on the click, land while you still roll, and take 65 health. Two cuts kill."
 	],
 	"player": {"at": "lane_0", "yaw": 0, "hold": "katana"},

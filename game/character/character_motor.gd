@@ -18,6 +18,8 @@ const SPRINT_MARGIN: float = 0.1
 const FLOAT_DRAG: float = 10.0
 const FLOAT_LIFT: float = 45.0
 const FLOAT_HEIGHT: float = 0.12
+## Feet of a body below the surface, at most. Less than `MovementTuning.dead_eye_height`.
+const MAX_DIVE: float = 0.2
 ## A body that stands still is not tried against the map again (`_is_at_rest`) before anything can have changed: after so many moves in a row
 ## that left everything exactly as it was, with no enemy this near, and for so many ticks (in a sandbox the floor itself may go).
 const REST_AFTER: int = 2
@@ -292,7 +294,10 @@ func tick_dead(delta: float) -> void:
 ## A body in the sea: it dives a little, comes up and drifts to a stop, so the camera of the dead stays above the water.
 func tick_afloat(surface: float, delta: float) -> void:
 	_body.velocity *= exp(-FLOAT_DRAG * delta)
-	_body.velocity.y += (surface + FLOAT_HEIGHT - _body.get_global_position().y) * FLOAT_LIFT * delta
+	var height: float = _body.get_global_position().y
+	_body.velocity.y += (surface + FLOAT_HEIGHT - height) * FLOAT_LIFT * delta
+	# Never so deep that the camera of the dead gets under the water: there is nothing drawn below it.
+	_body.velocity.y = maxf(_body.velocity.y, minf(0.0, (surface - MAX_DIVE - height) / delta))
 	_body.move_and_slide()
 
 

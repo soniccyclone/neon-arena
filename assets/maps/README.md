@@ -104,15 +104,15 @@ Buildings, signs and names are made up for this game.
 
 - 108 x 72 m (x ±54, z -34..33; the crane's jib reaches z = 38). About 3500 m² to walk on. Gaps between the roofs are 4 to 8.5 m; bridges 3.6 m wide.
 - Every gap has a bridge or ramp for the bots. Jumps: 4 to 6 m take a sprint (5 m from the middle roof to the hotel), 8.5 m (high roof to helipad) more speed than that.
-- Falling kills anywhere: one kill zone under the whole city with its top at y = -5. The walls below the roofs are flush, and nothing outside is solid.
+- Falling kills anywhere: one kill zone under the whole city with its top at y = -5. The walls below the roofs are flush, and nothing outside is solid above the kill zone's top. Far below, the street and the roofs of the neighbours are solid, so the dead come to rest there.
 - Edges are open. Low parapets (1.41 m) are cover on some stretches; both homes have one along the back.
-- Everything a player can reach is solid, up to the crane, the signs and the rotor of the helicopter. The skyline and the streets are pictures without collision.
+- Everything a player can reach is solid, up to the crane, the signs and the rotor of the helicopter. The skyline rings, out of reach even while falling, are pictures without collision.
 - Openings of a home cannot be seen into from the other home. The best view into one is from the water tower on its own side (6 of 12 spawns).
 
 ## Objects
 
 `City` holds all that is drawn of the roofs, with the bodies `RoofsBody`, `FrontsBody`, `BridgesBody`, `HutsBody`, `WallsBody`, `PlantBody`, `ParapetsBody`, `TowersBody`,
-`SiteBody` and `CraneBody` made from the script's primitives. `Backdrop` is the skyline and the streets. About 17.7k triangles drawn, 4.5k in collision.
+`SiteBody` and `CraneBody` made from the script's primitives. `Backdrop` is the skyline and the streets. `BelowBody` is what a fall ends on: the street and the nearer neighbours (collision only, left out of the navmesh bake). About 17.7k triangles drawn, 4.9k in collision.
 
 ## Empties
 

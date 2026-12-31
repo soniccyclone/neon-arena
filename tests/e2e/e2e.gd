@@ -599,9 +599,11 @@ func _hammer() -> void:
 	c.weapons.current.magazine = 1
 	await click_at(Vector2(640, 360))
 	await seconds(1.2)
-	check(_held() == &"smg" and c.weapons.weapons.size() == 2, "the last charge spent: the machine gun comes up, the melee slot is empty")
+	check(_held() == &"smg" and c.weapons.get_weapon(&"hammer") != null, "the last charge spent: the machine gun comes up, the hammer stays")
 	await tap(KEY_3)
-	check(not app.session.controller.selector.is_open, "3 finds nothing")
+	await click_at(Vector2(640, 360))
+	await seconds(0.8)
+	check(_held() == &"hammer" and c.weapons.current.is_depleted(), "3 and a click bring it back, spent")
 	var fallen: Character = _enemy()
 	fallen.respawn(Transform3D(Basis.IDENTITY, c.global_position + ahead * 2.0 + Vector3.UP * 0.1))
 	await frames(4)

@@ -12,6 +12,8 @@ func _bake() -> void:
 	var movement: Resource = load("res://game/tuning/movement.tres")
 	var map: Node3D = (load(ROOFTOPS_GLB) as PackedScene).instantiate() as Node3D
 	root.add_child(map)
+	# The street and the roofs of the neighbours, far below, where a fall ends. Nobody walks there, and the street alone is 840 m across.
+	map.get_node("City/BelowBody").free()
 	await physics_frame
 	var mesh: NavigationMesh = NavigationMesh.new()
 	mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS

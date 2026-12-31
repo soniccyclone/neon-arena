@@ -2,7 +2,7 @@ extends Node
 ## Autoload `InputDevice`: knows whether the player last used the gamepad or keyboard and mouse. Prompts, the list of controls,
 ## the focus of the menus and vibration follow it; both devices work at any time. Also turns the triggers into presses.
 
-## Another device was used than before.
+## Another device was used than before, or a binding became another: prompts have to be read again.
 signal changed()
 ## The pad in use was unplugged or its battery ran out.
 signal pad_lost()
@@ -14,14 +14,16 @@ const STICK_WAKE: float = 0.4
 ## The mouse must travel this many counts within MOUSE_WINDOW_MS, so that a nudge of the table does not count.
 const MOUSE_WAKE: float = 12.0
 const MOUSE_WINDOW_MS: int = 300
+## In place of a key, for an action that has none.
+const NO_BINDING: String = "NONE"
 
 var tuning: PadTuning = preload("res://game/tuning/pad.tres")
 var using_pad: bool = false: set = set_using_pad
 ## The pad used last. Its sticks steer.
 var pad_id: int = 0
 
-## Actions whose trigger is pulled.
-var _pulled: Array[StringName] = []
+## Triggers that are pulled, and the action each one pressed ("" for none).
+var _pulled: Dictionary[JoyAxis, StringName] = {}
 var _mouse_travel: float = 0.0
 var _mouse_since: int = 0
 var _mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
@@ -32,7 +34,15 @@ var _rumble_power: float = 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	PadLayout.install()
+	Bindings.read_defaults()
+	_apply_bindings()
+	UserSettings.changed.connect(_apply_bindings)
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+
+func _apply_bindings() -> void:
+	if Bindings.apply(UserSettings.key_bindings, UserSettings.pad_bindings):
+		changed.emit()
 
 
 func set_using_pad(on: bool) -> void:
@@ -68,20 +78,29 @@ func get_stick(x: JoyAxis, y: JoyAxis) -> Vector2:
 ## What to press for an action, on the device used last: "E" or "X".
 func get_prompt(action: StringName) -> String:
 	var label: String = PadLayout.get_label(action) if using_pad else ""
-	return label if not label.is_empty() else get_key_name(action)
+	if label.is_empty():
+		label = get_key_name(action)
+	return label if not label.is_empty() else NO_BINDING
 
 
+## The label of the key or mouse button of an action, "" for none.
 static func get_key_name(action: StringName) -> String:
 	for event: InputEvent in InputMap.action_get_events(action):
-		if event is InputEventKey:
-			var code: Key = (event as InputEventKey).physical_keycode
-			return "`" if code == KEY_QUOTELEFT else OS.get_keycode_string(code).to_upper()
-		if event is InputEventMouseButton:
-			match (event as InputEventMouseButton).button_index:
-				MOUSE_BUTTON_LEFT: return "LEFT MOUSE"
-				MOUSE_BUTTON_RIGHT: return "RIGHT MOUSE"
-				_: return "WHEEL"
+		if event is InputEventKey or event is InputEventMouseButton:
+			return Bindings.get_label(Bindings.get_code(event))
 	return ""
+
+
+## Texts that tell what to press: "{dodge}" becomes the player's own key or button for it, "{pad:dodge}" always the button.
+func fill_keys(text: String) -> String:
+	for part: String in text.split("{").slice(1):
+		var word: String = part.get_slice("}", 0)
+		var action: String = word.trim_prefix("pad:")
+		if not part.contains("}") or not InputMap.has_action(action):
+			continue
+		var label: String = PadLayout.get_label(action) if word != action else get_prompt(action)
+		text = text.replace("{%s}" % word, label if not label.is_empty() else NO_BINDING)
+	return text
 
 
 ## Vibrates the pad if it is the device in use and the player wants that. 0 to 1 for the light and the heavy motor.
@@ -107,20 +126,20 @@ func _use_pad(id: int) -> void:
 ## A trigger sends a stream of positions. Only crossing the threshold is a press, which goes on as an event of the action, within the
 ## same tick, so that everything else handles it like a mouse button.
 func _pull(motion: InputEventJoypadMotion) -> void:
-	for action: StringName in PadLayout.TRIGGERS:
-		if PadLayout.TRIGGERS[action] != motion.axis:
-			continue
-		var was: bool = _pulled.has(action)
-		if not was and motion.axis_value >= tuning.trigger_press:
-			_use_pad(motion.device)
-			_pulled.append(action)
-			_send(action, true)
-		elif was and motion.axis_value < tuning.trigger_release:
-			_pulled.erase(action)
-			_send(action, false)
+	var was: bool = _pulled.has(motion.axis)
+	if not was and motion.axis_value >= tuning.trigger_press:
+		_use_pad(motion.device)
+		_pulled[motion.axis] = Bindings.triggers.get(motion.axis, &"")
+		_send(_pulled[motion.axis], true)
+	elif was and motion.axis_value < tuning.trigger_release:
+		var action: StringName = _pulled[motion.axis] # It may have been rebound meanwhile.
+		_pulled.erase(motion.axis)
+		_send(action, false)
 
 
 func _send(action: StringName, pressed: bool) -> void:
+	if action.is_empty():
+		return
 	var event: InputEventAction = InputEventAction.new()
 	event.action = action
 	event.pressed = pressed
@@ -146,7 +165,7 @@ func _count_mouse(counts: float) -> void:
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	if connected or device != pad_id:
 		return
-	for action: StringName in _pulled:
+	for action: StringName in _pulled.values():
 		_send(action, false)
 	_pulled.clear()
 	if using_pad:

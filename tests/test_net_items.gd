@@ -6,6 +6,7 @@ const SNIPER: WeaponDef = preload("res://game/weapons/defs/sniper.tres")
 const HAMMER: WeaponDef = preload("res://game/weapons/defs/hammer.tres")
 const HEAVY_PISTOL: WeaponDef = preload("res://game/weapons/defs/heavy_pistol.tres")
 const SMG: WeaponDef = preload("res://game/weapons/defs/smg.tres")
+const KATANA: WeaponDef = preload("res://game/weapons/defs/katana.tres")
 
 
 # --- Helpers ------------------------------------------------------------------------------------
@@ -398,18 +399,19 @@ func test_dying_with_a_question_open() -> void:
 
 func test_who_leaves_the_match_leaves_the_weapon() -> void:
 	await _start_host()
-	for def: WeaponDef in [SMG, HAMMER]:
+	for charges: int in [-1, 0, 3]: # None: the machine gun that everybody has.
+		var def: WeaponDef = SMG if charges < 0 else HAMMER
 		var ann: Character = _join_host("Ann", 1)
 		ann.global_position = _pad(SNIPER).global_position + Vector3.UP * 0.1
 		if def == HAMMER:
-			ann.weapons.take(HAMMER, 3, 0)
+			ann.weapons.take(HAMMER, charges, 0)
 			ann.weapons.equip(&"hammer")
 		var info: PlayerInfo = Net.roster[ann.seat]
 		Net.roster.erase(info.seat)
 		Net.seats.release(_next_peer)
 		Net._clients.erase(_next_peer)
 		Net.player_left.emit(info)
-		check(WeaponPickup.get_drops().size() == int(def == HAMMER), "%s" % def.id)
+		check(WeaponPickup.get_drops().size() == int(charges > 0), "%s, %d charges" % [def.id, charges])
 	check(_drop_of(HAMMER).magazine == 3, "with its charges")
 	await _stop()
 
@@ -428,7 +430,6 @@ func test_others_see_and_hear_it() -> void:
 	var heard: Array[String] = []
 	ben.weapon_picked_up.connect(func(w: WeaponInstance) -> void: heard.append("took %s" % w.def.id))
 	ben.ammo_picked_up.connect(func(w: WeaponInstance, _n: int) -> void: heard.append("rounds %s" % w.def.id))
-	ben.weapon_discarded.connect(func(w: WeaponInstance) -> void: heard.append("spent %s" % w.def.id))
 	_run(ben, 2, 20, &"smg")
 	var took: NetMessages.Action = _action(BEN, Act.TOOK_WEAPON, 18, &"volt_rifle")
 	took.magazine = 3
@@ -454,7 +455,54 @@ func test_others_see_and_hear_it() -> void:
 	_run(ben, 100, 120, &"hammer")
 	check(waves == [Vector3(3, 30, -1)], "its shockwave, where it was")
 	_run(ben, 120, 140, &"volt_rifle")
-	check(heard == ["spent hammer"] and ben.weapons.get_in_slot(3) == null, "and spent after the last charge: %s" % [heard])
+	var spent: WeaponInstance = ben.weapons.get_in_slot(3)
+	check(spent != null and spent.def == HAMMER and spent.is_depleted(), "spent after the last charge, and on his back")
+	_run(ben, 140, 160, &"hammer")
+	check(ben.weapons.current == spent and spent.is_depleted(), "in his hands again it is the same spent one")
+	check(heard.is_empty(), "nothing was taken: %s" % [heard])
+	await _stop()
+
+
+## A spent weapon that a client leaves for another one lies there for everybody, and can be taken again. One of the dead does not.
+func test_a_spent_weapon_is_left_and_taken() -> void:
+	await _start_host()
+	var ann: Character = _join_host("Ann", 1)
+	var ben: Character = _join_host("Ben", 0)
+	_take_outbox(ben.seat)
+	var spent: WeaponInstance = WeaponInstance.new(HAMMER)
+	spent.magazine = 0
+	_tell(_ask(ann, _pad(SNIPER), 1, 0, spent), ann.seat)
+	var left: WeaponPickup = _drop_of(HAMMER)
+	check(left != null and left.is_spent() and left.is_held_back(ann), "it lies there, spent, and she has to wait")
+	var told: Array[PackedByteArray] = _of_kind(_take_outbox(ben.seat), NetCodec.Kind.ITEM)
+	var item: NetItemMessages.Item = NetItemMessages.Item.unpack(told[-1])
+	check(item.weapon == &"hammer" and item.magazine == 0 and item.reserve == 0, "everybody hears of it")
+	_take_outbox(ann.seat)
+	_tell(_ask(ben, left, 1), ben.seat)
+	var answer: NetItemMessages.Answer = NetItemMessages.Answer.unpack(_of_kind(_take_outbox(ben.seat), NetCodec.Kind.ANSWER)[0])
+	check(answer.granted == 1 and answer.magazine == 0 and _drop_of(HAMMER) == null, "and can have it, as it is")
+	ann.kill()
+	var drops: NetItemMessages.Drops = NetItemMessages.Drops.new()
+	drops.life = ann.life
+	drops.weapons = [NetItemMessages.Dropped.of(spent, Vector3(0, 30, 0)), NetItemMessages.Dropped.of(WeaponInstance.new(KATANA), Vector3(1, 30, 0))]
+	_tell(drops.pack(), ann.seat)
+	check(_drop_of(HAMMER) == null and _drop_of(KATANA) != null, "the dead leave no spent weapon, but a katana")
+	await _stop()
+
+	await _start_client()
+	var me: Character = _session.player
+	item.position = me.global_position
+	item.left_by = BEN
+	_tell(item.pack())
+	left = _drop_of(HAMMER)
+	check(left != null and left.is_spent(), "the same on a client")
+	Net._outbox.clear()
+	left.tick(DT)
+	check(_posted(NetCodec.Kind.ASK).is_empty(), "nobody asks for rounds that are not there")
+	await _press_use(left)
+	check(me.weapons.get_in_slot(3).def == HAMMER and me.weapons.get_in_slot(3).is_depleted(), "taken on the tick of the press, spent")
+	_tell(_answer(NetItemMessages.Ask.unpack(_posted(NetCodec.Kind.ASK)[0]).number, 0))
+	check(me.weapons.get_in_slot(3).def == KATANA, "and given back after a no")
 	await _stop()
 
 

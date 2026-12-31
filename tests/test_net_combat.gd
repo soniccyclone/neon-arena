@@ -298,7 +298,7 @@ func test_kills_count_the_same_everywhere_up_to_the_limit() -> void:
 	Game.config.kill_limit = 2
 	check(not Game.authority, "a client decides nothing")
 	for bytes: PackedByteArray in sent:
-		if NetCodec.get_kind(bytes) != NetCodec.Kind.ITEM: # What the last one leaves behind comes after the end.
+		if NetCodec.get_kind(bytes) not in [NetCodec.Kind.ITEM, NetCodec.Kind.HEALTH_DROP]: # What the last one leaves behind comes after the end.
 			check(Game.state == Game.MatchState.PLAYING, "not over before the host says so")
 		_tell(bytes)
 	check(ended == [1] and Game.state == Game.MatchState.ENDED and _session.is_over(), "over here too, same winner")

@@ -149,19 +149,25 @@ func _on_drops(from_seat: int, drops: NetItemMessages.Drops) -> void:
 		return
 	_laid_down[from_seat] = c.life
 	for dropped: NetItemMessages.Dropped in drops.weapons:
-		_lay(dropped)
+		if dropped.magazine + dropped.reserve > 0 or not _uses_ammo(dropped.weapon): # As in `WeaponHandler.roll_death_drops`.
+			_lay(dropped)
 
 
 func _lay(what: NetItemMessages.Dropped, left_by: Character = null) -> void:
 	var def: WeaponDef = WeaponDef.find(what.weapon) if not what.weapon.is_empty() else null
-	if def != null and (not def.uses_ammo() or what.magazine + what.reserve > 0):
+	if def != null:
 		WeaponPickup.lay(_session, def, what.magazine, what.reserve, what.position, left_by)
 
 
-## Somebody leaves the match: what they hold stays, unless everybody starts with one.
+func _uses_ammo(id: StringName) -> bool:
+	var def: WeaponDef = WeaponDef.find(id) if not id.is_empty() else null
+	return def != null and def.uses_ammo()
+
+
+## Somebody leaves the match: what they hold stays, unless it is spent or everybody starts with one.
 func drop_held(c: Character) -> void:
 	var held: WeaponInstance = c.weapons.current
-	if c.alive and held != null and not c.weapons.loadout.weapons.has(held.def):
+	if c.alive and held != null and not held.is_depleted() and not c.weapons.loadout.weapons.has(held.def):
 		WeaponPickup.drop(c, held)
 
 

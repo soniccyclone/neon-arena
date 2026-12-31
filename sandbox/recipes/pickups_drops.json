@@ -1,10 +1,10 @@
 {
 	"title": "Pickups and drops",
 	"notes": [
-		"Walk forward slowly towards the sniper rifle pad: the E prompt comes up about 1.5 m short of it, and E works from right there.",
+		"Walk forward slowly towards the sniper rifle pad: the {use} prompt comes up about 1.5 m short of it, and {use} works from right there.",
 		"Do the same with the heavy pistol lying on the far left, a dropped weapon: same distance. Jump near it too.",
-		"Stand between the sniper rifle and the hammer: with both in reach, E takes the one you look at.",
-		"Walk onto a pad and press E: your weapon of that slot stays there, the new one is in your hands. The pads fill again after 5 s.",
+		"Stand between the sniper rifle and the hammer: with both in reach, {use} takes the one you look at.",
+		"Walk onto a pad and press {use}: your weapon of that slot stays there, the new one is in your hands. The pads fill again after 5 s.",
 		"You start with half-empty guns: walking over the machine gun on the left gives you its rounds without a key (\"+\" and the number). That still needs about 1.1 m: you have to go over it.",
 		"Kill the two dummies. They drop what they carry: guns always, the hammer with its charges, the katana about one time in three. It lies there for 20 s."
 	],

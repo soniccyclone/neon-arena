@@ -22,8 +22,8 @@ const PAD_SLIDERS: Array[Dictionary] = [
 	{"key": &"pad_curve", "title": "STICK CURVE (1 = EVEN)", "min": 1.0, "max": 3.0, "step": 0.1, "format": "%.1f", "scale": 1.0},
 	{"key": &"pad_aim_assist", "title": "AIM ASSIST (0 = OFF)", "min": 0.0, "max": 0.8, "step": 0.05, "format": "%.0f%%", "scale": 100.0},
 ]
-const PAD_TOGGLES: Array[Array] = [[&"pad_invert_y", "INVERT Y (STICK)"], [&"pad_sprint_toggle", "TOGGLE SPRINT (L3)"],
-		[&"pad_vibration", "VIBRATION"]]
+const PAD_TOGGLES: Array[Array] = [[&"pad_invert_y", "INVERT Y (STICK)"], [&"pad_sprint_toggle", "TOGGLE SPRINT"],
+		[&"pad_vibration", "VIBRATION"], [&"pad_southpaw", "SWAP STICKS (SOUTHPAW)"]]
 
 ## Rows of the 3D view (`UserSettings.render_height`).
 const RENDER_HEIGHTS: Array[Array] = [[480, "480P"], [720, "720P"], [0, "NATIVE"]]
@@ -71,6 +71,8 @@ func show_tab(index: int) -> void:
 		pages[i].visible = i == index
 	# Up from the first row leads to the open tab, not to whichever lies above.
 	var sliders: Array[Node] = pages[index].find_children("*", "HSlider", true, false)
+	if pages[index] is ControlsPage:
+		(pages[index] as ControlsPage).link_top(_tabs[index])
 	if not sliders.is_empty():
 		(sliders[0] as Control).focus_neighbor_top = (sliders[0] as Control).get_path_to(_tabs[index])
 

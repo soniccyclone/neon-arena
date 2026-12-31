@@ -412,6 +412,24 @@ func test_hammer_blast_recipe_shows_the_edge() -> void:
 	await _close()
 
 
+func test_hammer_spent_recipe() -> void:
+	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("hammer_spent"))
+	await _ticks(40)
+	app.session.controller.spectate = true
+	var me: Character = tools.player
+	var hammer: WeaponInstance = me.weapons.current
+	check(hammer.def.id == &"hammer" and hammer.magazine == 1, "one charge left")
+	for i: int in 100:
+		me.intent.fire_pressed = i < 3
+		await get_tree().physics_frame
+	check(not tools.bots.find("Near").alive, "the one in front is smashed")
+	check(hammer.is_depleted() and me.weapons.get_in_slot(3) == hammer and me.weapons.current != hammer, "spent, put away, still carried")
+	me.global_position = Vector3(2.5, 0.05, 4)
+	await _ticks(10)
+	check(hammer.magazine == 5, "the full one behind charges it: %d" % hammer.magazine)
+	await _close()
+
+
 func test_hammer_walk_in_recipe() -> void:
 	var tools: SandboxTools = await _open_recipe(SandboxRecipe.load_id("hammer_walk_in"))
 	app.session.controller.spectate = true
@@ -734,3 +752,28 @@ func test_recipe_commands_run() -> void:
 	tools = await _open_recipe(SandboxRecipe.from_dict({"commands": ["recipe_load dummy_range"]}, "broken"))
 	check(tools.notice.get_text().contains("not from within a recipe"), "no recipes in recipes")
 	await _close()
+
+
+func test_health_drops_by_command() -> void:
+	var tools: SandboxTools = await _open({"bots": [{"name": "Ace", "at": [0, 0, -8], "directives": {"dummy": true}}]})
+	var ace: Character = tools.bots.find("Ace")
+	_good("score Ace 20 4")
+	check(ace.kills == 20 and ace.deaths == 4, "a score as told")
+	_good("score me 1 2")
+	check(tools.player.kills == 1 and tools.player.deaths == 2 and _good("score me").contains("1 kills  2 deaths"), "the player's too")
+	_bad("score Ace 3", "needs both")
+	_bad("score Ace -1 3", "0 or more")
+	_good("drop_health large")
+	ace.kill(tools.player)
+	check(HealthDrop.all.size() == 1 and HealthDrop.all[0].tier == HealthDrop.Tier.LARGE, "the size asked for")
+	_good("drop_health off")
+	ace.respawn(ace.global_transform)
+	ace.kill(tools.player)
+	check(HealthDrop.all.size() == 1, "off: nothing more")
+	_good("lay_health medium 3 0 -4")
+	check(HealthDrop.all.size() == 2 and HealthDrop.all[1].tier == HealthDrop.Tier.MEDIUM and HealthDrop.all[1].time_left == 0.0, "laid down to stay")
+	_bad("lay_health huge", "must be one of")
+	_good("pickup_clear")
+	check(HealthDrop.all.is_empty(), "all removed")
+	await _close()
+	check(HealthDrop.mode == HealthDrop.Mode.USUAL, "by chance again outside the sandbox")

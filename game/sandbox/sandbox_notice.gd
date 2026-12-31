@@ -53,6 +53,7 @@ func _ready() -> void:
 func _update_keys() -> void:
 	_keys.text = "%s  hide or show this      %s  developer menu      %s  console" % [
 			InputDevice.get_prompt(&"scoreboard"), InputDevice.get_prompt(&"dev_menu"), InputDevice.get_prompt(&"dev_console")]
+	_lay_out() # The notes name keys too.
 
 
 func display(title: String, lines: PackedStringArray, is_error: bool = false) -> void:
@@ -70,7 +71,11 @@ func is_empty() -> bool:
 
 
 func get_text() -> String:
-	return "\n".join(PackedStringArray([_title.text]) + _lines) if visible else ""
+	return "\n".join(PackedStringArray([_title.text]) + _get_filled()) if visible else ""
+
+
+func _get_filled() -> PackedStringArray:
+	return PackedStringArray(Array(_lines).map(InputDevice.fill_keys))
 
 
 func get_rect() -> Rect2:
@@ -94,7 +99,7 @@ func _lay_out() -> void:
 		return
 	var room: float = minf(MAX_WIDTH, _panel.get_viewport_rect().size.x - left_edge - 80.0)
 	var wrapped: PackedStringArray = []
-	for line: String in _lines:
+	for line: String in _get_filled():
 		wrapped.append_array(_wrap(line, room))
 	_notes.text = "\n".join(wrapped)
 	_panel.reset_size()

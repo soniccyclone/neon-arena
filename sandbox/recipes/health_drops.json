@@ -1,0 +1,21 @@
+{
+	"title": "Health drops",
+	"notes": [
+		"You have 25 health. Three sizes lie in front of you: green +20, white +40, pink +75. Walk over one; it is as near as with rounds. At full health they stay.",
+		"Then kill the three dummies. Each kill leaves health here (in a match about every second one), and it is gone after 20 s.",
+		"Ace on the left has 24 kills and 3 deaths, Rookie on the right the opposite: Ace should leave white and pink more often.",
+		"Console: \"health 25\" hurts you again, \"drop_health large\" always leaves that size, \"drop_health usual\" is as in a match, \"score all\" shows the odds."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "health": 25, "weapons": ["smg", "pistol", "katana"], "hold": "smg"},
+	"cheats": {"infinite_ammo": true},
+	"bots": [
+		{"name": "Ace", "at": [-4, 0, -12], "directives": {"dummy": true}},
+		{"name": "Even", "at": [0, 0, -12], "avatar": "female", "directives": {"dummy": true}},
+		{"name": "Rookie", "at": [4, 0, -12], "directives": {"dummy": true}}
+	],
+	"world": {"respawn_delay_sec": 2},
+	"commands": [
+		"drop_health always", "score Ace 24 3", "score Even 10 10", "score Rookie 3 24",
+		"lay_health small -2.5 0 -4", "lay_health medium 0 0 -4", "lay_health large 2.5 0 -4"
+	]
+}

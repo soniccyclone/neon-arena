@@ -70,6 +70,10 @@ func _ready() -> void:
 	player.respawned.connect(player_kit.top_up.bind(player))
 
 
+func _exit_tree() -> void:
+	HealthDrop.mode = HealthDrop.Mode.USUAL
+
+
 func _physics_process(_delta: float) -> void:
 	if player.alive and player.is_on_floor() and not cheats.noclip:
 		_footing = player.global_transform
@@ -191,8 +195,15 @@ func place_pickup(weapon: StringName, at: Variant, respawn_sec: float = 0.0) -> 
 	return pickup
 
 
+## Health as the dead leave it, until somebody takes it. Null if there is no such place.
+func place_health(tier: HealthDrop.Tier, at: Variant) -> HealthDrop:
+	var place: Variant = find_place(at)
+	return HealthDrop.lay(session, tier, (place as Transform3D).origin, 0.0) if place != null else null
+
+
 ## Also everything that was dropped.
 func remove_pickups() -> void:
+	HealthDrop.remove_all()
 	for thing: Dictionary in things:
 		(thing["holder"] as Node).queue_free()
 	things.clear()
@@ -262,6 +273,7 @@ func to_recipe(id: String = "", title: String = "", notes: Array = []) -> Sandbo
 func _clear() -> void:
 	bots.remove_all()
 	remove_pickups()
+	HealthDrop.mode = HealthDrop.Mode.USUAL
 	freecam.active = false
 	clock.frozen = false
 	clock.time_scale = 1.0
@@ -330,7 +342,7 @@ func _announce(r: SandboxRecipe, errors: PackedStringArray) -> void:
 		return
 	if r.id.is_empty() and r.get_notes().is_empty():
 		return
-	print("\n  ".join(PackedStringArray(["Sandbox: %s (%s)" % [r.get_title(), r.id]]) + r.get_notes()))
+	print(InputDevice.fill_keys("\n  ".join(PackedStringArray(["Sandbox: %s (%s)" % [r.get_title(), r.id]]) + r.get_notes())))
 	notice.display(r.get_title(), r.get_notes())
 
 
