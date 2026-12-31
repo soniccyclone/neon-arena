@@ -67,7 +67,7 @@ static func place(marker: Node3D, weapon: WeaponDef, back_after: float = TUNING.
 
 
 ## `weapon` with the rounds left in it on the ground below `from`, moved `aside` if there is room. Returns null
-## if there is no ground above the sea. `left_by` left it in a swap and has to wait for it.
+## if there is no ground above the sea or the drop (`KillZone.drop_level`). `left_by` left it in a swap and has to wait for it.
 static func drop(from: Character, weapon: WeaponInstance, aside: Vector3 = Vector3.ZERO, left_by: Character = null) -> WeaponPickup:
 	if weapon == null:
 		return null
@@ -75,13 +75,13 @@ static func drop(from: Character, weapon: WeaponInstance, aside: Vector3 = Vecto
 	return lay(from.get_parent(), weapon.def, weapon.magazine, weapon.reserve, ground, left_by) if ground.is_finite() else null
 
 
-## The ground below `at`, moved `aside` if there is room. Infinite if there is none above the sea.
+## The ground below `at`, moved `aside` if there is room. Infinite if there is none above the sea or the drop: what fell off a roof stays gone.
 static func find_ground(anyone: Character, at: Vector3, aside: Vector3 = Vector3.ZERO) -> Vector3:
 	var start: Vector3 = at + Vector3.UP * 0.5
 	if aside != Vector3.ZERO and Hitscan.is_open(anyone, start, start + aside * 1.5):
 		start += aside
 	var ground: Dictionary = Hitscan.cast_world(anyone, start, start + Vector3.DOWN * 40.0)
-	if ground.is_empty() or ground.position.y < KillZone.sea_level:
+	if ground.is_empty() or ground.position.y < maxf(KillZone.sea_level, KillZone.drop_level):
 		return Vector3.INF
 	return ground.position
 
