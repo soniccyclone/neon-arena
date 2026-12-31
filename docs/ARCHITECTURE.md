@@ -80,12 +80,16 @@ margin; do not swap in a capsule, stepping depends on the sharp rim. There is no
 *Who moves the body.* The rules exist twice, in script (`CharacterMotor`, `CharacterDodge`, `CharacterSlide`, `CharacterStamina`) and in C++ (`NeonMotor`), and give the same to the last
 bit. Where the library is there the C++ runs (`native_motor`): one call per tick, then the script side has only the signals and what others read (`sprinting`, `crouching`, `stamina.value`,
 `dodge_direction`, ...). **Change a rule in both**; `tests/test_native_motor.gd` compares them. To look at the motor's own variables use `motor.show()`, which fetches them.
+With `native_characters` the rest of the tick is in that call too (`NeonMotor.run`, neon_motor_run.cpp): the view, eye height, a weapon that is only held, the sea. The script is called for what is rare: a trigger, a
+reload, a change of weapon, sights, taking something from the ground.
 With `native_mover` (on; off, `perf_switch native_mover 0`, is the engine's mover) the body is not moved by `move_and_slide` either, as long as nothing is in the way (`NeonMover`):
 
 1. The straight move is tried once, 2 mm above the floor it stands on, along that floor. In the air that is all.
 2. A ray asks whether the floor goes on in the same plane; if not, one contact test finds the next. The hull is put down onto it, at the distance `move_and_slide` keeps.
 3. If something is in the way it is tried once more 15 mm higher, for the bumps of a meadow.
 4. Anything else is left to `move_and_slide` and the step rules, as ever: a wall, a step, an edge, a landing, a take-off, a steep place, somebody's head, a body put somewhere.
+
+A step-up that fails is tried once more 5 mm lower, but not at a plain wall. Whoever skips a try to save time: play some hundred matches that make it all the same and see that it never leads anywhere. On slopes and at round edges it does.
 
 The questions are asked with `body_test_motion`, not `cast_motion`: that one ignores whatever the hull already touches, and a map is a few large bodies.
 A jump is 1.5 m high (`jump_height`) and lasts 0.77 s on level ground. So a plain jump gets over or onto anything up to 1.5 m, which includes the
@@ -602,8 +606,9 @@ kept cheap. Bots-only match of 16, milliseconds per tick, headless on a desktop 
 
 Since the first two stages of #71 the whole tick is 1.22 / 1.60 on the arena and 1.10 / 1.46 on the rooftops (measured against 1.38 / 1.78 and 1.23 / 1.66 on the same day).
 With moving in C++ (stage 4 of #71, `native_motor` and `native_mover`) it is 0.82 / 1.20 and 0.85 / 1.25 (against 1.28 / 1.67 and 1.16 / 1.55 on that day); characters, weapons and pickups are 0.38 and 0.39 of it, the bots' brains as much again.
+With the rest of the tick in C++ (stage 5, against 0.75 / 1.06 on both maps on that day) it is 0.63 / 0.91 and 0.62 / 0.92: bots 0.25, characters, weapons and pickups 0.31, the physics engine 0.07.
 
-A small laptop on battery takes about four and a half times as long.
+A small laptop on battery takes about five times as long.
 
 **What is left.** `move_and_slide` costs 25 to 40 µs a body on the maps, most of it the engine trying the hull against the map; with `native_mover` on 96 to 97 of 100 moves do without it (see Movement). A ray
 or an overlap test costs 1 to 2 µs, a function call in GDScript 0.1 µs, a path 50 to 150 µs. The dearest single calls of bots are measuring a jump
@@ -687,7 +692,7 @@ before a pull is not used if `INTERFACE` has gone up.
 2. An include `godot_cpp/classes/x.hpp` that is not found: add the class to `native/build_profile.json`.
 3. Methods added, removed or changed: `INTERFACE` up by one, in `neon_native.h` and `native.gd`.
 4. In script `Native.make(&"NeonThing")` and the same thing in script for null.
-5. A test that compares both (`tests/test_native.gd`, `tests/test_native_motor.gd`). A script's `float` is a `double`, the parts of a `Vector3` are single: keep that in C++ and the results are the
+5. A test that compares both (`tests/test_native.gd`, `tests/test_native_motor.gd`, `tests/test_native_match.gd`). A script's `float` is a `double`, the parts of a `Vector3` are single: keep that in C++ and the results are the
    same to the last bit, as the profile's fingerprint wants them. `-ffp-contract=off` is set for that reason.
 6. `tools/native_build.sh`, then the tests, also after `tools/native_build.sh clean`.
 
@@ -702,6 +707,21 @@ before a pull is not used if `INTERFACE` has gone up.
 
 A call from a script into C++ costs 0.05 µs (0.1 in `godot` itself), one from C++ to the engine under 0.01. So sums gain ten times and questions to the engine nothing: C++ pays
 where it saves questions or does much between them, with one call for everybody instead of one each.
+
+**What runs in C++.** The state stays in the scripts, so that everybody finds it where it always was; C++ reads and writes it by name (`NeonNames` holds the names ready made) and calls the script for what is rare,
+before it has changed anything. So each can be turned over in the middle of a match (`PerfSwitches`). A name that changes in a script has to change in `neon_names.h`.
+
+| class | does | instead of | switch |
+|---|---|---|---|
+| `NeonMotor` | moving; with `run` the whole tick of a living character | `CharacterMotor` and its parts; `Character._physics_process` | `native_motor`, `native_characters` |
+| `NeonMover` | moves a body that meets nothing new | the engine's `move_and_slide` | `native_mover` |
+| `NeonBot` | the ordinary tick of a bot: roaming, following its way, turning its view, keeping off edges and team mates, which enemies are worth a look | `BotBrain._physics_process`, `BotRoam.tick`, `BotNav.follow`, `adjust` and `keep_ashore`, `BotAim.tick`, the loop of `BotSenses.tick` | `native_bots` |
+| `NeonPickupWatch` | a node in each `WeaponPickup`: its clocks, and whether anybody is near | `WeaponPickup._physics_process` | `native_pickups` |
+| `NeonStride` | longer steps for runners, per drawn frame | `StrideModifier` | `native_stride` |
+
+**Change one, change the other.** `tests/test_native_match.gd` plays the same match in C++, in script, and changing over all the time, and wants the same to the last bit; `tools/match_fingerprint.gd` does it for longer
+(`--perf-off=native_bots`, `--flip=native_bots`). Decisions of bots (`_think`, `score`, all behaviours but roaming) are in script alone. A bot's skill and tuning are read at the start of a life and once a second.
+Two traps: `[]` on a packed array that is not `const` makes a copy of it, so read with `ptr()`; and random numbers have to be drawn in the same order, which C++ does not promise within one expression.
 
 **The release workflow** builds Linux and Windows in the container (an old system, so that the library runs on others: one built here wants a glibc as new as here), macOS on a Mac in a job of
 its own, and puts all three into `game/native/bin` before the import. It stops if one is missing from a download or was not signed.

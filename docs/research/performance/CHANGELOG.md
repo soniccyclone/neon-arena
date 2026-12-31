@@ -1,4 +1,21 @@
-# What was changed for speed (ticket #71, stages 1 to 4)
+# What was changed for speed (ticket #71, stages 1 to 5)
+
+## Where the ticket stands
+
+Milliseconds per tick, mean, 8 against 8 bots, no window, on a desktop processor. Each row was measured in turns on its own day, so a row's "before" is not quite the "after" of the row above.
+
+| stage | arena, before -> after | rooftops, before -> after | on, as the game comes | off, to try |
+|---|---|---|---|---|
+| 1 and 2: less work, bodies at rest, poses only in view | 1.381 -> 1.217 | 1.230 -> 1.103 | `pose_only_seen`, `rest_while_turning`, `one_dear_thought`; six items without a switch | `hull_margin`, `fewer_pushouts`, `no_edge_removal` |
+| 3: bots | 1.217 -> 1.189 | 1.096 -> 1.065 | `bots_take_turns`; four items without a switch | `bots_think_when_due`, `bots_share_sight` |
+| 4: moving in C++ | 1.278 -> 0.822 (without stage 3) | 1.158 -> 0.846 (without stage 3) | `native_motor`, `native_mover` (by the owner's decision after a full match, 2026-12-30) | |
+| 5: the rest of the tick in C++ | 0.753 -> 0.626 | 0.747 -> 0.623 | `native_characters`, `native_bots`, `native_pickups`, `native_stride` | |
+| **all switches and the library off -> as it comes** (3 pairs, one day) | **1.227 -> 0.625 (-49 %)** | **1.077 -> 0.626 (-42 %)** | | |
+
+The last row's "before" still has the items without a switch in it, so against the game before the ticket it is somewhat more.
+
+**The goal was under 2 ms per tick on a small laptop on battery. It is not reached.** That laptop took 5.2 (arena) and 5.5 times (rooftops) as long as the desktop, so this is an estimate and not a measurement: about 3.3 ms on
+the arena and 3.4 on the rooftops, from about 6.4 and 5.9 with everything off. 2 ms there would be 0.38 ms here. What is left is told at the end of stage 5.
 
 Item by item: what the game does differently inside, what a player could notice, and what it saves.
 
@@ -8,7 +25,7 @@ turned off on its own, in the console (`perf_switch NAME 0|1`, backquote key; `p
 All work at once, none needs a restart. The performance report has a line "speed switches" that names those that are not as they come.
 
 **How it was measured.** Bots-only match, 8 against 8, no window, on a desktop processor; milliseconds per tick; the old and the new version in turns, 6 or 9 pairs of runs of 30 s per map.
-"±" is the standard error of the difference. A small laptop on battery takes about four and a half times as long.
+"±" is the standard error of the difference. A small laptop on battery takes about five times as long.
 
 ## All together
 
@@ -225,7 +242,92 @@ As the game came then, with `native_mover` off, and the same with it on, which i
 | dearest tick of a run | 2.156 | 1.910, -0.25 ±0.26 | 1.925 | **2.327, +0.40 ±0.10** |
 | bot brains, mean | 0.315 | 0.325, +0.010 ±0.004 | 0.326 | 0.326, 0.000 ±0.005 |
 
-With `native_mover` the single dearest tick of a run is dearer on the rooftops, not cheaper. It comes from "characters, weapons, pickups"; why, and what was done about it, is under stage 5.
+With `native_mover` the single dearest tick of a run is dearer on the rooftops, not cheaper. It came from "characters, weapons, pickups"; why, and what was done about it, is under stage 5.
 
 With the three bot switches off the merged version plays six seeded matches exactly as the game did before stage 3, with `native_motor` and with the scripts. With stage 3's switches as they come and `native_mover` off it plays them exactly as stage 3 does without stage 4. With `native_mover` on there is
 nothing to compare with bit by bit: it moves bodies by fractions of a millimetre differently, and the matches part ways.
+
+# Stage 5: the rest of the tick in C++
+
+Needs the C++ library, like stage 4; without it the scripts do the same as ever. Everything here is no-loss: a match goes the same way to the last bit with each switch on or off, and when it is turned over in the middle.
+Each has a switch all the same, so that a fault can be pinned down in seconds.
+
+**How it was measured.** 6 pairs of runs of 30 s per map, the version before this stage and this one in turns, nothing else running. In brackets the range of the runs; "±" is the standard error of the difference.
+As the game comes (`native_mover` on):
+
+| ms per tick | arena, before | arena, now | rooftops, before | rooftops, now |
+|---|---|---|---|---|
+| whole tick, mean | 0.753 (0.749 to 0.757) | 0.626 (0.623 to 0.631), -0.127 ±0.001, -17 % | 0.747 (0.735 to 0.759) | 0.623 (0.618 to 0.629), -0.124 ±0.002, -17 % |
+| the dearest 5 % begin at | 1.062 | 0.909 | 1.066 | 0.923 |
+| the dearest 1 % begin at | 1.316 | 1.118 | 1.253 | 1.116 |
+| dearest tick of a run | 1.897 | 1.507, -0.39 ±0.07 | 2.010 | 1.539, -0.47 ±0.08 |
+| bot brains, mean | 0.324 | 0.249 | 0.331 | 0.252 |
+| characters, weapons, pickups, mean | 0.363 | 0.311 | 0.350 | 0.305 |
+| calls of script functions per tick | 788 | 429 | 730 | 409 |
+
+The rooftops' numbers are from one build earlier; what changed after it (the chart of the ground is no longer copied, see below) cost time in two or three ticks of a match on the arena.
+
+With the engine's mover (`--perf-off=native_mover`):
+
+| ms per tick | arena, before | arena, now | rooftops, before | rooftops, now |
+|---|---|---|---|---|
+| whole tick, mean | 1.101 (1.050 to 1.145) | 0.981 (0.937 to 1.024), -0.120 ±0.002 | 0.959 (0.950 to 0.965) | 0.839 (0.834 to 0.846), -0.120 ±0.002 |
+| the dearest 5 % / 1 % begin at | 1.427 / 1.607 | 1.306 / 1.494 | 1.272 / 1.459 | 1.150 / 1.340 |
+| dearest tick of a run | 2.031 | 1.915 | 1.815 | 1.637 |
+
+So `native_mover` saves 0.354 ±0.015 / 0.216 ±0.001 ms now, and the dearest tick is cheaper with it on both maps (by 0.42 ±0.05 / 0.11 ±0.06 ms), no longer dearer.
+
+## Switches that are on (no-loss)
+
+| switch | what is different inside | a player could notice | saves per tick, arena / rooftops |
+|---|---|---|---|
+| `native_bots` | What a bot does in every tick is one call into C++: following its way, turning its view with its errors, keeping off edges and team mates, roaming, and which enemies are worth a look. Decisions, fighting, cover, jumps over cover stay in script and are called when due. | nothing | 0.083 ±0.002 / 0.087 ±0.002 ms (4 pairs) |
+| `native_characters` | The whole tick of a living character is one call: view, eye height, a weapon that is only held, the sea. Triggers, reloads, changes of weapon, sights stay in script. | nothing | 0.029 ±0.001 / 0.028 ±0.003 ms (3 pairs) |
+| `native_pickups` | C++ watches whether anybody is near a weapon on the ground; the script is called when somebody is. | nothing | 0.022 ±0.005 / 0.016 ±0.005 ms (4 pairs) |
+| `native_stride` | The longer steps of a runner are worked out in C++. | nothing | nothing per tick; 0.011 ±0.002 ms per drawn frame with all 16 in view, of 0.55 |
+
+**Proof.** Six matches of 60 s (three per map) with the same places, views, shots, sounds and poses as before the stage, with each mover; twelve more of 120 s with the engine's mover and twenty of 120 s with the own one, without
+the poses. `tests/test_native_match.gd` plays 20 s per map in C++, in script and changing over all the time.
+
+## The dearest ticks
+
+With `native_mover` the dearest tick of a run on the rooftops was 0.4 ms dearer than with the engine's mover. The reason was in the own mover: at a wall it asked everything twice. The straight move was tried at two heights, and
+a step-up that led nowhere once more 5 mm lower. Near some huts and bridges of the rooftops one such question costs 45 to 110 µs, so one body at one wall took 1.4 ms. Now a try is left out where it cannot succeed: if the hull was stopped
+higher up than a bump, and at a plain wall with the old floor still below. Where bodies end up is the same.
+
+That took three attempts. The first version was wrong uphill, where the hull has climbed by the time it touches something, and at the round edges of rocks, where 5 mm lower may be told otherwise: 1 match in 12 went another way. Then a
+version that makes every skipped try all the same, and reports each that would have led somewhere, played 60 matches of 2 minutes: none.
+
+What is left at such a wall is the price of single questions to the engine.
+
+## How bots play as the game comes now
+
+The comparison of stage 3 was made with the engine's mover. Again with the own one, 30 matches of 4 minutes per map each (`tools/bot_compare.gd`):
+
+| | arena, engine's mover | arena, as it comes | rooftops, engine's mover | rooftops, as it comes |
+|---|---|---|---|---|
+| kills a minute | 18.1 ±0.2 | 17.7 ±0.3 | 18.0 ±0.2 | 18.3 ±0.2 |
+| shots that hit, % | 15.5 ±0.2 | 15.5 ±0.2 | 13.9 ±0.2 | 13.9 ±0.2 |
+| from coming into view to being the target, s | 0.64 | 0.64 | 0.65 | 0.65 |
+| from coming into view to the first shot, s | 0.95 ±0.01 | 0.96 ±0.01 | 0.94 ±0.01 | 0.96 ±0.01 |
+| falls per match | 0 | 0.03 ±0.03 | 0.20 ±0.07 | 0.17 ±0.07 |
+| times stuck | 74.4 ±2.0 | 77.8 ±2.3 | 137.2 ±3.3 | 137.3 ±2.4 |
+| jumps over cover | 30.8 ±1.3 | 31.0 ±1.2 | 52.7 ±1.7 | 51.1 ±1.7 |
+
+Of 58 figures one differs by more than 2 standard errors (weapons and rounds fetched from pads on the arena, 48.1 and 45.8, 2.4); chance alone makes about 3.
+
+## Tried or measured, and left alone
+
+- **Poses on other cores.** The 16 bodies in a thread group of the engine, arena, 4 pairs of 20 s. With the pool of 2 threads that the game has: 0.061 ms less per drawn frame, but the dearest 5 % of the frames 0.060 dearer. With 4 threads: 0.160 less of 0.538 when
+  all 16 are in view, 0.044 ±0.002 less of 0.304 as a player sees a match. In turn every tick costs 0.013 ±0.003 more, and another 0.024 for the larger pool (the physics engine wakes all of it, as #64 found). At 60 pictures a second that is nothing gained. The effects at the muzzle
+  would also have to stop following the pose directly, and there is an open report of crashes with thread groups and this renderer.
+- **Bots on other cores.** Not built. Handing out work costs 27 to 63 µs. The brains take 250 µs in all, and most of that is decisions in script that read and change the same state in a fixed order.
+- **Paths on other cores.** Asking for the next corner costs 0.005 ms per tick, the nearest place of the navmesh 0.006 to 0.012. Nothing to gain.
+- **Per drawn frame.** About 0.54 ms with everybody in view, 0.30 as a player sees it. The rest is the engine's animation, the shadows on the ground (0.06 plus a ray each) and the values handed to the animation tree (0.05). C++ saves nothing on handing values
+  to the engine, so these stay in script.
+- **One node in C++ in place of `Character._physics_process`.** Not built. Only the way from the engine through the script is left of it, a call of under 1 µs for each of 16: about 0.01 ms (estimated).
+
+## What is left
+
+Of 0.62 ms about 0.31 are characters, weapons and pickups, 0.25 bots, 0.07 the physics engine. Most of the first is questions to the engine about the map (sweeps, contacts, `move_and_slide` at walls), which cost the same from any language.
+In script no function takes more than 0.03 ms any more. Another large step would need cheaper collision shapes or fewer questions, not another language. The body as a capsule was turned down for now.
