@@ -34,7 +34,6 @@ func _ready() -> void:
 	_character.melee_landed.connect(_on_melee_landed)
 	_character.shockwave_released.connect(func(w: WeaponInstance, at: Vector3, _v: Array[Character]) -> void:
 		_play(w.def.shockwave_sound, -1.0, func() -> Vector3: return at))
-	_character.weapon_discarded.connect(func(w: WeaponInstance) -> void: _play(w.def.discard_sound, -5.0))
 	_character.weapon_changed.connect(_on_weapon_changed)
 	_character.weapon_picked_up.connect(func(_w: WeaponInstance) -> void: _play(SoundBank.PICKUP, -5.0))
 	_character.ammo_picked_up.connect(func(_w: WeaponInstance, _n: int) -> void: _play(SoundBank.PICKUP, -7.0))
@@ -107,7 +106,10 @@ func _on_weapon_changed(weapon: WeaponInstance, previous: WeaponInstance) -> voi
 	# No previous weapon means a fresh loadout on spawn, not a draw.
 	if previous == null:
 		return
-	_play(previous.def.holster_sound, -10.0 if _fx.is_local else -14.0)
+	if previous.def.spent_sound != null and previous.is_depleted():
+		_play(previous.def.spent_sound, -5.0)
+	else:
+		_play(previous.def.holster_sound, -10.0 if _fx.is_local else -14.0)
 	_play(weapon.def.draw_sound, -8.0 if _fx.is_local else -10.0)
 
 

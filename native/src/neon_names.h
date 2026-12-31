@@ -51,6 +51,7 @@ struct NeonNames {
 	NAME(current)
 	NAME(weapons)
 	NAME(magazine)
+	NAME(magazine_size)
 	NAME(recoil)
 	NAME(tick)
 	PRIVATE(time)

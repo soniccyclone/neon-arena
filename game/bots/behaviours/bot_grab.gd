@@ -117,11 +117,13 @@ func _is_for_role(pickup: WeaponPickup) -> bool:
 
 
 ## Rounds for a gun that runs low, any gun for one without rounds, and something special for a gun that
-## everyone starts with. Never the other way round. A bot in the LONG role also trades a rifle without a telescopic sight for one with it.
+## everyone starts with. Never the other way round, and never a spent one. A bot in the LONG role also trades a rifle without a telescopic sight for one with it.
 func _is_better(pickup: WeaponPickup) -> bool:
+	if pickup.is_spent():
+		return false
 	var weapons: WeaponHandler = brain.character.weapons
 	var held: WeaponInstance = weapons.get_in_slot(pickup.def.slot)
-	if held == null: # A plain katana is not worth a detour (see `BotGun.pick_up_blade`).
+	if held == null or (held.is_depleted() and held.def.slot == WeaponDef.Slot.MELEE): # A plain katana is not worth a detour (see `BotGun.pick_up_blade`).
 		return pickup.def.slot != WeaponDef.Slot.MELEE or not weapons.loadout.weapons.has(pickup.def)
 	if held.is_depleted():
 		return true

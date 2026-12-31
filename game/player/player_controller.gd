@@ -13,6 +13,8 @@ const PAD_SLOT_ACTIONS: Array[StringName] = [&"pad_slot_1", &"pad_slot_2", &"pad
 ## The lean of a dodge roll that another one cuts short is gone after this long, and after a jump.
 const CANCEL_EASE_SEC: float = 0.2
 const JUMP_EASE_SEC: float = 0.1
+## The third-person camera stays this far above a sea: it may swing low behind a body that floats in it.
+const SEA_CLEARANCE: float = 0.15
 
 @export var tuning: ViewTuning = preload("res://game/tuning/view.tres")
 ## false: the player's keys and mouse do nothing (menus, match over).
@@ -90,7 +92,6 @@ func _ready() -> void:
 	character.respawned.connect(_on_respawned)
 	character.dodge_changed.connect(_on_dodge_changed)
 	character.weapon_picked_up.connect(func(_w: WeaponInstance) -> void: selector.close()) # It may show the old one.
-	character.weapon_discarded.connect(func(_w: WeaponInstance) -> void: selector.close())
 	character.shockwave_released.connect(func(_w: WeaponInstance, _at: Vector3, _v: Array[Character]) -> void: _slam = 1.0)
 	character.damaged.connect(_on_damaged)
 	character.died.connect(_on_died)
@@ -376,6 +377,7 @@ func _watch_from_outside(delta: float) -> void:
 	var recoil: Vector2 = character.get_interpolated_recoil()
 	var aim: Basis = Basis.from_euler(Vector3(_pitch + recoil.y, _yaw + recoil.x, 0.0))
 	camera.global_transform = _shoulder.place(eye, aim, delta)
+	camera.global_position.y = maxf(camera.global_position.y, KillZone.sea_level + SEA_CLEARANCE) # The water is no collider.
 	camera.global_basis *= Basis.from_euler(Vector3(-_slam * deg_to_rad(tuning.slam_kick_deg), 0.0, _roll))
 	aim_spot = Hitscan.shoot(character, eye, -aim.z, camera.far).end
 	_set_outside(true)

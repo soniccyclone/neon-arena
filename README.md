@@ -105,7 +105,7 @@ The game also pauses when its window loses focus (a net match goes on, with the 
 - A shock hammer floats over the pad on the harbour quay. It is a melee weapon: E swaps the katana for it. The swing lands about 0.18 s after the
   click and kills whoever is right in front; the shockwave around the impact takes a third of full health off every enemy within 7.5 m in the open and
   throws them away. It has 5 charges, one per swing that comes down, hit or miss; switching weapons before the impact saves it.
-  After the last one it burns out and you have no melee weapon until you pick one up or respawn. The pad has a new one 45 s later
+  After the last one it burns out, but stays in its slot like an empty gun: walk over another hammer to charge it, or swap it for a katana. The pad has a new one 45 s later
 - Whoever dies drops both guns with the rounds left in them, a hammer with its charges, and about one time in three the katana, for 20 s. Walk over a gun you carry too to take its rounds
 - Male and female avatar, cyan and amber teams, 15 bots at three skill levels
 - One map with three lanes: harbour, street and cliff
@@ -188,7 +188,7 @@ and nothing of them exists then. They add
 In a normal match the cheats need `cheats 1` first (the menu asks); that ends with the match.
 
 A *recipe* is a saved situation: where you start, with what, which bots do what, and notes on what to try. They are the JSON files in `sandbox/recipes/`:
-`dummy_range`, `iron_sights`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `weapon_juggle`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_ledge`, `hammer_walk_in`, `katana_roll`, `controller`, `volt_rifle`, `sea_edges`. Open one from the menu, or directly, also with
+`dummy_range`, `iron_sights`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `weapon_juggle`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_spent`, `hammer_ledge`, `hammer_walk_in`, `katana_roll`, `controller`, `volt_rifle`, `sea_edges`. Open one from the menu, or directly, also with
 the developer tools off:
 
 ```
