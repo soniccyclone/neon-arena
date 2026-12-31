@@ -80,7 +80,7 @@ step() { # name command...
 	fi
 	last=$log
 }
-show() { grep -aE "$1" "$last" | sed 's/^/    /' || true; }
+show() { grep -aE "$1" "$last" | uniq | sed 's/^/    /' || true; }
 
 # --- which commit, which tag
 cd "$root"
