@@ -4,8 +4,9 @@ A single-player first-person arena shooter: 8 v 8 team deathmatch against bots o
 with Source-style movement. Built with Godot 4.7.1.
 
 The whole game was built by AI coding agents from a handful of prompts. The full conversation is in
-[docs/LEDGER.md](docs/LEDGER.md), and the model's own assessment of how it went is in
-[docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md).
+the [build ledger](docs/LEDGER.md): every prompt, reply, subagent brief and report, with an
+[index by ticket](docs/ledger/TICKETS.md) and [what every subagent cost](docs/ledger/USAGE.md). The model's
+own assessment of how it went is in [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md).
 
 ## Run
 

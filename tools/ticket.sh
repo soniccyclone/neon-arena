@@ -283,7 +283,7 @@ check_ready() {
 		[ -z "$(dirty "$wt")" ] || die "commit or remove these first, in $wt:
 $(dirty "$wt")"
 	done
-	files=$(git -C "$(wt_of game)" diff --name-only "$REMOTE/$(base_of game)...HEAD" -- docs/LEDGER.md docs/ledger_sessions.json)
+	files=$(git -C "$(wt_of game)" diff --name-only "$REMOTE/$(base_of game)...HEAD" -- docs/LEDGER.md docs/ledger docs/ledger_sessions.json)
 	[ -z "$files" ] || die "the ledger is only ever changed on $(base_of game). Take these out of the branch: $files"
 }
 
