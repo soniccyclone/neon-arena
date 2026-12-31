@@ -464,7 +464,7 @@ Vector3 NeonBot::keep_ashore(const Vector3 &direction) {
 		if (!chart()) {
 			calm = ground->call(n.get_level_around, here);
 		} else if (find_square(here, square)) {
-			calm = wide[square];
+			calm = wide.ptr()[square];
 		}
 		if (double(calm.x) > MAX(floor - 1.0, drop_level) && double(calm.y) < floor + 1.0) {
 			nav->set(n._ashore_low, double(calm.y) - 1.0);
@@ -491,7 +491,7 @@ bool NeonBot::is_drop(const Vector3 &place, const Vector3 &way, double floor, do
 			return false;
 		}
 	} else if (find_square(place, square)) {
-		const Vector2 level = floors[square];
+		const Vector2 level = floors.ptr()[square];
 		if (double(level.x) > lowest && double(level.y) < double(place.y) + 1.0) {
 			return false;
 		}

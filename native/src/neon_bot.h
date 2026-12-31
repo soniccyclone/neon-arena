@@ -70,6 +70,7 @@ private:
 	int64_t from_z = 0;
 	int64_t width = 0;
 	int64_t depth = 0;
+	// Shared with it and with every bot: read them through ptr(), since [] makes a copy of one's own first.
 	godot::PackedVector2Array floors;
 	godot::PackedVector2Array wide;
 
