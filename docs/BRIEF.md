@@ -25,7 +25,7 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
 - Weapon slots, exactly three, with one weapon in each. A weapon from the ground replaces the one in its slot, which is left there:
   - slot 1, primary: machine gun (full-auto SMG/rifle, spread grows while firing), or the sniper rifle from the map
     (hitscan, one shot to the head, two to the body, 4x scope, inaccurate from the hip, few rounds), or the volt rifle from the map (one shot per click, iron sights, one shot to the head up
-    to about 56 m or four to the body, exact in the sights on the ground, ten rounds in five cells loaded one by one)
+    to about 56 m or four to the body, exact in the sights on the ground, ten rounds in five cells loaded one by one), or the shotgun from the map (pump, eight pellets in a fixed pattern, one shot up close, next to nothing beyond 20 m, no spread for moving, six shells loaded one by one)
   - slot 2, secondary: pistol (semi-auto, accurate), or the heavy pistol from the map (as accurate, much more damage, slower, few rounds)
   - slot 3, melee: katana (fast swing, high damage, short range), or the shock hammer from the map (slow overhead smash, kills
     whoever it hits, shockwave of 7.5 m that takes a third of full health and throws enemies away, 5 charges; spent it stays in its slot like an empty gun)
@@ -57,7 +57,7 @@ team colour, so team is readable at a glance regardless of model. No friendly fi
   `SM_<Name>_Body`, `SM_<Name>_Arms`, `SM_<Name>_Head`. Materials `M_Suit`, `M_Armor`, `M_Visor`,
   `M_Glow_*`. Rest pose is a T-pose, character faces -Y in Blender (so -Z... check on import).
   Animations are baked into the GLB by the animation agent; see `assets/avatars/README.md`.
-- `assets/weapons/*.glb` — katana, pistol, smg, sniper, hammer, heavy_pistol, volt_rifle; see `assets/weapons/README.md`.
+- `assets/weapons/*.glb` — katana, pistol, smg, sniper, hammer, heavy_pistol, volt_rifle, shotgun; see `assets/weapons/README.md`.
 - `assets/maps/arena.glb` — the lighthouse arena; `assets/maps/rooftops.glb` — city rooftops at night; see `assets/maps/README.md`.
 
 ## Map conventions (Blender → Godot)
@@ -68,10 +68,10 @@ Empties mark gameplay points, named:
 
 - `spawn_t0_01` … (at least 10 per team), `spawn_t1_01` … — on the ground, +Y up, facing into the map
 - `cover_01` … — good cover positions for bots (40+)
-- `pickup_01` … `pickup_06`, `pickup_13` … `pickup_16` — weapon pickups, on the pad (01 and 02 sniper rifle, 03 hammer, 04 and 13 to 16 heavy pistol, 05 and 06 volt rifle)
+- `pickup_01` … `pickup_06`, `pickup_13` … `pickup_18` — weapon pickups, on the pad (01 and 02 sniper rifle, 03 hammer, 04 and 13 to 16 heavy pistol, 05 and 06 volt rifle, 17 and 18 shotgun)
 - `vantage_01` … — places with a view for bots with long-range weapons, facing the view (group `vantage_point`)
 - `lighthouse_top`, `map_center` — reference points
-- the rooftops have `pickup_07` … `pickup_12` (07 and 08 sniper rifle, 09 hammer, 10 heavy pistol, 11 and 12 volt rifle), `spot_*` (high places) and `halo_*` (red lights)
+- the rooftops have `pickup_07` … `pickup_12`, `pickup_19` and `pickup_20` (07 and 08 sniper rifle, 09 hammer, 10 heavy pistol, 11 and 12 volt rifle, 19 and 20 shotgun), `spot_*` (high places) and `halo_*` (red lights)
 
 In Godot the map scene exposes them as Marker3D nodes in groups `spawn_team0`, `spawn_team1`,
 `cover_point`, `pickup_point`, and contains one baked `NavigationRegion3D`. 1 Blender unit = 1 m. Player is about

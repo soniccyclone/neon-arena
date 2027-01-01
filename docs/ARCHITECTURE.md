@@ -197,6 +197,7 @@ An empty magazine reloads by itself.
 | `heavy_pistol` ("BREAKER") | 2, from the map | 40 | x2.6 | 0.35 s semi | 7 / 21 |
 | `hammer` | 3, from the map | kills; shockwave 34 | | 1.0 s, hits at 0.18 s | 5 / 0 |
 | `volt_rifle` | 1, from the map | 32 up to 40 m, falling to 25.6 at 70 m | x3.5 | 0.45 s semi | 10 / 30, loaded two at a time |
+| `shotgun` | 1, from the map | 8 pellets of 16 up to 10 m, falling to 9.6 at 30 m | x1.25 | 0.85 s semi | 6 / 12, loaded one at a time |
 
 **Volt rifle** (again all `WeaponDef` data). One hit in the head kills up to 56 m; the body takes four at any distance. Hip spread 0.6 degrees standing, 1.0 running, 1.5 in a
 running jump; aimed 0, and 0.3 in the air. No bloom, no recoil to the side: the kick is always 2.4 degrees up and gone before the next shot. Nothing else moves the gun or the hands between two shots.
@@ -212,6 +213,19 @@ running jump; aimed 0, and 0.3 in the air. No bloom, no recoil to the side: the 
   while it fades. Both ends are exact; in between it swerves up to 0.32 m. The shooter looks along it, so their own swerves by a small angle only. It
   starts at the muzzle as the viewmodel draws it, at the hip and in the sights alike, there right below the line of sight.
 - `bots_aim`: bots shoot it from the sights, see Bots.
+
+**Shotgun** (again all `WeaponDef` data). `pellets` above 1 makes every shot that many rays at once.
+
+- *Pattern* (`PelletPattern`): one pellet in the middle, the others in a ring just inside the spread cone, the first straight up. `pellet_jitter` (0.08) moves each of them by at most that share of the radius, and the
+  ring is drawn in by the same, so nothing ever leaves the cone and the crosshair tells the truth. 0 makes every shot the same. The cone is 2.5 degrees whatever its owner does, 1.8 in the sights (`aim_spread_scale`).
+- *Damage*: falloff and `headshot_multiplier` count per pellet. Everybody hit is hurt once, by the sum (`ShotResult.get_damage_to`): one `take_damage`, one hit marker, one claim in a net match. It is a head shot if at
+  least half of the pellets that hit them went to the head.
+- *The shot* (`ShotResult`): `pellets` has one result per pellet, empty for all other weapons. The fields of the shot itself are those of the first pellet that hit somebody, else of the one in the middle, so whoever only
+  wants to know "a shot, from there to there" needs no change. `get_victims()`, `get_hits(who)` and `is_headshot_on(who)` work for every weapon. `Hitscan.shoot_pellets()` places the hitboxes once for all rays.
+- *Shots to kill* aimed at the middle of the chest from the hip: one up to 7 m, two or three from 10 to 15 m, many beyond 18 m, where only the middle pellet hits: the ring is empty inside. In the sights one shot kills up to about 10 m. `test_shotgun.gd` prints the table, also for an aim 10 to 30 cm off.
+- *Shells*: `reload_per_round` with one round to a cell, see the volt rifle. The nodes `shell_1`.. on the left of the model are what is in the magazine.
+- *Pump*: with `pump_node` the time of the bolt (`cycle_sound`, `cycle_at`) moves that node back by `pump_travel` and the left hand with it, in first person. Seen from outside the body only plays `fire_rifle`.
+- Eight thin tracers, and sparks only for pellets at least 20 cm apart (`CharacterFx.PELLET_SPARKS_APART`).
 
 **Heavy pistol**: the default pistol with more damage, fewer rounds and a slower rate. Spread, falloff (full to 25 m, 70 % at 60 m) and sights are the same values, and
 `test_heavy_pistol.gd` compares the two files, so change both together. One head shot kills up to 29.5 m, three body shots up to 44 m, never two.
@@ -242,6 +256,7 @@ selector shows a dim box with only the number, Q leads to another weapon still c
 | `heavy_pistol` | as the pistol | | | | |
 | `sniper` | 4 | 21.3 | 0, see Scope | x0.50 of a run | 0.22 / 0.12 s |
 | `volt_rifle` | 1.6 | 50.4 | 0, in the air 0.3 | x0.80 of a run | 0.14 / 0.09 s |
+| `shotgun` | 1.2 | 64.3 | x0.72 | x0.80 of a run | 0.12 / 0.09 s |
 
 - *Start*: `intent.aim` acts on its tick: no delay, no buffer. Everything blends linearly with `progress`, and shooting is allowed throughout.
 - *Lowered by*: `wants_sprint` (on the ground, asking to sprint and able to), a dodge roll, a reload, a weapon switch, death. While `intent.aim`
@@ -892,8 +907,8 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 | `LOADED` | client, host | the map is up | |
 | `PLAYER`, `LEFT` | host, clients | somebody, human or bot, takes a seat (another name than before: in place of the bot there); a human leaves one | `PlayerInfo`; seat |
 | `BATCH` | both ways | end of a tick with more than one of the following | those messages, each with its length |
-| `ACTION` | owner, host, other clients | a shot, swing, landed cut, dry click, reload begun or over, cell out or in, shockwave, weapon or rounds taken | seat, tick of the owner, weapon, magazine and reserve, reloading; for a shot or shockwave its end, normal, victim |
-| `CLAIM` | client, host | own shot or cut hit somebody | victim, their life, damage, weapon, head, place |
+| `ACTION` | owner, host, other clients | a shot, swing, landed cut, dry click, reload begun or over, cell out or in, shockwave, weapon or rounds taken | seat, tick of the owner, weapon, magazine and reserve, reloading; for a shot or shockwave its end, normal, victim; for a shot also its pellets, 8 bytes each (place, victim, head, world), none for most weapons |
+| `CLAIM` | client, host | own shot or cut hit somebody | victim, their life, damage, weapon, head, how many pellets hit and how many of them the head, place. One for all pellets of a shot |
 | `WORLD_DEATH` | client, host | own character fell into the sea | life, cause, who had thrown it (the credit of `apply_knockback`, by the clock of that machine) and with what |
 | `KNOCK` | client, host; host, owner of the victim | a shockwave throws somebody whom another machine moves | victim, life, by, weapon, impulse (17 bytes) |
 | `DAMAGE` | host, clients | a hit counted | victim, life, attacker, damage, health left, head |
@@ -923,6 +938,7 @@ neither it nor the clock ends the match. On the host puppets are hurt and killed
 **A hit.** `WeaponHandler` calls `take_damage` on whom it hit, as always. On the host that is all. On a client the claim goes to the host in the packet of that tick, `NetCombat._on_claim` calls `take_damage` there with the shooter's
 puppet as the attacker, and `damaged` is sent on to everybody: the victim's machine lowers the health and shows the direction, the shooter's emits `hit_landed`. So the hit marker is the host's word and never lies; on a LAN it comes
 a round trip and a tick or two after the shot (10 to 35 ms in the test). A claim of a shooter who died meanwhile counts: they fired before they knew, so two people can kill each other.
+Whether a shot was good is not asked. Only for a weapon with pellets the host looks at what it can do at all (`NetCombat._is_possible`): no more pellets than it fires, and no more damage than those can do from where the two stand, less `CLAIM_SLACK` (10 m).
 
 **A death.** Only `DEATH` kills, on every machine at once, with the killer for the feed and the overlay. Everybody counts the same kills from the same messages; the score comes along. `lie_dead` is for the dead whom a client meets on joining, or whose
 state overtook the message: it shows the body, and nothing is counted. The host's `MatchSession` clock calls them back: `NetSession._respawn` picks the place with `SpawnSelector`, raises `life`, tells everybody, and
@@ -1241,6 +1257,8 @@ utility selector: at every decision the `BotBehaviour` with the highest `score()
   shots after `scope_settle_sec` of aiming, `scope_pause_sec` apart, with the usual reaction and aim error times `scope_error_scale`.
 - Volt rifle (`bots_aim`): used beyond `rifle_min_range`, put away under `rifle_give_up_range`, from around `rifle_preferred_range`. Single aimed shots like
   with a scope, with `rifle_settle_sec`, `rifle_pause_sec` and `rifle_error_scale`. The bot breaks off loading once `rifle_enough_rounds` (4, two cells) are in, or with any for an enemy nearer than `near_range`.
+- Shotgun (any weapon with `pellets`): a bot that carries one with shells comes to `shotgun_preferred_range`, from however far off, almost straight and without standing still on the way, and draws it within `shotgun_range`; beyond `shotgun_give_up_range` it puts it away and does not fire it. The katana stays in while there are shells. From the hip, once the aim is right, also in
+  the middle of loading. It is for no role: any bot takes it from a pad as `pickup_interest` has it, but a LONG one, who waits for a rifle.
 - Sidearm from the map (any that is not in the loadout): comes before the machine gun for enemies between `sidearm_min_range` and `sidearm_max_range`, until its magazine is
   empty or the enemy is nearer than `sidearm_give_up_range`; out of a fight it is reloaded first. Shots are never closer together than its `fire_interval`. Aim error and
   `head_aim_chance` are those of every gun: about 3 % of the shots are head hits, as with the default pistol.
