@@ -1,10 +1,10 @@
 {
- "next": 271,
+ "next": 278,
  "sessions": [
   {
    "key": "dc87ae32454b",
    "started": "2026-12-26T17:36:33.196Z",
-   "prompts": 262,
+   "prompts": 269,
    "parts": [
     {"file": "session-1-2026-12-26", "day": "2026-12-26", "first": 1, "pages": 1},
     {"file": "session-1-2026-12-27", "day": "2026-12-27", "first": 9, "pages": 1},
@@ -16,7 +16,8 @@
     {"file": "session-1-2026-12-30-2", "day": "2026-12-30", "first": 195, "pages": 1},
     {"file": "session-1-2026-12-30-3", "day": "2026-12-30", "first": 209, "pages": 1},
     {"file": "session-1-2026-12-31", "day": "2026-12-31", "first": 210, "pages": 1},
-    {"file": "session-1-2026-12-31-2", "day": "2026-12-31", "first": 241, "pages": 1}
+    {"file": "session-1-2026-12-31-2", "day": "2026-12-31", "first": 241, "pages": 1},
+    {"file": "session-1-2027-01-01", "day": "2027-01-01", "first": 266, "pages": 1}
    ],
    "agents": [
     {"id": "2985cd52f0", "prompt": 1, "what": "Fetch blender MCP READMEs", "type": "web-fetch", "usage": [["claude-haiku-5-5", 8, 40198, 38623, 9611, 0.010217279999999999]], "tools": 3, "seconds": 35, "runs": 1, "stopped": false, "ticket": null},
@@ -95,7 +96,12 @@
     {"id": "db0f12fc05", "prompt": 226, "what": "Ticket 9 internet play", "type": "general-purpose", "usage": [["claude-opus-5-6", 136, 1523488, 14095084, 104121, 12.519420799999999]], "tools": 129, "seconds": 5920, "runs": 1, "stopped": false, "ticket": 9},
     {"id": "22ae7fc882", "prompt": 238, "what": "Ticket 79 research phase", "type": "general-purpose", "usage": [["claude-opus-5-6", 114, 927868, 9580888, 103946, 8.634893600000002]], "tools": 106, "seconds": 2599, "runs": 2, "stopped": false, "ticket": 79},
     {"id": "9cf6e0006b", "prompt": 240, "what": "Ticket 96 prior art research", "type": "general-purpose", "usage": [["claude-opus-5-6", 40, 412265, 3311093, 46725, 3.6582035999999998]], "tools": 71, "seconds": 593, "runs": 1, "stopped": false, "ticket": 96},
-    {"id": "95f5151e39", "prompt": 244, "what": "Ticket 96 build observability", "type": "general-purpose", "usage": [["claude-opus-5-6", 514, 2931689, 56058184, 533385, 36.539837799999994]], "tools": 384, "seconds": 14872, "runs": 1, "stopped": false, "ticket": 96}
+    {"id": "95f5151e39", "prompt": 244, "what": "Ticket 96 build observability", "type": "general-purpose", "usage": [["claude-opus-5-6", 514, 2931689, 56058184, 533385, 36.539837799999994]], "tools": 384, "seconds": 14872, "runs": 1, "stopped": false, "ticket": 96},
+    {"id": "8da3f4b6b3", "prompt": 262, "what": "Ticket 99 SMG balance", "type": "general-purpose", "usage": [["claude-opus-5-6", 62, 434067, 4565798, 35378, 3.7913026000000003]], "tools": 36, "seconds": 2359, "runs": 1, "stopped": false, "ticket": 99},
+    {"id": "edcb7f9cf9", "prompt": 262, "what": "Ticket 100 hammer power weapon", "type": "general-purpose", "usage": [["claude-opus-5-6", 114, 886864, 8868619, 88991, 7.988319799999999]], "tools": 92, "seconds": 3551, "runs": 1, "stopped": false, "ticket": 100},
+    {"id": "508b663863", "prompt": 262, "what": "Ticket 83 shotgun", "type": "general-purpose", "usage": [["claude-opus-5-6", 182, 789416, 19838761, 110365, 10.122860199999995]], "tools": 160, "seconds": null, "runs": 0, "stopped": false, "ticket": 83},
+    {"id": "9d49ce2466", "prompt": 265, "what": "Ticket 103 local container release", "type": "general-purpose", "usage": [["claude-opus-5-6", 56, 381475, 2766120, 42224, 3.3053030000000003]], "tools": 37, "seconds": 2456, "runs": 1, "stopped": false, "ticket": 103},
+    {"id": "4d82d0b264", "prompt": 269, "what": "Ticket 105 hitch fixes", "type": "general-purpose", "usage": [["claude-opus-5-6", 36, 238476, 2754080, 41525, 2.5738399999999997]], "tools": 44, "seconds": null, "runs": 0, "stopped": false, "ticket": 105}
    ],
    "events": [
     [34, "close", 1],
@@ -282,17 +288,23 @@
     [257, "tell", 96],
     [258, "tell", 96],
     [259, "tell", 96],
-    [260, "tell", 96]
+    [260, "tell", 96],
+    [262, "start", 99],
+    [265, "create", 103],
+    [268, "pr", 99],
+    [268, "merge", 99],
+    [269, "create", 105],
+    [269, "start", 105]
    ],
-   "numbers": [[1, 214], [223, 270]],
+   "numbers": [[1, 214], [223, 277]],
    "usage": [
-    ["claude-opus-5-6", "subagents", 5714, 42163186, 536944009, 5438320, 426.9939878000002, 426.99398779999996],
-    ["claude-fable-5-2", "main", 3350, 3183230, 266890026, 1084401, 147.71252520000002, 147.7125252000001],
+    ["claude-opus-5-6", "subagents", 6164, 44893484, 575737387, 5756803, 454.77561340000017, 454.7756134],
+    ["claude-fable-5-2", "main", 3462, 3307999, 276267083, 1125981, 153.2483366, 153.24833660000013],
     ["claude-sonnet-5-6", "subagents", 578, 2163627, 33040445, 461362, 13.327887999999994, 13.327887999999998],
     ["claude-haiku-5-5", "subagents", 12, 43819, 45518, 10706, 0.011286755, 0.011286754999999999]
    ],
    "n": 1,
-   "placed": 262
+   "placed": 269
   },
   {
    "key": "04197b3d9f17",
