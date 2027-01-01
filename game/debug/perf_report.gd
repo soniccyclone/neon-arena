@@ -215,7 +215,8 @@ func _write(hardware: Array[Array], settings: Array[Array]) -> void:
 	_lines.append_array(PerfReportZones.get_slow_lines(data))
 	_section("THE FIRST 5 SECONDS", "kept apart: shaders compile when something is first seen")
 	_row("start of the game", "%s to the first menu" % _seconds(data.launch_ms))
-	_row("loading the match", "%s to the end of its first frame" % _seconds(data.load_ms))
+	_row("loading the match", "%s to the end of its first frame%s" % [_seconds(data.load_ms),
+			", %.0f ms of it drawing everything once" % data.draw_ahead_ms if data.get("draw_ahead_ms", 0.0) > 0.0 else ""])
 	_row("frames", "%d, %.1f fps, %d over 33.3 ms, %d over 50 ms" % [data.opening.frames, data.opening.fps, data.opening.above["33.3"], data.opening.above["50"]])
 	_write_moments(data.opening_moments)
 	_write_timeline()

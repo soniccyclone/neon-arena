@@ -34,8 +34,8 @@ var depth_of: PackedFloat32Array = []
 ## Across the map: 0 at the outer edge of lane 0, 1 at that of the last lane.
 var across_of: PackedFloat32Array = []
 var vantages: BotVantages = BotVantages.new()
-## Where the floor goes on in every direction.
-var ground: BotGround = BotGround.new()
+## Where the floor goes on in every direction. Always the same object: the C++ part keeps hold of it.
+var ground: BotGround = BotGround.get_begun()
 ## Whose turn it is to think.
 var turns: BotTurns = BotTurns.new()
 var squads: Array[BotSquad] = [BotSquad.new(0), BotSquad.new(1)]

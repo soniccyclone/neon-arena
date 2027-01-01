@@ -422,6 +422,7 @@ func snapshot() -> Dictionary:
 		"unfocused_frames": told.unfocused_frames,
 		"launch_ms": launch_ms,
 		"load_ms": load_ms,
+		"draw_ahead_ms": WarmUp.last_ms,
 		"drawn": told.drawn_frames > 0,
 		"main": _summarise(banks[main]),
 		"opening": _summarise(banks[0]),
