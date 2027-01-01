@@ -9,6 +9,7 @@
 [ext_resource type="Resource" path="res://game/weapons/defs/hammer.tres" id="7"]
 [ext_resource type="Resource" path="res://game/weapons/defs/heavy_pistol.tres" id="8"]
 [ext_resource type="Resource" path="res://game/weapons/defs/volt_rifle.tres" id="9"]
+[ext_resource type="Resource" path="res://game/weapons/defs/shotgun.tres" id="shotgun"]
 [ext_resource type="AudioStream" path="res://assets/audio/ambience_city.wav" id="10"]
 
 [sub_resource type="Environment" id="env"]
@@ -35,7 +36,9 @@ pickups = {
 &"pickup_09": ExtResource("7"),
 &"pickup_10": ExtResource("8"),
 &"pickup_11": ExtResource("9"),
-&"pickup_12": ExtResource("9")
+&"pickup_12": ExtResource("9"),
+&"pickup_19": ExtResource("shotgun"),
+&"pickup_20": ExtResource("shotgun")
 }
 pickup_respawn_sec = {
 &"pickup_09": 45.0,

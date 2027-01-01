@@ -12,6 +12,7 @@
 [ext_resource type="Resource" path="res://game/weapons/defs/hammer.tres" id="10"]
 [ext_resource type="Resource" path="res://game/weapons/defs/heavy_pistol.tres" id="11"]
 [ext_resource type="Resource" path="res://game/weapons/defs/volt_rifle.tres" id="volt"]
+[ext_resource type="Resource" path="res://game/weapons/defs/shotgun.tres" id="shotgun"]
 
 [sub_resource type="Environment" id="env"]
 background_mode = 1
@@ -55,7 +56,9 @@ pickups = {
 &"pickup_13": ExtResource("11"),
 &"pickup_14": ExtResource("11"),
 &"pickup_15": ExtResource("11"),
-&"pickup_16": ExtResource("11")
+&"pickup_16": ExtResource("11"),
+&"pickup_17": ExtResource("shotgun"),
+&"pickup_18": ExtResource("shotgun")
 }
 pickup_respawn_sec = {
 &"pickup_03": 45.0,
