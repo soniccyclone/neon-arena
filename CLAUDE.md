@@ -27,8 +27,12 @@ the full working rules. If that repo is checked out (on the original machine it 
 
 ## Publishing
 
-- Releases are made by the `Release` workflow, started by hand only (`gh workflow run release.yml`).
-  Only run it when asked.
+- Releases are made in one of two ways, only when the owner asks, and only by the main session:
+  `gh workflow run release.yml` (full release with macOS, about 12 to 20 minutes, can sit queued), or
+  `tools/release_local.sh --publish` (Linux and Windows only, built in podman on this machine from what is
+  pushed; about 15 minutes with the tests, about 1 with `--no-tests` when the merge has just run them).
+- Without `--publish` it uploads nothing. Agents never use `--publish` without `--dry-run`.
+- Both share `tools/release_steps.sh`: change a release step there, not in the workflow.
 
 ## The build ledger
 

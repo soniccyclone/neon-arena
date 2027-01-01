@@ -1050,18 +1050,20 @@ Also mentioned: [227](session-1-2026-12-31.md#prompt-227), [228](session-1-2026-
 
 **Shotgun** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/83)
 
+*The shotgun as a pad weapon, built to the design agreed in the issue. The agent's own table shows it missing the design at 20 m and beyond (3 to 8 shots where about three were wanted) and a strict one-shot range; merged anyway on the owner's word to judge it in a full match with friends, and the issue was reopened as pending review. At the merge the warm-up check from ticket 105 caught that the new weapon was not on its list, which is what that check is for; the push then timed out once on the network.*
+
 The owner's prompts:
 
 - [Prompt 256](session-1-2026-12-31-2.md#prompt-256) · had it written up: “Write up the ticket for doing your A and B suggestions for the SMG. And then I agree on your design for the …”
 - [Prompt 270](session-1-2026-12-31-2.md#prompt-270) · work on it began: “When 96 is done go ahead and do a dev build release with it. Then give me the instructions to run automated …”
 
-Steps, by prompt: written up [256](session-1-2026-12-31-2.md#prompt-256).
+Steps, by prompt: written up [256](session-1-2026-12-31-2.md#prompt-256) · pull request [278](session-1-2027-01-01.md#prompt-278) · merge run [278](session-1-2027-01-01.md#prompt-278).
 
-Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [253](session-1-2026-12-31-2.md#prompt-253), [257](session-1-2026-12-31-2.md#prompt-257), [259](session-1-2026-12-31-2.md#prompt-259), [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265), [273](session-1-2026-12-31-2.md#prompt-273), [276](session-1-2027-01-01.md#prompt-276), [277](session-1-2027-01-01.md#prompt-277).
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [253](session-1-2026-12-31-2.md#prompt-253), [257](session-1-2026-12-31-2.md#prompt-257), [259](session-1-2026-12-31-2.md#prompt-259), [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265), [273](session-1-2026-12-31-2.md#prompt-273), [276](session-1-2027-01-01.md#prompt-276), [277](session-1-2027-01-01.md#prompt-277), [278](session-1-2027-01-01.md#prompt-278).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
-| Ticket 83 shotgun | opus-5-6 | 110,365 | 20,738,724 | $10.12 | – |
+| Ticket 83 shotgun | opus-5-6 | 140,349 | 26,564,634 | $13.09 | 2 h 11 min |
 
 ## Ticket 86
 
@@ -1094,7 +1096,7 @@ The owner's prompts:
 
 Steps, by prompt: written up [247](session-1-2026-12-31.md#prompt-247) · work started [248](session-1-2026-12-31.md#prompt-248) · pull request [270](session-1-2026-12-31-2.md#prompt-270) · merge run [270](session-1-2026-12-31-2.md#prompt-270).
 
-Also mentioned: [249](session-1-2026-12-31-2.md#prompt-249), [250](session-1-2026-12-31-2.md#prompt-250), [251](session-1-2026-12-31-2.md#prompt-251), [253](session-1-2026-12-31-2.md#prompt-253), [256](session-1-2026-12-31-2.md#prompt-256), [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [270](session-1-2026-12-31-2.md#prompt-270), [271](session-1-2026-12-31-2.md#prompt-271), [273](session-1-2026-12-31-2.md#prompt-273).
+Also mentioned: [249](session-1-2026-12-31-2.md#prompt-249), [250](session-1-2026-12-31-2.md#prompt-250), [251](session-1-2026-12-31-2.md#prompt-251), [253](session-1-2026-12-31-2.md#prompt-253), [256](session-1-2026-12-31-2.md#prompt-256), [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [270](session-1-2026-12-31-2.md#prompt-270), [271](session-1-2026-12-31-2.md#prompt-271), [273](session-1-2026-12-31-2.md#prompt-273), [277](session-1-2027-01-01.md#prompt-277).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -1138,30 +1140,34 @@ Also mentioned: [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-202
 
 **Shock Hammer: a real power weapon: faster swing, faster recovery, wider arc, and a lunge** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/100)
 
+*The hammer as a power weapon: faster swing and blow, wider arc, and a lunge only when aimed at an enemy. One agent; its performance runs wrote four reports into the owner's real game folder, which it moved out again. Merged on the owner's word to try it in a full match with friends, so the issue was reopened as pending review. Conflicted with the SMG ticket in four files; both sides kept.*
+
 The owner's prompts:
 
 - [Prompt 260](session-1-2026-12-31-2.md#prompt-260) · had it written up: “Hammer is supposed to be a POWER WEAPON. It's there to wipe out crowds and be strictly superior to the …”
 - [Prompt 270](session-1-2026-12-31-2.md#prompt-270) · work on it began: “When 96 is done go ahead and do a dev build release with it. Then give me the instructions to run automated …”
 
-Steps, by prompt: written up [260](session-1-2026-12-31-2.md#prompt-260).
+Steps, by prompt: written up [260](session-1-2026-12-31-2.md#prompt-260) · pull request [278](session-1-2027-01-01.md#prompt-278) · merge run [278](session-1-2027-01-01.md#prompt-278).
 
-Also mentioned: [261](session-1-2026-12-31-2.md#prompt-261), [262](session-1-2026-12-31-2.md#prompt-262), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265), [273](session-1-2026-12-31-2.md#prompt-273), [276](session-1-2027-01-01.md#prompt-276), [277](session-1-2027-01-01.md#prompt-277).
+Also mentioned: [261](session-1-2026-12-31-2.md#prompt-261), [262](session-1-2026-12-31-2.md#prompt-262), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265), [273](session-1-2026-12-31-2.md#prompt-273), [276](session-1-2027-01-01.md#prompt-276), [277](session-1-2027-01-01.md#prompt-277), [278](session-1-2027-01-01.md#prompt-278).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
-| Ticket 100 hammer power weapon | opus-5-6 | 88,991 | 9,844,588 | $7.99 | 59 min |
+| Ticket 100 hammer power weapon | opus-5-6 | 92,172 | 10,255,639 | $9.05 | 1 h 12 min |
 
 ## Ticket 103
 
-**Releases built on this machine in a container, for quick Linux and Windows drops** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/103)
+**Releases built on this machine in a container, for quick Linux and Windows drops** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/103)
+
+*The owner asked whether building releases on this machine would be faster; the assistant first proposed path remapping plus a scan, and the owner pointed at the obvious answer, a container. One agent built the script: four zips in about 70 seconds without the tests, 15 minutes with them, matching the workflow's zips apart from ids and the version. First used for real for the release after this merge.*
 
 The owner's prompts:
 
 - [Prompt 273](session-1-2026-12-31-2.md#prompt-273) · had it written up: “What? No? Podman. Come on...”
 
-Steps, by prompt: written up [273](session-1-2026-12-31-2.md#prompt-273).
+Steps, by prompt: written up [273](session-1-2026-12-31-2.md#prompt-273) · pull request [278](session-1-2027-01-01.md#prompt-278) · merge run [278](session-1-2027-01-01.md#prompt-278).
 
-Also mentioned: [275](session-1-2027-01-01.md#prompt-275), [276](session-1-2027-01-01.md#prompt-276), [277](session-1-2027-01-01.md#prompt-277).
+Also mentioned: [275](session-1-2027-01-01.md#prompt-275), [276](session-1-2027-01-01.md#prompt-276), [277](session-1-2027-01-01.md#prompt-277), [278](session-1-2027-01-01.md#prompt-278).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -1169,17 +1175,27 @@ Also mentioned: [275](session-1-2027-01-01.md#prompt-275), [276](session-1-2027-
 
 ## Ticket 105
 
-**Hitches: the freeze on a match's first tick, and on a weapon's first shot** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/105)
+**Hitches: the freeze on a match's first tick, and on a weapon's first shot** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/105)
+
+*Came out of the first laptop reports with the dev build. The 1.6 s freeze on the first tick turned out to exist only in seeded measuring runs, never in a played match; it was fixed anyway. For the first-shot freeze a warm-up draws everything once before the match; nobody could measure its effect before the merge, because headless runs draw nothing and the desktop session was locked both times the main session tried. The same laptop reports then showed that the laptop's power profile, not the game, was what held it at 50 fps.*
 
 The owner's prompts:
 
 - [Prompt 277](session-1-2027-01-01.md#prompt-277) · had it written up: “Yes write up the hitch fixes and start working on it. Then give me the exact commands to run to test out your …”
 
-Steps, by prompt: written up [277](session-1-2027-01-01.md#prompt-277) · work started [277](session-1-2027-01-01.md#prompt-277).
+Steps, by prompt: written up [277](session-1-2027-01-01.md#prompt-277) · work started [277](session-1-2027-01-01.md#prompt-277) · pull request [278](session-1-2027-01-01.md#prompt-278) · merge run [278](session-1-2027-01-01.md#prompt-278).
+
+Also mentioned: [278](session-1-2027-01-01.md#prompt-278).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
-| Ticket 105 hitch fixes | opus-5-6 | 41,525 | 3,034,117 | $2.57 | – |
+| Ticket 105 hitch fixes | opus-5-6 | 69,727 | 13,000,955 | $10.07 | 1 h 11 min |
+
+## Ticket 106
+
+**Tell the player when a power-saving profile is what makes the game choppy** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/106)
+
+Also mentioned: [278](session-1-2027-01-01.md#prompt-278).
 
 ## By cost
 
@@ -1194,17 +1210,18 @@ Subagents only, dearest first.
 | [64](#ticket-64) | Performance: cut the cost of a game tick (the laptop's limit is the processor) | 1 | 27,125,484 | $14.30 |
 | [16](#ticket-16) | Players should drop health on kills | 1 | 13,262,759 | $13.92 |
 | [9](#ticket-9) | Online multiplayer (peer-to-peer) | 2 | 16,338,757 | $13.87 |
+| [83](#ticket-83) | Shotgun | 1 | 26,564,634 | $13.09 |
 | [63](#ticket-63) | Make the chance-dependent bot tests robust | 1 | 9,897,499 | $12.52 |
 | [10](#ticket-10) | Performance: run on very low-end hardware, with a deliberate GameCube-era look | 4 | 15,405,222 | $11.15 |
 | [6](#ticket-6) | Dodge roll | 1 | 12,724,966 | $11.04 |
 | [45](#ticket-45) | LAN multiplayer, stage 1: host, join, see each other move | 1 | 12,404,149 | $11.04 |
 | [20](#ticket-20) | Sandbox map with debug tools and saved test recipes | 2 | 13,816,691 | $10.80 |
-| [83](#ticket-83) | Shotgun | 1 | 20,738,724 | $10.12 |
+| [105](#ticket-105) | Hitches: the freeze on a match's first tick, and on a weapon's first shot | 1 | 13,000,955 | $10.07 |
 | [4](#ticket-4) | Map pickups, with a sniper rifle as the first pickup weapon | 2 | 10,833,866 | $9.67 |
 | [5](#ticket-5) | Shockwave hammer: heavy melee pickup with area knockback | 2 | 11,407,549 | $9.50 |
+| [100](#ticket-100) | Shock Hammer: a real power weapon: faster swing, faster recovery, wider arc, and a lunge | 1 | 10,255,639 | $9.05 |
 | [79](#ticket-79) | Performance, round 3: map collision from convex blocks, and the body's shape | 1 | 10,612,816 | $8.63 |
 | [21](#ticket-21) | New map: rooftops of a 2000s metro city at night | 1 | 13,538,901 | $8.25 |
-| [100](#ticket-100) | Shock Hammer: a real power weapon: faster swing, faster recovery, wider arc, and a lunge | 1 | 9,844,588 | $7.99 |
 | [59](#ticket-59) | LAN multiplayer, stage 3: bots fill the seats | 1 | 12,003,158 | $7.55 |
 | [55](#ticket-55) | Bot tactics: roles, vantage points and team spread | 1 | 10,415,951 | $7.47 |
 | [22](#ticket-22) | Lighthouse map: open the edges so players can fall into the sea | 1 | 10,797,267 | $6.60 |
@@ -1224,7 +1241,6 @@ Subagents only, dearest first.
 | [103](#ticket-103) | Releases built on this machine in a container, for quick Linux and Windows drops | 1 | 3,189,875 | $3.31 |
 | [8](#ticket-8) | Crouch slide out of a sprint | 1 | 4,530,492 | $3.29 |
 | [33](#ticket-33) | Iron sights: remove the cut-out effect from the SMG, pistol and heavy pistol | 1 | 5,400,183 | $3.19 |
-| [105](#ticket-105) | Hitches: the freeze on a match's first tick, and on a weapon's first shot | 1 | 3,034,117 | $2.57 |
 | [48](#ticket-48) | Hammer shockwave: the throw wins over the victim's movement | 1 | 2,675,524 | $2.06 |
 | [17](#ticket-17) | Katana swing does not show in third person | 1 | 2,008,766 | $1.74 |
 | [68](#ticket-68) | Falling off map should not fall out of world | 1 | 7,597,371 | $1.65 |

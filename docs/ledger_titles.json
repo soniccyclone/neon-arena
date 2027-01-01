@@ -65,6 +65,7 @@
  "99": {"title": "SMG: less damage at long range, and spraying while aimed no longer stays tight", "state": "closed"},
  "100": {"title": "Shock Hammer: a real power weapon: faster swing, faster recovery, wider arc, and a lunge", "state": "open"},
  "101": {"title": "Ragdoll physics", "state": "open"},
- "103": {"title": "Releases built on this machine in a container, for quick Linux and Windows drops", "state": "open"},
- "105": {"title": "Hitches: the freeze on a match's first tick, and on a weapon's first shot", "state": "open"}
+ "103": {"title": "Releases built on this machine in a container, for quick Linux and Windows drops", "state": "closed"},
+ "105": {"title": "Hitches: the freeze on a match's first tick, and on a weapon's first shot", "state": "closed"},
+ "106": {"title": "Tell the player when a power-saving profile is what makes the game choppy", "state": "open"}
 }
