@@ -3,6 +3,7 @@
 #   downloads: Windows, Linux and macOS builds, attached to a new GitHub release. Two of each: the game as it is played, and the dev build
 #              (-dev- in the file name, .dev at the end of its version), which can measure where the time goes. Both are optimised release builds
 #              of the same scripts and can play together.
+# What it does with the game is in tools/release_steps.sh, which tools/release_local.sh (Linux and Windows, on the development machine) uses too.
 name: Release
 
 on:
@@ -91,13 +92,8 @@ jobs:
           name: native-macos
           path: game/native/bin
 
-      # Each list names the libraries of one flavour, after a look whether there is instrumentation in them (dev) or none (normal). The last one stays.
       - name: List the C++ libraries
-        run: |
-          for flavour in dev normal; do
-            tools/native_build.sh list $flavour
-            for entry in linux.debug linux.release windows.release macos.release; do grep "^$entry" game/native/bin/neon_native.gdextension; done
-          done
+        run: tools/release_steps.sh libraries linux.debug linux.release windows.release macos.release
 
       - name: Cache Godot and its export templates
         id: cache
@@ -111,80 +107,30 @@ jobs:
       - name: Download Godot and its export templates
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          mkdir -p ~/godot ~/.local/share/godot/export_templates
-          cd ~/godot
-          curl -fsSL -o godot.zip "$GODOT_BASE/$GODOT_VERSION-stable/Godot_v$GODOT_VERSION-stable_linux.x86_64.zip"
-          curl -fsSL -o templates.tpz "$GODOT_BASE/$GODOT_VERSION-stable/Godot_v$GODOT_VERSION-stable_export_templates.tpz"
-          unzip -q godot.zip && mv "Godot_v$GODOT_VERSION-stable_linux.x86_64" godot
-          unzip -q templates.tpz
-          mv templates ~/.local/share/godot/export_templates/$GODOT_VERSION.stable
-          rm godot.zip templates.tpz
+          tools/release_steps.sh fetch_godot ~/godot
+          tools/release_steps.sh fetch_templates ~/.local/share/godot/export_templates
 
       - name: Import the project
         run: |
           echo "$HOME/godot" >> "$GITHUB_PATH"
-          # The first import of a fresh checkout can stop early; the second finishes it.
-          ~/godot/godot --headless --path . --import || true
-          ~/godot/godot --headless --path . --import
+          export PATH="$HOME/godot:$PATH"
+          tools/release_steps.sh import
 
-      # All of them with the game as it is played, and those of the measuring with the dev build.
       - name: Run the tests
         if: inputs.tests
-        run: |
-          godot --headless --path . -s tests/run_tests.gd | tee tests.log
-          grep -aE "^[0-9]+ passed, 0 failed" tests.log
-          tools/native_build.sh list dev
-          for only in test_perf test_native test_tick_cost; do
-            godot --headless --path . -s tests/run_tests.gd -- --only=$only | tee tests_dev.log
-            grep -aE "^[0-9]+ passed, 0 failed" tests_dev.log
-          done
+        run: tools/release_steps.sh tests
 
       - name: Pick the tag
         id: tag
         run: |
           tag="${{ inputs.tag }}"
-          [ -n "$tag" ] || tag="v$(date -u +%Y.%m.%d)-${{ github.run_number }}"
+          # The number of this run, or a higher one if a local release has taken that already.
+          [ -n "$tag" ] || tag=$(tools/release_steps.sh tag ${{ github.run_number }})
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      # The version is in the main menu and in performance reports. That of the dev build ends in .dev.
       - name: Build the downloads
         if: inputs.downloads
-        run: |
-          tag="${{ steps.tag.outputs.tag }}"
-          mkdir -p dist
-          for flavour in normal dev; do
-            if [ $flavour = dev ]; then version="$tag.dev"; name="neon-arena-$tag-dev"; else version="$tag"; name="neon-arena-$tag"; fi
-            echo "::group::$name"
-            tools/native_build.sh list $flavour
-            sed -i "s|^config/version=.*|config/version=\"$version ($(git rev-parse --short HEAD))\"|" project.godot
-            grep "^config/version=\"$version (" project.godot
-            out="build/$flavour"
-            mkdir -p "$out/linux" "$out/windows" "$out/macos"
-            godot --headless --path . --export-release Linux "$out/linux/neon-arena.x86_64"
-            godot --headless --path . --export-release Windows "$out/windows/neon-arena.exe"
-            godot --headless --path . --export-release macOS "$out/macos/neon-arena-macos.zip" 2>&1 | tee macos.log
-            # The C++ part is with each of them, of this flavour only, runs in the one that can run here, and is signed where it has to be.
-            if [ $flavour = dev ]; then part=template_release.dev; other=template_release; else part=template_release; other=template_release.dev; fi
-            test -s "$out/linux/libneon_native.linux.$part.x86_64.so"
-            test ! -e "$out/linux/libneon_native.linux.$other.x86_64.so"
-            test -s "$out/windows/libneon_native.windows.$part.x86_64.dll"
-            test ! -e "$out/windows/libneon_native.windows.$other.x86_64.dll"
-            unzip -l "$out/macos/neon-arena-macos.zip" | grep "Frameworks/libneon_native.macos.$part.universal"
-            if grep "CodeSign failed" macos.log; then exit 1; fi
-            chmod +x "$out/linux/neon-arena.x86_64"
-            timeout 60 "$out/linux/neon-arena.x86_64" --headless -- --autotest --frames=60 | tee linux.log
-            grep "C++ part: linux release, $flavour, works" linux.log
-            test -s "$out/linux/neon-arena.x86_64"
-            test -s "$out/windows/neon-arena.exe"
-            test -s "$out/macos/neon-arena-macos.zip"
-            cp LICENSE "$out/linux/" && cp LICENSE "$out/windows/"
-            (cd "$out/linux" && zip -q -r "$GITHUB_WORKSPACE/dist/$name-linux.zip" .)
-            (cd "$out/windows" && zip -q -r "$GITHUB_WORKSPACE/dist/$name-windows.zip" .)
-            cp "$out/macos/neon-arena-macos.zip" "dist/$name-macos.zip"
-            echo "::endgroup::"
-          done
-          ls -la dist
-          test "$(ls dist | wc -l)" = 6
+        run: tools/release_steps.sh build "${{ steps.tag.outputs.tag }}" linux windows macos
 
       - name: Create the release
         if: inputs.downloads
@@ -192,14 +138,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${{ steps.tag.outputs.tag }}"
-          cat > notes.md <<NOTES
-          Downloads for Windows, Linux and macOS, built from $(git rev-parse --short HEAD).
-
-          - **Windows:** unzip and run \`neon-arena.exe\`. Windows may warn about an unknown publisher: choose "More info", then "Run anyway".
-          - **Linux:** unzip and run \`neon-arena.x86_64\`.
-          - **macOS:** unzip and open the app. It is not signed with an Apple developer account, so the first time right-click it and choose Open, or run \`xattr -cr "Neon Arena.app"\` in a terminal.
-
-          The files with \`-dev-\` in their name are the same game with timing built in, for finding out where it is slow on a machine: take them only if you were asked for a performance report. Both kinds can play together.
-          NOTES
-          sed -i 's/^          //' notes.md
+          tools/release_steps.sh notes linux windows macos > notes.md
           gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "Neon Arena $tag" --notes-file notes.md --generate-notes
