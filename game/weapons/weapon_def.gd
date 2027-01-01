@@ -70,6 +70,8 @@ const SIGHT_GAP: float = 0.0022
 @export_range(1.0, 8.0) var aim_zoom: float = 1.3
 ## Times the whole spread cone.
 @export_range(0.0, 1.0) var aim_spread_scale: float = 0.45
+## Times the part of the cone that shots have built up (`spread_per_shot`), in place of `aim_spread_scale`. Below 0 = the same as that.
+@export var aim_bloom_scale: float = -1.0
 ## Added to the cone in the sights and not scaled: at full run speed (by actual speed), and in the air.
 @export var aim_spread_moving: float = 0.0
 @export var aim_spread_airborne: float = 0.0

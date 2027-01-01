@@ -35,9 +35,12 @@ var _headshots: Dictionary[Character, int] = {}
 ## Dead characters and the seconds until they return.
 var _respawns: Dictionary[Character, float] = {}
 var _over: bool = false
-## A seeded match: what the bots know about the map, made before they need it, and how long that may still take.
+## What the bots know about the map, made before they need it.
 var _world: BotWorld
+## How long a seeded match may still wait for that.
 var _patience: float = 20.0
+## Held for the bots, who ask for it when they start. Null on a client and without bots.
+var _ground: BotGround
 
 
 func _ready() -> void:
@@ -47,6 +50,8 @@ func _ready() -> void:
 		MatchDice.throw(seed_value)
 	level = _load_level()
 	add_child(level)
+	if Game.authority and Game.config.bot_count > 0:
+		_ground = BotGround.begin(level)
 	_add_ambience()
 	_spawn_everyone()
 	Game.kill_reported.connect(_on_kill_reported)
@@ -59,6 +64,14 @@ func _ready() -> void:
 		_begin()
 	else:
 		AudioHook.stinger(&"countdown_tick")
+
+
+## The last thing behind the loading screen, with everything in the tree. What is done here costs nothing while playing.
+func finish_loading() -> void:
+	WarmUp.draw_all(self)
+	# A seeded match does not begin without the chart (`_is_ready`). In the others the bots do without until it is there, so nobody waits for it.
+	if seed_value != 0 and _ground != null:
+		_ground.is_ready(true)
 
 
 func _exit_tree() -> void:
@@ -74,6 +87,7 @@ func _physics_process(delta: float) -> void:
 
 func _run_rules(delta: float) -> void:
 	if warmup_left > 0.0:
+		_prepare_bots()
 		var second: int = ceili(warmup_left)
 		warmup_left -= delta
 		if warmup_left > 0.0 and ceili(warmup_left) != second:
@@ -97,9 +111,16 @@ func _is_ready(delta: float) -> bool:
 	_patience -= delta
 	if seed_value == 0 or _patience <= 0.0:
 		return true
+	return _brains.is_empty() or (_prepare_bots() and _world.ground.is_ready(true))
+
+
+## What bots know about the map takes a few milliseconds to gather, once the navigation map is there: in the countdown, not as they start.
+func _prepare_bots() -> bool:
+	if _brains.is_empty():
+		return true
 	if _world == null:
 		_world = BotWorld.acquire()
-	return _world.prepare(get_tree(), get_world_3d().navigation_map) and _world.ground.is_ready(true)
+	return _world.prepare(get_tree(), get_world_3d().navigation_map)
 
 
 ## Brings a dead character back.

@@ -284,6 +284,7 @@ func start_match() -> void:
 	session.finished.connect(_on_match_finished)
 	add_child(session)
 	session.add_child(MatchHud.new(session))
+	session.finish_loading()
 	AudioHook.music(&"match")
 	take_mouse()
 	if CmdArgs.extra.has("watch"):
@@ -302,6 +303,7 @@ func start_sandbox(recipe: SandboxRecipe) -> void:
 	sandbox.console = console
 	session = sandbox
 	add_child(sandbox)
+	sandbox.finish_loading()
 	AudioHook.music(&"match")
 	_start_perf()
 	take_mouse()

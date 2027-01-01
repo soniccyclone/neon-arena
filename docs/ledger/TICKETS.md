@@ -1008,7 +1008,7 @@ The owner's prompts:
 
 Steps, by prompt: written up [214](session-1-2026-12-31.md#prompt-214).
 
-Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [253](session-1-2026-12-31-2.md#prompt-253).
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [253](session-1-2026-12-31-2.md#prompt-253), [273](session-1-2026-12-31-2.md#prompt-273).
 
 ## Ticket 81
 
@@ -1053,10 +1053,15 @@ Also mentioned: [227](session-1-2026-12-31.md#prompt-227), [228](session-1-2026-
 The owner's prompts:
 
 - [Prompt 256](session-1-2026-12-31-2.md#prompt-256) · had it written up: “Write up the ticket for doing your A and B suggestions for the SMG. And then I agree on your design for the …”
+- [Prompt 270](session-1-2026-12-31-2.md#prompt-270) · work on it began: “When 96 is done go ahead and do a dev build release with it. Then give me the instructions to run automated …”
 
 Steps, by prompt: written up [256](session-1-2026-12-31-2.md#prompt-256).
 
-Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [253](session-1-2026-12-31-2.md#prompt-253), [257](session-1-2026-12-31-2.md#prompt-257), [259](session-1-2026-12-31-2.md#prompt-259), [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265).
+Also mentioned: [231](session-1-2026-12-31.md#prompt-231), [253](session-1-2026-12-31-2.md#prompt-253), [257](session-1-2026-12-31-2.md#prompt-257), [259](session-1-2026-12-31-2.md#prompt-259), [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265), [273](session-1-2026-12-31-2.md#prompt-273), [276](session-1-2027-01-01.md#prompt-276), [277](session-1-2027-01-01.md#prompt-277).
+
+| Subagent | Model | Output tokens | All tokens | Est. cost | Time |
+|---|---|---:|---:|---:|---:|
+| Ticket 83 shotgun | opus-5-6 | 110,365 | 20,738,724 | $10.12 | – |
 
 ## Ticket 86
 
@@ -1089,7 +1094,7 @@ The owner's prompts:
 
 Steps, by prompt: written up [247](session-1-2026-12-31.md#prompt-247) · work started [248](session-1-2026-12-31.md#prompt-248) · pull request [270](session-1-2026-12-31-2.md#prompt-270) · merge run [270](session-1-2026-12-31-2.md#prompt-270).
 
-Also mentioned: [249](session-1-2026-12-31-2.md#prompt-249), [250](session-1-2026-12-31-2.md#prompt-250), [251](session-1-2026-12-31-2.md#prompt-251), [253](session-1-2026-12-31-2.md#prompt-253), [256](session-1-2026-12-31-2.md#prompt-256), [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [270](session-1-2026-12-31-2.md#prompt-270).
+Also mentioned: [249](session-1-2026-12-31-2.md#prompt-249), [250](session-1-2026-12-31-2.md#prompt-250), [251](session-1-2026-12-31-2.md#prompt-251), [253](session-1-2026-12-31-2.md#prompt-253), [256](session-1-2026-12-31-2.md#prompt-256), [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [270](session-1-2026-12-31-2.md#prompt-270), [271](session-1-2026-12-31-2.md#prompt-271), [273](session-1-2026-12-31-2.md#prompt-273).
 
 | Subagent | Model | Output tokens | All tokens | Est. cost | Time |
 |---|---|---:|---:|---:|---:|
@@ -1107,19 +1112,27 @@ The owner's prompts:
 
 Steps, by prompt: written up [252](session-1-2026-12-31-2.md#prompt-252).
 
-Also mentioned: [253](session-1-2026-12-31-2.md#prompt-253).
+Also mentioned: [253](session-1-2026-12-31-2.md#prompt-253), [273](session-1-2026-12-31-2.md#prompt-273).
 
 ## Ticket 99
 
-**SMG: less damage at long range, and spraying while aimed no longer stays tight** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/99)
+**SMG: less damage at long range, and spraying while aimed no longer stays tight** · closed · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/99)
+
+*The SMG nerf the owner asked for: damage now falls off from 15 m to 40 m down to 40 %, and shots built up while spraying stay wider in the sights. One agent, no corrections; the main session re-ran the tests and looked at the recipe in a short windowed run before handing it over. The main session had first told the owner a full magazine reaches the spread limit, which was wrong (it builds up 2.8 of 3.2 degrees).*
 
 The owner's prompts:
 
 - [Prompt 256](session-1-2026-12-31-2.md#prompt-256) · had it written up: “Write up the ticket for doing your A and B suggestions for the SMG. And then I agree on your design for the …”
+- [Prompt 270](session-1-2026-12-31-2.md#prompt-270) · work on it began: “When 96 is done go ahead and do a dev build release with it. Then give me the instructions to run automated …”
+- [Prompt 274](session-1-2027-01-01.md#prompt-274) · approved, merged or closed it: “I approve 99”
 
-Steps, by prompt: written up [256](session-1-2026-12-31-2.md#prompt-256).
+Steps, by prompt: written up [256](session-1-2026-12-31-2.md#prompt-256) · work started [270](session-1-2026-12-31-2.md#prompt-270) · pull request [276](session-1-2027-01-01.md#prompt-276) · merge run [276](session-1-2027-01-01.md#prompt-276).
 
-Also mentioned: [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265).
+Also mentioned: [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265), [273](session-1-2026-12-31-2.md#prompt-273), [275](session-1-2027-01-01.md#prompt-275), [276](session-1-2027-01-01.md#prompt-276), [277](session-1-2027-01-01.md#prompt-277).
+
+| Subagent | Model | Output tokens | All tokens | Est. cost | Time |
+|---|---|---:|---:|---:|---:|
+| Ticket 99 SMG balance | opus-5-6 | 35,378 | 5,035,305 | $3.79 | 39 min |
 
 ## Ticket 100
 
@@ -1128,10 +1141,45 @@ Also mentioned: [260](session-1-2026-12-31-2.md#prompt-260), [263](session-1-202
 The owner's prompts:
 
 - [Prompt 260](session-1-2026-12-31-2.md#prompt-260) · had it written up: “Hammer is supposed to be a POWER WEAPON. It's there to wipe out crowds and be strictly superior to the …”
+- [Prompt 270](session-1-2026-12-31-2.md#prompt-270) · work on it began: “When 96 is done go ahead and do a dev build release with it. Then give me the instructions to run automated …”
 
 Steps, by prompt: written up [260](session-1-2026-12-31-2.md#prompt-260).
 
-Also mentioned: [261](session-1-2026-12-31-2.md#prompt-261), [262](session-1-2026-12-31-2.md#prompt-262), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265).
+Also mentioned: [261](session-1-2026-12-31-2.md#prompt-261), [262](session-1-2026-12-31-2.md#prompt-262), [263](session-1-2026-12-31-2.md#prompt-263), [264](session-1-2026-12-31-2.md#prompt-264), [265](session-1-2026-12-31-2.md#prompt-265), [273](session-1-2026-12-31-2.md#prompt-273), [276](session-1-2027-01-01.md#prompt-276), [277](session-1-2027-01-01.md#prompt-277).
+
+| Subagent | Model | Output tokens | All tokens | Est. cost | Time |
+|---|---|---:|---:|---:|---:|
+| Ticket 100 hammer power weapon | opus-5-6 | 88,991 | 9,844,588 | $7.99 | 59 min |
+
+## Ticket 103
+
+**Releases built on this machine in a container, for quick Linux and Windows drops** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/103)
+
+The owner's prompts:
+
+- [Prompt 273](session-1-2026-12-31-2.md#prompt-273) · had it written up: “What? No? Podman. Come on...”
+
+Steps, by prompt: written up [273](session-1-2026-12-31-2.md#prompt-273).
+
+Also mentioned: [275](session-1-2027-01-01.md#prompt-275), [276](session-1-2027-01-01.md#prompt-276), [277](session-1-2027-01-01.md#prompt-277).
+
+| Subagent | Model | Output tokens | All tokens | Est. cost | Time |
+|---|---|---:|---:|---:|---:|
+| Ticket 103 local container release | opus-5-6 | 42,224 | 3,189,875 | $3.31 | 41 min |
+
+## Ticket 105
+
+**Hitches: the freeze on a match's first tick, and on a weapon's first shot** · open · [issue on GitHub](https://github.com/soniccyclone/neon-arena/issues/105)
+
+The owner's prompts:
+
+- [Prompt 277](session-1-2027-01-01.md#prompt-277) · had it written up: “Yes write up the hitch fixes and start working on it. Then give me the exact commands to run to test out your …”
+
+Steps, by prompt: written up [277](session-1-2027-01-01.md#prompt-277) · work started [277](session-1-2027-01-01.md#prompt-277).
+
+| Subagent | Model | Output tokens | All tokens | Est. cost | Time |
+|---|---|---:|---:|---:|---:|
+| Ticket 105 hitch fixes | opus-5-6 | 41,525 | 3,034,117 | $2.57 | – |
 
 ## By cost
 
@@ -1151,10 +1199,12 @@ Subagents only, dearest first.
 | [6](#ticket-6) | Dodge roll | 1 | 12,724,966 | $11.04 |
 | [45](#ticket-45) | LAN multiplayer, stage 1: host, join, see each other move | 1 | 12,404,149 | $11.04 |
 | [20](#ticket-20) | Sandbox map with debug tools and saved test recipes | 2 | 13,816,691 | $10.80 |
+| [83](#ticket-83) | Shotgun | 1 | 20,738,724 | $10.12 |
 | [4](#ticket-4) | Map pickups, with a sniper rifle as the first pickup weapon | 2 | 10,833,866 | $9.67 |
 | [5](#ticket-5) | Shockwave hammer: heavy melee pickup with area knockback | 2 | 11,407,549 | $9.50 |
 | [79](#ticket-79) | Performance, round 3: map collision from convex blocks, and the body's shape | 1 | 10,612,816 | $8.63 |
 | [21](#ticket-21) | New map: rooftops of a 2000s metro city at night | 1 | 13,538,901 | $8.25 |
+| [100](#ticket-100) | Shock Hammer: a real power weapon: faster swing, faster recovery, wider arc, and a lunge | 1 | 9,844,588 | $7.99 |
 | [59](#ticket-59) | LAN multiplayer, stage 3: bots fill the seats | 1 | 12,003,158 | $7.55 |
 | [55](#ticket-55) | Bot tactics: roles, vantage points and team spread | 1 | 10,415,951 | $7.47 |
 | [22](#ticket-22) | Lighthouse map: open the edges so players can fall into the sea | 1 | 10,797,267 | $6.60 |
@@ -1169,9 +1219,12 @@ Subagents only, dearest first.
 | [70](#ticket-70) | LAN multiplayer, stage 4: weapons on the map, drops and the hammer over the network | 1 | 7,052,446 | $4.71 |
 | [24](#ticket-24) | Implement proper third person mode | 1 | 7,701,756 | $4.51 |
 | [29](#ticket-29) | Let players rebind keys and pad buttons | 1 | 7,193,532 | $4.26 |
+| [99](#ticket-99) | SMG: less damage at long range, and spraying while aimed no longer stays tight | 1 | 5,035,305 | $3.79 |
 | [44](#ticket-44) | Rooftops: bots keep away from the roof edges, one death per fall | 1 | 4,373,940 | $3.40 |
+| [103](#ticket-103) | Releases built on this machine in a container, for quick Linux and Windows drops | 1 | 3,189,875 | $3.31 |
 | [8](#ticket-8) | Crouch slide out of a sprint | 1 | 4,530,492 | $3.29 |
 | [33](#ticket-33) | Iron sights: remove the cut-out effect from the SMG, pistol and heavy pistol | 1 | 5,400,183 | $3.19 |
+| [105](#ticket-105) | Hitches: the freeze on a match's first tick, and on a weapon's first shot | 1 | 3,034,117 | $2.57 |
 | [48](#ticket-48) | Hammer shockwave: the throw wins over the victim's movement | 1 | 2,675,524 | $2.06 |
 | [17](#ticket-17) | Katana swing does not show in third person | 1 | 2,008,766 | $1.74 |
 | [68](#ticket-68) | Falling off map should not fall out of world | 1 | 7,597,371 | $1.65 |

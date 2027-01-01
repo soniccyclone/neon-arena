@@ -23,7 +23,7 @@ mechanics only. Do not copy any names, art, sounds, maps, logos or HUD artwork f
 - Crisp hitscan guns with tracers, impact puffs, punchy recoil that recovers, hit markers, damage
   direction indicator, headshot multiplier, kill feed, low time-to-kill but not instant.
 - Weapon slots, exactly three, with one weapon in each. A weapon from the ground replaces the one in its slot, which is left there:
-  - slot 1, primary: machine gun (full-auto SMG/rifle, spread grows while firing), or the sniper rifle from the map
+  - slot 1, primary: machine gun (full-auto SMG/rifle, spread grows while firing, also in the sights; full damage to 15 m, 40 % from 40 m on), or the sniper rifle from the map
     (hitscan, one shot to the head, two to the body, 4x scope, inaccurate from the hip, few rounds), or the volt rifle from the map (one shot per click, iron sights, one shot to the head up
     to about 56 m or four to the body, exact in the sights on the ground, ten rounds in five cells loaded one by one)
   - slot 2, secondary: pistol (semi-auto, accurate), or the heavy pistol from the map (as accurate, much more damage, slower, few rounds)

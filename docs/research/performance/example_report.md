@@ -8,7 +8,7 @@ What it shows:
 
 1. A tick is 0.83 ms, and characters (0.31, of which moving 0.18) and bots (0.34) take nearly the same; the physics engine's own step is 0.09. 6.8 % of a tick and 3.7 % of a frame have no name. It was 49 % of a laptop tick.
 2. Of the scripts of a frame the dearest is the part of `animation` without a name (0.10 of 0.15 ms), which can only be what the engine does for the animation trees: our scripts there have zones. Nothing is drawn here, so drawing, the driver and the graphics card are missing: they need a window.
-3. The one long frame (740 ms, at 0.2 s) is the seeded match waiting for the chart of the ground before it lets the bots go, so that it goes the same way every time. A match somebody plays does not wait. Otherwise no tick was over 2.7 ms.
+3. The one long frame (740 ms, at 0.2 s) is the seeded match waiting for the chart of the ground before it lets the bots go, so that it goes the same way every time. A match somebody plays does not wait. (Since ticket #105 the wait is behind the loading screen, and this frame is gone.) Otherwise no tick was over 2.7 ms.
 
 ```
 NEON ARENA PERFORMANCE REPORT   2026-12-31 13:54:46
