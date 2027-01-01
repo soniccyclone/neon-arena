@@ -17,6 +17,7 @@ const LIST: Dictionary[String, Array] = {
 	"native_pickups": [true, "whether anybody is near a weapon on the ground is watched in C++; needs native_motor"],
 	"native_stride": [true, "the legs of a runner are stretched to the length of the step in C++, per drawn frame"],
 	"native_mover": [true, "a body that meets nothing new is moved by one or two questions to the engine instead of its whole move; needs native_motor"],
+	"draw_ahead": [true, "all effects and weapons are drawn once behind the loading screen, not for the first time in a fight; from the next match on"],
 	"hull_margin": [false, "the rim of the hull is rounded by 4 cm: cheaper to try against the map"],
 	"fewer_pushouts": [false, "the engine pushes a body out of walls in up to 2 rounds per move, not 4"],
 	"no_edge_removal": [false, "the engine does not smooth over the seams between triangles"],
@@ -36,6 +37,7 @@ static var native_characters: bool = LIST["native_characters"][0]
 static var native_pickups: bool = LIST["native_pickups"][0]
 static var native_stride: bool = LIST["native_stride"][0]
 static var native_mover: bool = LIST["native_mover"][0]
+static var draw_ahead: bool = LIST["draw_ahead"][0]
 static var hull_margin: bool = LIST["hull_margin"][0]
 static var fewer_pushouts: bool = LIST["fewer_pushouts"][0]
 static var no_edge_removal: bool = LIST["no_edge_removal"][0]

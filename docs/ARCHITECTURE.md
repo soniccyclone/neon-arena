@@ -567,6 +567,15 @@ follows `Game.match_ended`. Rules and scores stay in `Game`.
 unpauses and calls `Game.reset_match()`. Anything per-match belongs under the session; respawn timers are plain
 numbers in it, not SceneTree timers.
 
+**Loading.** `App` shows the loading screen, adds the session and calls `MatchSession.finish_loading()` before the first frame of the match. What may cost a long frame belongs there:
+
+- `WarmUp.draw_all` (`game/visuals/warm_up.gd`) draws everything a match can show once, in the game's own view but without putting the picture on the screen. In the Compatibility renderer a shader is got ready
+  in the frame that first draws something with it, also when it comes from the cache on the disk, and that frame is long. Drawn is all that is in the tree, hidden or not (the map, everybody, the pools of `Fx`),
+  plus samples of what is made only later. **A new weapon goes into `WarmUp.WEAPONS`; a new effect that is not in a pool of `Fx` into `WarmUp.add_samples`.** `tests/test_warm_up.gd` fails when a weapon, a shader or a
+  kind of material is missing. Off with the switch `draw_ahead`, from the next match on.
+- The bots' chart of the ground (`BotGround.begin`) is begun on its worker thread as soon as the level is there. Only a seeded match (`--perf-run`, the tour) waits for it, behind the loading screen; otherwise it gets done during the countdown.
+  The rest of what bots know about the map (`BotWorld.prepare`) is gathered in the first ticks of the countdown.
+
 **Optional pieces, picked up by path:** the scene of the chosen map (else `levels/greybox.tscn`),
 `game/bots/bot_brain.gd` (else a standing `DummyBrain` shooter), `Audio` autoload (else silent),
 `assets/avatars/*.glb` previews (else text cards). Spawn characters at their position *before* `add_child`,
@@ -1267,7 +1276,7 @@ utility selector: at every decision the `BotBehaviour` with the highest `score()
   Only bots on the way somewhere do it, never those that hold a position. They do not crouch-jump.
 - Edges: `BotNav.keep_ashore` has the last word on every step, on maps with a `KillZone.drop_level` (the sea of the arena, the street below the rooftops). It looks where the bot is about
   to be (0.22 s ahead, or where a jump comes down) and, with no ground above that level, turns it back or along the edge. A run-up to a jump over cover that strays towards an edge is given up. Not while the bot
-  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. `BotGround`, a chart of the ground in half-metre squares, made once per map on a worker thread from the navmesh and from the faces of the map that a ray from above meets, answers nearly everywhere; only at edges it takes a ray or two, and where there is floor for 3.5 m all around, the bot looks only every 0.1 s. Players are never held back.
+  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. `BotGround`, a chart of the ground in half-metre squares, made once per match on a worker thread, begun while the match loads, from the navmesh and from the faces of the map that a ray from above meets, answers nearly everywhere; only at edges it takes a ray or two, and where there is floor for 3.5 m all around, the bot looks only every 0.1 s. Players are never held back.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.
