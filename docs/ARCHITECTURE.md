@@ -192,7 +192,7 @@ An empty magazine reloads by itself.
 |---|---|---|---|---|---|
 | `katana` | 3 | 65 (no headshots) | | 0.45 s | |
 | `pistol` | 2 | 24 | x2.5 | 0.15 s semi | 15 / 60 |
-| `smg` | 1 | 12 | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
+| `smg` | 1 | 12 up to 15 m, falling to 4.8 at 40 m | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
 | `sniper` | 1, from the map | 90 | x2 | 0.6 s semi | 4 / 8 |
 | `heavy_pistol` ("BREAKER") | 2, from the map | 40 | x2.6 | 0.35 s semi | 7 / 21 |
 | `hammer` | 3, from the map | kills; shockwave 34 | | 1.0 s, hits at 0.18 s | 5 / 0 |
@@ -237,7 +237,7 @@ selector shows a dim box with only the number, Q leads to another weapon still c
 
 | | zoom | field of view at 74 | spread | ground speed | up / down |
 |---|---|---|---|---|---|
-| `smg` | 1.35 | 58.3 | x0.45 | x0.75 of a run | 0.15 / 0.10 s |
+| `smg` | 1.35 | 58.3 | x0.45, what spraying adds x0.75 | x0.75 of a run | 0.15 / 0.10 s |
 | `pistol` | 1.25 | 62.2 | x0.40 | x0.85 of a run | 0.12 / 0.08 s |
 | `heavy_pistol` | as the pistol | | | | |
 | `sniper` | 4 | 21.3 | 0, see Scope | x0.50 of a run | 0.22 / 0.12 s |
@@ -246,6 +246,11 @@ selector shows a dim box with only the number, Q leads to another weapon still c
 - *Start*: `intent.aim` acts on its tick: no delay, no buffer. Everything blends linearly with `progress`, and shooting is allowed throughout.
 - *Lowered by*: `wants_sprint` (on the ground, asking to sprint and able to), a dodge roll, a reload, a weapon switch, death. While `intent.aim`
   is held they come back by themselves. Not by jumping, crouching or sliding. After a switch the old sights go down before the new ones come up.
+- *Spread* (`WeaponHandler.get_spread_deg`, half-angle in degrees). At the hip: `spread_base` + what shots have built up + `spread_moving` by speed, and
+  `spread_airborne` in the air, or all of it x `spread_crouch_scale` when crouched on the ground (not in a slide or roll). Each shot adds `spread_per_shot` up to `spread_max`, and it
+  shrinks by `spread_recovery` a second all the time, so a held machine gun gains 0.07 a shot and ends its magazine at 2.8. In the sights that sum counts x `aim_spread_scale`, plus
+  `aim_spread_moving` and `aim_spread_airborne`. With an `aim_bloom_scale` (the machine gun: 0.75) the built-up part counts by that instead: bursts stay tight, a held trigger
+  opens up. Below 0, the default, it is the same as `aim_spread_scale`, and nothing changes for that weapon.
 - *Speed*: `get_aimed_speed()` limits walking on the ground only. Air, slides, rolls, exit speeds and sprinting never see it, and a crouch walk is
   no slower. `wants_sprint` is false on the ticks of a landing and a jump, so a bunny hop with sprint held keeps the sights up.
 - *View*: zoom is a magnification, so it works with any field of view setting: tan(fov / 2) and the mouse sensitivity are both divided by it, which keeps the
@@ -1055,6 +1060,7 @@ An unknown or broken recipe opens the empty map, shows what is wrong on the scre
 | `sandbox_tools.gd` | `SandboxTools`, the API. `SandboxTools.of(session)`; a `SandboxSession` has it as `tools` |
 | `sandbox_bots.gd`, `sandbox_director.gd`, `sandbox_directives.gd` | `tools.bots`; the node that carries out the orders of one bot; the list of orders |
 | `sandbox_cheats.gd`, `sandbox_clock.gd`, `sandbox_log.gd`, `sandbox_kit.gd` | `tools.cheats`, `tools.clock`, `tools.log`; what a character starts a life with |
+| `sandbox_smg.gd` | `SandboxSmg`: the machine gun's old numbers, for comparison |
 | `sandbox_recipe.gd`, `sandbox_snapshot.gd` | the file format and its checks; live state to recipe |
 | `sandbox_map.*` | the map |
 | `sandbox_notice.gd` | title and notes of the recipe (`tools.notice`): 10 s, then with Tab (the scoreboard action) or `notes` |
@@ -1157,6 +1163,7 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | `give <weapon>`, `ammo`, *`health`* `n` | C |
 | `god [0/1]`, `noclip [0/1]` | C; without a value they switch over. No shooting in noclip |
 | *`infinite_ammo`* `0/1`, *`infinite_stamina`* `0/1` | C |
+| `smg_old [0/1]` | C; the machine gun of everybody with its falloff and aimed spread from before ticket #99, or today's (`SandboxSmg`); without a value it switches over |
 | `tp <place>`, `reset` | C; a place is a marker, `x y z` or `crosshair` |
 | `bot_add [team] [weapon] [difficulty] [avatar] [at <place>]` | C; any order, by default an enemy at the crosshair |
 | `bot_dummy [place]`, `bot_kick <name/all>`, `bot_list` | C, but for the list |
@@ -1250,6 +1257,8 @@ utility selector: at every decision the `BotBehaviour` with the highest `score()
   shots after `scope_settle_sec` of aiming, `scope_pause_sec` apart, with the usual reaction and aim error times `scope_error_scale`.
 - Volt rifle (`bots_aim`): used beyond `rifle_min_range`, put away under `rifle_give_up_range`, from around `rifle_preferred_range`. Single aimed shots like
   with a scope, with `rifle_settle_sec`, `rifle_pause_sec` and `rifle_error_scale`. The bot breaks off loading once `rifle_enough_rounds` (4, two cells) are in, or with any for an enemy nearer than `near_range`.
+- Machine gun: from the hip, in bursts of `burst_near_sec` up to `near_range` (9 m) down to `burst_far_sec` from `far_range` (24 m) on, with `burst_pause_sec` between them (shorter when near). The
+  scales of the sights do not touch it; its falloff does. Closer than `advance_range` a bot goes on to its `preferred_range`.
 - Sidearm from the map (any that is not in the loadout): comes before the machine gun for enemies between `sidearm_min_range` and `sidearm_max_range`, until its magazine is
   empty or the enemy is nearer than `sidearm_give_up_range`; out of a fight it is reloaded first. Shots are never closer together than its `fire_interval`. Aim error and
   `head_aim_chance` are those of every gun: about 3 % of the shots are head hits, as with the default pistol.
