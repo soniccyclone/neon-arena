@@ -295,7 +295,7 @@ class Grabber extends Node:
 
 	## Ann's second blow is a lunge. How far she went as everybody sees it, and the longest step from one tick to the next.
 	func _watch_lunge(start: float) -> void:
-		if Game.time_elapsed < start + 0.6 or Game.time_elapsed > start + 1.6:
+		if Game.time_elapsed < start + 0.6 or Game.time_elapsed > start + 1.4: # Later she goes to the rifle.
 			return
 		for c: Character in session.by_seat.values():
 			if c.display_name == "Ann":
