@@ -363,3 +363,46 @@ Exported release builds on the desktop, of 1.1 ms for a tick and the scripts of 
 ## Gone
 
 `TickCost`, `tools/tick_profile.gd` and `tools/tick_probe.gd`: `--perf-run --perf-levels=detail,queries` says the same and more, in an exported dev build too. The old one could time every single function; this one times what has a zone.
+
+# Hitches: the first tick and the first shot (ticket #105)
+
+Two freezes came back in every one of the laptop's runs. Both were work that was done the moment it was first needed. It is now done behind the loading screen. What a match plays like is the same: `--perf-run=8 --perf-seed=1` has the
+fingerprint `e7dba9fb` after 512 ticks before and after.
+
+## The first tick: 1.6 s (found by measuring)
+
+A seeded match does not begin before the bots' chart of the ground is there, so that it goes the same way every time. The chart was only begun at the end of the countdown, in the same tick that then waited for it. So
+this freeze was in performance runs and tours **only**. A match somebody plays never waited: the chart was made beside it, on another core, while the bots already ran. What such a match did have in its first tick was the work around it on the game's own thread
+(93 ms for that frame in one of the laptop's older, played matches, 69 of them in the tick).
+
+- The chart is begun when the level is there, before anybody is placed. A seeded match waits for it behind the loading screen. Others do not wait; the chart is ready during the countdown.
+- What bots gather about the map besides (cover, vantage points) is gathered in the countdown, not in the tick in which they start.
+
+Headless on the desktop, 3 runs each, `--perf-run=8 --perf-seed=1`:
+
+| | before | after |
+|---|---|---|
+| the tick in which the match begins, ms | 758.9, 751.1, 740.5 | 2.9, 3.5, 2.8 |
+| longest frame of the first 5 s, ms | 765.7, 758.0, 747.3 | 12.4, 14.1, 12.6 (the first one of all) |
+| frames over 33 ms in the first 5 s | 1, 1, 1 | 0, 0, 0 |
+| longest frame afterwards, ms | 8.4, 8.3, 8.5 | 8.1, 8.4, 9.0 |
+| loading this seeded match, s | 0.1 | 0.8 (the wait has moved here) |
+| loading a match that is played (no seed), ms | 34 to 38, the first one 50 to 51 | 36 to 42, the first one 53 to 60 |
+
+## The first shot: 50 to 120 ms (found by reading, not measured)
+
+Without a window nothing is drawn, so the following comes from the laptop's reports, our code and the source of Godot 4.7.1 (`drivers/gles3/shader_gles3.cpp` and `.h`, `particles_storage.cpp`, `rasterizer_gles3.cpp`).
+
+- The laptop's reports put all of the time in `draw`, in the frames right after the first shot.
+- A shader of the Compatibility renderer is got ready when something is first drawn with it, on the spot, and the frame waits (`_version_bind_shader`).
+- The cache on the disk saves compiling from source, not that wait. At the first use the file is read, and **every** version in it is handed to the driver: the four that Godot always makes, and each one
+  that was ever needed for some fog or light. What the driver still does at the first real draw comes on top. That is why the freeze came in every run although the cache was there.
+- The first shot of a match shows several shaders at once that nothing has worn so far: the tracer, the glow of the muzzle flash in the world and that of the own gun, and the sparks, which need two, one to be drawn and one that moves them. The volt
+  rifle adds its lightning. A hammer adds the shockwave, a fall into the sea the drops. Meshes and pictures are not it: those are handed over when they are loaded.
+- Of the 70 ms at `heavy_pistol in hand` the cause is not known. All guns wear the same two shaders, which the SMG has shown before. It may be something else that was first seen then.
+
+Everything is now drawn once while loading (`WarmUp`, see `docs/ARCHITECTURE.md`, Loading). The same way is recommended by Godot's manual for this renderer, which has no ubershaders and no compiling ahead ("Reducing stutter from shader (pipeline)
+compilations"). Unreal's older shader cache could draw recorded states ahead, and its newer one prepares them when something is loaded [summary]. We draw without showing the picture (`RenderingServer.force_draw(false)`), so there is nothing to
+cover up and no tick goes by.
+
+The switch `draw_ahead` (on) turns this off, to compare on one and the same build: `--perf-off=draw_ahead`. It changes nothing about how a match goes. The report says how long it took, in the line "loading the match".

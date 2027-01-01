@@ -185,6 +185,9 @@ def compare_grabs(found):
     for name in ("Ann", "Ben", "Cid"):
         check(found[name].get("health") == hal["health"] and len(hal["health"]) == 1, f"{name} sees the same health on the map" + (", though he came late" if name == "Cid" else ""))
     check(ben.get("thrown", 0) > 2, f"her hammer threw Ben {ben.get('thrown', 0):.1f} m in half a second")
+    check(len(ann.get("lunges", [])) == 1 and ann["lunges"][0] > 2, f"the second time she lunged at him, not the first: {ann.get('lunges')} m")
+    seen = {n: (found[n].get("lunge", 0), found[n].get("lunge_step", 9)) for n in ("Ann", "Hal", "Ben", "Cid")}
+    check(all(abs(far - seen["Ann"][0]) < 0.25 and step < 1.0 for far, step in seen.values()), f"everybody saw her go as far, without a jump (m, longest step): {seen}")
     check([k[:3] for k in hal["kills"]] == [["Ann", "Ben", "hammer"]] * 2, f"his fall into the sea is her kill, and so is the blow: {hal['kills']}")
     check(ann["kills"] == hal["kills"] and ann["table"] == hal["table"], "the same on her machine")
     check(ann.get("rifle") == [3, 1], f"she took the rifle he left, with its rounds {ann.get('rifle')}")

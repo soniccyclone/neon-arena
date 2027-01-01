@@ -456,6 +456,75 @@ func test_client_claims_what_it_hits() -> void:
 	await _stop()
 
 
+func test_client_lunges_and_claims_the_blow() -> void:
+	var hammer: WeaponDef = preload("res://game/weapons/defs/hammer.tres")
+	await _start_client()
+	var me: Character = _session.player
+	var hal: Character = _session.by_seat[0]
+	step([hal], 2)
+	me.weapons.take(hammer, 5, 0)
+	equip(me, &"hammer")
+	me.end_spawn_protection()
+	me.global_position = Vector3(0, 30, 3.7)
+	me.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	aim(me, hal.get_aim_point())
+	Net._outbox.clear()
+	var lunges: Array[Character] = []
+	me.lunged.connect(func(target: Character, _distance: float) -> void: lunges.append(target))
+	me.intent.fire_pressed = true
+	step([me], ceili(hammer.melee_hit_delay / DT) + 1)
+	check(lunges == [hal] and me.global_position.z < 1.5, "at somebody whom another machine moves: %s" % me.global_position)
+	var actions: Array = []
+	var claims: Array[NetMessages.Claim] = []
+	for bytes: PackedByteArray in Net._outbox:
+		if NetCodec.get_kind(bytes) == NetCodec.Kind.ACTION:
+			actions.append(NetMessages.Action.unpack(bytes).what)
+		elif NetCodec.get_kind(bytes) == NetCodec.Kind.CLAIM:
+			claims.append(NetMessages.Claim.unpack(bytes))
+	claims = claims.filter(func(claim: NetMessages.Claim) -> bool: return claim.victim == 0) # The wave reaches Ben too.
+	check(actions == [Act.SWUNG, Act.LANDED, Act.SHOCKWAVE], "a swing, a blow and a wave, as ever: %s" % [actions])
+	check(claims.size() == 1 and claims[0].weapon == &"hammer" and claims[0].amount == 100.0, "and the claim")
+	await _stop()
+
+
+## The shooter's machine works the falloff out, the host takes its word for it.
+func test_claim_carries_the_falloff_and_the_host_agrees() -> void:
+	var claims: Array[NetMessages.Claim] = []
+	await _start_client()
+	var me: Character = _session.player
+	var hal: Character = _session.by_seat[0]
+	step([hal], 2)
+	step([me], seconds(me.weapons.current.def.draw_time) + 1)
+	make_precise(me)
+	var def: WeaponDef = me.weapons.current.def
+	for metres: float in [10.0, 25.0, 45.0]:
+		me.global_position = Vector3(0, 30, metres)
+		me.velocity = Vector3.ZERO
+		await get_tree().physics_frame
+		aim(me, hal.get_aim_point())
+		Net._outbox.clear()
+		me.intent.fire = true
+		step([me], 1)
+		me.intent.fire = false
+		var sent: Array[PackedByteArray] = _of_kind(Net._outbox, NetCodec.Kind.CLAIM)
+		check(sent.size() == 1, "%.0f m: a hit" % metres)
+		if sent.size() == 1:
+			claims.append(NetMessages.Claim.unpack(sent[0]))
+			check_near(claims[-1].amount, def.get_damage_at(me.get_eye_position().distance_to(claims[-1].at)), 0.001, "%.0f m: claimed" % metres)
+		step([me], seconds(def.fire_interval) + 1)
+	await _stop()
+	check(claims.size() == 3 and claims[0].amount == 12.0 and claims[1].amount < 9.5 and is_equal_approx(claims[2].amount, 4.8), "less with the distance")
+	await _start_host()
+	var ann: Character = _join_host("Ann", 1)
+	_session.player.end_spawn_protection()
+	for claim: NetMessages.Claim in claims:
+		var before: float = _session.player.health
+		_tell(_claim(_session.player, claim.amount), ann.seat)
+		check_near(before - _session.player.health, claim.amount, 0.001, "the host takes off what was claimed")
+	await _stop()
+
+
 ## A client with its pause menu open, in the real App: hurt, killed, respawned, and the menu stays.
 func test_paused_client_is_killed() -> void:
 	var app: App = (load("res://game/match/app.tscn") as PackedScene).instantiate() as App

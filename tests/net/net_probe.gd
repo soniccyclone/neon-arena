@@ -220,6 +220,8 @@ class Grabber extends Node:
 	var _asked_at: float = -1.0
 	var _home: Transform3D
 	var _thrown_from: Vector3 = Vector3.INF
+	var _lunge_from: Vector3 = Vector3.INF
+	var _lunge_at: Vector3 = Vector3.INF
 
 	func _init() -> void:
 		process_physics_priority = -10
@@ -233,6 +235,7 @@ class Grabber extends Node:
 		report.answer_ms = []
 		var places: Array[Node] = get_tree().get_nodes_in_group("spawn_team1")
 		_home = (places[0] as Node3D).global_transform
+		_me.lunged.connect(func(_target: Character, distance: float) -> void: report.lunges = report.get("lunges", []) + [snappedf(distance, 0.01)])
 		_me.knocked_back.connect(func(_by: Character) -> void: _thrown_from = _me.global_position)
 
 	## True once, when the clock gets there.
@@ -255,6 +258,7 @@ class Grabber extends Node:
 		if Game.state != Game.MatchState.PLAYING:
 			return
 		_share_health()
+		_watch_lunge(FIRST_SEC + EACH_SEC * _pads.size() + 0.5 + 4.0)
 		if _me.display_name not in ["Ann", "Ben"]:
 			return
 		var ann: bool = _me.display_name == "Ann"
@@ -295,6 +299,20 @@ class Grabber extends Node:
 		if _at(HEALTH_SEC + 1.3):
 			report.health_now = snappedf(_me.health, 0.01)
 
+	## Ann's second blow is a lunge. How far she went as everybody sees it, and the longest step from one tick to the next.
+	func _watch_lunge(start: float) -> void:
+		if Game.time_elapsed < start + 0.6 or Game.time_elapsed > start + 1.4: # Later she goes to the rifle.
+			return
+		for c: Character in session.by_seat.values():
+			if c.display_name == "Ann":
+				if not _lunge_from.is_finite():
+					_lunge_from = c.global_position
+					_lunge_at = _lunge_from
+				report.lunge = snappedf(maxf(report.get("lunge", 0.0), c.global_position.distance_to(_lunge_from)), 0.01)
+				report.lunge_step = snappedf(maxf(report.get("lunge_step", 0.0), c.global_position.distance_to(_lunge_at)), 0.01)
+				_lunge_at = c.global_position
+
+	## Ann throws Ben with the hammer, from farther off than it lunges, then lunges at him and hits.
 	func _fight(ann: bool, from: float) -> void:
 		var ahead: Vector3 = -_home.basis.z
 		_me.intent.fire = false
@@ -307,7 +325,7 @@ class Grabber extends Node:
 					_me.weapons.equip(&"hammer")
 				else:
 					_me.weapons.take(SNIPER, 3, 1)
-				var away: float = 0.0 if ann else 3.0 - 1.8 * turn
+				var away: float = 0.0 if ann else 5.0 - 1.6 * turn
 				_put(_home.origin + ahead * away + Vector3.UP * 0.1, _home.origin + ahead * 6.0 + Vector3.UP * 1.5)
 			if ann:
 				_me.intent.fire = _me.intent.fire or (Game.time_elapsed > start + 0.8 and Game.time_elapsed < start + 0.9)

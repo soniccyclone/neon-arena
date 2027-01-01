@@ -240,15 +240,20 @@ func _build_look() -> void:
 	_look.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_look.position.y = REACH.dropped_hover_height
 	add_child(_look)
-	var cross: MeshInstance3D = MeshInstance3D.new()
-	cross.mesh = _get_mesh(tier)
+	var cross: MeshInstance3D = make_cross(tier)
 	_look.add_child(cross)
-	CheapMaterials.apply_lit(cross, tuning.get_color(tier))
 	var halo: MeshInstance3D = Fx.make_halo(tuning.get_size(tier) * tuning.halo_scale, Color(tuning.get_color(tier), tuning.halo_strength))
 	(halo.material_override as ShaderMaterial).set_shader_parameter(&"pull_metres", 0.0)
 	_look.add_child(halo)
 	for part: GeometryInstance3D in [cross, halo]:
 		part.visibility_range_end = REACH.dropped_visible_range
+
+
+static func make_cross(of: Tier) -> MeshInstance3D:
+	var cross: MeshInstance3D = MeshInstance3D.new()
+	cross.mesh = _get_mesh(of)
+	CheapMaterials.apply_lit(cross, tuning.get_color(of))
+	return cross
 
 
 ## A neon cross set into a dark one, which gives it an outline against bright walls. Made once per tier.

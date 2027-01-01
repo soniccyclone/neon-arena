@@ -69,6 +69,7 @@ func test_thrown_in_by_the_hammer() -> void:
 		var score: int = Game.scores[0]
 		enemy.set_physics_process(true)
 		c.set_physics_process(true)
+		c.intent.pitch = -1.2 # At the ground: aimed at somebody this near it would be a lunge and a kill.
 		c.intent.fire_pressed = true
 		await _until_dead(enemy)
 		check(reports.size() == 1 and reports[0] == [c, enemy, &"hammer"], "%s: %s" % [edge, reports])

@@ -28,6 +28,7 @@ void NeonMotor::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("run", "delta"), &NeonMotor::run);
 	ClassDB::bind_method(D_METHOD("tick_dead", "delta"), &NeonMotor::tick_dead);
 	ClassDB::bind_method(D_METHOD("knock_back", "impulse"), &NeonMotor::knock_back);
+	ClassDB::bind_method(D_METHOD("lunge", "surge", "ticks"), &NeonMotor::lunge);
 	ClassDB::bind_method(D_METHOD("reset"), &NeonMotor::reset);
 	ClassDB::bind_method(D_METHOD("wake"), &NeonMotor::wake);
 	ClassDB::bind_method(D_METHOD("set_refill_wait", "value"), &NeonMotor::set_refill_wait);
@@ -139,11 +140,12 @@ PackedFloat64Array NeonMotor::get_state() const {
 			stamina, refill_wait, double(exhausted), //
 			double(slide_active), slide_time, slide_cooldown, double(slide_requested), double(crouch_was_held), //
 			double(dodge_active), dodge_progress, since_end, entry_speed, exit_speed, roll_speed, double(flew), double(roll_ticks), double(roll_tick),
-			dodge_direction.x, dodge_direction.y, dodge_direction.z, double(cut_short), double(wants_sprint) });
+			dodge_direction.x, dodge_direction.y, dodge_direction.z, double(cut_short), double(wants_sprint), //
+			surge.x, surge.y, surge.z, double(surge_left) });
 }
 
 void NeonMotor::set_state(const PackedFloat64Array &state) {
-	ERR_FAIL_COND(state.size() != 34);
+	ERR_FAIL_COND(state.size() != 38);
 	const double *at = state.ptr();
 	jump_was_held = *at++ != 0.0;
 	jump_buffer = *at++;
@@ -178,6 +180,8 @@ void NeonMotor::set_state(const PackedFloat64Array &state) {
 	at += 3;
 	cut_short = *at++ != 0.0;
 	wants_sprint = *at++ != 0.0;
+	surge = Vector3(at[0], at[1], at[2]);
+	surge_left = int64_t(at[3]);
 }
 
 void NeonMotor::show_sprinting(bool value) {
@@ -212,6 +216,7 @@ void NeonMotor::reset() {
 	launched = false;
 	thrown_limit = 0.0;
 	throw_left = 0.0;
+	surge_left = 0;
 	still_moves = 0;
 	wants_sprint = false; // As a respawn leaves it. After this it is only told when it changes.
 	show("wants_sprint", false);
@@ -222,8 +227,14 @@ void NeonMotor::reset() {
 	dodge_reset();
 }
 
+void NeonMotor::lunge(const Vector3 &p_surge, int64_t p_ticks) {
+	surge = p_surge;
+	surge_left = p_ticks;
+}
+
 void NeonMotor::knock_back(const Vector3 &impulse) {
 	refresh();
+	surge_left = 0;
 	slide_set_active(false);
 	slide_requested = false;
 	dodge_cancel(tuning.run_speed);
@@ -333,7 +344,11 @@ double NeonMotor::tick(const Vector2 &p_move, double p_yaw, bool p_jump, bool p_
 		throw_left = MAX(0.0, throw_left - delta);
 	}
 	clamp_velocity();
-	step(grounded, delta);
+	if (surge_left > 0) {
+		step_lunging(grounded, delta);
+	} else {
+		step(grounded, delta);
+	}
 	show_sprinting((grounded ? fast : sprinting) && get_horizontal_speed() > tuning.run_speed + SPRINT_MARGIN);
 	stamina_tick(sprinting && grounded, delta);
 	return stamina;

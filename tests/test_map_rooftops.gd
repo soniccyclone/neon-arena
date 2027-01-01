@@ -276,6 +276,7 @@ func test_a_throw_over_the_edge_is_a_kill() -> void:
 	step([c], seconds(hammer.draw_time) + 1)
 	var enemy: Character = spawn(Vector3(-26.0, 4.05, 31.0), 1)
 	Game.start_match()
+	c.intent.pitch = -1.2 # At the ground: aimed at somebody this near it would be a lunge and a kill.
 	c.intent.fire_pressed = true
 	step([c], ceili(hammer.melee_hit_delay / DT) + 1)
 	check(enemy.alive and enemy.knocked_by == c, "thrown, not yet dead")
@@ -328,6 +329,7 @@ func test_bots_are_thrown_off() -> void:
 	var bot: Character = _make_bot(Vector3(-26.0, 4.05, 31.0)).character
 	await _frames(2)
 	bot.global_position = Vector3(-26.0, 4.05, 31.0)
+	c.intent.pitch = -1.2 # At the ground: aimed at somebody this near it would be a lunge and a kill.
 	c.intent.fire_pressed = true
 	step([c], ceili(hammer.melee_hit_delay / DT) + 1)
 	await _frames(seconds(3.0))

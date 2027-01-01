@@ -25,6 +25,8 @@ const MAX_DIVE: float = 0.2
 const REST_AFTER: int = 2
 const REST_ALONE: float = 1.6
 const REST_TICKS: int = 32
+## Speed that something in the way has taken, m/s: more than rounding makes.
+const LOST: float = 0.001
 
 ## Set by `Perf`, see there.
 static var perf_deep: bool = false
@@ -49,6 +51,9 @@ var _thrown_limit: float = 0.0
 var _throw_dir: Vector3 = Vector3.ZERO
 var _throw_speed: float = 0.0
 var _throw_left: float = 0.0
+## The lunge of a swing: speed on top of the body's own, and for how many more moves (`lunge`).
+var _surge: Vector3 = Vector3.ZERO
+var _surge_left: int = 0
 ## Moves in a row that changed nothing, where, and the ticks since that were spared.
 var _still_moves: int = 0
 var _still_at: Transform3D = Transform3D.IDENTITY
@@ -108,7 +113,8 @@ func _get_state() -> PackedFloat64Array:
 			_still_moves, _rested, stamina.value, stamina._refill_wait, stamina.exhausted,
 			_slide.active, _slide._time, _slide._cooldown, _slide._requested, _slide._crouch_was_held,
 			dodge.active, dodge.progress, dodge._since_end, dodge._entry_speed, dodge._exit_speed, dodge._speed, dodge._flew, dodge._ticks, dodge._tick,
-			way.x, way.y, way.z, _body.dodge_cut_short, _body.wants_sprint]
+			way.x, way.y, way.z, _body.dodge_cut_short, _body.wants_sprint,
+			_surge.x, _surge.y, _surge.z, _surge_left]
 
 
 ## Brings the variables of the scripts up to date, for tests and for changing over. Returns itself.
@@ -139,6 +145,8 @@ func show() -> CharacterMotor:
 	dodge._flew = state[26] != 0.0
 	dodge._ticks = int(state[27])
 	dodge._tick = int(state[28])
+	_surge = Vector3(state[34], state[35], state[36])
+	_surge_left = int(state[37])
 	return self
 
 
@@ -152,6 +160,7 @@ func reset() -> void:
 	_launched = false
 	_thrown_limit = 0.0
 	_throw_left = 0.0
+	_surge_left = 0
 	_still_moves = 0
 	_slide.reset()
 	dodge.reset()
@@ -164,12 +173,24 @@ func wake() -> void:
 		_fast.wake()
 
 
+## For the next `ticks` moves the body goes `surge` (m/s) faster than it would. That is laid over its own speed and never mixed with it: walking, steering,
+## friction, the speed limit, a jump, a slide, a roll go on underneath as if there were no lunge, and `velocity` between two ticks is the body's own.
+## So a lunge cannot cost speed or cut anything short, and leaves nothing behind that could be saved up. 0 ends it; so do a throw, a death and a new life.
+func lunge(surge: Vector3, ticks: int) -> void:
+	if _fast != null:
+		_fast.lunge(surge, ticks)
+		return
+	_surge = surge
+	_surge_left = ticks
+
+
 ## Takes the body off the ground. From there on it has its normal air control, dodges included, which for a moment
 ## can bend and speed up the throw but not brake it.
 func knock_back(impulse: Vector3) -> void:
 	if _fast != null:
 		_fast.knock_back(impulse)
 		return
+	_surge_left = 0
 	_slide.cancel()
 	dodge.cancel(_tuning.run_speed)
 	var flat: Vector3 = Vector3(_body.get_velocity().x, 0.0, _body.get_velocity().z)
@@ -253,7 +274,10 @@ func tick(intent: CharacterIntent, delta: float) -> void:
 	if _throw_left > 0.0:
 		_throw_left = maxf(0.0, _throw_left - delta)
 	_clamp_velocity()
-	_move(grounded, delta)
+	if _surge_left > 0:
+		_move_lunging(grounded, delta)
+	else:
+		_move(grounded, delta)
 	# `sprinting` goes by the speed really reached, so pushing against a wall is not a sprint; in the air it stays as it was at take-off
 	# (a slide can start on landing). Stamina pays for the act of sprinting on the ground only: never for speed, and never in the air,
 	# where it refills as usual.
@@ -402,6 +426,38 @@ func _move(grounded: bool, delta: float) -> void:
 		body.landed.emit(-velocity_before.y)
 	else:
 		body.velocity.y -= _tuning.gravity * delta * 0.5
+
+
+## `_move` with the lunge on top: walls, steps, ledges and other bodies are met as by anybody that fast. On the ground only the flat part counts.
+## Afterwards the body has its own speed again, less what stood in the way of that.
+func _move_lunging(grounded: bool, delta: float) -> void:
+	_surge_left -= 1
+	var own: Vector3 = _body.get_velocity()
+	var extra: Vector3 = _surge
+	if grounded:
+		extra.y = 0.0
+	_body.set_velocity(own + extra)
+	_move(grounded, delta)
+	var now: Vector3 = _body.get_velocity()
+	var free: Vector3 = own + extra
+	if not grounded and not _body.is_on_floor():
+		var fall: float = _tuning.gravity * delta * 0.5
+		own.y -= fall
+		free.y -= fall
+	var lost: Vector2 = Vector2(now.x - free.x, now.z - free.z)
+	if lost.length() > LOST:
+		var wall: Vector2 = lost.normalized()
+		var into: float = Vector2(own.x, own.z).dot(wall)
+		if into < 0.0:
+			own.x -= wall.x * into
+			own.z -= wall.y * into
+	if _body.is_on_floor():
+		own.y = now.y
+	else:
+		var lift: float = now.y - free.y
+		if absf(lift) > LOST and lift * own.y < 0.0:
+			own.y = move_toward(own.y, 0.0, absf(lift))
+	_body.set_velocity(own)
 
 
 ## The last moves left the body exactly where it was, without speed and on the same floor, and nothing has changed since: another one would do so again.

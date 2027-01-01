@@ -1,7 +1,7 @@
 {
 	"title": "Hammer: the throw wins",
 	"notes": [
-		"Two bots run at you and never let go of the key. Smash when they are 3 to 7 m away: they fly back 2.5 to 6 m, then come again.",
+		"Two bots run at you and never let go of the key. Smash when they are 5 to 7 m away (nearer is a lunge): they fly back 2.5 to 6 m, then come again.",
 		"Then walk down the lane to the Smasher (32 m), who swings every 2 s, and hold {move_forward} into the blast: you fly back too.",
 		"In the air strafe keys bend the flight, a dodge sideways adds to it, one back at the hammer does not stop it. You are in god mode."
 	],

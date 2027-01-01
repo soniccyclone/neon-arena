@@ -26,6 +26,8 @@ signal ammo_picked_up(weapon: WeaponInstance, rounds: int)
 signal fired(weapon: WeaponInstance, shot: ShotResult)
 signal dry_fired(weapon: WeaponInstance)
 signal melee_swung(weapon: WeaponInstance)
+## A swing aimed at `target` begins with a surge towards them, so many metres on top of its own movement (`WeaponDef.lunge_distance`). Right after `melee_swung`.
+signal lunged(target: Character, distance: float)
 ## Once per victim, or once for a wall.
 signal melee_landed(weapon: WeaponInstance, shot: ShotResult)
 ## A swing came down and its shockwave threw `victims` (not those that the swing itself hit).
@@ -269,6 +271,11 @@ func apply_knockback(impulse: Vector3, by: Character = null, weapon_id: StringNa
 		_knock_grounded = 0.0
 	_motor.knock_back(impulse)
 	knocked_back.emit(by)
+
+
+## Moves this much faster for the next `ticks` moves, on top of whatever it does (`CharacterMotor.lunge`).
+func lunge(surge: Vector3, ticks: int) -> void:
+	_motor.lunge(surge, ticks)
 
 
 ## Death by the level (the sea, a pit). Counts for whoever threw the character there.

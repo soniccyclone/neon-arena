@@ -152,6 +152,10 @@ func _is_time_to_smash(def: WeaponDef, target: BotContact) -> bool:
 	var aligned: bool = to.length() < 0.6 or facing.angle_to(to) < deg_to_rad(def.melee_arc_deg) * 0.5
 	if aligned and to.length() < def.melee_range:
 		return true
+	# By the rule for everybody: it lunges if this enemy is under its crosshair. The rough look first, so that it asks for the exact one only then.
+	if aligned and def.lunge_distance > 0.0 and to.length() < def.lunge_reach + def.melee_range \
+			and me.weapons.find_lunge_target(def) == target.who:
+		return true
 	return _brain.now - _hammer_since > _brain.tuning.hammer_patience_sec \
 			and (to - facing * def.shockwave_ahead).length() < def.shockwave_radius * _brain.tuning.hammer_wave_share
 

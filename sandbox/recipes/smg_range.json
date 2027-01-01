@@ -1,0 +1,16 @@
+{
+	"title": "Machine gun at 10, 25 and 45 m",
+	"notes": [
+		"At each dummy: hold the trigger for a whole magazine, then fire bursts of 3 to 5 with a short pause. Both from the hip and in the sights ({aim}). Body hits to kill: 9 at 10 m, 11 at 25, 21 at 45; before the change 9, 9 and 11.",
+		"10 m should feel as before. At 25 and 45 m aimed bursts still group tightly, but a held trigger in the sights now opens up, and a hit at 45 m does 4.8 in place of 9.1.",
+		"Console: `smg_old` switches the machine gun to its old numbers and back on the spot, `damage_reset` clears the counts over the dummies. The dead return after 1.5 s."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "weapons": [{"id": "smg", "magazine": 40, "reserve": 2000}, "pistol", "katana"], "hold": "smg"},
+	"bots": [
+		{"name": "Dummy 10", "at": [-1.5, 0, -9.89], "directives": {"dummy": true}},
+		{"name": "Dummy 25", "at": [1.5, 0, -24.95], "avatar": "female", "directives": {"dummy": true}},
+		{"name": "Dummy 45", "at": [0, 0, -45], "directives": {"dummy": true}}
+	],
+	"world": {"respawn_delay_sec": 1.5},
+	"overlays": {"show_damage_numbers": true, "show_distance": true}
+}

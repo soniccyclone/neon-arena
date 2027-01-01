@@ -31,10 +31,38 @@ var _task: int = -1
 var _made: Array = []
 ## Raised when nobody wants the chart any more: a match that is left right after its start must not wait for it.
 var _enough: Semaphore = Semaphore.new()
+## Of which region this is the chart.
+var _region: int = 0
+
+## The chart that `begin` has begun last, for as long as a match holds it.
+static var _begun: WeakRef = null
 
 
-## Begins to chart the navmesh of `region` and the floors around it.
+## While a match is loading: begins to chart `level`, so that the bots have it when they start. Hold on to the answer. Null if the level has no region, or
+## more than one.
+static func begin(level: Node) -> BotGround:
+	var regions: Array[Node] = level.find_children("*", "NavigationRegion3D", true, false).filter(
+			func(r: NavigationRegion3D) -> bool: return r.navigation_mesh != null)
+	if regions.size() != 1:
+		return null
+	var ground: BotGround = BotGround.new()
+	ground.survey(regions[0])
+	_begun = weakref(ground)
+	return ground
+
+
+## The chart that was begun while loading, or an empty one.
+static func get_begun() -> BotGround:
+	var ground: BotGround = _begun.get_ref() as BotGround if _begun != null else null
+	return ground if ground != null else BotGround.new()
+
+
+## Begins to chart the navmesh of `region` and the floors around it, unless that has been done.
 func survey(region: NavigationRegion3D) -> void:
+	if _region == region.get_instance_id():
+		return
+	_forget()
+	_region = region.get_instance_id()
 	var mesh: NavigationMesh = region.navigation_mesh
 	var polygons: Array[PackedInt32Array] = []
 	for i: int in mesh.get_polygon_count():
@@ -43,9 +71,20 @@ func survey(region: NavigationRegion3D) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and _task >= 0:
+	if what == NOTIFICATION_PREDELETE and _task >= 0: # Too late to call anything of its own.
 		_enough.post()
 		WorkerThreadPool.wait_for_task_completion(_task)
+
+
+## Of another map: what is there, and what is being made.
+func _forget() -> void:
+	if _task >= 0:
+		_enough.post()
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		_enough = Semaphore.new()
+		_made = []
+	_width = 0
 
 
 ## Whether the chart is there. Waits for it if `now`.

@@ -77,6 +77,8 @@ const SIGHT_GAP: float = 0.0022
 @export_range(1.0, 8.0) var aim_zoom: float = 1.3
 ## Times the whole spread cone.
 @export_range(0.0, 1.0) var aim_spread_scale: float = 0.45
+## Times the part of the cone that shots have built up (`spread_per_shot`), in place of `aim_spread_scale`. Below 0 = the same as that.
+@export var aim_bloom_scale: float = -1.0
 ## Added to the cone in the sights and not scaled: at full run speed (by actual speed), and in the air.
 @export var aim_spread_moving: float = 0.0
 @export var aim_spread_airborne: float = 0.0
@@ -110,6 +112,16 @@ const SIGHT_GAP: float = 0.0022
 @export var melee_hit_delay: float = 0.09
 ## Everyone the swing itself hits dies, whatever their health.
 @export var melee_lethal: bool = false
+
+@export_group("Lunge")
+## A swing aimed at an enemy (their body under the crosshair, in sight, within `lunge_reach`) begins with a surge of up to this many metres towards
+## them, on top of the wielder's own movement and over by the time the swing lands. Less if they are nearer: it ends where the two would touch.
+## 0 = none. It costs no stamina; without a charge there is no swing and so no lunge.
+@export var lunge_distance: float = 0.0
+## From the eye along the crosshair to their body, metres.
+@export var lunge_reach: float = 4.0
+## How far beside their body the crosshair may pass, metres. 0 = exactly on it, as for a bullet without spread.
+@export var lunge_tolerance: float = 0.0
 
 @export_group("Shockwave")
 ## Metres. 0 = none. Released at the moment a swing lands, hit or miss, at a point on the ground in front of the wielder. It

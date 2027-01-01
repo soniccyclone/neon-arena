@@ -72,6 +72,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	HealthDrop.mode = HealthDrop.Mode.USUAL
+	SandboxHammer.reset()
+	SandboxSmg.use_old(false)
 
 
 func _physics_process(_delta: float) -> void:
@@ -274,6 +276,8 @@ func _clear() -> void:
 	bots.remove_all()
 	remove_pickups()
 	HealthDrop.mode = HealthDrop.Mode.USUAL
+	SandboxHammer.reset()
+	SandboxSmg.use_old(false)
 	freecam.active = false
 	clock.frozen = false
 	clock.time_scale = 1.0

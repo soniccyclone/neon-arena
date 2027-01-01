@@ -128,6 +128,7 @@ The game also pauses when its window loses focus (a net match goes on, with the 
 ## What is in it
 
 - Three weapon slots, primary, secondary and melee, with one weapon in each. Everyone starts with machine gun, pistol and katana
+- The machine gun is best up close: full damage to 15 m, 40 % of it from 40 m on. At a distance fire short bursts in the sights; held down it scatters there too
 - A sniper rifle floats over a pad at two places on the map. It is a primary weapon: E swaps the machine gun for it. One shot to the
   head or two to the body kill, scoped and standing still it hits exactly where you look, and it has 12 rounds. The pad has a new one 30 s later
 - A volt rifle floats over a pad in each team's yard. It is a primary weapon too: a single-shot rifle with iron sights that shoots lightning, faster than the sniper rifle. One shot to the head kills
@@ -138,8 +139,8 @@ The game also pauses when its window loses focus (a net match goes on, with the 
 - A heavy pistol, the BREAKER, floats over the pad in the village street, between the well and the stacked crates, and over two pads in each team's yard, at its south and north exits. It is a secondary weapon: E swaps the pistol
   for it. It is as accurate as the pistol and hits much harder: one shot to the head kills up to about 30 m, three to the body up to 44 m. But it has only 7 rounds in the magazine
   and 21 more, and fires more slowly. A pad has a new one 30 s later
-- A shock hammer floats over the pad on the harbour quay. It is a melee weapon: E swaps the katana for it. The swing lands about 0.18 s after the
-  click and kills whoever is right in front; the shockwave around the impact takes a third of full health off every enemy within 7.5 m in the open and
+- A shock hammer floats over the pad on the harbour quay. It is a melee weapon: E swaps the katana for it. The swing lands about 0.12 s after the
+  click and kills everybody in front within 2.2 m; the next is ready after 0.7 s. With the crosshair on an enemy within about 4 m you lunge at them, up to 3 m, on top of whatever you are doing (running, sliding, dodging, in the air), at no stamina; the shockwave around the impact takes a third of full health off every enemy within 7.5 m in the open and
   throws them away. It has 5 charges, one per swing that comes down, hit or miss; switching weapons before the impact saves it.
   After the last one it burns out, but stays in its slot like an empty gun: walk over another hammer to charge it, or swap it for a katana. The pad has a new one 45 s later
 - Whoever dies drops both guns with the rounds left in them, a hammer with its charges, and about one time in three the katana, for 20 s. Walk over a gun you carry too to take its rounds
@@ -155,7 +156,7 @@ Tuning files are `.tres` resources: open them in the Godot inspector, where each
 | Bots: aim, reaction, aggression, how often they push and jump over cover | `game/bots/bot_tuning.tres` |
 | Weapons: damage, rate, spread, recoil, ammo, position on screen, iron sights (zoom, spread, walking speed, raise and lower time) | `game/weapons/defs/*.tres` |
 | Weapons on the ground: time until a pad has the next one, how long dropped ones lie there and how many at most, reach, how long you cannot take back the one you just swapped away, whether it goes straight into the hands, look | `game/pickups/pickup_tuning.tres` |
-| Hammer: reach, damage, shockwave radius and damage, how hard it throws, charges | `game/weapons/defs/hammer.tres` |
+| Hammer: reach, arc, time to the blow and to the next swing, lunge, damage, shockwave radius and damage, how hard it throws, charges | `game/weapons/defs/hammer.tres` |
 | Health that the killed leave: how much each size heals, how likely each is, how much the victim's kills and deaths matter, how long it lies there, look, and `enabled` to turn it off | `game/pickups/health_drop_tuning.tres` |
 | How often a weapon drops when its owner dies | `death_drop_chance` in `game/weapons/defs/*.tres` (katana 0.35, all others 1) |
 | Which weapon floats where, and how long until the next one | `pickups` and `pickup_respawn_sec` on the root of `game/maps/arena/arena.tscn` and `game/maps/rooftops/rooftops.tscn` |
@@ -238,7 +239,7 @@ and nothing of them exists then. They add
 In a normal match the cheats need `cheats 1` first (the menu asks); that ends with the match.
 
 A *recipe* is a saved situation: where you start, with what, which bots do what, and notes on what to try. They are the JSON files in `sandbox/recipes/`:
-`dummy_range`, `iron_sights`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `health_drops`, `weapon_juggle`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_spent`, `hammer_ledge`, `hammer_walk_in`, `katana_roll`, `controller`, `volt_rifle`, `shotgun`, `sea_edges`. Open one from the menu, or directly, also with
+`dummy_range`, `iron_sights`, `smg_range`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `health_drops`, `weapon_juggle`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_spent`, `hammer_ledge`, `hammer_walk_in`, `hammer_power`, `katana_roll`, `controller`, `volt_rifle`, `shotgun`, `sea_edges`. Open one from the menu, or directly, also with
 the developer tools off:
 
 ```
@@ -247,7 +248,7 @@ godot --path . -- --sandbox=hammer_ledge             # --sandbox alone: the empt
 
 | commands (`help <command>` explains one) | |
 |---|---|
-| you | `give`, `ammo`, `health`, `god`, `noclip`, `infinite_ammo`, `infinite_stamina`, `tp`, `reset` |
+| you | `give`, `ammo`, `health`, `god`, `noclip`, `infinite_ammo`, `infinite_stamina`, `hammer`, `smg_old`, `tp`, `reset` |
 | bots | `bot_add`, `bot_dummy`, `bot_do`, `bot_god`, `bot_kick`, `bot_list`, `directives` |
 | weapons on the ground | `pickup`, `pad`, `pickup_clear` |
 | world | `timescale`, `pause`, `step`, `freecam`, `show`, `damage_reset`, `respawn_at`, `respawn_delay` |
@@ -299,12 +300,15 @@ clients without windows on this machine and compares what they saw of each other
 
 ## Builds and releases
 
-Downloads for Windows, Linux and macOS are attached to the GitHub releases. They are made by the
-`Release` workflow (`.github/workflows/release.yml`), which only runs when started by hand: the
-"Run workflow" button on the Actions page, or `gh workflow run release.yml`. It runs the tests and
-creates a release with a normal and a dev build for each of the three systems; its options switch each part off (`-f tests=false`,
-`-f downloads=false`) or name the release (`-f tag=v0.2`). The macOS build is not signed with an
-Apple developer account.
+Downloads are attached to the GitHub releases, each as a normal and a dev build. There are two ways to make a release, both started by hand only:
+
+- **The `Release` workflow** (`.github/workflows/release.yml`), for full releases with Windows, Linux and macOS: the "Run workflow" button on the Actions page, or
+  `gh workflow run release.yml`. It runs the tests and creates the release; its options switch each part off (`-f tests=false`, `-f downloads=false`) or name the
+  release (`-f tag=v0.2`). The macOS build is not signed with an Apple developer account.
+- **`tools/release_local.sh`**, for quick Windows and Linux builds: the same steps in a podman container on the own machine, from a commit that is on GitHub. It leaves the zips in
+  `build/release-local/`; only with `--publish` does it create the release. There is no macOS download in those.
+
+[docs/HARNESS.md](docs/HARNESS.md#releases) has the details.
 
 ## Several changes at once
 

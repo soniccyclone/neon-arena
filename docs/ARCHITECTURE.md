@@ -69,7 +69,7 @@ a proportionally slower walk on the ground. Set `yaw` before calling `move_towar
 **Signals**: `damaged(amount, attacker, from_position, headshot)`, `died(killer, weapon_id, headshot)`,
 `respawned`, `health_changed(health)`, `identity_changed`, `hit_landed(victim, amount, headshot, killed)`,
 `weapon_changed(weapon, previous)`, `fired(weapon, shot)`, `dry_fired(weapon)`, `melee_swung(weapon)`,
-`melee_landed(weapon, shot)`, `weapon_picked_up(weapon)`, `ammo_picked_up(weapon, rounds)`, `reload_started(weapon)`, `reload_finished(weapon)`, `crouch_changed(crouching)`, `slide_changed(sliding)`, `dodge_changed(dodging)`,
+`melee_landed(weapon, shot)`, `weapon_picked_up(weapon)`, `ammo_picked_up(weapon, rounds)`, `reload_started(weapon)`, `reload_finished(weapon)`, `crouch_changed(crouching)`, `slide_changed(sliding)`, `dodge_changed(dodging)`, `lunged(target, distance)`,
 `jumped`, `landed(fall_speed)`, `footstep`, `shockwave_released(weapon, centre, victims)`, `knocked_back(by)`. `killer` / `attacker` may be null; `weapon` is a `WeaponInstance`.
 
 **Movement** (`CharacterMotor`): friction with stop speed, acceleration towards wish speed, air
@@ -192,10 +192,10 @@ An empty magazine reloads by itself.
 |---|---|---|---|---|---|
 | `katana` | 3 | 65 (no headshots) | | 0.45 s | |
 | `pistol` | 2 | 24 | x2.5 | 0.15 s semi | 15 / 60 |
-| `smg` | 1 | 12 | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
+| `smg` | 1 | 12 up to 15 m, falling to 4.8 at 40 m | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
 | `sniper` | 1, from the map | 90 | x2 | 0.6 s semi | 4 / 8 |
 | `heavy_pistol` ("BREAKER") | 2, from the map | 40 | x2.6 | 0.35 s semi | 7 / 21 |
-| `hammer` | 3, from the map | kills; shockwave 34 | | 1.0 s, hits at 0.18 s | 5 / 0 |
+| `hammer` | 3, from the map | kills; shockwave 34 | | 0.7 s, hits at 0.12 s, with a lunge of up to 3 m | 5 / 0 |
 | `volt_rifle` | 1, from the map | 32 up to 40 m, falling to 25.6 at 70 m | x3.5 | 0.45 s semi | 10 / 30, loaded two at a time |
 | `shotgun` | 1, from the map | 8 pellets of 16 up to 10 m, falling to 9.6 at 30 m | x1.25 | 0.85 s semi | 6 / 12, loaded one at a time |
 
@@ -235,10 +235,24 @@ running jump; aimed 0, and 0.3 in the air. No bloom, no recoil to the side: the 
 height of the wielder's feet. `Hitscan.blast()` finds the enemies in radius and line of sight. Those not hit directly take `shockwave_damage`
 and are thrown away from the centre with `knockback_speed` and `knockback_lift`, falling to `knockback_at_edge` at the rim. Teammates are never
 touched, nor the wielder unless `shockwave_self_push` is set.
+A blow reaches 2.2 m (`melee_range`, to the near side of the body) in an arc of 100 degrees (`melee_arc_deg`). Whole ticks of 1/64 s make it 8 from the click to the blow (0.125 s) and 45 to the next swing (0.703 s).
+`swing_sec` (first person) and `swing_clip_speed` (as others see it) are set so that the head comes down on that tick: change them with `melee_hit_delay`.
 One swing per press. The charge leaves the magazine at the hit, whether anyone is there or not; a swing stopped before that (weapon switch, swap,
 death) costs nothing. Without a charge it is what an empty gun is: when the last swing is over the first other weapon by slot that can attack comes up, the hammer
 stays in its slot, and a press with it in hand only clicks (`dry_fired`). Putting it away spent sounds like burning out (`spent_sound`, in place of `holster_sound`).
 Another hammer on the ground or a pad fills it up by walking over it.
+
+**Lunge** (`WeaponDef`, group Lunge; `lunge_distance` 0 = none, as for all but the hammer). A swing begun with the crosshair on a living enemy within `lunge_reach` (4 m from the eye to the body), in sight, takes the
+wielder up to `lunge_distance` (3 m) towards them until the blow lands. Any other swing is a plain one. `find_lunge_target()` asks what a bullet would hit (`Hitscan.shoot`), so walls, team-mates, the dead and the protected count as for a shot.
+`lunge_tolerance` is how far beside the body the crosshair may be, in metres; 0, because a body is as wide for this as it is for a bullet. It costs no stamina, needs a charge, and starts on the tick of the click.
+
+- *How far*: so that the two meet as the blow lands if both go on as they do (`_get_lunge`), `LUNGE_GAP` (0.1 m) short of touching. Who runs at them already gets less of it, so it never carries anyone past or round the target.
+  Its direction is set at the click. A target that moves away, dies or leaves changes nothing: the lunge goes on where it was going, and the blow asks who is in reach of the place it got to.
+- *How it moves*: `CharacterMotor.lunge(surge, ticks)` lays a speed over the body's own for that many moves (`_move_lunging`) and never mixes the two. Walking, steering, friction, the speed limit, a jump, a slide, a roll go on
+  underneath as without it, `velocity` between two ticks is the body's own, and nothing of the lunge is left afterwards. So it never costs speed and cannot be saved up. On the ground only the flat part counts;
+  in the air it goes up or down to the target as well, and the jump's own rise and fall goes on. Walls, steps and ledges are met as by anybody that fast.
+- *What ends it*: the blow, a throw (`knock_back`), a weapon switch (which cancels the swing too), death.
+- Signal `lunged(target, distance)` on the character. In a net match it needs no message: the wielder's machine moves its own body, its states say where, and the blow is a claim like any other.
 
 **Spent weapons** (`WeaponInstance.is_depleted()`, on the ground `WeaponPickup.is_spent()`). No weapon ever leaves the inventory by itself. A spent one stays until its owner swaps
 it for one on the ground (where it is left like any other, and the prompt says "(EMPTY)" behind its name), dies (then it is gone) or starts a new life.
@@ -251,7 +265,7 @@ selector shows a dim box with only the number, Q leads to another weapon still c
 
 | | zoom | field of view at 74 | spread | ground speed | up / down |
 |---|---|---|---|---|---|
-| `smg` | 1.35 | 58.3 | x0.45 | x0.75 of a run | 0.15 / 0.10 s |
+| `smg` | 1.35 | 58.3 | x0.45, what spraying adds x0.75 | x0.75 of a run | 0.15 / 0.10 s |
 | `pistol` | 1.25 | 62.2 | x0.40 | x0.85 of a run | 0.12 / 0.08 s |
 | `heavy_pistol` | as the pistol | | | | |
 | `sniper` | 4 | 21.3 | 0, see Scope | x0.50 of a run | 0.22 / 0.12 s |
@@ -261,6 +275,11 @@ selector shows a dim box with only the number, Q leads to another weapon still c
 - *Start*: `intent.aim` acts on its tick: no delay, no buffer. Everything blends linearly with `progress`, and shooting is allowed throughout.
 - *Lowered by*: `wants_sprint` (on the ground, asking to sprint and able to), a dodge roll, a reload, a weapon switch, death. While `intent.aim`
   is held they come back by themselves. Not by jumping, crouching or sliding. After a switch the old sights go down before the new ones come up.
+- *Spread* (`WeaponHandler.get_spread_deg`, half-angle in degrees). At the hip: `spread_base` + what shots have built up + `spread_moving` by speed, and
+  `spread_airborne` in the air, or all of it x `spread_crouch_scale` when crouched on the ground (not in a slide or roll). Each shot adds `spread_per_shot` up to `spread_max`, and it
+  shrinks by `spread_recovery` a second all the time, so a held machine gun gains 0.07 a shot and ends its magazine at 2.8. In the sights that sum counts x `aim_spread_scale`, plus
+  `aim_spread_moving` and `aim_spread_airborne`. With an `aim_bloom_scale` (the machine gun: 0.75) the built-up part counts by that instead: bursts stay tight, a held trigger
+  opens up. Below 0, the default, it is the same as `aim_spread_scale`, and nothing changes for that weapon.
 - *Speed*: `get_aimed_speed()` limits walking on the ground only. Air, slides, rolls, exit speeds and sprinting never see it, and a crouch walk is
   no slower. `wants_sprint` is false on the ticks of a landing and a jump, so a bunny hop with sprint held keeps the sights up.
 - *View*: zoom is a magnification, so it works with any field of view setting: tan(fov / 2) and the mouse sensitivity are both divided by it, which keeps the
@@ -577,6 +596,15 @@ follows `Game.match_ended`. Rules and scores stay in `Game`.
 unpauses and calls `Game.reset_match()`. Anything per-match belongs under the session; respawn timers are plain
 numbers in it, not SceneTree timers.
 
+**Loading.** `App` shows the loading screen, adds the session and calls `MatchSession.finish_loading()` before the first frame of the match. What may cost a long frame belongs there:
+
+- `WarmUp.draw_all` (`game/visuals/warm_up.gd`) draws everything a match can show once, in the game's own view but without putting the picture on the screen. In the Compatibility renderer a shader is got ready
+  in the frame that first draws something with it, also when it comes from the cache on the disk, and that frame is long. Drawn is all that is in the tree, hidden or not (the map, everybody, the pools of `Fx`),
+  plus samples of what is made only later. **A new weapon goes into `WarmUp.WEAPONS`; a new effect that is not in a pool of `Fx` into `WarmUp.add_samples`.** `tests/test_warm_up.gd` fails when a weapon, a shader or a
+  kind of material is missing. Off with the switch `draw_ahead`, from the next match on.
+- The bots' chart of the ground (`BotGround.begin`) is begun on its worker thread as soon as the level is there. Only a seeded match (`--perf-run`, the tour) waits for it, behind the loading screen; otherwise it gets done during the countdown.
+  The rest of what bots know about the map (`BotWorld.prepare`) is gathered in the first ticks of the countdown.
+
 **Optional pieces, picked up by path:** the scene of the chosen map (else `levels/greybox.tscn`),
 `game/bots/bot_brain.gd` (else a standing `DummyBrain` shooter), `Audio` autoload (else silent),
 `assets/avatars/*.glb` previews (else text cards). Spawn characters at their position *before* `add_child`,
@@ -778,6 +806,8 @@ godot --headless --path . -s tools/lag_trace.gd -- --slow=4.4 --frame-ms=11 --hi
 
 The first says what each zone costs per tick and per frame, and who asks the engine what. Three such runs before and three after a change, then `tools/perf_compare.py --before ... --after ...` says what is more than noise. The second says what the measuring costs. The third pretends
 to be a slow processor, holds up a frame now and then and shows the frames that follow. A change that is to lose nothing must leave the fingerprint of the match as it is, for several seeds and on both maps.
+`tools/hammer_bench.gd` times the hammer as it was, as it is and the katana: ticks, reach, arc, a fight with one and with a crowd, and what a lunge adds to each move.
+
 For the mover in C++: `tools/mover_proof.gd` plays the same inputs with both movers and sets everything a player could notice side by side, `tools/mover_soak.gd` lets a crowd do anything at
 all for as long as asked and looks for whoever is in or through the map, `tools/move_bench.gd` gives time and questions to the engine per situation.
 `tests/test_tick_cost.gd` counts what the bots ask of the engine, `tests/test_movement_record.gd` compares every move of a player with a recording.
@@ -1062,6 +1092,7 @@ An unknown or broken recipe opens the empty map, shows what is wrong on the scre
 | `sandbox_tools.gd` | `SandboxTools`, the API. `SandboxTools.of(session)`; a `SandboxSession` has it as `tools` |
 | `sandbox_bots.gd`, `sandbox_director.gd`, `sandbox_directives.gd` | `tools.bots`; the node that carries out the orders of one bot; the list of orders |
 | `sandbox_cheats.gd`, `sandbox_clock.gd`, `sandbox_log.gd`, `sandbox_kit.gd` | `tools.cheats`, `tools.clock`, `tools.log`; what a character starts a life with |
+| `sandbox_smg.gd` | `SandboxSmg`: the machine gun's old numbers, for comparison |
 | `sandbox_recipe.gd`, `sandbox_snapshot.gd` | the file format and its checks; live state to recipe |
 | `sandbox_map.*` | the map |
 | `sandbox_notice.gd` | title and notes of the recipe (`tools.notice`): 10 s, then with Tab (the scoreboard action) or `notes` |
@@ -1116,6 +1147,7 @@ Labels on the screen go through `SandboxOverlays.keep_clear`, and the hitbox out
 | `show_reach` | on the ground: reach and arc of the melee weapon in hand (amber; to the near side of a body), the coming shockwave (cyan), the last one for 3 s (red) |
 | `show_damage_numbers` | a number beside each hit (headshots yellow, with an H); over a `dummy` its last hit, total and count until `damage_reset` |
 | `show_speed` | horizontal and vertical speed and stamina, above the stamina bar |
+| `show_swings` | the last swing of the own melee weapon: when the blow came, when the next was ready, how far the lunge and the whole way went, kills. Counted in ticks |
 | `show_distance` | metres to what a bullet would hit, its name, and whether it is the head |
 | `show_roles` | over each bot its role, lane or vantage point and what it is doing; at each vantage point its name and who has it. Through walls, but never near the crosshair |
 
@@ -1140,7 +1172,7 @@ recipe and the field, and nothing is set up. The complete list of fields is `FIE
 	],
 	"pickups": [{"weapon": "sniper", "at": "cover", "respawn_sec": 20}, {"weapon": "hammer", "at": [2, 0, -5]}],
 	"world": {"time_scale": 1, "paused": false, "respawn": "death", "respawn_delay_sec": 0},
-	"overlays": {"show_hitboxes": true, "show_reach": false, "show_damage_numbers": true, "show_speed": false, "show_distance": false, "show_roles": false},
+	"overlays": {"show_hitboxes": true, "show_reach": false, "show_damage_numbers": true, "show_speed": false, "show_distance": false, "show_roles": false, "show_swings": false},
 	"commands": ["tp lane_5"]
 }
 ```
@@ -1163,7 +1195,9 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | *`cheats`* `0/1` | allows cheats in a match |
 | `give <weapon>`, `ammo`, *`health`* `n` | C |
 | `god [0/1]`, `noclip [0/1]` | C; without a value they switch over. No shooting in noclip |
+| *`hammer`* `[recovery\|hit\|arc\|lunge\|reach\|tolerance\|all] [old\|new\|number]` (the shock hammer for everybody, against what it was before #100; back to the file with the match) | C |
 | *`infinite_ammo`* `0/1`, *`infinite_stamina`* `0/1` | C |
+| `smg_old [0/1]` | C; the machine gun of everybody with its falloff and aimed spread from before ticket #99, or today's (`SandboxSmg`); without a value it switches over |
 | `tp <place>`, `reset` | C; a place is a marker, `x y z` or `crosshair` |
 | `bot_add [team] [weapon] [difficulty] [avatar] [at <place>]` | C; any order, by default an enemy at the crosshair |
 | `bot_dummy [place]`, `bot_kick <name/all>`, `bot_list` | C, but for the list |
@@ -1257,6 +1291,8 @@ utility selector: at every decision the `BotBehaviour` with the highest `score()
   shots after `scope_settle_sec` of aiming, `scope_pause_sec` apart, with the usual reaction and aim error times `scope_error_scale`.
 - Volt rifle (`bots_aim`): used beyond `rifle_min_range`, put away under `rifle_give_up_range`, from around `rifle_preferred_range`. Single aimed shots like
   with a scope, with `rifle_settle_sec`, `rifle_pause_sec` and `rifle_error_scale`. The bot breaks off loading once `rifle_enough_rounds` (4, two cells) are in, or with any for an enemy nearer than `near_range`.
+- Machine gun: from the hip, in bursts of `burst_near_sec` up to `near_range` (9 m) down to `burst_far_sec` from `far_range` (24 m) on, with `burst_pause_sec` between them (shorter when near). The
+  scales of the sights do not touch it; its falloff does. Closer than `advance_range` a bot goes on to its `preferred_range`.
 - Shotgun (any weapon with `pellets`): a bot that carries one with shells comes to `shotgun_preferred_range`, from however far off, almost straight and without standing still on the way, and draws it within `shotgun_range`; beyond `shotgun_give_up_range` it puts it away and does not fire it. The katana stays in while there are shells. From the hip, once the aim is right, also in
   the middle of loading. It is for no role: any bot takes it from a pad as `pickup_interest` has it, but a LONG one, who waits for a rifle.
 - Sidearm from the map (any that is not in the loadout): comes before the machine gun for enemies between `sidearm_min_range` and `sidearm_max_range`, until its magazine is
@@ -1264,7 +1300,7 @@ utility selector: at every decision the `BotBehaviour` with the highest `score()
   `head_aim_chance` are those of every gun: about 3 % of the shots are head hits, as with the default pistol.
 - Without a melee weapon, or with a spent one, bots fight with their guns. Out of a fight they take one that is in reach (`BotGun.pick_up_blade`), but make no detour for a katana.
 - Hammer: drawn with the chance `hammer_use`, for an enemy within `hammer_range` or one within `hammer_ambush_range` who looks elsewhere. The bot runs in and swings when both will be
-  in reach at the hit; after `hammer_patience_sec` the shockwave will do, then the guns are back. Enemies holding one are kept
+  in reach at the hit, or when a swing would be a lunge at its target, by the rule for everybody (`find_lunge_target`; asked only when that is near and roughly in front). After `hammer_patience_sec` the shockwave will do, then the guns are back. Enemies holding one are kept
   (`shockwave_ahead` + `shockwave_radius` + `hammer_fear_margin`) x `hammer_caution` away, so that follows the weapon's data. Thrown bots plan a new path once they land; they press on towards their goal in the air, which the motor overrules. They hear the impact like a gunshot.
 - Stamina: roaming and hunting use `brain.sprint_to_travel()`, which stops at `stamina_reserve` (0.4) and resumes at `stamina_resume`
   (0.9), so there is something left to reach cover or charge. Those two set `brain.sprint` directly and may run dry.
@@ -1276,7 +1312,7 @@ utility selector: at every decision the `BotBehaviour` with the highest `score()
   Only bots on the way somewhere do it, never those that hold a position. They do not crouch-jump.
 - Edges: `BotNav.keep_ashore` has the last word on every step, on maps with a `KillZone.drop_level` (the sea of the arena, the street below the rooftops). It looks where the bot is about
   to be (0.22 s ahead, or where a jump comes down) and, with no ground above that level, turns it back or along the edge. A run-up to a jump over cover that strays towards an edge is given up. Not while the bot
-  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. `BotGround`, a chart of the ground in half-metre squares, made once per map on a worker thread from the navmesh and from the faces of the map that a ray from above meets, answers nearly everywhere; only at edges it takes a ray or two, and where there is floor for 3.5 m all around, the bot looks only every 0.1 s. Players are never held back.
+  flies from somebody's throw or rolls (`BotBrain.roll` checks the navmesh). A bot that a throw left on a boat jumps back to the pier. `BotGround`, a chart of the ground in half-metre squares, made once per match on a worker thread, begun while the match loads, from the navmesh and from the faces of the map that a ray from above meets, answers nearly everywhere; only at edges it takes a ray or two, and where there is floor for 3.5 m all around, the bot looks only every 0.1 s. Players are never held back.
 - Add a behaviour: extend `BotBehaviour`, override `get_label`, `score`, `think` (a few times per second) and `tick`
   (write `brain.move`, `sprint`, `crouch`, call `brain.aim` / `gun` / `nav`), and list it in `BotBrain._set_up`.
 - Debug: user arg `--bot-debug` prints state changes and shows state labels and paths.

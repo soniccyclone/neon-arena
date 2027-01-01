@@ -296,7 +296,8 @@ func _compare_with_twin(id: StringName, weapon: StringName, state: String, clips
 			c.weapons.take(preload("res://game/weapons/defs/hammer.tres"), 5, 0)
 		equip(c, weapon)
 		c.intent.crouch = state == "crouch"
-		c.intent.move = Vector2(0, 1) if state in ["run", "roll"] else Vector2.ZERO
+		c.intent.move = Vector2(0, 1) if state in ["run", "sprint", "roll"] else Vector2.ZERO
+		c.intent.sprint = state == "sprint"
 		pair.append(c)
 	_animate(pair, seconds(0.4))
 	for c: Character in pair:
@@ -368,7 +369,7 @@ func test_katana_cut_shows_on_the_body() -> void:
 func test_hammer_smash_shows_on_the_body() -> void:
 	var hammer: WeaponDef = preload("res://game/weapons/defs/hammer.tres")
 	for id: StringName in [&"male", &"female"]:
-		for state: String in ["stand", "run", "roll"]:
+		for state: String in ["stand", "run", "sprint", "roll"]:
 			var clips: Array[String] = ["hammer_swing", "hammer_swing" + AvatarAnimTree.OVER_ROLL]
 			var smash: Dictionary = _compare_with_twin(id, &"hammer", state, clips, func(c: Character) -> void: c.intent.fire_pressed = true, 1.1)
 			print("      %s %s: hand %.2f m, head %.2f m" % [id, state, smash.hand_r, smash.tip])
@@ -377,11 +378,14 @@ func test_hammer_smash_shows_on_the_body() -> void:
 			if state == "roll":
 				continue
 			var path: PackedVector3Array = smash.path
+			var lowest: float = INF
+			for at: Vector3 in path:
+				lowest = minf(lowest, at.y)
 			var low: int = 0
-			for i: int in path.size():
-				low = i if path[i].y < path[low].y - 0.02 else low
+			while path[low].y > lowest + 0.06: # Down is down: in a run it bobs a little while it lies there.
+				low += 1
 			check(path[low].y < 0.3 and path[low].z < -0.5, "%s %s: down in front: %s" % [id, state, path[low]])
-			check_near(low * DT, hammer.melee_hit_delay, 0.05, "%s %s: as the hit lands" % [id, state])
+			check_near(low * DT, hammer.melee_hit_delay, 0.02, "%s %s: as the hit lands" % [id, state])
 	check(hammer.get_hold_pose() == "hammer" and (load("res://game/weapons/defs/katana.tres") as WeaponDef).get_hold_pose() == "melee", "holds")
 
 
