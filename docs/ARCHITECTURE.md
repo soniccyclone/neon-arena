@@ -69,7 +69,7 @@ a proportionally slower walk on the ground. Set `yaw` before calling `move_towar
 **Signals**: `damaged(amount, attacker, from_position, headshot)`, `died(killer, weapon_id, headshot)`,
 `respawned`, `health_changed(health)`, `identity_changed`, `hit_landed(victim, amount, headshot, killed)`,
 `weapon_changed(weapon, previous)`, `fired(weapon, shot)`, `dry_fired(weapon)`, `melee_swung(weapon)`,
-`melee_landed(weapon, shot)`, `weapon_picked_up(weapon)`, `ammo_picked_up(weapon, rounds)`, `reload_started(weapon)`, `reload_finished(weapon)`, `crouch_changed(crouching)`, `slide_changed(sliding)`, `dodge_changed(dodging)`,
+`melee_landed(weapon, shot)`, `weapon_picked_up(weapon)`, `ammo_picked_up(weapon, rounds)`, `reload_started(weapon)`, `reload_finished(weapon)`, `crouch_changed(crouching)`, `slide_changed(sliding)`, `dodge_changed(dodging)`, `lunged(target, distance)`,
 `jumped`, `landed(fall_speed)`, `footstep`, `shockwave_released(weapon, centre, victims)`, `knocked_back(by)`. `killer` / `attacker` may be null; `weapon` is a `WeaponInstance`.
 
 **Movement** (`CharacterMotor`): friction with stop speed, acceleration towards wish speed, air
@@ -195,7 +195,7 @@ An empty magazine reloads by itself.
 | `smg` | 1 | 12 up to 15 m, falling to 4.8 at 40 m | x2 | 0.08 s auto | 40 / 200, refilled on respawn |
 | `sniper` | 1, from the map | 90 | x2 | 0.6 s semi | 4 / 8 |
 | `heavy_pistol` ("BREAKER") | 2, from the map | 40 | x2.6 | 0.35 s semi | 7 / 21 |
-| `hammer` | 3, from the map | kills; shockwave 34 | | 1.0 s, hits at 0.18 s | 5 / 0 |
+| `hammer` | 3, from the map | kills; shockwave 34 | | 0.7 s, hits at 0.12 s, with a lunge of up to 3 m | 5 / 0 |
 | `volt_rifle` | 1, from the map | 32 up to 40 m, falling to 25.6 at 70 m | x3.5 | 0.45 s semi | 10 / 30, loaded two at a time |
 
 **Volt rifle** (again all `WeaponDef` data). One hit in the head kills up to 56 m; the body takes four at any distance. Hip spread 0.6 degrees standing, 1.0 running, 1.5 in a
@@ -221,10 +221,24 @@ running jump; aimed 0, and 0.3 in the air. No bloom, no recoil to the side: the 
 height of the wielder's feet. `Hitscan.blast()` finds the enemies in radius and line of sight. Those not hit directly take `shockwave_damage`
 and are thrown away from the centre with `knockback_speed` and `knockback_lift`, falling to `knockback_at_edge` at the rim. Teammates are never
 touched, nor the wielder unless `shockwave_self_push` is set.
+A blow reaches 2.2 m (`melee_range`, to the near side of the body) in an arc of 100 degrees (`melee_arc_deg`). Whole ticks of 1/64 s make it 8 from the click to the blow (0.125 s) and 45 to the next swing (0.703 s).
+`swing_sec` (first person) and `swing_clip_speed` (as others see it) are set so that the head comes down on that tick: change them with `melee_hit_delay`.
 One swing per press. The charge leaves the magazine at the hit, whether anyone is there or not; a swing stopped before that (weapon switch, swap,
 death) costs nothing. Without a charge it is what an empty gun is: when the last swing is over the first other weapon by slot that can attack comes up, the hammer
 stays in its slot, and a press with it in hand only clicks (`dry_fired`). Putting it away spent sounds like burning out (`spent_sound`, in place of `holster_sound`).
 Another hammer on the ground or a pad fills it up by walking over it.
+
+**Lunge** (`WeaponDef`, group Lunge; `lunge_distance` 0 = none, as for all but the hammer). A swing begun with the crosshair on a living enemy within `lunge_reach` (4 m from the eye to the body), in sight, takes the
+wielder up to `lunge_distance` (3 m) towards them until the blow lands. Any other swing is a plain one. `find_lunge_target()` asks what a bullet would hit (`Hitscan.shoot`), so walls, team-mates, the dead and the protected count as for a shot.
+`lunge_tolerance` is how far beside the body the crosshair may be, in metres; 0, because a body is as wide for this as it is for a bullet. It costs no stamina, needs a charge, and starts on the tick of the click.
+
+- *How far*: so that the two meet as the blow lands if both go on as they do (`_get_lunge`), `LUNGE_GAP` (0.1 m) short of touching. Who runs at them already gets less of it, so it never carries anyone past or round the target.
+  Its direction is set at the click. A target that moves away, dies or leaves changes nothing: the lunge goes on where it was going, and the blow asks who is in reach of the place it got to.
+- *How it moves*: `CharacterMotor.lunge(surge, ticks)` lays a speed over the body's own for that many moves (`_move_lunging`) and never mixes the two. Walking, steering, friction, the speed limit, a jump, a slide, a roll go on
+  underneath as without it, `velocity` between two ticks is the body's own, and nothing of the lunge is left afterwards. So it never costs speed and cannot be saved up. On the ground only the flat part counts;
+  in the air it goes up or down to the target as well, and the jump's own rise and fall goes on. Walls, steps and ledges are met as by anybody that fast.
+- *What ends it*: the blow, a throw (`knock_back`), a weapon switch (which cancels the swing too), death.
+- Signal `lunged(target, distance)` on the character. In a net match it needs no message: the wielder's machine moves its own body, its states say where, and the blow is a claim like any other.
 
 **Spent weapons** (`WeaponInstance.is_depleted()`, on the ground `WeaponPickup.is_spent()`). No weapon ever leaves the inventory by itself. A spent one stays until its owner swaps
 it for one on the ground (where it is left like any other, and the prompt says "(EMPTY)" behind its name), dies (then it is gone) or starts a new life.
@@ -777,6 +791,8 @@ godot --headless --path . -s tools/lag_trace.gd -- --slow=4.4 --frame-ms=11 --hi
 
 The first says what each zone costs per tick and per frame, and who asks the engine what. Three such runs before and three after a change, then `tools/perf_compare.py --before ... --after ...` says what is more than noise. The second says what the measuring costs. The third pretends
 to be a slow processor, holds up a frame now and then and shows the frames that follow. A change that is to lose nothing must leave the fingerprint of the match as it is, for several seeds and on both maps.
+`tools/hammer_bench.gd` times the hammer as it was, as it is and the katana: ticks, reach, arc, a fight with one and with a crowd, and what a lunge adds to each move.
+
 For the mover in C++: `tools/mover_proof.gd` plays the same inputs with both movers and sets everything a player could notice side by side, `tools/mover_soak.gd` lets a crowd do anything at
 all for as long as asked and looks for whoever is in or through the map, `tools/move_bench.gd` gives time and questions to the engine per situation.
 `tests/test_tick_cost.gd` counts what the bots ask of the engine, `tests/test_movement_record.gd` compares every move of a player with a recording.
@@ -1115,6 +1131,7 @@ Labels on the screen go through `SandboxOverlays.keep_clear`, and the hitbox out
 | `show_reach` | on the ground: reach and arc of the melee weapon in hand (amber; to the near side of a body), the coming shockwave (cyan), the last one for 3 s (red) |
 | `show_damage_numbers` | a number beside each hit (headshots yellow, with an H); over a `dummy` its last hit, total and count until `damage_reset` |
 | `show_speed` | horizontal and vertical speed and stamina, above the stamina bar |
+| `show_swings` | the last swing of the own melee weapon: when the blow came, when the next was ready, how far the lunge and the whole way went, kills. Counted in ticks |
 | `show_distance` | metres to what a bullet would hit, its name, and whether it is the head |
 | `show_roles` | over each bot its role, lane or vantage point and what it is doing; at each vantage point its name and who has it. Through walls, but never near the crosshair |
 
@@ -1139,7 +1156,7 @@ recipe and the field, and nothing is set up. The complete list of fields is `FIE
 	],
 	"pickups": [{"weapon": "sniper", "at": "cover", "respawn_sec": 20}, {"weapon": "hammer", "at": [2, 0, -5]}],
 	"world": {"time_scale": 1, "paused": false, "respawn": "death", "respawn_delay_sec": 0},
-	"overlays": {"show_hitboxes": true, "show_reach": false, "show_damage_numbers": true, "show_speed": false, "show_distance": false, "show_roles": false},
+	"overlays": {"show_hitboxes": true, "show_reach": false, "show_damage_numbers": true, "show_speed": false, "show_distance": false, "show_roles": false, "show_swings": false},
 	"commands": ["tp lane_5"]
 }
 ```
@@ -1162,6 +1179,7 @@ that is certain, `quote(word)` writes a word as it must be typed, signal `execut
 | *`cheats`* `0/1` | allows cheats in a match |
 | `give <weapon>`, `ammo`, *`health`* `n` | C |
 | `god [0/1]`, `noclip [0/1]` | C; without a value they switch over. No shooting in noclip |
+| *`hammer`* `[recovery\|hit\|arc\|lunge\|reach\|tolerance\|all] [old\|new\|number]` (the shock hammer for everybody, against what it was before #100; back to the file with the match) | C |
 | *`infinite_ammo`* `0/1`, *`infinite_stamina`* `0/1` | C |
 | `smg_old [0/1]` | C; the machine gun of everybody with its falloff and aimed spread from before ticket #99, or today's (`SandboxSmg`); without a value it switches over |
 | `tp <place>`, `reset` | C; a place is a marker, `x y z` or `crosshair` |
@@ -1264,7 +1282,7 @@ utility selector: at every decision the `BotBehaviour` with the highest `score()
   `head_aim_chance` are those of every gun: about 3 % of the shots are head hits, as with the default pistol.
 - Without a melee weapon, or with a spent one, bots fight with their guns. Out of a fight they take one that is in reach (`BotGun.pick_up_blade`), but make no detour for a katana.
 - Hammer: drawn with the chance `hammer_use`, for an enemy within `hammer_range` or one within `hammer_ambush_range` who looks elsewhere. The bot runs in and swings when both will be
-  in reach at the hit; after `hammer_patience_sec` the shockwave will do, then the guns are back. Enemies holding one are kept
+  in reach at the hit, or when a swing would be a lunge at its target, by the rule for everybody (`find_lunge_target`; asked only when that is near and roughly in front). After `hammer_patience_sec` the shockwave will do, then the guns are back. Enemies holding one are kept
   (`shockwave_ahead` + `shockwave_radius` + `hammer_fear_margin`) x `hammer_caution` away, so that follows the weapon's data. Thrown bots plan a new path once they land; they press on towards their goal in the air, which the motor overrules. They hear the impact like a gunshot.
 - Stamina: roaming and hunting use `brain.sprint_to_travel()`, which stops at `stamina_reserve` (0.4) and resumes at `stamina_resume`
   (0.9), so there is something left to reach cover or charge. Those two set `brain.sprint` directly and may run dry.

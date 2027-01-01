@@ -6,6 +6,8 @@ extends Node
 
 ## A semi-auto click this long before the weapon is ready still fires.
 const PRESS_BUFFER_SEC: float = 0.12
+## A lunge stops this far short of touching, metres, or the two would slide round each other.
+const LUNGE_GAP: float = 0.1
 
 ## Set by `Perf`, see there.
 static var perf_deep: bool = false
@@ -253,7 +255,9 @@ func equip(id: StringName) -> bool:
 		last = current
 	current = next
 	_reload_done = -1.0
-	_melee_hit_at = -1.0
+	if _melee_hit_at >= 0.0:
+		_melee_hit_at = -1.0
+		character.lunge(Vector3.ZERO, 0) # It is part of the swing.
 	_press_until = -1.0
 	_shot_spread = 0.0
 	_ran_dry = false
@@ -429,6 +433,8 @@ func _tick_trigger(intent: CharacterIntent, delta: float) -> void:
 	if current.def.kind == WeaponDef.Kind.MELEE:
 		_melee_hit_at = _time + current.def.melee_hit_delay
 		character.melee_swung.emit(current)
+		if current.def.lunge_distance > 0.0:
+			_lunge(delta)
 	else:
 		_shoot()
 
@@ -454,6 +460,53 @@ func _shoot() -> void:
 		if shot.headshot:
 			amount *= def.headshot_multiplier
 		shot.victim.take_damage(amount, character, def.id, shot.headshot)
+
+
+## Whom a swing begun now would lunge at, or null: the living enemy under the crosshair, in sight and in reach. The same question as for a bullet.
+func find_lunge_target(def: WeaponDef) -> Character:
+	if def.lunge_distance <= 0.0:
+		return null
+	if perf_deep: perf_core.enter(PerfZones.Id.SHOT)
+	var eye: Vector3 = character.get_eye_position()
+	var direction: Vector3 = character.get_aim_direction()
+	var target: Character = Hitscan.shoot(character, eye, direction, def.lunge_reach).victim
+	if target == null and def.lunge_tolerance > 0.0:
+		target = Hitscan.find_beside(character, eye, direction, def.lunge_reach, def.lunge_tolerance)
+	if perf_deep: perf_core.leave()
+	return target
+
+
+## The surge of a swing that has just begun, spread over the ticks until it lands. Its way is set now and nothing bends it, wherever the target goes.
+func _lunge(delta: float) -> void:
+	var def: WeaponDef = current.def
+	var target: Character = find_lunge_target(def)
+	if target == null or delta <= 0.0:
+		return
+	var ticks: int = maxi(1, ceili(def.melee_hit_delay / delta - 0.001))
+	var way: Vector3 = _get_lunge(def, target, ticks * delta)
+	if way != Vector3.ZERO:
+		character.lunge(way / (ticks * delta), ticks)
+		character.lunged.emit(target, way.length())
+
+
+## The way of a lunge that takes `sec`: straight at the target, over the ground if the wielder stands on it, else up or down as well. Just far enough
+## that the two meet as the blow lands, both going on as they do now, and never farther than `lunge_distance`.
+func _get_lunge(def: WeaponDef, target: Character, sec: float) -> Vector3:
+	var to: Vector3 = target.get_global_position() - character.get_global_position()
+	if character.is_on_floor():
+		to.y = 0.0
+	var way: float = to.length()
+	var flat: float = Vector2(to.x, to.z).length()
+	if way < 0.01:
+		return Vector3.ZERO
+	# They touch when they are near enough on the plane and in height.
+	var touch: float = character.tuning.hull_radius + target.tuning.hull_radius + LUNGE_GAP
+	var gap: float = way * (1.0 - touch / flat) if flat > touch else 0.0
+	var tall: float = (character if to.y > 0.0 else target).get_hull_height()
+	if absf(to.y) > tall:
+		gap = maxf(gap, way * (1.0 - tall / absf(to.y)))
+	var closing: float = (character.get_velocity() - target.get_velocity()).dot(to / way) * sec
+	return to / way * clampf(gap - closing, 0.0, def.lunge_distance)
 
 
 ## The hit costs the charge, whether anyone is there or not. A swing that never gets here costs nothing.

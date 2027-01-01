@@ -49,7 +49,7 @@ var kills_by_weapon: Dictionary[StringName, int] = {}
 ## Weapons swapped for, times that rounds were taken and how many, and times that a map pickup gave either.
 var pickups: Dictionary[String, int] = {"swaps": 0, "restocks": 0, "rounds": 0, "map": 0}
 ## Hammers taken, swings that came down, kills by the swing itself and by the shockwave, victims thrown, and deaths in the sea or the street after that.
-var hammer: Dictionary[String, int] = {"taken": 0, "swings": 0, "wave": 0, "thrown": 0, "sea": 0}
+var hammer: Dictionary[String, int] = {"taken": 0, "swings": 0, "lunges": 0, "missed": 0, "wave": 0, "thrown": 0, "sea": 0}
 ## Dropped weapons lying around: summed over the ticks, and the most at once.
 var drops_sum: int = 0
 var drops_peak: int = 0
@@ -172,8 +172,13 @@ func start(per_team: int, difficulty_0: int = 1, difficulty_1: int = 1) -> void:
 			pickups["swaps"] += 1
 			_get_use(w.def.id)["taken"] += 1
 			hammer["taken"] += int(w.def.shockwave_radius > 0.0))
+		c.lunged.connect(func(_target: Character, _distance: float) -> void: hammer["lunges"] += 1)
+		var blows: Array[int] = [0]
+		c.melee_landed.connect(func(_w: WeaponInstance, _s: ShotResult) -> void: blows[0] += 1)
+		c.melee_swung.connect(func(_w: WeaponInstance) -> void: blows[0] = 0)
 		c.shockwave_released.connect(func(_w: WeaponInstance, _at: Vector3, victims: Array[Character]) -> void:
 			hammer["swings"] += 1
+			hammer["missed"] += int(blows[0] == 0 and victims.is_empty())
 			hammer["thrown"] += victims.size()
 			hammer["wave"] += victims.filter(func(v: Character) -> bool: return not v.alive).size())
 		c.ammo_picked_up.connect(func(_w: WeaponInstance, rounds: int) -> void:
@@ -262,8 +267,8 @@ func get_report() -> String:
 	lines.append("PICKUPS %d swaps, %d restocks with %d rounds; %d of both from map pickups; drops alive: mean %.1f, peak %d, %.1f %% of the time at the limit" % [
 			pickups["swaps"], pickups["restocks"], pickups["rounds"], pickups["map"], float(drops_sum) / maxi(1, ticks), drops_peak, 100.0 * drops_full / maxi(1, ticks)])
 	var direct: int = kills_by_weapon.get(&"hammer", 0) - hammer["wave"] - hammer["sea"]
-	lines.append("HAMMER %d taken, %d swings, %d kills by the swing, %d thrown by the shockwave, %d of them killed by it, %d by the fall" % [
-			hammer["taken"], hammer["swings"], direct, hammer["thrown"], hammer["wave"], hammer["sea"]])
+	lines.append("HAMMER %d taken, %d swings (%d with a lunge, %d at nothing), %d kills by the swing, %d thrown by the shockwave, %d of them killed by it, %d by the fall" % [
+			hammer["taken"], hammer["swings"], hammer["lunges"], hammer["missed"], direct, hammer["thrown"], hammer["wave"], hammer["sea"]])
 	for id: StringName in by_weapon:
 		var used: Dictionary = by_weapon[id]
 		var distances: Array = used["distances"]
