@@ -5,8 +5,20 @@ extends RefCounted
 
 ## In place of a seat.
 const NOBODY: int = 255
+## No weapon has more pellets to a shot than this (`WeaponDef.pellets`).
+const MOST_PELLETS: int = 16
+## Of the place of a pellet: 1 / 64 m, up to 512 m from the first.
+const PELLET_STEPS: float = 64.0
 ## No throw is faster than this, m/s. The hammer's are 12.
 const FASTEST_THROW: float = 60.0
+
+
+## Where one pellet of a shot went.
+class Pellet:
+	var end: Vector3 = Vector3.ZERO
+	var victim: int = NOBODY
+	var headshot: bool = false
+	var hit_world: bool = false
 
 
 ## Something that others see or hear a character do with its weapon.
@@ -30,6 +42,8 @@ class Action:
 	var victim: int = NOBODY
 	var headshot: bool = false
 	var hit_world: bool = false
+	## FIRED: all of them for a weapon with several, else empty. Eight bytes each.
+	var pellets: Array[Pellet] = []
 	## ROUND_EJECTED, ROUND_LOADED.
 	var slot: int = 0
 
@@ -52,6 +66,14 @@ class Action:
 			out.put_8(roundi(normal.y * 127.0))
 			out.put_8(roundi(normal.z * 127.0))
 			out.put_u8(victim)
+		if what == What.FIRED:
+			out.put_u8(pellets.size())
+			for pellet: Pellet in pellets:
+				var off: Vector3 = (pellet.end - end) * PELLET_STEPS
+				for part: float in [off.x, off.y, off.z]:
+					out.put_16(clampi(roundi(part), -32768, 32767))
+				out.put_u8(pellet.victim)
+				out.put_u8(int(pellet.headshot) | int(pellet.hit_world) << 1)
 		return out.data_array
 
 	static func unpack(bytes: PackedByteArray) -> Action:
@@ -83,6 +105,20 @@ class Action:
 				return null
 			if a.normal == Vector3.ZERO:
 				a.normal = Vector3.UP
+		if a.what == What.FIRED:
+			if from.get_available_bytes() < 1:
+				return null
+			var count: int = from.get_u8()
+			if count > MOST_PELLETS or from.get_available_bytes() < count * 8:
+				return null
+			for i: int in count:
+				var pellet: Pellet = Pellet.new()
+				pellet.end = a.end + Vector3(from.get_16(), from.get_16(), from.get_16()) / PELLET_STEPS
+				pellet.victim = from.get_u8()
+				var bits: int = from.get_u8()
+				pellet.headshot = bits & 1 != 0
+				pellet.hit_world = bits & 2 != 0
+				a.pellets.append(pellet)
 		return a
 
 
@@ -93,6 +129,9 @@ class Claim:
 	var amount: float = 0.0
 	var weapon: StringName = &""
 	var headshot: bool = false
+	## How many pellets of the shot hit them, and how many of those the head: one claim for all of them.
+	var pellets: int = 1
+	var heads: int = 0
 	## Where on the body. Nothing needs it yet.
 	var at: Vector3 = Vector3.ZERO
 
@@ -103,11 +142,13 @@ class Claim:
 		out.put_float(amount)
 		out.put_u8(NetCodec.pack_weapon(weapon))
 		out.put_u8(int(headshot))
+		out.put_u8(pellets)
+		out.put_u8(heads)
 		NetMessages.put_vector(out, at)
 		return out.data_array
 
 	static func unpack(bytes: PackedByteArray) -> Claim:
-		var from: StreamPeerBuffer = NetCodec.open(bytes, 20)
+		var from: StreamPeerBuffer = NetCodec.open(bytes, 22)
 		if from == null:
 			return null
 		var c: Claim = Claim.new()
@@ -116,6 +157,8 @@ class Claim:
 		c.amount = from.get_float()
 		c.weapon = NetCodec.unpack_weapon(from.get_u8())
 		c.headshot = from.get_u8() != 0
+		c.pellets = from.get_u8()
+		c.heads = from.get_u8()
 		c.at = NetMessages.get_vector(from)
 		return c if is_finite(c.amount) else null
 

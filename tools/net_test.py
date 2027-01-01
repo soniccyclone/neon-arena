@@ -13,7 +13,7 @@ fourth one comes late. All must agree on what lies where.
 Last, at the same time on both maps, a host with 15 bots and two friends, of whom one leaves: always 8 against 8, bots and people kill each other, and
 again one story on every machine.
 
-Before that they fight until the clock runs out: Cid and the host shoot at Bea and she at them, Bob only sits there with his pause menu open, and Cid leaves in the middle of it. Every
+Before that they fight until the clock runs out: Cid (with a shotgun) and the host shoot at Bea and she at them, Bob only sits there with his pause menu open, and Cid leaves in the middle of it. Every
 machine must tell the same story: each hit with the health it left, each death, the score, the table and the winner. Not part of tests/run_tests.gd, because it needs real time.
 """
 import bisect
@@ -149,7 +149,7 @@ def fight():
     check(wait_for_text("Hal", "Net: hosting", 20), f"the host of the fight opens port {port}")
     start("Bea", "--join=127.0.0.1", "--team=amber", "--probe-fight", "--probe-fps=300")
     start("Bob", "--join=127.0.0.1", "--team=amber", "--probe-fight", "--probe-menu", player="--scripted")
-    start("Cid", "--join=127.0.0.1", "--team=cyan", "--probe-fight", "--probe-leave=6")
+    start("Cid", "--join=127.0.0.1", "--team=cyan", "--probe-fight", "--probe-leave=6", "--probe-weapon=shotgun")
 
 
 def grab():
@@ -308,6 +308,11 @@ if len(reports) == 4 and all("table" in reports[n] for n in ("Hal", "Bea", "Bob"
         check(mine["kills"] and is_end_of(mine["kills"], host["kills"]), f"{name} saw the same deaths ({len(mine['kills'])})")
         check(mine["table"] == host["table"], f"{name} has the same score, table and winner {mine['table'] if mine['table'] != host['table'] else ''}")
         check(mine["ended"] == "results", f"{name} came to the results")
+    # Every machine writes down the same hits and deaths (above), so what the host says of the shotgun is what all of them saw.
+    blasts = [h for h in host["hits"] if h[1] == "Cid"]
+    check(any(k[0] == "Cid" and k[2] == "shotgun" for k in host["kills"]), f"Cid's shotgun kills: {[k for k in host['kills'] if k[0] == 'Cid']}")
+    check(blasts and len(blasts) <= host["shots"].get("Cid", 0) * 2 and max(h[2] for h in blasts) >= 32,
+          f"a hit is one hit, with the damage of all its pellets: {[h[2] for h in blasts]} from {host['shots'].get('Cid', 0)} shots")
     for name in ("Hal", "Bea", "Bob"):
         deaths = reports[name]["own_deaths"]
         rows = [row for row in host["table"][2:] if row[0] == name]

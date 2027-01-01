@@ -9,6 +9,7 @@ extends Node
 ##   --probe-protocol=N     pretend to be another build
 ##   --probe-fight          write down every hit, death and shot too, and stop on the results. The host lets both teams start close together
 ##                          and return after a second
+##   --probe-weapon=ID      with --probe-fight and --autotest: fights with that weapon, in every life
 ##   --probe-bots           with --probe-fight, on the host: its bots are part of it, and also start close to each other. Everybody writes down the 16
 ##   --probe-grab           with --probe-fight and --autotest: Ann and Ben reach for every weapon on the map in the same moment, then she throws him with the
 ##                          hammer, once into the sea, and takes the rifle that he leaves (`Grabber`). Everybody writes down what lies on the map at the end
@@ -173,6 +174,8 @@ func _on_match_message(_from: int, bytes: PackedByteArray) -> void:
 
 ## Shoots at the nearest enemy it sees, always. The real bots would first have to find each other.
 class Gladiator extends Node:
+	## In place of the machine gun (--probe-weapon).
+	var weapon: WeaponDef
 	var _age: float = 0.0
 
 	func _init() -> void:
@@ -185,6 +188,9 @@ class Gladiator extends Node:
 			return
 		c.intent.clear()
 		c.intent.yaw = c.yaw
+		if weapon != null and c.weapons.get_weapon(weapon.id) == null:
+			c.weapons.take(weapon, weapon.magazine_size, weapon.reserve_ammo)
+			c.weapons.equip(weapon.id)
 		var nearest: Character = null
 		for enemy: Character in Game.get_living_enemies(c.team):
 			if c.has_line_of_sight(enemy.get_aim_point()) and (nearest == null
@@ -356,7 +362,9 @@ func _prepare_fight() -> void:
 
 
 func _arm(c: Character) -> void:
-	var next: Node = Gladiator.new()
+	var gladiator: Gladiator = Gladiator.new()
+	gladiator.weapon = WeaponDef.find(StringName(CmdArgs.extra.get("probe-weapon", "")))
+	var next: Node = gladiator
 	if CmdArgs.extra.has("probe-grab"):
 		var grabber: Grabber = Grabber.new()
 		grabber.report = _report
