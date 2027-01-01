@@ -192,5 +192,5 @@ notes() { # platform...
 
 case ${1:-} in
 	fetch_godot | fetch_templates | libraries | import | tests | tag | build | check | notes) "$@" ;;
-	*) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+	*) sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac
