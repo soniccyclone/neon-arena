@@ -354,7 +354,7 @@ func test_sight_picture_is_centred_and_nothing_is_clipped() -> void:
 		c.avatar_id = avatar
 		var rig: PlayerController = _rig(c)
 		var view: Viewmodel = rig.viewmodel
-		for id: StringName in GUNS + ([&"sniper", &"heavy_pistol", &"volt_rifle"] as Array[StringName]):
+		for id: StringName in GUNS + ([&"sniper", &"heavy_pistol", &"volt_rifle", &"shotgun"] as Array[StringName]):
 			if c.weapons.get_weapon(id) == null:
 				var found: WeaponDef = WeaponDef.find(id)
 				c.weapons.take(found, found.magazine_size, found.reserve_ammo)
@@ -461,7 +461,7 @@ func test_nothing_covers_the_target() -> void:
 		c.avatar_id = avatar
 		var rig: PlayerController = _rig(c)
 		var view: Viewmodel = rig.viewmodel
-		for id: StringName in GUNS + ([&"heavy_pistol", &"volt_rifle"] as Array[StringName]):
+		for id: StringName in GUNS + ([&"heavy_pistol", &"volt_rifle", &"shotgun"] as Array[StringName]):
 			if c.weapons.get_weapon(id) == null:
 				var found: WeaponDef = WeaponDef.find(id)
 				c.weapons.take(found, found.magazine_size, found.reserve_ammo)

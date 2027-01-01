@@ -44,6 +44,16 @@ Attack = time to the loudest 5 ms block; decay = time from there to the first bl
 | heavy_pistol_reload_in.wav | weapons | Heavy pistol magazine seated | 0.19 | -3.0 | -19.2 | 1328 | 90 | 70 | synth |
 | heavy_pistol_reload_finish.wav | weapons | Heavy pistol slide let go | 0.18 | -3.0 | -20.8 | 1346 | 90 | 60 | synth |
 | heavy_pistol_draw.wav | weapons | Heavy pistol drawn | 0.26 | -5.0 | -22.5 | 1090 | 150 | 90 | synth |
+| shotgun_fire_1.wav | weapons | Shotgun shot: a wide, low boom (variant 1/3) | 1.31 | -0.8 | -16.7 | 456 | 35 | 320 | synth |
+| shotgun_fire_2.wav | weapons | Shotgun shot: a wide, low boom (variant 2/3) | 1.31 | -0.8 | -16.3 | 470 | 60 | 295 | synth |
+| shotgun_fire_3.wav | weapons | Shotgun shot: a wide, low boom (variant 3/3) | 1.31 | -0.8 | -16.1 | 569 | 55 | 335 | synth |
+| shotgun_far_1.wav | weapons | Distant shotgun (variant 1/2) | 1.21 | -2.0 | -18.6 | 115 | 0 | 255 | synth |
+| shotgun_far_2.wav | weapons | Distant shotgun (variant 2/2) | 1.23 | -2.0 | -19.0 | 113 | 15 | 245 | synth |
+| shotgun_pump.wav | weapons | Shotgun pump drawn back and pushed home | 0.37 | -3.0 | -20.0 | 1364 | 270 | 70 | synth |
+| shotgun_open.wav | weapons | Shotgun turned over to load it | 0.20 | -8.0 | -25.6 | 1433 | 110 | 35 | synth |
+| shotgun_shell_in.wav | weapons | Shell pressed into the shotgun | 0.15 | -4.0 | -20.9 | 1322 | 45 | 55 | synth |
+| shotgun_shell_out.wav | weapons | Spent shell leaves the shotgun | 0.24 | -9.0 | -29.2 | 1764 | 0 | 20 | synth |
+| shotgun_draw.wav | weapons | Shotgun drawn | 0.31 | -5.0 | -22.9 | 1022 | 190 | 95 | synth |
 | pickup.wav | weapons | Weapon or its ammunition picked up from the map | 0.54 | -4.0 | -19.1 | 977 | 0 | 325 | synth |
 | pickup_respawn.wav | weapons | A map pickup is back | 1.26 | -4.0 | -20.5 | 633 | 365 | 275 | synth |
 | dry_fire.wav | weapons | Empty-magazine click | 0.13 | -5.0 | -23.3 | 1569 | 0 | 20 | synth |

@@ -127,6 +127,8 @@ func _is_better(pickup: WeaponPickup) -> bool:
 		return pickup.def.slot != WeaponDef.Slot.MELEE or not weapons.loadout.weapons.has(pickup.def)
 	if held.is_depleted():
 		return true
+	if brain.role == BotRole.Kind.LONG and pickup.def.pellets > 1:
+		return false # It is waiting for a rifle, and a shotgun would be in its place.
 	if held.def.id == pickup.def.id:
 		return held.def.uses_ammo() and not held.def.infinite_reserve \
 				and held.get_rounds() < brain.tuning.restock_below * (held.def.magazine_size + held.def.get_max_reserve())

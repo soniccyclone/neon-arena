@@ -282,6 +282,29 @@ def weapons():
            lambda: mix((clack(1300, 0.012), 0.7, 0), (slide(0.08, 2200, 1000), 0.9, 0.02), (clack(640, 0.026, 0.12), 1.5, 0.09)), -3.0)
     single("weapons", "heavy_pistol_draw", "Heavy pistol drawn",
            lambda: mix((slide(0.18, 380, 1300), 1.3, 0), (clack(620, 0.022), 1.1, 0.15), (charge(0.22, 120, 520), 0.2, 0.04)), -5.0)
+    # Shotgun: a wide, low boom instead of a crack, with a short rain of grit behind it. The body is over before the pump is heard (0.3 s).
+    def boom(i):
+        d = 0.6
+        body = mix((shot(d, 0.012, 0.11, 150, 1500, 4.6, 0.35), 1.0, 0),
+                   (sweep(d, 118, 33, 0.05) * env(d, 0.15, 0.001), 1.1, 0),
+                   (bp(noise(d), 330, 0.9) * env(d, 0.085, 0.002), 1.3, 0.003),
+                   (lp(noise(d), 1500) * env(d, 0.12, 0.004), 1.0, 0.012))
+        grit = hp(noise(d) * (RNG.uniform(0, 1, n_of(d)) > 0.93), 1600) * env(d, 0.07, 0.004)
+        x = sat(mix((sat(body, 2.0), 1.0, 0), (hp(noise(0.05), 1500) * env(0.05, 0.006, 0.0001), 1.1, 0), (grit, 1.4, 0.01)), 2.8)
+        return room(x, 0.35, 0.12, 0.6, 1800)
+    variants("weapons", "shotgun_fire", 3, "Shotgun shot: a wide, low boom", boom, -0.8)
+    variants("weapons", "shotgun_far", 2, "Distant shotgun", lambda i: far_shot(0.65, 0.13), -2.0)
+    single("weapons", "shotgun_pump", "Shotgun pump drawn back and pushed home",
+           lambda: mix((clack(780, 0.016), 0.9, 0), (slide(0.11, 700, 2000), 1.5, 0.01), (clack(520, 0.024), 1.4, 0.1),
+                       (slide(0.1, 2100, 800), 1.4, 0.19), (clack(400, 0.03, 0.1), 1.8, 0.27), (clack(1300, 0.01), 0.5, 0.275)), -3.0)
+    single("weapons", "shotgun_open", "Shotgun turned over to load it",
+           lambda: mix((slide(0.14, 500, 1300), 1.2, 0), (clack(980, 0.012), 0.8, 0.11)), -8.0)
+    single("weapons", "shotgun_shell_in", "Shell pressed into the shotgun",
+           lambda: mix((slide(0.06, 900, 1900), 1.0, 0), (clack(470, 0.022), 1.7, 0.045), (clack(1500, 0.009), 0.6, 0.06)), -4.0)
+    single("weapons", "shotgun_shell_out", "Spent shell leaves the shotgun",
+           lambda: mix((clack(1700, 0.008), 0.8, 0), (bell(1870, 0.12, 0.03), 0.35, 0.05), (bell(1420, 0.12, 0.03), 0.3, 0.12)), -9.0)
+    single("weapons", "shotgun_draw", "Shotgun drawn",
+           lambda: mix((slide(0.22, 320, 1100), 1.4, 0), (clack(430, 0.028), 1.4, 0.19), (charge(0.26, 100, 420), 0.18, 0.05)), -5.0)
     single("weapons", "pickup", "Weapon or its ammunition picked up from the map",
            lambda: mix((clack(620, 0.02), 1.0, 0), (slide(0.12, 700, 2300), 0.9, 0.03), (clack(1400, 0.014), 0.7, 0.13),
                        (bell(587.33, 0.3, 0.07), 0.5, 0.05), (bell(880, 0.4, 0.1), 0.6, 0.14)), -4.0)

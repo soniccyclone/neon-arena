@@ -7,7 +7,8 @@ const BODIES: Array[String] = ["RoofsBody", "FrontsBody", "BridgesBody", "HutsBo
 const SPOTS: Array[String] = ["water_tower_0", "water_tower_1", "tower_walk_0", "billboard_0", "catwalk_1", "stair_house_0", "corner_tower_1",
 		"rotor", "radio_hut", "hotel_roof", "hotel_sign", "site_floor_0", "crane_jib", "crane_cab", "crane_load"]
 const PICKUPS: Dictionary[String, StringName] = {"pickup_07": &"sniper", "pickup_08": &"sniper", "pickup_09": &"hammer",
-		"pickup_10": &"heavy_pistol", "pickup_11": &"volt_rifle", "pickup_12": &"volt_rifle"}
+		"pickup_10": &"heavy_pistol", "pickup_11": &"volt_rifle", "pickup_12": &"volt_rifle",
+		"pickup_19": &"shotgun", "pickup_20": &"shotgun"}
 ## The lowest roof, and what lies beyond the outermost walls (a crane's jib reaches out over the south).
 const LOWEST_ROOF: float = 4.0
 const EDGE: Vector2 = Vector2(54.6, 39.0)

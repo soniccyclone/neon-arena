@@ -35,10 +35,46 @@ func test_action_round_trip() -> void:
 		var got: NetMessages.Action = NetMessages.Action.unpack(bytes)
 		check(NetCodec.get_kind(bytes) == NetCodec.Kind.ACTION and got.what == what and got.seat == 9 and got.stamp == 4000000001
 				and got.weapon == &"volt_rifle" and got.magazine == 7 and got.reloading == a.reloading and got.slot == 4, "action %d" % what)
+		if what == Act.FIRED:
+			check(got.pellets.is_empty(), "no pellets of a weapon that has none")
 		if a.has_shot():
 			check(got.end == a.end and got.normal.distance_to(a.normal) < 0.02 and got.victim == 15 and got.headshot
 					and got.hit_world == a.hit_world, "its shot")
 		_check_cut(bytes, bytes.size(), NetMessages.Action.unpack)
+
+
+## A shot with pellets, as a weapon that has them tells of it.
+func _pellet_action(seat: int, stamp: int, count: int = 8) -> NetMessages.Action:
+	var a: NetMessages.Action = _action(seat, Act.FIRED, stamp, &"shotgun")
+	a.end = Vector3(3, 31, -40)
+	for i: int in count:
+		var pellet: NetMessages.Pellet = NetMessages.Pellet.new()
+		pellet.end = a.end + Vector3(i * 0.3, -i * 0.21, i * 2.5)
+		pellet.victim = 4 if i % 2 == 0 else NetMessages.NOBODY
+		pellet.headshot = i == 2
+		pellet.hit_world = i % 2 == 1
+		a.pellets.append(pellet)
+	return a
+
+
+func test_pellets_round_trip() -> void:
+	var a: NetMessages.Action = _pellet_action(9, 77)
+	var bytes: PackedByteArray = a.pack()
+	var got: NetMessages.Action = NetMessages.Action.unpack(bytes)
+	check(got.pellets.size() == 8 and got.weapon == &"shotgun", "all eight")
+	for i: int in 8:
+		var pellet: NetMessages.Pellet = got.pellets[i]
+		check(pellet.end.distance_to(a.pellets[i].end) < 0.02 and pellet.victim == a.pellets[i].victim and pellet.headshot == (i == 2)
+				and pellet.hit_world == (i % 2 == 1), "pellet %d" % i)
+	check(bytes.size() < 110, "%d bytes" % bytes.size())
+	_check_cut(bytes, bytes.size(), NetMessages.Action.unpack)
+	check(NetMessages.Action.unpack(_pellet_action(9, 77, NetMessages.MOST_PELLETS + 1).pack()) == null, "too many are refused")
+	var c: NetMessages.Claim = NetMessages.Claim.new()
+	c.pellets = 7
+	c.heads = 3
+	c.weapon = &"shotgun"
+	var claim: NetMessages.Claim = NetMessages.Claim.unpack(c.pack())
+	check(claim.pellets == 7 and claim.heads == 3 and claim.weapon == &"shotgun", "a claim says how many")
 
 
 func test_other_messages_round_trip() -> void:
@@ -331,6 +367,65 @@ func test_only_the_host_ends_the_match_by_the_clock() -> void:
 
 # --- Client -------------------------------------------------------------------------------------
 
+## One claim for all the pellets that hit somebody, and only what they can do from there.
+func test_claims_of_a_shotgun() -> void:
+	await _start_host()
+	var ann: Character = _join_host("Ann", 1)
+	var ben: Character = _join_host("Ben", 0)
+	ben.end_spawn_protection()
+	ann.end_spawn_protection()
+	# metres between them, pellets, heads, damage, whether it counts
+	for row: Array in [[5.0, 8, 0, 128.0, true], [5.0, 8, 8, 160.0, true], [5.0, 3, 1, 52.0, true], [19.0, 8, 0, 128.0, true], [40.0, 2, 0, 19.2, true],
+			[5.0, 9, 0, 128.0, false], [5.0, 255, 0, 16.0, false], [5.0, 0, 0, 16.0, false], [5.0, 2, 3, 40.0, false], [5.0, 3, 0, 60.0, false],
+			[5.0, 8, 0, 160.0, false], [5.0, 8, 8, 1e30, false], [45.0, 8, 0, 128.0, false], [5.0, 8, 0, -5.0, false]]:
+		if not ben.alive:
+			ben.respawn(Transform3D(Basis.IDENTITY, Vector3(0, 30, 0)))
+			ben.end_spawn_protection()
+		ben.health = 100.0
+		ben.global_position = Vector3(0, 30, 0)
+		ann.global_position = Vector3(row[0], 30, 0)
+		var c: NetMessages.Claim = NetMessages.Claim.new()
+		c.victim = ben.seat
+		c.life = ben.life
+		c.weapon = &"shotgun"
+		c.pellets = row[1]
+		c.heads = row[2]
+		c.amount = row[3]
+		_take_outbox(ann.seat)
+		_tell(c.pack(), ann.seat)
+		check((ben.health < 100.0) == row[4], "%s: health %.0f" % [row, ben.health])
+		check(_of_kind(_take_outbox(ann.seat), NetCodec.Kind.DAMAGE).size() == int(row[4]), "%s: told once or not at all" % [row])
+	await _stop()
+
+
+func test_client_claims_a_shotgun_hit_once() -> void:
+	await _start_client()
+	var me: Character = _session.player
+	var hal: Character = _session.by_seat[0]
+	var shotgun: WeaponDef = WeaponDef.find(&"shotgun")
+	step([hal], 2)
+	me.weapons.take(shotgun, 6, 12)
+	step([me], seconds(shotgun.draw_time) + 2)
+	me.global_position = hal.global_position + Vector3(0, 0, 4)
+	me.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	aim(me, hal.get_aim_point())
+	Net._outbox.clear()
+	me.intent.fire_pressed = true
+	step([me], 1)
+	var claims: Array[NetMessages.Claim] = []
+	var shots: Array[NetMessages.Action] = []
+	for bytes: PackedByteArray in Net._outbox:
+		if NetCodec.get_kind(bytes) == NetCodec.Kind.CLAIM:
+			claims.append(NetMessages.Claim.unpack(bytes))
+		elif NetMessages.Action.unpack(bytes).what == Act.FIRED:
+			shots.append(NetMessages.Action.unpack(bytes))
+	check(claims.size() == 1 and shots.size() == 1 and shots[0].pellets.size() == 8, "one shot of eight, one claim")
+	if claims.size() == 1:
+		check(claims[0].pellets == 8 and claims[0].heads == 0 and claims[0].amount == 128.0 and claims[0].weapon == &"shotgun", "for all of them: %d, %.0f" % [claims[0].pellets, claims[0].amount])
+	await _stop()
+
+
 func test_client_claims_what_it_hits() -> void:
 	await _start_client()
 	var me: Character = _session.player
@@ -587,6 +682,25 @@ func _run(ben: Character, from: int, to: int, weapon: StringName = &"smg") -> vo
 	for stamp: int in range(from, to):
 		_show(_state(BEN, stamp, ben.life, Vector3(3, 30, 0), weapon))
 		step([ben], 1)
+
+
+## The others see every pellet, and nothing of a made-up number of them.
+func test_puppet_fires_pellets() -> void:
+	await _start_client()
+	var ben: Character = _session.by_seat[BEN]
+	_run(ben, 2, 40, &"shotgun")
+	var shots: Array[ShotResult] = []
+	ben.fired.connect(func(_w: WeaponInstance, shot: ShotResult) -> void: shots.append(shot))
+	var action: NetMessages.Action = _pellet_action(BEN, 40)
+	action.pellets[0].victim = ANN
+	var before: int = Fx._next_tracer
+	_tell(action.pack())
+	_tell(_pellet_action(BEN, 41, 3).pack())
+	_run(ben, 40, 70, &"shotgun")
+	check(shots.size() == 2 and shots[0].pellets.size() == 8 and shots[1].pellets.is_empty(), "eight, and none of a wrong number")
+	check(shots[0].pellets[0].victim == _session.player and shots[0].pellets[7].end.distance_to(action.pellets[7].end) < 0.02, "where they went")
+	check(posmod(Fx._next_tracer - before, Fx.TRACER_POOL) == 9, "with a tracer each")
+	await _stop()
 
 
 func test_puppet_shoots_when_it_is_there() -> void:

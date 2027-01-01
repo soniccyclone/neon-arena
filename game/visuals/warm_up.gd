@@ -14,7 +14,7 @@ extends RefCounted
 ## Also keeps them loaded.
 const WEAPONS: Array[WeaponDef] = [
 	preload("res://game/weapons/defs/smg.tres"), preload("res://game/weapons/defs/sniper.tres"), preload("res://game/weapons/defs/volt_rifle.tres"),
-	preload("res://game/weapons/defs/pistol.tres"), preload("res://game/weapons/defs/heavy_pistol.tres"),
+	preload("res://game/weapons/defs/shotgun.tres"), preload("res://game/weapons/defs/pistol.tres"), preload("res://game/weapons/defs/heavy_pistol.tres"),
 	preload("res://game/weapons/defs/katana.tres"), preload("res://game/weapons/defs/hammer.tres"),
 ]
 ## Particles that are switched on in one picture are worked out in the next, and drawn with that.

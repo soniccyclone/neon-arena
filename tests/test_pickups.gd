@@ -603,7 +603,8 @@ func test_the_arena_has_all_three() -> void:
 	add_child(level)
 	var points: Array[Node] = get_tree().get_nodes_in_group(&"pickup_point")
 	# These three by name; tickets add more. Every marker needs a weapon, and every weapon is on its marker.
-	var wanted: Dictionary[String, StringName] = {"pickup_01": &"sniper", "pickup_02": &"sniper", "pickup_03": &"hammer", "pickup_05": &"volt_rifle", "pickup_06": &"volt_rifle"}
+	var wanted: Dictionary[String, StringName] = {"pickup_01": &"sniper", "pickup_02": &"sniper", "pickup_03": &"hammer", "pickup_05": &"volt_rifle", "pickup_06": &"volt_rifle",
+			"pickup_17": &"shotgun", "pickup_18": &"shotgun"}
 	var found: Dictionary[String, StringName] = {}
 	for pickup: WeaponPickup in WeaponPickup.all:
 		check(not pickup.dropped and not found.has(String(pickup.get_parent().name)), "one on each pad: %s" % pickup.get_parent().name)
@@ -618,7 +619,8 @@ func test_the_arena_has_all_three() -> void:
 	var ways: Dictionary[String, Array] = {}
 	# Mirrored pads, one on each side: one team is as near to the first as the other is to the second.
 	var pairs: Dictionary[String, String] = {"pickup_05": "pickup_06", "pickup_06": "pickup_05",
-			"pickup_13": "pickup_14", "pickup_14": "pickup_13", "pickup_15": "pickup_16", "pickup_16": "pickup_15"}
+			"pickup_13": "pickup_14", "pickup_14": "pickup_13", "pickup_15": "pickup_16", "pickup_16": "pickup_15",
+			"pickup_17": "pickup_18", "pickup_18": "pickup_17"}
 	for node: Node in points:
 		var at: Vector3 = (node as Node3D).global_position
 		var ray: Dictionary = get_world_3d().direct_space_state.intersect_ray(

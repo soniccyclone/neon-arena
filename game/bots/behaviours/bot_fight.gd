@@ -51,6 +51,8 @@ func think() -> void:
 		return
 	var distance: float = brain.character.get_global_position().distance_to(target.position)
 	var wanted: float = brain.tuning.rifle_preferred_range if brain.gun.is_on_rifle() else brain.tuning.preferred_range
+	if brain.gun.has_shotgun():
+		wanted = brain.tuning.shotgun_preferred_range
 	wanted *= brain.personality.range_scale
 	wanted *= 1.35 - 0.7 * brain.personality.aggression
 	var flanker: bool = brain.role == BotRole.Kind.CLOSE
@@ -66,7 +68,7 @@ func think() -> void:
 		_advance = -1.0 if distance < brain.tuning.scope_preferred_range else 0.0
 	elif brain.gun.has_blade_out() or distance > wanted * 1.35:
 		var closes_in: bool = distance < brain.tuning.advance_range or brain.gun.has_blade_out() \
-				or brain.personality.aggression > 0.75
+				or brain.gun.has_shotgun() or brain.personality.aggression > 0.75
 		_advance = 1.0 if closes_in else 0.0
 	else:
 		_advance = -1.0 if distance < minf(wanted * 0.5, 4.0) else 0.0
@@ -96,12 +98,14 @@ func tick(_delta: float) -> void:
 	if brain.gun.has_blade_out():
 		_charge(target)
 		return
-	if brain.now < _plant_until:
+	# With a shotgun every second out of its range is a wasted one: straight there, no standing about.
+	var hurries: bool = _advance > 0.0 and brain.gun.has_shotgun()
+	if brain.now < _plant_until and not hurries:
 		brain.crouch = _plant_crouched
 		return
 	var direction: Vector3 = _get_side_direction() * 0.8
 	if _advance > 0.0:
-		direction = direction * 0.7 + brain.nav.follow()
+		direction = direction * (0.3 if hurries else 0.7) + brain.nav.follow()
 	elif _advance < 0.0:
 		var away: Vector3 = brain.flat_direction_to(target.position) * -1.0
 		if brain.nav.is_walkable(away, 0.9):

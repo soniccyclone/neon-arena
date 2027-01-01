@@ -6,7 +6,7 @@ extends RefCounted
 ## A change to any layout needs a new PROTOCOL. The start of HELLO (kind, protocol) must stay as it is for good, and so must REFUSED:
 ## they are how a host tells an older or newer build why it cannot play.
 
-const PROTOCOL: int = 5
+const PROTOCOL: int = 6
 
 ## BATCH holds several of the others. From ACTION on they are about the running match: `NetMessages` packs them, `NetCombat` acts on them. From ITEM on
 ## they are about the weapons on the map: `NetItemMessages`, `NetItems`. From HEALTH_DROP on about the health that the dead leave: `NetHealth`.
@@ -14,7 +14,7 @@ enum Kind { HELLO = 1, WELCOME, LOADED, REFUSED, PLAYER, LEFT, BATCH, ACTION, CL
 		ITEM, ITEM_GONE, ASK, ANSWER, DROPS, HEALTH_DROP, HEALTH_GONE, HEALTH_ASK, HEAL }
 
 ## Index = the number sent. Only ever add at the end.
-const WEAPONS: Array[StringName] = [&"katana", &"pistol", &"smg", &"sniper", &"heavy_pistol", &"hammer", &"volt_rifle"]
+const WEAPONS: Array[StringName] = [&"katana", &"pistol", &"smg", &"sniper", &"heavy_pistol", &"hammer", &"volt_rifle", &"shotgun"]
 const NO_WEAPON: int = 255
 const AVATARS: Array[StringName] = [&"male", &"female"]
 

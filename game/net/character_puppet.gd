@@ -215,8 +215,25 @@ func _get_shot(action: NetMessages.Action) -> ShotResult:
 	shot.normal = action.normal
 	shot.headshot = action.headshot
 	shot.hit_world = action.hit_world
-	if action.victim != NetMessages.NOBODY:
-		for c: Character in Game.characters:
-			if c.seat == action.victim:
-				shot.victim = c
+	shot.victim = _find_seat(action.victim)
+	var def: WeaponDef = WeaponDef.find(action.weapon) if not action.pellets.is_empty() else null
+	if def == null or def.pellets != action.pellets.size(): # Not what that weapon fires.
+		return shot
+	for sent: NetMessages.Pellet in action.pellets:
+		var pellet: ShotResult = ShotResult.new()
+		pellet.from = shot.from
+		pellet.end = sent.end
+		pellet.normal = (shot.from - sent.end).normalized() if sent.end != shot.from else Vector3.UP
+		pellet.victim = _find_seat(sent.victim)
+		pellet.headshot = sent.headshot
+		pellet.hit_world = sent.hit_world
+		shot.pellets.append(pellet)
 	return shot
+
+
+func _find_seat(seat: int) -> Character:
+	if seat != NetMessages.NOBODY:
+		for c: Character in Game.characters:
+			if c.seat == seat:
+				return c
+	return null

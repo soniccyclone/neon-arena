@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/shotgun.glb" id="9"]
+[ext_resource type="AudioStream" path="res://assets/audio/streams/shotgun_fire.tres" id="snd_fire"]
+[ext_resource type="AudioStream" path="res://assets/audio/dry_fire.wav" id="snd_dry"]
+[ext_resource type="AudioStream" path="res://assets/audio/shotgun_open.wav" id="snd_reload_start"]
+[ext_resource type="AudioStream" path="res://assets/audio/shotgun_shell_out.wav" id="snd_eject"]
+[ext_resource type="AudioStream" path="res://assets/audio/shotgun_shell_in.wav" id="snd_reload_end"]
+[ext_resource type="AudioStream" path="res://assets/audio/shotgun_pump.wav" id="snd_pump"]
+[ext_resource type="AudioStream" path="res://assets/audio/shotgun_draw.wav" id="snd_draw"]
+[ext_resource type="AudioStream" path="res://assets/audio/gun_holster.wav" id="snd_holster"]
+
+[resource]
+script = ExtResource("1")
+model = ExtResource("9")
+id = &"shotgun"
+display_name = "SHOTGUN"
+slot = 1
+slot_order = 3
+kind = 0
+damage = 16.0
+headshot_multiplier = 1.25
+max_range = 100.0
+falloff_start = 10.0
+falloff_end = 30.0
+falloff_min = 0.6
+pellets = 8
+pellet_jitter = 0.08
+fire_interval = 0.85
+automatic = false
+draw_time = 0.45
+magazine_size = 6
+reserve_ammo = 12
+reload_time = 0.45
+reload_per_round = true
+rounds_per_cell = 1
+spread_base = 2.5
+spread_per_shot = 0.0
+spread_max = 0.0
+spread_recovery = 8.0
+spread_moving = 0.0
+spread_airborne = 0.0
+spread_crouch_scale = 1.0
+aim_in_time = 0.12
+aim_out_time = 0.09
+aim_zoom = 1.2
+aim_spread_scale = 0.72
+aim_spread_moving = 0.0
+aim_spread_airborne = 0.0
+aim_speed_scale = 0.8
+sight_rear = Vector3(0, 0.158, 0.021)
+sight_front = Vector3(0, 0.158, -0.414)
+sight_eye_distance = 0.24
+recoil_pitch = 3.0
+recoil_yaw = 0.4
+recoil_max = 6.0
+recoil_recovery = 12.0
+viewmodel_offset = Vector3(0.18, -0.215, -0.5)
+viewmodel_rotation_deg = Vector3(0.5, 3, 0)
+muzzle_offset = Vector3(0, 0.084, -0.564)
+viewmodel_kick = 0.1
+viewmodel_kick_deg = 5.0
+flash_scale = 1.7
+tracer_scale = 0.55
+cycle_at = 0.35
+round_nodes = "shell_"
+pump_node = "pump"
+pump_travel = 0.06
+left_hand_offset = Vector3(0, -0.004, -0.232)
+left_hand_rotation_deg = Vector3(0, -38, 0)
+magazine_hand_offset = Vector3(-0.066, 0.076, -0.01)
+magazine_hand_rotation_deg = Vector3(0, -38, 0)
+icon_polygon = PackedVector2Array(2, 14, 5, 15, 18, 13, 21, 13.5, 24, 11, 26, 9.5, 27.5, 6.5, 29.5, 6.5, 32, 9, 33.5, 11, 42, 11, 45, 12, 77, 12, 78.5, 6.5, 80, 6.5, 83, 12, 90, 12, 90, 10.5, 98, 10.5, 98, 17.5, 88.5, 17.5, 88.5, 21, 69.5, 21, 64, 24, 58, 28, 54, 27, 51, 22, 45, 20.5, 33.5, 20.5, 31.5, 32.5, 26, 32, 26, 20.5, 18.5, 21.5, 8.5, 30, 6.5, 31, 2.5, 32)
+fire_sound = ExtResource("snd_fire")
+dry_sound = ExtResource("snd_dry")
+reload_start_sound = ExtResource("snd_reload_start")
+reload_end_sound = ExtResource("snd_reload_end")
+cycle_sound = ExtResource("snd_pump")
+eject_sound = ExtResource("snd_eject")
+draw_sound = ExtResource("snd_draw")
+holster_sound = ExtResource("snd_holster")
+fire_volume_db = -1.0

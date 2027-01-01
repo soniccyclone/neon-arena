@@ -85,7 +85,7 @@ These are the defaults. Every key, mouse button and pad button can be changed un
 | V | dodge roll along the held direction, backwards without one (uses stamina; guns cannot fire during it, the katana and the hammer can swing). Also in the air, out of a slide, and in the middle of another roll to change direction, while stamina lasts; you keep the speed you had |
 | Space during a dodge roll | bullet jump: ends the roll and takes its speed into the jump. The earlier, the faster |
 | Left mouse | fire, swing, confirm the highlighted weapon |
-| Right mouse (hold) | iron sights for the machine gun, the pistols and the volt rifle, a 4x scope for the sniper rifle: zoom, tighter spread, slower walking and mouse. Also in the air, crouched and in a slide; a sprint, dodge roll, reload or weapon switch lowers them, and they come back while the button is held. Settings > Toggle aim makes it a click on, click off |
+| Right mouse (hold) | iron sights for the machine gun, the pistols, the volt rifle and the shotgun, a 4x scope for the sniper rifle: zoom, tighter spread, slower walking and mouse. Also in the air, crouched and in a slide; a sprint, dodge roll, reload or weapon switch lowers them, and they come back while the button is held. Settings > Toggle aim makes it a click on, click off |
 | R | reload |
 | E | swap your weapon for the one on the ground in reach (primary for primary, and so on); yours stays there |
 | Mouse wheel, 1 2 3 | open the weapon bar at the top and move through it |
@@ -134,6 +134,8 @@ The game also pauses when its window loses focus (a net match goes on, with the 
 - A volt rifle floats over a pad in each team's yard. It is a primary weapon too: a single-shot rifle with iron sights that shoots lightning, faster than the sniper rifle. One shot to the head kills
   up to about 56 m; to the body it takes four. On the ground, aimed shots go exactly where you look, also walking and sliding. Its five power cells are the magazine, ten
   rounds in all: the first shot from a cell dims it, the second uses it up and it pops off. A reload puts fresh cells in one by one, two rounds each. Firing stops the reload with whatever is in. 40 rounds; the pad has a new one 30 s later
+- A shotgun floats over a pad in each team's home, behind the volt rifle. It is a primary weapon too: a pump gun with eight pellets that kills with one shot up to about 6 m if you aim at the chest, takes two or three up to 15 m, and is
+  nearly useless beyond 20 m. Running, jumping and sliding do not spread it, and the crosshair shows exactly where the pellets go. Six shells and 12 more, loaded one by one; firing stops the loading. The pad has a new one 30 s later
 - A heavy pistol, the BREAKER, floats over the pad in the village street, between the well and the stacked crates, and over two pads in each team's yard, at its south and north exits. It is a secondary weapon: E swaps the pistol
   for it. It is as accurate as the pistol and hits much harder: one shot to the head kills up to about 30 m, three to the body up to 44 m. But it has only 7 rounds in the magazine
   and 21 more, and fires more slowly. A pad has a new one 30 s later
@@ -237,7 +239,7 @@ and nothing of them exists then. They add
 In a normal match the cheats need `cheats 1` first (the menu asks); that ends with the match.
 
 A *recipe* is a saved situation: where you start, with what, which bots do what, and notes on what to try. They are the JSON files in `sandbox/recipes/`:
-`dummy_range`, `iron_sights`, `smg_range`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `health_drops`, `weapon_juggle`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_spent`, `hammer_ledge`, `hammer_walk_in`, `hammer_power`, `katana_roll`, `controller`, `volt_rifle`, `sea_edges`. Open one from the menu, or directly, also with
+`dummy_range`, `iron_sights`, `smg_range`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `health_drops`, `weapon_juggle`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_spent`, `hammer_ledge`, `hammer_walk_in`, `hammer_power`, `katana_roll`, `controller`, `volt_rifle`, `shotgun`, `sea_edges`. Open one from the menu, or directly, also with
 the developer tools off:
 
 ```

@@ -6,9 +6,14 @@ extends RefCounted
 ##
 ## The messages: `NetMessages`. Shots of others are shown when their puppet gets to that moment, damage and deaths at once.
 
+## Metres that somebody may have come nearer between the shot on their machine and its claim here.
+const CLAIM_SLACK: float = 10.0
+
 var _session: NetSession
 ## Where the last shot or cut of the own character ended: the claim that follows in the same moment is about it.
 var _last_end: Vector3 = Vector3.ZERO
+## And that shot, if it had pellets.
+var _last_shot: ShotResult = null
 ## Host: whom the last hit brought down to nothing. A death that does not follow one is the world's doing.
 var _struck: Character = null
 
@@ -82,6 +87,15 @@ func _tell(c: Character, weapon: WeaponInstance, what: NetMessages.Action.What, 
 		a.victim = shot.victim.seat if shot.victim != null else NetMessages.NOBODY
 		a.headshot = shot.headshot
 		a.hit_world = shot.hit_world
+		if not shot.pellets.is_empty():
+			_last_shot = shot
+			for hit: ShotResult in shot.pellets:
+				var pellet: NetMessages.Pellet = NetMessages.Pellet.new()
+				pellet.end = hit.end
+				pellet.victim = _get_seat(hit.victim)
+				pellet.headshot = hit.headshot
+				pellet.hit_world = hit.hit_world
+				a.pellets.append(pellet)
 	Net.post(a.pack())
 
 
@@ -107,7 +121,7 @@ func watch(c: Character) -> void:
 	c.damaged.connect(_tell_damage.bind(c))
 
 
-## Whether the shot was good is not asked. `take_damage` refuses team-mates, the dead and the protected, as in any other match.
+## Whether the shot was good is not asked, only for a weapon with pellets whether it can do that at all. `take_damage` refuses team-mates, the dead and the protected, as in any other match.
 func _on_claim(from_seat: int, claim: NetMessages.Claim) -> void:
 	var attacker: Character = _session.by_seat.get(from_seat)
 	var victim: Character = _session.by_seat.get(claim.victim) if claim != null else null
@@ -115,9 +129,19 @@ func _on_claim(from_seat: int, claim: NetMessages.Claim) -> void:
 		return
 	var amount: float = claim.amount
 	var def: WeaponDef = WeaponDef.find(claim.weapon)
+	if def != null and def.pellets > 1 and not _is_possible(claim, def, attacker.global_position.distance_to(victim.global_position)):
+		return
 	if def != null and def.melee_lethal and amount >= def.damage: # The blow itself, not its shockwave.
 		amount = maxf(amount, victim.health)
 	victim.take_damage(amount, attacker, claim.weapon, claim.headshot)
+
+
+## No more pellets than it fires, and no more damage than those can do from where the two are. They are seen here a moment late, so a few metres are given.
+static func _is_possible(claim: NetMessages.Claim, def: WeaponDef, distance: float) -> bool:
+	if claim.pellets < 1 or claim.pellets > def.pellets or claim.heads > claim.pellets:
+		return false
+	var each: float = def.get_damage_at(maxf(0.0, distance - CLAIM_SLACK))
+	return claim.amount <= each * (claim.pellets + claim.heads * (def.headshot_multiplier - 1.0)) + 0.01
 
 
 func _on_world_death(from_seat: int, death: NetMessages.WorldDeath) -> void:
@@ -215,7 +239,7 @@ static func _get_seat(c: Character) -> int:
 
 # --- Client: claims, and what became of them ----------------------------------------------------
 
-func _claim_damage(victim: Character, amount: float, _attacker: Character, weapon_id: StringName, headshot: bool) -> void:
+func _claim_damage(victim: Character, amount: float, attacker: Character, weapon_id: StringName, headshot: bool) -> void:
 	var claim: NetMessages.Claim = NetMessages.Claim.new()
 	claim.victim = victim.seat
 	claim.life = victim.life
@@ -223,6 +247,14 @@ func _claim_damage(victim: Character, amount: float, _attacker: Character, weapo
 	claim.weapon = weapon_id
 	claim.headshot = headshot
 	claim.at = _last_end
+	claim.heads = int(headshot)
+	var hits: Array[ShotResult] = []
+	if attacker.weapons.current.def.pellets > 1 and _last_shot != null:
+		hits = _last_shot.get_hits(victim)
+	if not hits.is_empty(): # One claim for everything that hit them.
+		claim.pellets = hits.size()
+		claim.heads = hits.reduce(func(n: int, hit: ShotResult) -> int: return n + int(hit.headshot), 0)
+		claim.at = hits[0].end
 	Net.post(claim.pack())
 
 

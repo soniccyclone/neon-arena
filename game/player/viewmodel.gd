@@ -95,6 +95,8 @@ var _fresh_looks: Dictionary[StringName, CellRack] = {}
 var _rounds_weight: float = 0.0
 var _round_slot: float = 0.0
 var _slam: float = 0.0
+## The pump of the weapons that have one: [node, where it rests, the way back for `pump_travel`].
+var _pumps: Dictionary[StringName, Array] = {}
 ## The small discharge around a round that is slammed in, drawn like the weapon.
 var _arc: LightningBolt
 var _flash_time: float = 0.0
@@ -249,6 +251,12 @@ func _apply_pose(delta: float) -> void:
 	turn += Vector3(22.0, 8.0, -28.0) * reload
 	var bolt: Vector2 = _get_bolt()
 	turn += BOLT_TURN_DEG * bolt.x * (1.0 - aim)
+	var pumped: float = 0.0
+	if _pumps.has(_shown.id):
+		pumped = bolt.y
+		bolt = Vector2.ZERO # The right hand stays where it is.
+		var pump: Array = _pumps[_shown.id]
+		(pump[0] as Node3D).position = pump[1] + pump[2] * pumped
 	var swing: Basis = Basis.IDENTITY
 	if _swing_time < 1.0:
 		var pose: Array[Vector3] = _sample_swing(_swing_time)
@@ -267,7 +275,7 @@ func _apply_pose(delta: float) -> void:
 		round_hand = Vector2(_rounds_weight if _rounds_weight > 0.01 else 0.0, _get_round_drop(progress))
 		round_at = _pose_rounds(model, progress, round_hand.y, delta)
 	_arms.pose(_shown, model.transform, 0.0 if single else progress, _kick, 1.0 if _shown.viewmodel_smash else _swing_time, bolt,
-			round_hand, round_at)
+			round_hand, round_at, _shown.pump_travel * pumped)
 
 
 ## The left hand while a round goes in: down for a new one, and up to the empty place with it.
@@ -316,6 +324,8 @@ func _on_round_loaded(weapon: WeaponInstance, slot: int) -> void:
 	if rack == null or weapon.def != _shown:
 		return
 	_slam = 1.0
+	if not weapon.def.lightning:
+		return
 	var place: Transform3D = _models[_shown.id].transform * rack.places[slot]
 	var up: Vector3 = place.basis.y.normalized() * 0.05
 	_arc.strike(place * Vector3.ZERO - up, place * Vector3.ZERO + up * 1.6, Game.team_color(_character.team), 0.12, 0.005, 0.03)
@@ -323,7 +333,7 @@ func _on_round_loaded(weapon: WeaponInstance, slot: int) -> void:
 
 ## Working the bolt between two shots: x = how far the right hand has gone to it, y = how far it is pulled back.
 func _get_bolt() -> Vector2:
-	if _shown.cycle_sound == null or _cycle >= 1.0 or _character.weapons.current.is_empty():
+	if _shown.cycle_sound == null or _cycle >= 1.0 or (_character.weapons.current.is_empty() and _shown.pump_node.is_empty()):
 		return Vector2.ZERO
 	var from: float = _shown.cycle_at
 	var reach: float = smoothstep(from - 0.15, from, _cycle) - smoothstep(from + 0.34, from + 0.52, _cycle)
@@ -400,6 +410,10 @@ func _create_model(def: WeaponDef) -> void:
 		prepare_model(fresh)
 		_fresh[def.id] = fresh
 		_fresh_looks[def.id] = CellRack.of_cell(fresh, CheapMaterials.glow_color(Game.team_color(_character.team)))
+	var pump: Node3D = model.find_child(def.pump_node, true, false) as Node3D if not def.pump_node.is_empty() else null
+	if pump != null:
+		var around: Basis = CellRack.get_place(pump.get_parent() as Node3D, model).basis
+		_pumps[def.id] = [pump, pump.position, around.inverse() * Vector3(0, 0, def.pump_travel)]
 	_models[def.id] = model
 	_muzzles[def.id] = muzzle
 

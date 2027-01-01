@@ -24,9 +24,21 @@ static func _make_ray(mask: int, areas: bool) -> PhysicsRayQueryParameters3D:
 
 ## Ray from `from` along `direction`. Passes through the shooter and living teammates.
 static func shoot(shooter: Character, from: Vector3, direction: Vector3, distance: float) -> ShotResult:
-	var result: ShotResult = ShotResult.new()
-	result.from = from
-	result.end = from + direction * distance
+	_prepare(shooter)
+	return _cast_shot(shooter, from, direction, distance)
+
+
+## The same for several pellets fired at once, one ray each.
+static func shoot_pellets(shooter: Character, from: Vector3, directions: PackedVector3Array, distance: float) -> ShotResult:
+	_prepare(shooter)
+	var hits: Array[ShotResult] = []
+	for direction: Vector3 in directions:
+		hits.append(_cast_shot(shooter, from, direction, distance))
+	return ShotResult.of_pellets(hits)
+
+
+## The hitboxes stand where their owners are, and `_shot` passes through those who cannot be hit.
+static func _prepare(shooter: Character) -> void:
 	var exclude: Array[RID] = []
 	for c: Character in Game.characters:
 		if c.team == shooter.team or not c.alive:
@@ -34,9 +46,15 @@ static func shoot(shooter: Character, from: Vector3, direction: Vector3, distanc
 			exclude.append(c.body_hitbox.get_rid())
 		else:
 			c.sync_hitboxes()
+	_shot.exclude = exclude
+
+
+static func _cast_shot(shooter: Character, from: Vector3, direction: Vector3, distance: float) -> ShotResult:
+	var result: ShotResult = ShotResult.new()
+	result.from = from
+	result.end = from + direction * distance
 	_shot.from = from
 	_shot.to = result.end
-	_shot.exclude = exclude
 	if perf_counting: perf_core.ask(PerfZones.Id.ASK_SHOT)
 	var hit: Dictionary = shooter.get_world_3d().get_direct_space_state().intersect_ray(_shot)
 	if perf_asks: perf_core.leave()

@@ -67,6 +67,7 @@ func leave(bot: int) -> void:
 func reset() -> void:
 	_raider = [0, 0, 0]
 	_next_raid = [0.0, 0.0, 0.0]
+	_last_flank = 0 # Or the second match with the same seed would be another one.
 	_next_review = Game.time_elapsed + SETTLE_SEC
 
 

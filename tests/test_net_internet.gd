@@ -244,6 +244,9 @@ func _get_samples() -> Array[PackedByteArray]:
 	welcome.config.map = &"arena"
 	welcome.players = [PlayerInfo.new(3, "Ben")]
 	var fired: NetMessages.Action = _action(BEN, Act.FIRED, 40)
+	var pellets: NetMessages.Action = _action(BEN, Act.FIRED, 40, &"shotgun")
+	for i: int in 8:
+		pellets.pellets.append(NetMessages.Pellet.new())
 	var ask: NetItemMessages.Ask = NetItemMessages.Ask.new()
 	ask.left.weapon = &"smg"
 	var drops: NetItemMessages.Drops = NetItemMessages.Drops.new()
@@ -255,7 +258,7 @@ func _get_samples() -> Array[PackedByteArray]:
 	return [NetCodec.pack_hello(hello), NetCodec.pack_welcome(welcome), NetCodec.pack_player(PlayerInfo.new(3, "Ben")), NetCodec.pack_refused("no"), NetCodec.pack_left(3),
 			fired.pack(), _action(BEN, Act.ROUND_EJECTED, 40, &"volt_rifle").pack(), _claim(_session.player, 10.0), knock.pack(), NetMessages.WorldDeath.new().pack(),
 			_damage(BEN, 1, ANN, 5.0, 5.0), _death(BEN, 1, ANN, [1, 2]), _respawn(BEN, 2, Vector3.ZERO), NetMessages.MatchNews.new().pack(),
-			ask.pack(), drops.pack(), item.pack(), NetItemMessages.ItemGone.new().pack(), NetItemMessages.Answer.new().pack(),
+			pellets.pack(), _claim(_session.player, 60.0, -1, &"shotgun"), ask.pack(), drops.pack(), item.pack(), NetItemMessages.ItemGone.new().pack(), NetItemMessages.Answer.new().pack(),
 			NetCodec.pack_batch([_claim(_session.player, 1.0), fired.pack()])]
 
 

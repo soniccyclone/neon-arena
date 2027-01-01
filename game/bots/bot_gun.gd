@@ -61,6 +61,15 @@ func is_on_rifle() -> bool:
 	return _brain.character.weapons.current.def.bots_aim
 
 
+## Carries a weapon with pellets and shells for it, in hand or not: it wants to get close.
+func has_shotgun() -> bool:
+	return _is_loaded_shotgun(_brain.character.weapons.get_in_slot(PRIMARY))
+
+
+func _is_loaded_shotgun(weapon: WeaponInstance) -> bool:
+	return weapon != null and weapon.def.pellets > 1 and not weapon.is_depleted()
+
+
 ## Waiting for a magazine, so a bad time to be seen.
 func is_helpless() -> bool:
 	var weapon: WeaponInstance = _brain.character.weapons.current
@@ -123,6 +132,8 @@ func engage(target: BotContact) -> void:
 			_snipe(intent, held, _brain.skill.rifle_settle_sec, _brain.skill.rifle_pause_sec)
 	elif held.def.automatic:
 		_fire_bursts(intent, distance)
+	elif held.def.pellets > 1:
+		_fire_pellets(intent, held, distance)
 	elif _brain.now >= _next_pulse and _brain.aim.is_on_target():
 		intent.fire = true
 		_next_pulse = _brain.now + maxf(held.def.fire_interval, _brain.skill.pistol_interval * _brain.rng.randf_range(0.85, 1.3))
@@ -170,6 +181,14 @@ func _snipe(intent: CharacterIntent, held: WeaponInstance, settle_sec: float, pa
 	_next_pulse = _brain.now + held.def.fire_interval + pause_sec * _brain.rng.randf_range(0.6, 1.5)
 
 
+## Whatever is loaded, also in the middle of loading shells, but not at somebody it would only tickle.
+func _fire_pellets(intent: CharacterIntent, held: WeaponInstance, distance: float) -> void:
+	if distance > _brain.tuning.shotgun_give_up_range or _brain.now < _next_pulse or not _brain.aim.is_on_target(true):
+		return
+	intent.fire_pressed = true
+	_next_pulse = _brain.now + held.def.fire_interval + _brain.skill.rifle_pause_sec * _brain.rng.randf_range(0.3, 1.0)
+
+
 func _fire_bursts(intent: CharacterIntent, distance: float) -> void:
 	var now: float = _brain.now
 	if now < _burst_until:
@@ -197,7 +216,7 @@ func _choose(target: BotContact, distance: float) -> void:
 				_hammer_since = _brain.now
 			_draw(BLADE)
 			return
-	elif melee != null and _wants_blade(target, distance, held == BLADE):
+	elif melee != null and not has_shotgun() and _wants_blade(target, distance, held == BLADE):
 		_draw(BLADE)
 		return
 	var primary: WeaponInstance = handler.get_in_slot(PRIMARY)
@@ -205,6 +224,10 @@ func _choose(target: BotContact, distance: float) -> void:
 	if primary != null and primary.def.bots_aim and not primary.is_depleted():
 		var close: float = _brain.tuning.rifle_give_up_range if held == PRIMARY else _brain.tuning.rifle_min_range
 		_draw(PRIMARY if distance > close else SIDEARM)
+		return
+	if _is_loaded_shotgun(primary):
+		var reach: float = _brain.tuning.shotgun_give_up_range if held == PRIMARY else _brain.tuning.shotgun_range
+		_draw(PRIMARY if distance < reach or sidearm == null or sidearm.is_depleted() else SIDEARM)
 		return
 	if primary != null and primary.def.scope and not primary.is_depleted():
 		# A scope is for a distance; up close the pistol is better. It stays out while it reloads.

@@ -72,6 +72,13 @@ extends Resource
 ## Breaks off loading single rounds to shoot with this many in the magazine, or with any at an enemy nearer than `near_range`.
 @export var rifle_enough_rounds: int = 4
 
+@export_group("Shotgun")
+## Any weapon with pellets. Draws it for enemies within the first distance, and puts it away and holds its fire for those beyond the second.
+@export var shotgun_range: float = 14.0
+@export var shotgun_give_up_range: float = 18.0
+## Used in place of `preferred_range` while carrying it with shells: whoever has one comes close.
+@export var shotgun_preferred_range: float = 5.0
+
 @export_group("Pistol from the map")
 ## Draws it before the machine gun for enemies between the first and the last distance; once it is out, it stays down to the second.
 @export var sidearm_min_range: float = 9.0

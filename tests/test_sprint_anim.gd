@@ -79,7 +79,7 @@ func test_the_clips() -> void:
 ## What takes two hands standing (pistols apart) keeps both in a sprint, at every frame of the cycle; with a pistol the arms pump.
 func test_both_hands_stay_on_the_weapon() -> void:
 	for avatar: StringName in [&"male", &"female"]:
-		for id: StringName in [&"smg", &"sniper", &"volt_rifle", &"hammer", &"katana", &"pistol", &"heavy_pistol"]:
+		for id: StringName in [&"smg", &"sniper", &"volt_rifle", &"shotgun", &"hammer", &"katana", &"pistol", &"heavy_pistol"]:
 			var c: Character = _body(avatar, id)
 			await _draw(c, 40)
 			var grip: Transform3D = _off_hand
@@ -205,7 +205,7 @@ func test_the_drawn_head_is_at_its_hitbox() -> void:
 
 
 func test_every_weapon_and_what_brings_it_up() -> void:
-	for id: StringName in [&"smg", &"pistol", &"katana", &"hammer", &"sniper", &"heavy_pistol", &"volt_rifle"]:
+	for id: StringName in [&"smg", &"pistol", &"katana", &"hammer", &"sniper", &"heavy_pistol", &"volt_rifle", &"shotgun"]:
 		var c: Character = _body(&"male", id)
 		check(c.weapons.current.def.id == id, "holds %s" % id)
 		_run_at(c, c.tuning.sprint_speed, true)

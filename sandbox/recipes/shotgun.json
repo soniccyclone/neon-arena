@@ -1,0 +1,25 @@
+{
+	"title": "Shotgun at 3 to 25 m",
+	"notes": [
+		"Eight pellets of 16 in a fixed pattern: one in the middle, seven round it, all inside the crosshair. Aimed at the chest it should take ONE shot at 3 and 6 m, two at 10 m, two or three at 15 m, and is close to useless at 25 m.",
+		"At the hip the middle of the crosshair may be some 10 cm off the chest at 5 m and it still kills; farther off a pellet goes past and it takes a second shot. Is that too strict, or right?",
+		"Hold {aim} for the sights: the cone goes from 2.5 to 1.8 degrees, so aimed at the chest one shot kills up to about 10 m instead of 7.",
+		"Nothing spreads it: run, slide ({crouch_toggle} out of a sprint), jump ({jump}) and roll ({dodge}) into the dummies and fire in the middle of it. The crosshair must not grow.",
+		"The pump goes back and forth after every shot, 0.85 s from one shot to the next. The click must fire at once.",
+		"Six shells, loaded one by one in 0.45 s each ({reload}). The six lit shells on the left of the gun are what is left in it. Fire in the middle of loading: it stops at once and shoots.",
+		"The walker at 8 m is for hitting something that moves. The dead return after 1.5 s.",
+		"The pad on the right gives it back after 5 s: spend everything, step on it, and the spent gun is full again."
+	],
+	"player": {"at": "lane_0", "yaw": 0, "weapons": [{"id": "shotgun", "magazine": 6, "reserve": 12}, "pistol", "katana"], "hold": "shotgun"},
+	"bots": [
+		{"name": "Dummy 3", "at": [2, 0, -3], "directives": {"dummy": true}},
+		{"name": "Dummy 6", "at": [1.5, 0, -6], "avatar": "female", "directives": {"dummy": true}},
+		{"name": "Walker 8", "at": [-5, 0, -8], "directives": {"dummy": true, "move": "strafe", "strafe_width": 4}},
+		{"name": "Dummy 10", "at": [0.5, 0, -10], "directives": {"dummy": true}},
+		{"name": "Dummy 15", "at": [-0.5, 0, -15], "avatar": "female", "directives": {"dummy": true}},
+		{"name": "Dummy 25", "at": [-1.5, 0, -25], "directives": {"dummy": true}}
+	],
+	"pickups": [{"weapon": "shotgun", "at": [3, 0, 2], "respawn_sec": 5}],
+	"world": {"respawn_delay_sec": 1.5},
+	"overlays": {"show_damage_numbers": true, "show_distance": true}
+}
