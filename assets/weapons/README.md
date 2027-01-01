@@ -11,6 +11,7 @@ Source: `neon-arena-blender/scenes/weapons.py` (run `blender -b --python scenes/
 | `heavy_pistol.glb` | 0.30 x 0.20 x 0.044 | 820 | `muzzle` | (0, 0.059, 0.228) |
 | `hammer.glb` | 1.16 x 0.38 x 0.22 | 1108 | `tip` | (0, -0.190, 0.620) |
 | `volt_rifle.glb` | 0.97 x 0.23 x 0.10 | 1376 | `muzzle` | (0, 0.074, 0.735) |
+| `shotgun.glb` | 0.81 x 0.23 x 0.083 | 1040, pump 184, shells 6 x 108 | `muzzle` | (0, 0.084, 0.564) |
 
 - Origin = centre of the right-hand grip. After import the barrel/blade points along **+Z**, up is +Y
   (the same facing as the avatars). The katana's cutting edge and the hammer's striking face look along -Y. For a first-person view model
@@ -34,6 +35,7 @@ same numbers stand in `sight_rear` and `sight_front` of the `WeaponDef`.
 | pistol | 0.095 | 0.090 | 27 mm |
 | heavy_pistol | 0.108 | 0.103 | 28 mm |
 | volt_rifle | 0.160 | 0.154 | 22 mm |
+| shotgun | 0.158 | 0.1525 | 26 mm |
 
 The slides of both pistols fall away towards the muzzle, or their front ends would stand in the picture.
 
@@ -71,6 +73,19 @@ Points in the model's own space (negate X and Z for a `WeaponDef`):
 - The cells stand in an open rack on the left and are meshes of their own (164 triangles each, one shared mesh), so that the game can dim, hide and throw them. `cell_1` is nearest to the shooter
   and the last one to be fired. In the game each is good for two shots. Constants `CELL_*` in the script; `CellRack` in the game finds them by name.
 
+## Shotgun
+
+Two fat tubes one above the other, a deep pump and a heavy stock. Points in the model's own space (negate X and Z for a `WeaponDef`):
+
+| point | position |
+|---|---|
+| left-hand grip, middle of the node `pump` | (0, -0.004, 0.232) and (0, 0.027, 0.232). The game slides it back 0.06 along Z after a shot |
+| rear notch, top | (0, 0.1525, -0.021) |
+| front blade, top (line of sight) | (0, 0.158, 0.414) |
+| shells, nodes `shell_1` to `shell_6` | (0.0395, 0.070, -0.058 + 0.0275 x (n - 1)), upright in a rack on the left |
+
+- The shells are the magazine: lit while loaded, one leaves with every shot, `shell_6` first. One shared mesh, as with the cells of the volt rifle.
+
 ## Hammer
 
 A two-handed energy maul: the haft runs along Z, the head lies across it along Y with the same lit emitter on both
@@ -92,7 +107,7 @@ Add a `BoneAttachment3D` for bone `weapon_r`, put the weapon scene under it, and
 (position is zero for all of them, same for both avatars):
 
 ```gdscript
-# smg, pistol, heavy_pistol, sniper, volt_rifle: rotation_degrees = (0, 90, 0)
+# smg, pistol, heavy_pistol, sniper, volt_rifle, shotgun: rotation_degrees = (0, 90, 0)
 const ATTACH_GUN := Transform3D(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3.ZERO)
 # katana, hammer: rotation_degrees = (-70, 90, 0)
 const ATTACH_KATANA := Transform3D(Vector3(0, 0, -1), Vector3(-0.939693, 0.342020, 0), Vector3(0.342020, 0.939693, 0), Vector3.ZERO)

@@ -15,6 +15,9 @@ const OUTSIDE_SWERVE: float = 0.012
 ## Size of the own muzzle flash seen over the shoulder, which is much nearer than anybody else's.
 const OUTSIDE_FLASH: float = 0.5
 const WORLD_SPARK_COLOR: Color = Color(1.0, 0.85, 0.55)
+## The sparks of a single pellet, and how far from the last ones they have to be to be drawn at all: up close all pellets hit the same spot.
+const PELLET_SPARKS: float = 0.6
+const PELLET_SPARKS_APART: float = 0.2
 
 ## Set by PlayerController: own sounds become non-positional.
 var is_local: bool = false
@@ -54,17 +57,38 @@ func _on_fired(weapon: WeaponInstance, shot: ShotResult) -> void:
 		width *= SCOPED_TRAIL_WIDTH
 	if weapon.def.lightning:
 		_strike(weapon.def, muzzle, shot, color)
+	elif shot.pellets.is_empty():
+		_trace(muzzle, shot.end, color, width, weapon.def.trail_sec)
 	else:
-		var tracer: Fx.Tracer = Fx.tracer(muzzle, shot.end, color, width, weapon.def.trail_sec, outside)
-		if outside and tracer != null:
-			_hanging.append([tracer, tracer.serial])
+		for pellet: ShotResult in shot.pellets:
+			_trace(muzzle, pellet.end, color, width, weapon.def.trail_sec)
 	# The viewmodel draws its own flash.
 	if not is_local:
 		Fx.muzzle_flash(muzzle, color, weapon.def.flash_scale)
 	elif outside:
 		var flash: Fx.Flash = Fx.muzzle_flash(muzzle, color, weapon.def.flash_scale * OUTSIDE_FLASH)
 		_hanging.append([flash, flash.serial])
-	_show_hit(shot, 1.0)
+	if shot.pellets.is_empty():
+		_show_hit(shot, 1.0)
+	else:
+		_show_pellets(shot)
+
+
+func _trace(muzzle: Vector3, end: Vector3, color: Color, width: float, trail_sec: float) -> void:
+	var tracer: Fx.Tracer = Fx.tracer(muzzle, end, color, width, trail_sec, outside)
+	if outside and tracer != null:
+		_hanging.append([tracer, tracer.serial])
+
+
+func _show_pellets(shot: ShotResult) -> void:
+	var drawn: PackedVector3Array = PackedVector3Array()
+	for pellet: ShotResult in shot.pellets:
+		var near: bool = false
+		for at: Vector3 in drawn:
+			near = near or at.distance_squared_to(pellet.end) < PELLET_SPARKS_APART * PELLET_SPARKS_APART
+		if not near and pellet.hit_anything():
+			drawn.append(pellet.end)
+			_show_hit(pellet, PELLET_SPARKS)
 
 
 func _strike(def: WeaponDef, muzzle: Vector3, shot: ShotResult, color: Color) -> void:

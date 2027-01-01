@@ -436,10 +436,17 @@ func _shoot() -> void:
 	if def.uses_ammo():
 		current.magazine -= 1
 		_ran_dry = current.is_depleted()
-	var direction: Vector3 = _apply_spread(character.get_aim_basis(), get_spread_deg())
-	if perf_deep: perf_core.enter(PerfZones.Id.SHOT)
-	var shot: ShotResult = Hitscan.shoot(character, character.get_eye_position(), direction, def.max_range)
-	if perf_deep: perf_core.leave()
+	var shot: ShotResult
+	if def.pellets > 1:
+		var directions: PackedVector3Array = PelletPattern.get_directions(character.get_aim_basis(), def, get_spread_deg(), _rng)
+		if perf_deep: perf_core.enter(PerfZones.Id.SHOT)
+		shot = Hitscan.shoot_pellets(character, character.get_eye_position(), directions, def.max_range)
+		if perf_deep: perf_core.leave()
+	else:
+		var direction: Vector3 = _apply_spread(character.get_aim_basis(), get_spread_deg())
+		if perf_deep: perf_core.enter(PerfZones.Id.SHOT)
+		shot = Hitscan.shoot(character, character.get_eye_position(), direction, def.max_range)
+		if perf_deep: perf_core.leave()
 	if Perf.recording: Perf.core.count(PerfZones.Count.SHOTS, 1)
 	_shot_spread = minf(def.spread_max, _shot_spread + def.spread_per_shot)
 	recoil.y = minf(deg_to_rad(def.recoil_max), recoil.y + deg_to_rad(def.recoil_pitch))
@@ -447,7 +454,10 @@ func _shoot() -> void:
 	character.fired.emit(current, shot)
 	if not def.round_nodes.is_empty() and not current.is_cell_used():
 		character.round_ejected.emit(current, current.get_open_slot())
-	if shot.victim != null:
+	if def.pellets > 1:
+		for victim: Character in shot.get_victims():
+			victim.take_damage(shot.get_damage_to(victim, def), character, def.id, shot.is_headshot_on(victim))
+	elif shot.victim != null:
 		var amount: float = def.get_damage_at(shot.from.distance_to(shot.end))
 		if shot.headshot:
 			amount *= def.headshot_multiplier

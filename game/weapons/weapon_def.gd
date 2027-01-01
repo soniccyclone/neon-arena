@@ -26,6 +26,13 @@ const SIGHT_GAP: float = 0.0022
 @export var falloff_end: float = 80.0
 @export_range(0.0, 1.0) var falloff_min: float = 1.0
 
+@export_group("Pellets")
+## More than 1: a shot is that many at once, in a fixed pattern (`PelletPattern`) that fills the spread cone. `damage`, the falloff and
+## `headshot_multiplier` count for each of them; everybody it hits is hurt once, by the sum.
+@export_range(1, 16) var pellets: int = 1
+## How far a pellet may be off its place in the pattern, as a share of the radius of the cone. 0 = every shot is the same.
+@export_range(0.0, 1.0) var pellet_jitter: float = 0.0
+
 @export_group("Firing")
 @export var fire_interval: float = 0.1
 ## true: keeps firing while held. false: one shot per press.
@@ -194,6 +201,9 @@ const SIGHT_GAP: float = 0.0022
 @export var bolt_hand_offset: Vector3 = Vector3.ZERO
 @export var bolt_hand_rotation_deg: Vector3 = Vector3.ZERO
 @export var bolt_hand_curl: Vector3 = Vector3(0.9, 1.0, 0.8)
+## With a `cycle_sound`: this node of `model` slides back and forth, so many metres, and the left hand on it, in place of the right hand at a bolt.
+@export var pump_node: String = ""
+@export var pump_travel: float = 0.06
 @export_subgroup("")
 ## Selector silhouette in a 100 x 40 box.
 @export var icon_polygon: PackedVector2Array = PackedVector2Array()
@@ -248,3 +258,4 @@ func get_damage_at(distance: float) -> float:
 	if falloff_end <= falloff_start:
 		return damage
 	return damage * lerpf(1.0, falloff_min, clampf(inverse_lerp(falloff_start, falloff_end, distance), 0.0, 1.0))
+

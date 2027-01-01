@@ -105,9 +105,10 @@ func build(id: StringName, prepare: Callable) -> void:
 ## `weapon`: the weapon's transform in this node's space. `reload`: 0..1. `kick`: recoil, 1 per shot.
 ## `swing`: 0..1 during a cut, 1 = none. `bolt`: right hand 0 = on the grip, 1 = on the bolt, and the bolt drawn back, 0..1.
 ## `round_hand`: for a reload round by round, the left hand 0 = on the support grip, 1 = at the rounds, and 0..1 of RELOAD_DROP.
+## `pumped`: how far the left hand has drawn the pump back, metres.
 ## `round_at`: from `magazine_hand_offset` to the round it is busy with, weapon space.
 func pose(def: WeaponDef, weapon: Transform3D, reload: float, kick: float, swing: float, bolt: Vector2 = Vector2.ZERO,
-		round_hand: Vector2 = Vector2.ZERO, round_at: Vector3 = Vector3.ZERO) -> void:
+		round_hand: Vector2 = Vector2.ZERO, round_at: Vector3 = Vector3.ZERO, pumped: float = 0.0) -> void:
 	if def != _def:
 		_def = def
 		_curl_hand(RIGHT, def.right_hand_curl)
@@ -119,7 +120,7 @@ func pose(def: WeaponDef, weapon: Transform3D, reload: float, kick: float, swing
 		_curl_hand(RIGHT, def.right_hand_curl.lerp(def.bolt_hand_curl, bolt.x))
 		_def = null
 	_pose_arm(RIGHT, right)
-	var left: Transform3D = _get_palm(LEFT, weapon, def.left_hand_offset, def.left_hand_rotation_deg)
+	var left: Transform3D = _get_palm(LEFT, weapon, def.left_hand_offset + Vector3(0, 0, pumped), def.left_hand_rotation_deg)
 	if reload > 0.0:
 		var key: Vector2 = _sample_reload(reload)
 		var magazine: Transform3D = _get_palm(LEFT, weapon, def.magazine_hand_offset, def.magazine_hand_rotation_deg)

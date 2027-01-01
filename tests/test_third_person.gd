@@ -1,7 +1,7 @@
 extends ControllerTestBase
 ## The third-person view: its key, where shots are drawn from and where they land, what is in front of the aim point, the camera at walls.
 
-const GUNS: Array[String] = ["smg", "pistol", "heavy_pistol", "volt_rifle", "sniper"]
+const GUNS: Array[String] = ["smg", "pistol", "heavy_pistol", "volt_rifle", "shotgun", "sniper"]
 
 
 ## A player in the sandbox, 7 m in front of the wall behind.
@@ -158,7 +158,7 @@ func test_nothing_covers_the_aim_point() -> void:
 	Input.action_press(&"aim")
 	for avatar: StringName in [&"male", &"female"]:
 		me.avatar_id = avatar
-		for weapon: StringName in [&"smg", &"pistol", &"heavy_pistol", &"volt_rifle"]:
+		for weapon: StringName in [&"smg", &"pistol", &"heavy_pistol", &"volt_rifle", &"shotgun"]:
 			await _hold(me, weapon)
 			for stance: String in ["standing", "crouched", "sliding", "in the air"]:
 				me.respawn(Transform3D(Basis.IDENTITY, Vector3(0, 0, 3)))

@@ -61,10 +61,11 @@ func _forget(c: Character) -> void:
 func _on_damaged(amount: float, attacker: Character, from: Vector3, headshot: bool, victim: Character) -> void:
 	var weapon: StringName = attacker.weapons.current.def.id if attacker != null and attacker.weapons.current != null else &"world"
 	var shot: ShotResult = last_shots.get(attacker) # `fired` comes just before the damage.
-	var by_shot: bool = shot != null and shot.victim == victim and attacker.weapons.current.def.kind == WeaponDef.Kind.HITSCAN
+	var hits: Array[ShotResult] = shot.get_hits(victim) if shot != null else ([] as Array[ShotResult])
+	var by_shot: bool = not hits.is_empty() and attacker.weapons.current.def.kind == WeaponDef.Kind.HITSCAN
 	var event: Dictionary = {"time": _time, "victim": victim, "victim_name": victim.display_name, "attacker": attacker,
 			"attacker_name": attacker.display_name if attacker != null else "", "weapon": weapon, "amount": amount,
-			"headshot": headshot, "killed": victim.health <= 0.0, "at": shot.end if by_shot else victim.get_aim_point(),
+			"headshot": headshot, "killed": victim.health <= 0.0, "at": hits[0].end if by_shot else victim.get_aim_point(),
 			"distance": from.distance_to(victim.get_aim_point())}
 	damage_events.append(event)
 	if damage_events.size() > MAX_EVENTS:
