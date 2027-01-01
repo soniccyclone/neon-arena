@@ -329,6 +329,8 @@ func get_spread_deg() -> float:
 	var pace: float = clampf(speed / character.tuning.run_speed, 0.0, 1.5)
 	var spread: float = def.spread_base + _shot_spread + def.spread_moving * pace
 	var aimed: float = def.aim_spread_moving * pace
+	if def.aim_bloom_scale >= 0.0:
+		aimed += _shot_spread * (def.aim_bloom_scale - def.aim_spread_scale)
 	if not character.is_on_floor():
 		spread += def.spread_airborne
 		aimed += def.aim_spread_airborne

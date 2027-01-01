@@ -172,6 +172,11 @@ func _add_player() -> void:
 	for cheat: String in ["infinite_ammo", "infinite_stamina"]:
 		_console.add_variable(cheat, "bool", "your %s never runs out" % cheat.trim_prefix("infinite_"), CHEAT,
 				func() -> bool: return _tools().cheats.get(cheat), func(on: bool) -> void: _tools().cheats.set(cheat, on))
+	_console.add("smg_old", [_arg("[on:bool]")], "the machine gun of everybody with its numbers from before ticket #99 (1) or those of today (0); alone it switches over", CHEAT,
+			func(args: Array) -> String:
+				_tools() # They end it when the match or the cheats end.
+				SandboxSmg.use_old(args[0] if not args.is_empty() else not SandboxSmg.is_old())
+				return "smg_old = %d: %s" % [int(SandboxSmg.is_old()), SandboxSmg.describe()]).state = func(_choice: String) -> bool: return SandboxSmg.is_old()
 	_console.add("tp", [_arg("place:rest", _places)], "teleports you to a marker, x y z, or the crosshair", CHEAT,
 			func(args: Array) -> Variant:
 				var place: Variant = _read_place(args)

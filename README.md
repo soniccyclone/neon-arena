@@ -128,6 +128,7 @@ The game also pauses when its window loses focus (a net match goes on, with the 
 ## What is in it
 
 - Three weapon slots, primary, secondary and melee, with one weapon in each. Everyone starts with machine gun, pistol and katana
+- The machine gun is best up close: full damage to 15 m, 40 % of it from 40 m on. At a distance fire short bursts in the sights; held down it scatters there too
 - A sniper rifle floats over a pad at two places on the map. It is a primary weapon: E swaps the machine gun for it. One shot to the
   head or two to the body kill, scoped and standing still it hits exactly where you look, and it has 12 rounds. The pad has a new one 30 s later
 - A volt rifle floats over a pad in each team's yard. It is a primary weapon too: a single-shot rifle with iron sights that shoots lightning, faster than the sniper rifle. One shot to the head kills
@@ -236,7 +237,7 @@ and nothing of them exists then. They add
 In a normal match the cheats need `cheats 1` first (the menu asks); that ends with the match.
 
 A *recipe* is a saved situation: where you start, with what, which bots do what, and notes on what to try. They are the JSON files in `sandbox/recipes/`:
-`dummy_range`, `iron_sights`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `health_drops`, `weapon_juggle`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_spent`, `hammer_ledge`, `hammer_walk_in`, `katana_roll`, `controller`, `volt_rifle`, `sea_edges`. Open one from the menu, or directly, also with
+`dummy_range`, `iron_sights`, `smg_range`, `sniper_range`, `heavy_pistol`, `pickups_drops`, `health_drops`, `weapon_juggle`, `slide_dodge`, `stamina`, `vault_cover`, `hammer_blast`, `hammer_spent`, `hammer_ledge`, `hammer_walk_in`, `katana_roll`, `controller`, `volt_rifle`, `sea_edges`. Open one from the menu, or directly, also with
 the developer tools off:
 
 ```
@@ -245,7 +246,7 @@ godot --path . -- --sandbox=hammer_ledge             # --sandbox alone: the empt
 
 | commands (`help <command>` explains one) | |
 |---|---|
-| you | `give`, `ammo`, `health`, `god`, `noclip`, `infinite_ammo`, `infinite_stamina`, `tp`, `reset` |
+| you | `give`, `ammo`, `health`, `god`, `noclip`, `infinite_ammo`, `infinite_stamina`, `smg_old`, `tp`, `reset` |
 | bots | `bot_add`, `bot_dummy`, `bot_do`, `bot_god`, `bot_kick`, `bot_list`, `directives` |
 | weapons on the ground | `pickup`, `pad`, `pickup_clear` |
 | world | `timescale`, `pause`, `step`, `freecam`, `show`, `damage_reset`, `respawn_at`, `respawn_delay` |
