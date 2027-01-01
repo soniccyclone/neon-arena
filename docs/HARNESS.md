@@ -138,6 +138,8 @@ games, lets the dev one measure a short match, and searches every file for this 
 - The next tag has the number after the highest one there is, whichever way that was made. The workflow does the same, so its numbers can be higher than those of its runs.
 - What it fetches: Godot itself, once, from the address in the workflow, into `~/.cache/neon-arena-release`; the export templates too if this machine has none. The container is made
   once, with Ubuntu's packages, if `tools/native_build.sh` has not done so.
+- Measured: 15 and a half minutes, 13 and a half of them the tests, which mostly wait; 70 seconds with `--no-tests`. The workflow took 20 for the same commit. So after a merge that has just
+  run the tests, `--no-tests` is what makes it quick.
 - It takes one slot of `tools/heavy.sh`, and two cannot run at once. If a step fails, what it said is in `~/.cache/neon-arena-release/failed.log`.
 - The zips are not removed by themselves: delete `build/release-local/` now and then.
 

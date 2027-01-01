@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Linux and Windows downloads of a release on this machine, in a container (podman), and leaves them in a folder.
-# The same steps as the Release workflow on GitHub (tools/release_steps.sh is shared), in a few minutes. No macOS: that takes a Mac, so the workflow.
+# The same steps as the Release workflow on GitHub (tools/release_steps.sh is shared). The tests take about 14 minutes, all the rest one or two.
+# No macOS: that takes a Mac, so the workflow.
 #
 #   tools/release_local.sh                      tests, builds, checks; prints what publishing would do. Nothing leaves this machine
 #   tools/release_local.sh --publish            the same, then creates the GitHub release. Only when the owner has asked for a release
